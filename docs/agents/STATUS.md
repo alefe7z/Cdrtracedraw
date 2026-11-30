@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `69f30a55 Menus: merge v0.53.0 into CD Draw's menus three-way`
-- Commits on the branch: 2221
+- Last commit before this one: `de09a075 Layout and Bitmaps menu titles; tests follow CD Draw's twelve menus`
+- Commits on the branch: 2222
 
 ## Last 20 commits
 
+- `de09a075` 2026-11-30 14:08 Claude: Layout and Bitmaps menu titles; tests follow CD Draw's twelve menus
 - `69f30a55` 2026-11-30 13:52 Claude: Menus: merge v0.53.0 into CD Draw's menus three-way
 - `3c9bb620` 2026-11-30 13:21 Claude: Help: redo the v0.53.0 merge of the pages, offline
 - `2883bf46` 2026-11-30 13:21 Claude: The crash report stays on the computer
@@ -27,11 +28,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `08d1fef3` 2026-11-26 00:19 Claude: Contributors and changelog: the contributor pull requests brought in
 - `8876fcb1` 2026-11-25 12:18 TraceDraw Maintainers: Contributor series: fit the pull requests to current main
 - `2bcda656` 2026-11-25 11:59 LeoSantosRS: text: fix vertical alignment after Convert to Paragraph
-- `f051a645` 2026-11-25 11:56 TraceDraw Maintainers: Ctrl+Shift+V stays Paste in View; Paste at Pointer in the page's menu
 
 ## Files changed in the last 10 commits
 
 - `docs/help/pt-BR/get-started/workspace.md` (2)
+- `apps/tracedraw/src/ui/window_bars.rs` (2)
+- `apps/tracedraw/src/ui/palette.rs` (2)
+- `apps/tracedraw/src/ui/menus.rs` (2)
+- `apps/tracedraw/lang/pt-BR.toml` (2)
+- `apps/tracedraw/lang/en.toml` (2)
 - `docs/help/zh-TW/welcome/whats-new.md` (1)
 - `docs/help/zh-TW/reference/menus.md` (1)
 - `docs/help/zh-TW/reference/dockers.md` (1)
@@ -56,11 +61,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/help/ru/effects/blend.md` (1)
 - `docs/help/ru/customize/scripts.md` (1)
 - `docs/help/ru/customize/options-app.md` (1)
-- `docs/help/ru/bitmaps/resample-and-straighten.md` (1)
-- `docs/help/pt-BR/welcome/whats-new.md` (1)
-- `docs/help/pt-BR/welcome/about-and-updates.md` (1)
-- `docs/help/pt-BR/text/writing-tools.md` (1)
-- `docs/help/pt-BR/text/missing-fonts.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -70,27 +70,5 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/ar.toml
-    M  apps/tracedraw/lang/bn.toml
-    M  apps/tracedraw/lang/cs.toml
-    M  apps/tracedraw/lang/de.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/es.toml
-    M  apps/tracedraw/lang/fr.toml
-    M  apps/tracedraw/lang/hi.toml
-    M  apps/tracedraw/lang/id.toml
-    M  apps/tracedraw/lang/it.toml
-    M  apps/tracedraw/lang/ja.toml
-    M  apps/tracedraw/lang/nl.toml
-    M  apps/tracedraw/lang/pl.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/lang/ru.toml
-    M  apps/tracedraw/lang/tr.toml
-    M  apps/tracedraw/lang/zh-CN.toml
-    M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/palette.rs
-    M  apps/tracedraw/src/ui/save_as.rs
-    M  apps/tracedraw/src/ui/welcome.rs
-    M  apps/tracedraw/src/ui/window_bars.rs
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp

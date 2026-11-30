@@ -199,6 +199,20 @@ Requests or warnings for whoever holds a claim, or for the next one.
 
 Newest first, one line per finished task: date, agent, what, commit.
 
+- 2026-11-30, Claude: upstream v0.53.0 merged into CD Draw on
+  `claude/dazzling-gauss-f5ilgt` (merge `bd9fbb4e`, then fixes up to
+  this commit); not yet on `claude/rebrand-cd-draw`. Done: offline kept
+  (no AI, GitHub, updates, web; the crash report has no Send button);
+  menus.rs merged three-way so 0.53's ~90 new commands are in CD Draw's
+  twelve menus (owner's choice), Layout and Bitmaps titles kept; Space
+  is a Pick key again next to 1; help pages re-merged three-way (no
+  doubled sentences), pages for GitHub, browser and Android removed;
+  bottom bar redone after the owner's picture (page row under the
+  scrollbar, rounded blue tabs, named document swatches). Open: about 60
+  app tests still fail, mostly 0.53 tests for screens CD Draw draws its
+  own way (Properties docker, property bars, icons, Options), to adapt
+  or port; options.rs and dockers.rs were also taken from the old base
+  and may lack 0.53 features the same way menus.rs did.
 - 2026-11-26, Codex, handoff to Claude: the Cdrtracedraw `main` checkout
   advanced from `9ed72848` to upstream release `v0.53.0` (`6e5fe5c8`) by
   fast-forward, covering 2,052 upstream commits. The release improves CDR
