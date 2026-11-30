@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `1e73b5f7 Build and tests without warnings after the v0.53.0 merge`
-- Commits on the branch: 2230
+- Last commit before this one: `1b0b7eea Agents' context: the v0.53.0 merge is done and published`
+- Commits on the branch: 2231
 
 ## Last 20 commits
 
+- `1b0b7eea` 2026-11-30 18:14 Claude: Agents' context: the v0.53.0 merge is done and published
 - `1e73b5f7` 2026-11-30 17:59 Claude: Build and tests without warnings after the v0.53.0 merge
 - `37b4064b` 2026-11-30 16:30 Claude: Last test fixes after the v0.53.0 merge
 - `4aa67ed1` 2026-11-30 16:10 Claude: Zoom toolbar is 0.53's customizable one; tests note what waits
@@ -31,13 +32,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `apps/tracedraw/src/ui/menus.rs` (5)
 - `apps/tracedraw/src/pick_drag_tests.rs` (5)
+- `apps/tracedraw/src/ui/menus.rs` (4)
+- `docs/agents/CONTEXT.md` (3)
 - `apps/tracedraw/src/ui/toolbar.rs` (3)
 - `apps/tracedraw/src/ui/print_merge_docker.rs` (3)
 - `apps/tracedraw/src/ui/mod.rs` (3)
 - `apps/tracedraw/src/ui/dockers.rs` (3)
-- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/tip_audit.rs` (2)
 - `apps/tracedraw/src/ui/print_dialog.rs` (2)
 - `apps/tracedraw/src/ui/palette.rs` (2)
@@ -68,5 +69,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
