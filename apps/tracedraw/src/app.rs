@@ -1698,9 +1698,6 @@ pub struct App {
     /// The Print Merge docker's choices.
     pub merge_docker: crate::ui::print_merge_docker::MergeDocker,
     pub show_welcome: bool,
-    /// The Welcome Screen tab was closed; Help > Welcome Screen opens it
-    /// again.
-    pub welcome_closed: bool,
     /// Object > Outline Offset: the distance last used, mm (#2622).
     pub outline_offset_mm: f64,
     /// The corners and the number of outlines Outline Offset made last.
@@ -3624,7 +3621,6 @@ impl App {
             outline_offset_steps: 1,
             dialog_preview: true,
             offset_preview: Default::default(),
-            welcome_closed: false,
             pending_clip_frame: false,
             pending_text_link: None,
             dialog_return: None,

@@ -3319,16 +3319,3 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
-
-/// Choose a folder at once with the system's dialog (`None` when
-/// cancelled), for the Options pages that ask for one.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
-pub fn pick_folder_now() -> Option<PathBuf> {
-    rfd::FileDialog::new().pick_folder()
-}
-
-/// No folders to pick in a browser or on Android.
-#[cfg(any(target_arch = "wasm32", target_os = "android"))]
-pub fn pick_folder_now() -> Option<PathBuf> {
-    None
-}

@@ -265,23 +265,14 @@ pub(crate) fn apply_shadows(ctx: &egui::Context, on: bool) {
 #[cfg(test)]
 pub(crate) const UI_SIZES: [f32; 8] = [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
 
-/// The zoom of the interface at 100 % on Windows: its 13 px text comes
-/// out as large as the system's own (Segoe UI 9 pt, 12 px at 100 %
-/// scaling and in proportion at every other), so 100 % is the size of
-/// other programs. At 0.8 the text was 10.4 px on a monitor at 100 %,
-/// reported too small (#229).
-#[cfg(target_os = "windows")]
-pub(crate) const BASE_ZOOM: f32 = 12.0 / 13.0;
-
-/// The zoom of the interface at 100 % elsewhere (macOS):
-/// its measures (13 px text, 20 px icons, 24 px rows) at 0.8 of the
-/// system's scaling.
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
-pub(crate) const BASE_ZOOM: f32 = 0.8;
-
-/// On Linux 100 % is one interface point per pixel at the system's
-/// scaling: at 0.8 the text was reported too small there (#1).
-#[cfg(target_os = "linux")]
+/// The zoom of the interface at 100 %, on every system: one interface
+/// point per pixel at the system's scaling, so the measures (13 px text,
+/// 20 px icons, 24 px rows) come out as drawn. It was 0.8 on macOS and in
+/// the browser and 12 / 13 on Windows, to make the whole interface as
+/// compact as the reference drawing program; what made that program
+/// compact was its small button size, which the bars have now (Default
+/// Button Size, Small at first), so the text and the menus stay at the
+/// system's size (#1, #229).
 pub(crate) const BASE_ZOOM: f32 = 1.0;
 
 /// The interface size `size` relative to the system's scaling (1 is
@@ -527,10 +518,6 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
     // closed: then the workspace stays empty (#1081).
     if !app.has_document() && !app.settings.welcome_tab_closed {
         app.show_welcome = true;
-    }
-    // Asking for the Welcome Screen brings its closed tab back.
-    if app.show_welcome {
-        app.welcome_closed = false;
     }
     // Files dropped on the window, and what a drop would do while they
     // are dragged over it.
@@ -3602,28 +3589,6 @@ mod tests {
         crate::ui::toolbox::reset_toolbox(&mut app);
         frame(&ctx, &mut app);
         assert_eq!(crate::ui::toolbox::column_width(&app), plain);
-    }
-
-    /// The Welcome Screen tab closes like a drawing's and Help > Welcome
-    /// Screen brings it back; with no drawing open the workspace stays
-    /// empty until then.
-    #[test]
-    fn the_welcome_tab_closes_and_comes_back() {
-        let ctx = crate::theme::ui_context();
-        let mut app = App::headless();
-        app.close_document();
-        assert!(!app.has_document());
-        frame(&ctx, &mut app);
-        assert!(app.show_welcome);
-        app.welcome_closed = true;
-        app.show_welcome = false;
-        frame(&ctx, &mut app);
-        frame(&ctx, &mut app);
-        assert!(!app.show_welcome);
-        app.show_welcome = true;
-        frame(&ctx, &mut app);
-        assert!(!app.welcome_closed);
-        assert!(app.show_welcome);
     }
 
     /// The whole window draws with every docker tab, every tool and every

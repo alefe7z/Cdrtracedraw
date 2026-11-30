@@ -1,10 +1,10 @@
 //! Standard toolbar and the context-sensitive property bar.
 
-use crate::ui::btn_icons::IconUi;
 use crate::app::App;
 use crate::i18n::{tr, trf};
 use crate::theme::Tokens;
 use crate::tools::Tool;
+use crate::ui::btn_icons::IconUi;
 use crate::ui::icons;
 use crate::ui::tips::RichTip;
 use egui::{Ui, Vec2};
@@ -224,16 +224,6 @@ pub fn zoom_text(pct: f64) -> String {
     format!("{pct:.decimals$}%")
 }
 
-/// A zoom level as the zoom box shows it: whole percents, with a decimal
-/// below 10% so a small zoom never reads 0%.
-fn zoom_label(percent: f32) -> String {
-    if percent < 9.95 {
-        format!("{percent:.1}%")
-    } else {
-        format!("{percent:.0}%")
-    }
-}
-
 /// The zoom box: the zoom level as text (type a value and press Enter)
 /// and the list of levels behind its arrow.
 pub(crate) fn zoom_box_pub(app: &mut App, ui: &mut Ui, id: &str, width: f32) {
@@ -242,63 +232,89 @@ pub(crate) fn zoom_box_pub(app: &mut App, ui: &mut Ui, id: &str, width: f32) {
 
 fn zoom_box(app: &mut App, ui: &mut Ui, id: &str, width: f32) {
     let edit_id = egui::Id::new((id, "text"));
-    let mut text = ui
-        .data(|d| d.get_temp::<String>(edit_id))
+    let typed_id = egui::Id::new((id, "typed"));
+    let stored = ui.data(|d| d.get_temp::<String>(edit_id));
+    let fresh = stored.is_none();
+    // Until something is typed the box follows the zoom, even while it
+    // has the focus: a level it showed when clicked stayed there while
+    // the wheel zoomed on, and was put back when the box let go (#2898).
+    let typed = ui.data(|d| d.get_temp::<bool>(typed_id)).unwrap_or(false);
+    let mut text = stored
+        .filter(|_| typed)
         .unwrap_or_else(|| zoom_text(app.zoom_percent() as f64));
     let field = egui::Frame::new()
         .fill(crate::theme::Tokens::field())
         .stroke(egui::Stroke::new(1.0, Tokens::control_border()))
         .inner_margin(egui::Margin::ZERO);
-    field.show(ui, |ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        ui.horizontal(|ui| {
-            let r = ui.add_sized(
-                [width - 22.0, 24.0],
-                egui::TextEdit::singleline(&mut text)
-                    .frame(egui::Frame::NONE)
-                    .vertical_align(egui::Align::Center)
-                    .margin(egui::Margin::symmetric(4, 2)),
-            );
-            if r.has_focus() {
-                ui.data_mut(|d| d.insert_temp(edit_id, text.clone()));
-            } else {
-                ui.data_mut(|d| d.remove::<String>(edit_id));
-            }
-            if r.lost_focus() {
-                let typed = text.trim().trim_end_matches('%').trim().replace(',', ".");
-                if let Ok(v) = typed.parse::<f64>() {
-                    if v.is_finite() && v > 0.0 {
-                        app.set_zoom_percent64(v);
+    let tip = crate::ui::tips::keyed("toolbar.zoom_levels");
+    crate::ui::tips::tip_over(ui, tip, |ui| {
+        field.show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            ui.horizontal(|ui| {
+                let r = ui.add_sized(
+                    [width - 22.0, 24.0],
+                    egui::TextEdit::singleline(&mut text)
+                        .id(edit_id)
+                        .frame(egui::Frame::NONE)
+                        .vertical_align(egui::Align::Center)
+                        .margin(egui::Margin::symmetric(4, 2)),
+                );
+                // Typed over, not into: "64" in "58%" was "5864%" (#1329).
+                crate::ui::field::select_all_when_focused(ui, &r, fresh, &text);
+                if r.changed() {
+                    ui.data_mut(|d| d.insert_temp(typed_id, true));
+                }
+                let typed = typed || r.changed();
+                if r.has_focus() {
+                    ui.data_mut(|d| d.insert_temp(edit_id, text.clone()));
+                } else {
+                    ui.data_mut(|d| {
+                        d.remove::<String>(edit_id);
+                        d.remove::<bool>(typed_id);
+                    });
+                }
+                if r.lost_focus() && typed {
+                    // Sums and products too, as in the number fields (#1495).
+                    // Any level, however large or small (CD Draw zooms
+                    // without limit).
+                    if let Some(v) = crate::ui::field::parse(&text, None) {
+                        if v.is_finite() && v > 0.0 {
+                            app.set_zoom_percent64(v);
+                        }
                     }
                 }
-            }
-            let (arrow, resp) = ui.allocate_exact_size(Vec2::new(22.0, 24.0), egui::Sense::click());
-            ui.painter().rect_filled(
-                arrow,
-                0.0,
-                if resp.hovered() {
-                    crate::theme::Tokens::hovered_row()
-                } else {
-                    Tokens::panel_dark()
-                },
-            );
-            let c = arrow.center();
-            ui.painter().add(egui::epaint::PathShape::convex_polygon(
-                vec![
-                    c + Vec2::new(-4.0, -2.0),
-                    c + Vec2::new(4.0, -2.0),
-                    c + Vec2::new(0.0, 2.5),
-                ],
-                Tokens::text_dim(),
-                egui::Stroke::NONE,
-            ));
-            egui::Popup::menu(&resp)
-                .id(egui::Id::new((id, "levels")))
-                .show(|ui| zoom_level_menu(app, ui));
-        });
+                let (arrow, _) =
+                    ui.allocate_exact_size(Vec2::new(22.0, 24.0), egui::Sense::hover());
+                let resp = ui.interact(arrow, egui::Id::new((id, "arrow")), egui::Sense::click());
+                ui.painter().rect_filled(
+                    arrow,
+                    0.0,
+                    if resp.hovered() {
+                        crate::theme::Tokens::hovered_row()
+                    } else {
+                        Tokens::panel_dark()
+                    },
+                );
+                let c = arrow.center();
+                ui.painter().add(egui::epaint::PathShape::convex_polygon(
+                    vec![
+                        c + Vec2::new(-4.0, -2.0),
+                        c + Vec2::new(4.0, -2.0),
+                        c + Vec2::new(0.0, 2.5),
+                    ],
+                    Tokens::text_dim(),
+                    egui::Stroke::NONE,
+                ));
+                let levels_id = egui::Id::new((id, "levels"));
+                // Down, Alt+Down or F4 on the arrow opens the levels (#1839).
+                crate::ui::keynav::list_button_keys(ui.ctx(), &resp, levels_id);
+                egui::Popup::menu(&resp)
+                    .id(levels_id)
+                    .show(|ui| zoom_level_menu(app, ui));
+            });
+        })
     });
 }
-
 pub fn standard_toolbar(app: &mut App, ui: &mut Ui) {
     if app.pixel_edit.is_some() {
         crate::ui::pixel_mode::standard_bar(app, ui);
@@ -1171,8 +1187,11 @@ fn shape_builder_bar(app: &mut App, ui: &mut Ui) {
         .rich_tip(crate::ui::tips::keyed("toolbar.builder_guides"));
     // Accept deletes what is left of the objects the merges used (#4123),
     // off by default.
-    ui.checkbox(&mut app.builder.remove_leftovers, tr("toolbar.builder_leftovers"))
-        .rich_tip(crate::ui::tips::keyed("toolbar.builder_leftovers"));
+    ui.checkbox(
+        &mut app.builder.remove_leftovers,
+        tr("toolbar.builder_leftovers"),
+    )
+    .rich_tip(crate::ui::tips::keyed("toolbar.builder_leftovers"));
     vsep(ui);
     let made = app.builder.session_steps > 0;
     if ui
@@ -1183,7 +1202,10 @@ fn shape_builder_bar(app: &mut App, ui: &mut Ui) {
         app.builder_accept();
     }
     if ui
-        .add_enabled(made, crate::ui::btn_icons::Ib::new("toolbar.builder_cancel"))
+        .add_enabled(
+            made,
+            crate::ui::btn_icons::Ib::new("toolbar.builder_cancel"),
+        )
         .rich_tip(crate::ui::tips::keyed("toolbar.builder_cancel"))
         .rich_disabled_tip(crate::ui::tips::keyed("toolbar.builder_cancel"))
         .clicked()
@@ -1877,7 +1899,10 @@ pub fn property_bar(app: &mut App, ui: &mut Ui) {
                 if ui
                     .add_enabled(
                         has,
-                        crate::ui::btn_icons::Ib::selectable(app.eyedropper_apply, "toolbar.apply_color"),
+                        crate::ui::btn_icons::Ib::selectable(
+                            app.eyedropper_apply,
+                            "toolbar.apply_color",
+                        ),
                     )
                     .rich_tip(crate::ui::tips::keyed("toolbar.apply_color"))
                     .rich_disabled_tip(crate::ui::tips::keyed("toolbar.apply_color"))
@@ -1957,7 +1982,10 @@ pub fn property_bar(app: &mut App, ui: &mut Ui) {
                 if ui
                     .add_enabled(
                         has,
-                        crate::ui::btn_icons::Ib::selectable(app.eyedropper_apply, "toolbar.apply_attrs"),
+                        crate::ui::btn_icons::Ib::selectable(
+                            app.eyedropper_apply,
+                            "toolbar.apply_attrs",
+                        ),
                     )
                     .rich_tip(crate::ui::tips::keyed("toolbar.apply_attrs"))
                     .rich_disabled_tip(crate::ui::tips::keyed("toolbar.apply_attrs"))
@@ -2149,7 +2177,10 @@ fn curve_tool_properties(app: &mut App, ui: &mut Ui) {
         // Arcs instead of straight lines, bowed one way or the other.
         sep(ui);
         ui.itoggle(&mut app.line_arc, "toolbar.line_arc")
-            .rich_tip(crate::ui::tips::pair("toolbar.line_arc", "toolbar.line_arc_desc"));
+            .rich_tip(crate::ui::tips::pair(
+                "toolbar.line_arc",
+                "toolbar.line_arc_desc",
+            ));
         ui.add_enabled_ui(app.line_arc, |ui| {
             ui.itoggle(&mut app.line_arc_flip, "toolbar.line_arc_flip")
                 .rich_tip(tr("toolbar.line_arc_flip_desc"))
@@ -2379,28 +2410,87 @@ const TEXT_ALIGNS: [(tracedraw_core::TextAlign, crate::ui::propbar::Pic, &str); 
 /// paragraph text), the Text docker and Edit Text.
 fn text_properties(app: &mut App, ui: &mut Ui) {
     use crate::ui::propbar::{pic_button, Pic};
-    let mut changed = crate::ui::font_list::text_font_list(app, ui, "propbar_font", 169.0);
+    // With no text to change the bar shows the font and size of new text,
+    // not those of the text selected last (#449).
+    if !app.has_text_target() && app.live_font.is_none() {
+        app.text_font = app.text_default_font.clone();
+        app.text_size_pt = app.text_default_size;
+        app.bar_to_new_text_style();
+    }
+    let mut changed = crate::ui::tips::tip_over(ui, crate::ui::tips::keyed("toolbar.font"), |ui| {
+        crate::ui::font_list::text_font_list(app, ui, "propbar_font", 169.0)
+    });
     changed |= text_size_list(app, ui);
-    for (on, icon, key) in [
-        (app.text_bold, "negrito", "toolbar.bold"),
-        (app.text_italic, "italico", "toolbar.italic"),
-        (app.text_underline, "sublinhado", "toolbar.underline"),
+    // The axes of a variable font, beside its size (#870).
+    crate::ui::text_docker::font_axes_button(app, ui, "propbar");
+    // Bold, italic and underline with the owner's reference pictures;
+    // strikethrough beside them (#1022), in letters.
+    for (on, icon, letter, key) in [
+        (
+            app.text_bold,
+            Some("negrito"),
+            egui::RichText::new("B").strong(),
+            "toolbar.bold",
+        ),
+        (
+            app.text_italic,
+            Some("italico"),
+            egui::RichText::new("I").italics(),
+            "toolbar.italic",
+        ),
+        (
+            app.text_underline,
+            Some("sublinhado"),
+            egui::RichText::new("U").underline(),
+            "toolbar.underline",
+        ),
+        (
+            app.text_strikethrough,
+            None,
+            egui::RichText::new("S").strikethrough(),
+            "toolbar.strikethrough",
+        ),
     ] {
-        let response = ui.add_sized([28.0, 24.0], egui::Button::selectable(on, ""));
-        super::reference_icons::draw(
-            ui.painter(),
-            egui::Rect::from_center_size(response.rect.center(), Vec2::splat(21.0)),
-            icon,
-            if ui.is_enabled() {
-                Tokens::icon()
-            } else {
-                Tokens::icon_off()
-            },
-        );
+        let response = match icon {
+            Some(icon) => {
+                let response = ui.add_sized([28.0, 24.0], egui::Button::selectable(on, ""));
+                super::reference_icons::draw(
+                    ui.painter(),
+                    egui::Rect::from_center_size(response.rect.center(), Vec2::splat(21.0)),
+                    icon,
+                    if ui.is_enabled() {
+                        Tokens::icon()
+                    } else {
+                        Tokens::icon_off()
+                    },
+                );
+                response
+            }
+            None => ui.add_sized(
+                [28.0, 24.0],
+                egui::Button::selectable(on, letter.size(14.0)),
+            ),
+        };
         if response.rich_tip(tr(key)).clicked() {
+            let style = match key {
+                "toolbar.bold" => Some((!app.text_bold, app.text_italic)),
+                "toolbar.italic" => Some((app.text_bold, !app.text_italic)),
+                _ => None,
+            };
+            // With no text to change, bold or italic would be those of
+            // new text: asked first, as for the font and size (#2346).
+            if let Some(style) = style.filter(|_| !app.has_text_target()) {
+                app.dialog = crate::ui::dialogs::Dialog::TextDefaults {
+                    font: None,
+                    style: Some(style),
+                    size: None,
+                };
+                continue;
+            }
             match key {
                 "toolbar.bold" => app.text_bold = !app.text_bold,
                 "toolbar.italic" => app.text_italic = !app.text_italic,
+                "toolbar.strikethrough" => app.text_strikethrough = !app.text_strikethrough,
                 _ => app.text_underline = !app.text_underline,
             }
             changed = true;
@@ -2409,8 +2499,22 @@ fn text_properties(app: &mut App, ui: &mut Ui) {
     vsep(ui);
     if text_align_list(app, ui) {
         let a = app.text_align;
-        app.apply_text_align(a);
+        if app.has_text_target() {
+            app.apply_text_align(a);
+        } else {
+            // The alignment of new text: set on the bar with nothing to
+            // align (#2346).
+            app.text_default_align = a;
+        }
     }
+    // Curve Text: with artistic text selected, a curve for it (circle,
+    // arch, bowl, wave) with no path to draw.
+    if let Some(curve) = app.text_curve() {
+        curve_text_button(app, ui, curve);
+    }
+    // The vertical alignment in the frame, beside the alignment, for
+    // paragraph text (#3543): the Text docker's list, nearer at hand.
+    text_vertical_align_list(app, ui);
     // Horizontal or vertical text, offered with a CJK interface language
     // or for text in those scripts (#257).
     if app.vertical_text_offered() {
@@ -2439,52 +2543,45 @@ fn text_properties(app: &mut App, ui: &mut Ui) {
         {
             app.set_vertical_text(true);
         }
+        // The order of the columns of vertical text (#1986).
+        if let Some(cols) = app.vertical_columns() {
+            use tracedraw_core::VerticalColumns as C;
+            for (value, label, key) in [
+                (C::RightToLeft, "\u{25C0}", "toolbar.columns_right_to_left"),
+                (C::LeftToRight, "\u{25B6}", "toolbar.columns_left_to_right"),
+            ] {
+                if ui
+                    .add_sized(
+                        [22.0, 22.0],
+                        egui::Button::selectable(
+                            cols == value,
+                            egui::RichText::new(label).size(14.0),
+                        ),
+                    )
+                    .rich_tip(crate::ui::tips::keyed(key))
+                    .clicked()
+                    && cols != value
+                {
+                    app.set_vertical_columns(value);
+                }
+            }
+        }
     }
     vsep(ui);
-    let shapes = app.selected_shapes();
-    let is_text = shapes
-        .iter()
-        .any(|s| matches!(s.kind, ShapeKind::Text { .. }));
-    let is_para = shapes
-        .iter()
-        .any(|s| matches!(s.kind, ShapeKind::Text { frame: Some(_), .. }));
-    if pic_button(ui, Pic::Bullets, &tr("menu.text.bullets"), is_para, false).clicked() {
-        app.dialog = crate::ui::dialogs::Dialog::TextBullets;
-    }
-    if pic_button(ui, Pic::DropCap, &tr("menu.text.drop_cap"), is_para, false).clicked() {
-        app.dialog = crate::ui::dialogs::Dialog::TextDropCap;
-    }
-    vsep(ui);
-    let docker_open = app.docker_shown(crate::app::DockerTab::Text);
-    if pic_button(
-        ui,
-        Pic::TextProperties,
-        &format!("{} (Ctrl+T)", tr("toolbar.text_properties")),
-        true,
-        docker_open,
-    )
-    .clicked()
-    {
-        app.toggle_docker(crate::app::DockerTab::Text);
-    }
-    if pic_button(
-        ui,
-        Pic::EditText,
-        &format!("{} (Ctrl+Shift+T)", tr("menu.text.edit_text")),
-        is_text,
-        false,
-    )
-    .clicked()
-    {
-        app.edit_selected_text();
-    }
+    // The docker's character and paragraph settings, the buttons that
+    // open the text dialogs and the "+" that shows or hides each (#1822).
+    crate::ui::text_bar::optional_part(app, ui);
     if changed {
         app.apply_text_style();
     }
 }
-
 /// The little picture of curve `k` (straight with `None`) in `r`.
-fn curve_picture(p: &egui::Painter, r: egui::Rect, k: Option<tracedraw_core::CurvePreset>, c: egui::Color32) {
+fn curve_picture(
+    p: &egui::Painter,
+    r: egui::Rect,
+    k: Option<tracedraw_core::CurvePreset>,
+    c: egui::Color32,
+) {
     use tracedraw_core::CurvePreset as K;
     let s = egui::Stroke::new(1.4, c);
     let r = r.shrink(4.0);
@@ -2523,7 +2620,12 @@ fn curve_text_button(app: &mut App, ui: &mut Ui, curve: Option<tracedraw_core::C
     let resp = ui
         .add_sized([22.0, 22.0], egui::Button::selectable(curve.is_some(), ""))
         .rich_tip(crate::ui::tips::keyed("toolbar.curve_text"));
-    curve_picture(ui.painter(), resp.rect, curve.or(Some(tracedraw_core::CurvePreset::ArcUp)), Tokens::text());
+    curve_picture(
+        ui.painter(),
+        resp.rect,
+        curve.or(Some(tracedraw_core::CurvePreset::ArcUp)),
+        Tokens::text(),
+    );
     egui::Popup::menu(&resp)
         .id(egui::Id::new("curve_text_menu"))
         .show(|ui| {
@@ -3001,10 +3103,8 @@ fn text_vertical_align_list(app: &mut App, ui: &mut Ui) {
     let Some(current) = app.frame_text_vertical_align() else {
         return;
     };
-    let (rect, resp) = ui.allocate_exact_size(
-        Vec2::splat(crate::ui::propbar::btn()),
-        egui::Sense::click(),
-    );
+    let (rect, resp) =
+        ui.allocate_exact_size(Vec2::splat(crate::ui::propbar::btn()), egui::Sense::click());
     crate::ui::propbar::frame(ui, rect, resp.hovered(), false);
     crate::ui::text_docker::paint_vertical_align(
         ui.painter(),
@@ -3220,7 +3320,10 @@ fn shape_tool_bar(app: &mut App, ui: &mut Ui) {
         )
     });
     if ui
-        .add_enabled(has_nodes, crate::ui::btn_icons::Ib::new("toolbar.apply_bulge"))
+        .add_enabled(
+            has_nodes,
+            crate::ui::btn_icons::Ib::new("toolbar.apply_bulge"),
+        )
         .rich_tip(crate::ui::tips::keyed("toolbar.apply_bulge"))
         .rich_disabled_tip(crate::ui::tips::keyed("toolbar.apply_bulge"))
         .clicked()
@@ -3616,18 +3719,24 @@ fn interactive_fill_bar(app: &mut App, ui: &mut Ui, shapes: &[tracedraw_core::do
                             node_edit = Some((i, None, Some(1.0 - tr_pct as f32 / 100.0), None));
                         }
                         let mut pct = point_spread.unwrap_or(1.0) * 100.0;
-                        if dim_labelled_as(ui, "toolbar.point_spread", "toolbar.point_spread_tip", |ui| {
-                            ui.add(
-                                crate::ui::field::NumField::new(&mut pct)
-                                    .speed(1.0)
-                                    .range(
-                                        tracedraw_core::style::Fountain::MIN_SPREAD * 100.0
-                                            ..=tracedraw_core::style::Fountain::MAX_SPREAD * 100.0,
-                                    )
-                                    .fixed_decimals(0)
-                                    .suffix(" %"),
-                            )
-                        })
+                        if dim_labelled_as(
+                            ui,
+                            "toolbar.point_spread",
+                            "toolbar.point_spread_tip",
+                            |ui| {
+                                ui.add(
+                                    crate::ui::field::NumField::new(&mut pct)
+                                        .speed(1.0)
+                                        .range(
+                                            tracedraw_core::style::Fountain::MIN_SPREAD * 100.0
+                                                ..=tracedraw_core::style::Fountain::MAX_SPREAD
+                                                    * 100.0,
+                                        )
+                                        .fixed_decimals(0)
+                                        .suffix(" %"),
+                                )
+                            },
+                        )
                         .changed()
                         {
                             spread_edit = Some(pct / 100.0);
@@ -3702,7 +3811,10 @@ fn interactive_fill_bar(app: &mut App, ui: &mut Ui, shapes: &[tracedraw_core::do
             if f.kind != FountainKind::Points {
                 // Reverse: the colours run the other way (#4274).
                 if ui
-                    .add_enabled(!shapes.is_empty(), crate::ui::btn_icons::Ib::new("edit_fill.reverse"))
+                    .add_enabled(
+                        !shapes.is_empty(),
+                        crate::ui::btn_icons::Ib::new("edit_fill.reverse"),
+                    )
                     .rich_tip(crate::ui::tips::pair(
                         "edit_fill.reverse",
                         "edit_fill.reverse_tip",
@@ -4003,7 +4115,10 @@ fn my_shapes_grid(app: &mut App, ui: &mut Ui) {
     ui.horizontal(|ui| {
         let has = !app.selection.is_empty();
         if ui
-            .add_enabled(has, crate::ui::btn_icons::Ib::new("menu.object.add_common_shape"))
+            .add_enabled(
+                has,
+                crate::ui::btn_icons::Ib::new("menu.object.add_common_shape"),
+            )
             .rich_tip(crate::ui::tips::pair(
                 "menu.object.add_common_shape",
                 "shapes.mine_add_desc",

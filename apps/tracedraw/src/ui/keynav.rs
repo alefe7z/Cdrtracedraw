@@ -1513,7 +1513,9 @@ mod tests {
         assert!(lit(&ctx).starts_with(&new));
         key(&ctx, &mut app, Key::End);
         assert_eq!(lit(&ctx), last);
-        // Right in a row with no submenu: the next menu, Left back.
+        // Right in a row with no submenu (New; CD Draw's last File row,
+        // Export For, has one): the next menu, Left back.
+        key(&ctx, &mut app, Key::Home);
         key(&ctx, &mut app, Key::ArrowRight);
         assert_eq!(open_menu(&ctx), Some(1));
         assert!(!lit(&ctx).is_empty());

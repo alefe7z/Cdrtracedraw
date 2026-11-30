@@ -1421,8 +1421,8 @@ fn tab_layout(app: &mut App, ui: &mut Ui, o: Pos2, st: &mut PrintState) {
     small_value(ui, o, rect(279.0, 209.0, 343.0, 225.0), &scale, free);
     lbl(ui, o, 348.0, 200.0, "%", free);
     lbl(ui, o, 348.0, 217.0, "%", free);
-    lbl(ui, o, 408.0, 200.0, "\u{25A4}", st.ex.tile_pages);
-    lbl(ui, o, 408.0, 217.0, "\u{25A5}", st.ex.tile_pages);
+    lbl(ui, o, 408.0, 200.0, "\u{2194}", st.ex.tile_pages);
+    lbl(ui, o, 408.0, 217.0, "\u{2195}", st.ex.tile_pages);
     if let Some(v) = spin(
         ui,
         "prt_tiles_x",

@@ -393,7 +393,6 @@ pub(crate) const CATALOG: &[MenuDefinition] = &[
             "menu.window.toolbar_property_bar",
             "menu.window.toolbar_toolbox",
             "bars.palette",
-            "bars.ai_prompt",
             "menu.window.toolbar_status_bar",
             "menu.window.toolbar_text",
             "menu.window.toolbar_zoom",

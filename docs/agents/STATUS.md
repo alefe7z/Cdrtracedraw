@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `74cedbff Log the v0.53.0 merge state in the agents' context`
-- Commits on the branch: 2223
+- Last commit before this one: `625edf9a No local port for a second start; tests follow CD Draw's icons and toolbox`
+- Commits on the branch: 2224
 
 ## Last 20 commits
 
+- `625edf9a` 2026-11-30 14:25 Claude: No local port for a second start; tests follow CD Draw's icons and toolbox
 - `74cedbff` 2026-11-30 14:08 Claude: Log the v0.53.0 merge state in the agents' context
 - `de09a075` 2026-11-30 14:08 Claude: Layout and Bitmaps menu titles; tests follow CD Draw's twelve menus
 - `69f30a55` 2026-11-30 13:52 Claude: Menus: merge v0.53.0 into CD Draw's menus three-way
@@ -27,7 +28,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `6e5fe5c8` 2026-11-26 02:57 TraceDraw Maintainers: Release 0.53.0
 - `c51aaa1a` 2026-11-26 00:32 TraceDraw Maintainers: VBA macros: text files, the FileSystemObject, and keep going (#4315)
 - `08d1fef3` 2026-11-26 00:19 Claude: Contributors and changelog: the contributor pull requests brought in
-- `8876fcb1` 2026-11-25 12:18 TraceDraw Maintainers: Contributor series: fit the pull requests to current main
 
 ## Files changed in the last 10 commits
 
@@ -70,11 +70,19 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/effect_line_tests.rs
-    M  apps/tracedraw/src/instance.rs
-    M  apps/tracedraw/src/lib.rs
-    M  apps/tracedraw/src/ops.rs
-    M  apps/tracedraw/src/recovery.rs
-    M  apps/tracedraw/src/ui/icons.rs
-    M  apps/tracedraw/src/ui/toolbox.rs
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/files.rs
+    M  apps/tracedraw/src/interaction.rs
+    M  apps/tracedraw/src/pick_drag_tests.rs
+    M  apps/tracedraw/src/ui/btn_icons.rs
+    M  apps/tracedraw/src/ui/context_menus.rs
+    M  apps/tracedraw/src/ui/docker_catalog.rs
+    M  apps/tracedraw/src/ui/dockers.rs
+    M  apps/tracedraw/src/ui/keynav.rs
+    M  apps/tracedraw/src/ui/menus.rs
+    M  apps/tracedraw/src/ui/mod.rs
+    M  apps/tracedraw/src/ui/options.rs
+    M  apps/tracedraw/src/ui/print_dialog.rs
+    M  apps/tracedraw/src/ui/tip_audit.rs
+    M  apps/tracedraw/src/ui/toolbar.rs
     ?? docs/agents/STATUS.md.tmp

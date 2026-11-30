@@ -2097,7 +2097,7 @@ impl App {
             let right_pressed = response
                 .ctx
                 .input(|i| i.pointer.button_pressed(PointerButton::Secondary));
-            if right_pressed {
+            if right_pressed || take_chorded_right_press() {
                 self.drag_copy = !self.drag_copy;
                 self.status = crate::i18n::tr(if self.drag_copy {
                     "status.drag_copy_on"

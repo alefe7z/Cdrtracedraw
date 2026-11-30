@@ -482,11 +482,16 @@ pub fn options_dialog(app: &mut App, ctx: &Context, close: &mut bool) {
             egui::vec2(80.0, 24.0),
         );
         let ok_r = cancel_r.translate(egui::vec2(-86.0, 0.0));
-        if accent_button(ui, ok_r, &tr("dialog.ok")).clicked() {
+        use crate::ui::tips::RichTip;
+        if accent_button(ui, ok_r, &tr("dialog.ok"))
+            .rich_tip(crate::ui::tips::pair("dialog.ok", "dialog.ok_desc"))
+            .clicked()
+        {
             ok = true;
         }
         if ui
             .put(cancel_r, egui::Button::new(tr("dialog.cancel")))
+            .rich_tip(crate::ui::tips::pair("dialog.cancel", "dialog.cancel_desc"))
             .clicked()
         {
             cancel = true;
@@ -1039,9 +1044,9 @@ fn edit_page(app: &mut App, ui: &mut Ui) {
 
 fn shape_label(s: NodeShape) -> String {
     match s {
-        NodeShape::Square => "\u{25A1}".into(),
+        NodeShape::Square => "\u{25FB}".into(),
         NodeShape::Circle => "\u{25CB}".into(),
-        NodeShape::Diamond => "\u{25C7}".into(),
+        NodeShape::Diamond => "\u{2666}".into(),
     }
 }
 
@@ -1393,7 +1398,7 @@ pub(crate) fn dynamic_guides_page(app: &mut App, ui: &mut Ui) {
                 ui.horizontal_wrapped(|ui| {
                     for a in others {
                         if ui
-                            .button(format!("{a:.1}\u{00B0} \u{2715}"))
+                            .button(format!("{a:.1}\u{00B0} \u{00D7}"))
                             .on_hover_text(tr("options.dynamic_remove_angle"))
                             .clicked()
                         {
@@ -1444,22 +1449,36 @@ pub(crate) fn dynamic_guides_page(app: &mut App, ui: &mut Ui) {
 }
 
 /// A read-only path with a Browse button that picks a folder (desktop).
-fn path_field(ui: &mut Ui, dir: &mut Option<std::path::PathBuf>, fallback: String) {
+/// The system's folder window runs beside the interface and its answer
+/// comes back under `key` on a later frame (#1399), as for the other
+/// places that ask for a folder.
+fn path_field(
+    ui: &mut Ui,
+    dir: &mut Option<std::path::PathBuf>,
+    fallback: String,
+    place: crate::files::FolderUse,
+    key: &'static str,
+) {
+    if let Some(p) = crate::files::take_picked(key) {
+        *dir = Some(p);
+    }
     let text = dir
         .as_ref()
         .map(|p| p.display().to_string())
         .unwrap_or(fallback);
+    let action = place.action();
     ui.horizontal(|ui| {
         ui.add_enabled(
             false,
             egui::TextEdit::singleline(&mut text.clone()).desired_width(320.0),
         );
+        let can = matches!(action, crate::files::FolderAction::PickFolder(_));
         if ui
-            .add_enabled(true, egui::Button::new(tr("options.browse")))
+            .add_enabled(can, egui::Button::new(tr("options.browse")))
             .clicked()
         {
-            if let Some(p) = crate::files::pick_folder_now() {
-                *dir = Some(p);
+            if let crate::files::FolderAction::PickFolder(token) = action {
+                crate::files::pick_folder_into(token, None, key);
             }
         }
     });
@@ -1488,6 +1507,8 @@ fn save_page(app: &mut App, ui: &mut Ui) {
                 ui,
                 &mut b.before_save_dir,
                 std::env::temp_dir().display().to_string(),
+                crate::files::FolderUse::BackupFolder,
+                "options-before-save-folder",
             );
         });
     });
@@ -1524,7 +1545,15 @@ fn save_page(app: &mut App, ui: &mut Ui) {
         } else if !choose {
             b.auto_dir = None;
         }
-        ui.add_enabled_ui(choose, |ui| path_field(ui, &mut b.auto_dir, fallback));
+        ui.add_enabled_ui(choose, |ui| {
+            path_field(
+                ui,
+                &mut b.auto_dir,
+                fallback,
+                crate::files::FolderUse::AutoBackupFolder,
+                "options-auto-backup-folder",
+            )
+        });
     });
     sep(ui);
     heading(ui, &tr("opt.save_older_versions"));
@@ -2856,6 +2885,13 @@ fn file_locations_page(app: &mut App, ui: &mut Ui) {
         }
     }
     ui.data_mut(|d| d.insert_temp(pick_id, pick));
+    // A folder picked with Edit comes back on a later frame.
+    if let Some(p) = crate::files::take_picked("options-auto-backup-folder") {
+        app.settings.backup.auto_dir = Some(p);
+    }
+    if let Some(p) = crate::files::take_picked("options-before-save-folder") {
+        app.settings.backup.before_save_dir = Some(p);
+    }
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let editable = pick < 2;
@@ -2863,12 +2899,13 @@ fn file_locations_page(app: &mut App, ui: &mut Ui) {
                 .add_enabled(editable, egui::Button::new(tr("opt.edit")))
                 .clicked()
             {
-                if let Some(p) = crate::files::pick_folder_now() {
-                    if pick == 0 {
-                        app.settings.backup.auto_dir = Some(p);
-                    } else {
-                        app.settings.backup.before_save_dir = Some(p);
-                    }
+                let (place, key) = if pick == 0 {
+                    (crate::files::FolderUse::AutoBackupFolder, "options-auto-backup-folder")
+                } else {
+                    (crate::files::FolderUse::BackupFolder, "options-before-save-folder")
+                };
+                if let crate::files::FolderAction::PickFolder(token) = place.action() {
+                    crate::files::pick_folder_into(token, None, key);
                 }
             }
             if ui

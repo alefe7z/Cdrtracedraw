@@ -47,6 +47,17 @@ const GROUPS: &[&[Entry]] = &[
     &[P(Assets), P(Shelf)],
     &[P(Links), P(Fonts)],
     &[P(Views), P(Undo), P(Scripts)],
+    // The panels 0.53 added that the reference catalog has no place for.
+    &[
+        P(Shape3d),
+        P(SelectSame),
+        P(FitToPath),
+        P(SymbolScatter),
+        P(ShapeGenerator),
+        P(FrameGenerator),
+        P(Mockup),
+        P(PrintMerge),
+    ],
     &[P(Hints)],
 ];
 

@@ -7,10 +7,10 @@ mod reference_icons;
 #[path = "docker_panels.rs"]
 mod reference_panels;
 
-use crate::ui::btn_icons::IconUi;
 use crate::app::{App, DockerDrag, DockerPlace, DockerTab};
 use crate::i18n::{tr, trf};
 use crate::theme::Tokens;
+use crate::ui::btn_icons::IconUi;
 use crate::ui::pattern_pick::{PatternAction, PatternPickers};
 use crate::ui::slider::Settled;
 use crate::ui::tips::RichTip;
@@ -434,7 +434,10 @@ fn stack_item(app: &mut App, ui: &mut Ui, tab: DockerTab) {
 /// under it (or to the side's second column when the one under it is
 /// locked too). Off by default. Offered for a docker in a column.
 fn lock_item(app: &mut App, ui: &mut Ui, tab: DockerTab) {
-    if app.docker_place(tab).is_none_or(|p| p == DockerPlace::Floating) {
+    if app
+        .docker_place(tab)
+        .is_none_or(|p| p == DockerPlace::Floating)
+    {
         return;
     }
     let locked = app.docker_locked(tab);
@@ -859,12 +862,12 @@ fn icons_only(tabs: &[DockerTab], chosen: bool) -> bool {
 /// The small picture above a docker tab's name.
 pub(crate) fn tab_icon(tab: DockerTab) -> Option<TabIcon> {
     match tab {
-        // The reference panels draw their own pictures (`docker_icons.rs`).
-        DockerTab::LiveGuides
-        | DockerTab::FitPath
-        | DockerTab::ColorProof
-        | DockerTab::Assets
-        | DockerTab::Views => None,
+        // The reference panels' pictures are drawn in `docker_icons.rs`.
+        DockerTab::LiveGuides => Some(|p, r| reference_icons::draw(p, r, DockerTab::LiveGuides)),
+        DockerTab::FitPath => Some(|p, r| reference_icons::draw(p, r, DockerTab::FitPath)),
+        DockerTab::ColorProof => Some(|p, r| reference_icons::draw(p, r, DockerTab::ColorProof)),
+        DockerTab::Assets => Some(|p, r| reference_icons::draw(p, r, DockerTab::Assets)),
+        DockerTab::Views => Some(|p, r| reference_icons::draw(p, r, DockerTab::Views)),
         DockerTab::SelectSame => Some(|p, r| {
             crate::ui::menu_glyphs::draw(
                 p,
@@ -1087,9 +1090,7 @@ pub(crate) fn tab_icon(tab: DockerTab) -> Option<TabIcon> {
         }
         // The Graph Paper tool's picture, reused until the panel gets its
         // own (a new picture waits for the maintainer's choice).
-        DockerTab::ShapeGenerator => {
-            Some(|p, r| tool_pic(p, r, crate::tools::Tool::GraphPaper))
-        }
+        DockerTab::ShapeGenerator => Some(|p, r| tool_pic(p, r, crate::tools::Tool::GraphPaper)),
         DockerTab::Shelf => Some(|p, r| {
             // An open tray holding a sheet.
             let c = r.center();
@@ -1286,8 +1287,7 @@ fn docker_part(app: &mut App, ui: &mut Ui, front: DockerTab, place: DockerPlace)
     let full = ui.max_rect();
     docker_title(app, ui, front, place);
     let content = egui::Rect::from_min_max(egui::pos2(full.left(), full.top() + TITLE_H), full.max);
-    ui.painter()
-        .rect_filled(content, 0.0, docker_bg(ui));
+    ui.painter().rect_filled(content, 0.0, docker_bg(ui));
     // The docker keeps the width it was given (its default or the one the
     // user dragged it to): the page lies in a child that never widens the
     // panel, clipped to the docker, so no section can push it wider.
@@ -1759,7 +1759,12 @@ fn paint_order_step<T>(base: Option<&mut T>, extras: &mut [T], i: usize, earlier
     }
 }
 
-pub(crate) fn extra_fills(app: &mut App, ui: &mut Ui, first: &tracedraw_core::Shape, has_fill: bool) {
+pub(crate) fn extra_fills(
+    app: &mut App,
+    ui: &mut Ui,
+    first: &tracedraw_core::Shape,
+    has_fill: bool,
+) {
     let mut fills = first.extra_fills.clone();
     let mut changed = false;
     let mut remove = None;
@@ -1834,7 +1839,12 @@ pub(crate) fn extra_fills(app: &mut App, ui: &mut Ui, first: &tracedraw_core::Sh
 /// The further outlines of the selection, as [`extra_fills`]: Add Outline
 /// shows only while the object has an outline (`has_outline`); the
 /// Outline box gives it its first one (#487).
-pub(crate) fn extra_strokes(app: &mut App, ui: &mut Ui, first: &tracedraw_core::Shape, has_outline: bool) {
+pub(crate) fn extra_strokes(
+    app: &mut App,
+    ui: &mut Ui,
+    first: &tracedraw_core::Shape,
+    has_outline: bool,
+) {
     let mut strokes = first.extra_strokes.clone();
     let custom = crate::ui::line_style::OutlineLib::of(app);
     let mut changed = false;
@@ -1978,15 +1988,12 @@ pub(crate) fn selection_length_mm(s: &tracedraw_core::Shape) -> Option<(f64, boo
     // A whole ellipse is drawn with four cubic curves a little off the
     // true ellipse; measure the true ellipse perimeter directly.
     if let K::Ellipse { rect, arc: None } = &s.kind {
-        let e = s.transform * kurbo::Ellipse::from_rect(kurbo::Rect::new(rect.x0, rect.y0, rect.x1, rect.y1));
+        let e = s.transform
+            * kurbo::Ellipse::from_rect(kurbo::Rect::new(rect.x0, rect.y0, rect.x1, rect.y1));
         let len = e.perimeter(1e-6);
         return len.is_finite().then_some((len, true));
     }
-    let len: f64 = s
-        .page_path()
-        .segments()
-        .map(|seg| seg.arclen(1e-6))
-        .sum();
+    let len: f64 = s.page_path().segments().map(|seg| seg.arclen(1e-6)).sum();
     len.is_finite().then_some((len, closed))
 }
 
@@ -4127,7 +4134,10 @@ pub(crate) fn pattern_editor(
                         if ui
                             .add_enabled(
                                 can,
-                                crate::ui::btn_icons::Ib::selectable(false, "docker.pattern_folder"),
+                                crate::ui::btn_icons::Ib::selectable(
+                                    false,
+                                    "docker.pattern_folder",
+                                ),
                             )
                             .rich_tip(tr(tip))
                             .clicked()
@@ -4652,7 +4662,14 @@ fn outline_editor(
     stroke: &mut Option<Stroke>,
     lib: &crate::ui::line_style::OutlineLib,
 ) -> bool {
-    outline_editor_mixed(ui, stroke, lib, &StrokeMix::default(), &mut Vec::new(), false)
+    outline_editor_mixed(
+        ui,
+        stroke,
+        lib,
+        &StrokeMix::default(),
+        &mut Vec::new(),
+        false,
+    )
 }
 
 /// [`outline_editor`] for a selection whose outlines differ as `mix`
@@ -4809,9 +4826,21 @@ fn outline_editor_mixed(
             ui.spacing_mut().item_spacing.x = 2.0;
             let mixed = mix.has(StrokeField::Cap);
             for (c, pic, n) in [
-                (tracedraw_core::LineCap::Butt, Pic::CapButt, "docker.cap_butt"),
-                (tracedraw_core::LineCap::Round, Pic::CapRound, "docker.cap_round"),
-                (tracedraw_core::LineCap::Square, Pic::CapSquare, "docker.cap_square"),
+                (
+                    tracedraw_core::LineCap::Butt,
+                    Pic::CapButt,
+                    "docker.cap_butt",
+                ),
+                (
+                    tracedraw_core::LineCap::Round,
+                    Pic::CapRound,
+                    "docker.cap_round",
+                ),
+                (
+                    tracedraw_core::LineCap::Square,
+                    Pic::CapSquare,
+                    "docker.cap_square",
+                ),
             ] {
                 if pic_button_tipped(ui, pic, !mixed && s.cap == c, true, &choice_tip(n)) {
                     s.cap = c;
@@ -4825,9 +4854,21 @@ fn outline_editor_mixed(
             ui.spacing_mut().item_spacing.x = 2.0;
             let mixed = mix.has(StrokeField::Join);
             for (j, pic, n) in [
-                (tracedraw_core::LineJoin::Miter, Pic::JoinMiter, "docker.join_miter"),
-                (tracedraw_core::LineJoin::Round, Pic::JoinRound, "docker.join_round"),
-                (tracedraw_core::LineJoin::Bevel, Pic::JoinBevel, "docker.join_bevel"),
+                (
+                    tracedraw_core::LineJoin::Miter,
+                    Pic::JoinMiter,
+                    "docker.join_miter",
+                ),
+                (
+                    tracedraw_core::LineJoin::Round,
+                    Pic::JoinRound,
+                    "docker.join_round",
+                ),
+                (
+                    tracedraw_core::LineJoin::Bevel,
+                    Pic::JoinBevel,
+                    "docker.join_bevel",
+                ),
             ] {
                 if pic_button_tipped(ui, pic, !mixed && s.join == j, true, &choice_tip(n)) {
                     s.join = j;
@@ -5148,8 +5189,7 @@ pub fn tagged_kind(s: &tracedraw_core::document::Shape, kind: String) -> String 
             kind = shape.name();
         }
     }
-    if s
-        .effects
+    if s.effects
         .iter()
         .any(|e| matches!(e, tracedraw_core::live::Effect::Symmetry { .. }))
     {
@@ -5270,7 +5310,10 @@ fn undo_docker(app: &mut App, ui: &mut Ui) {
             app.undo();
         }
         if ui
-            .add_enabled(!redo.is_empty(), crate::ui::btn_icons::Ib::new("docker.redo"))
+            .add_enabled(
+                !redo.is_empty(),
+                crate::ui::btn_icons::Ib::new("docker.redo"),
+            )
             .rich_tip(crate::ui::tips::keyed("docker.redo"))
             .clicked()
         {
@@ -5487,14 +5530,23 @@ pub(crate) mod tests {
         assert_eq!(order.len(), tabs.len());
         click_tab(&mut app, DockerPlace::Right, DockerTab::Properties);
         assert!(!app.docker_column(DockerPlace::Right).2);
-        assert_eq!(app.docker_below(DockerPlace::Right), Some(DockerTab::Properties));
+        assert_eq!(
+            app.docker_below(DockerPlace::Right),
+            Some(DockerTab::Properties)
+        );
         click_tab(&mut app, DockerPlace::Right, DockerTab::Properties);
         assert!(app.docker_column(DockerPlace::Right).2);
         assert_eq!(app.docker_tab, DockerTab::Objects);
-        assert_eq!(app.docker_below(DockerPlace::Right), Some(DockerTab::Properties));
+        assert_eq!(
+            app.docker_below(DockerPlace::Right),
+            Some(DockerTab::Properties)
+        );
         click_tab(&mut app, DockerPlace::Right, DockerTab::Objects);
         click_tab(&mut app, DockerPlace::Right, DockerTab::Objects);
-        assert_eq!(app.docker_below(DockerPlace::Right), Some(DockerTab::Properties));
+        assert_eq!(
+            app.docker_below(DockerPlace::Right),
+            Some(DockerTab::Properties)
+        );
         if let Some(other) = app
             .docker_column(DockerPlace::Right)
             .0
@@ -5504,7 +5556,10 @@ pub(crate) mod tests {
         {
             click_tab(&mut app, DockerPlace::Right, other);
             assert_eq!(app.docker_tab, other);
-            assert_eq!(app.docker_below(DockerPlace::Right), Some(DockerTab::Properties));
+            assert_eq!(
+                app.docker_below(DockerPlace::Right),
+                Some(DockerTab::Properties)
+            );
             click_tab(&mut app, DockerPlace::Right, DockerTab::Objects);
         }
         run(&mut app, Vec::new());
@@ -6062,7 +6117,10 @@ pub(crate) mod tests {
         app.set_docker_own_window(DockerTab::Objects, true);
         assert!(app.docker_in_own_window(DockerTab::Objects));
         app.dock_back(DockerTab::Objects);
-        assert_eq!(app.docker_place(DockerTab::Objects), Some(DockerPlace::Left));
+        assert_eq!(
+            app.docker_place(DockerTab::Objects),
+            Some(DockerPlace::Left)
+        );
         assert!(!app.docker_in_own_window(DockerTab::Objects));
         // Closed in its window, opened again from the Window menu.
         app.set_docker_own_window(DockerTab::Objects, true);
@@ -6143,7 +6201,10 @@ pub(crate) mod tests {
         for _ in 0..3 {
             run(&mut app, Vec::new());
         }
-        assert_eq!(app.docker_place(DockerTab::Objects), Some(DockerPlace::Left));
+        assert_eq!(
+            app.docker_place(DockerTab::Objects),
+            Some(DockerPlace::Left)
+        );
     }
 
     /// A panel given a window of its own (#2884) floats there, keeps it
@@ -7082,10 +7143,7 @@ pub(crate) mod tests {
             "docker.scale_with_object",
             "docker.outline_advanced",
         ];
-        let advanced = [
-            "docker.nib_stretch",
-            "docker.nib_angle_lc",
-        ];
+        let advanced = ["docker.nib_stretch", "docker.nib_angle_lc"];
         let has = |texts: &[(String, egui::Rect)], key: &str| {
             let want = tr(key);
             texts
@@ -7543,8 +7601,14 @@ pub(crate) mod tests {
         assert!(has(&texts, "outline_pen.calligraphy"), "{texts:?}");
         assert!(has(&texts, "docker.group_arrowheads"), "{texts:?}");
         assert!(has(&texts, "docker.miter_limit"), "{texts:?}");
-        assert!(!has(&texts, "docker.group_caps_corners"), "no grouped headings");
-        assert!(!has(&texts, "docker.transparency"), "one section: {texts:?}");
+        assert!(
+            !has(&texts, "docker.group_caps_corners"),
+            "no grouped headings"
+        );
+        assert!(
+            !has(&texts, "docker.transparency"),
+            "one section: {texts:?}"
+        );
         // The fill tab: the fill alone.
         let fill_tab: egui::Rect = ctx
             .data(|d| d.get_temp(section_button_id("fill")))
@@ -8033,7 +8097,10 @@ mod narrow_panel_tests {
         for c in &out.shapes {
             if let egui::Shape::Text(t) = &c.shape {
                 let r = t.visual_bounding_rect();
-                if r.is_positive() && r.left() < c.clip_rect.left() - 2.0 && r.right() > c.clip_rect.left() {
+                if r.is_positive()
+                    && r.left() < c.clip_rect.left() - 2.0
+                    && r.right() > c.clip_rect.left()
+                {
                     cut.push(t.galley.text().to_string());
                 }
             }
@@ -8048,7 +8115,12 @@ mod narrow_panel_tests {
         for c in &out.shapes {
             let r = c.shape.visual_bounding_rect();
             let wide = matches!(c.shape, egui::Shape::Mesh(_) | egui::Shape::Rect(_));
-            if wide && r.is_positive() && r.width() > 60.0 && r.right() > c.clip_rect.right() + 2.0 && r.left() < c.clip_rect.right() {
+            if wide
+                && r.is_positive()
+                && r.width() > 60.0
+                && r.right() > c.clip_rect.right() + 2.0
+                && r.left() < c.clip_rect.right()
+            {
                 cut.push(format!("{:?} past {}", r, c.clip_rect.right()));
             }
         }
@@ -8078,7 +8150,10 @@ mod narrow_panel_tests {
             for _ in 0..2 {
                 out.textures_delta.clear();
                 out = ctx.run_ui(Default::default(), |ui| {
-                    let rect = egui::Rect::from_min_size(egui::pos2(600.0, 40.0), egui::vec2(240.0, 900.0));
+                    let rect = egui::Rect::from_min_size(
+                        egui::pos2(600.0, 40.0),
+                        egui::vec2(240.0, 900.0),
+                    );
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(rect));
                     page.set_clip_rect(rect);
                     docker_page(&mut app, &mut page, tab);
@@ -8127,7 +8202,8 @@ mod narrow_panel_tests {
             for _ in 0..2 {
                 out.textures_delta.clear();
                 out = ctx.run_ui(Default::default(), |ui| {
-                    let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(320.0, 3000.0));
+                    let rect =
+                        egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(320.0, 3000.0));
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(rect));
                     docker_page(&mut app, &mut page, tab);
                 });
@@ -8150,7 +8226,10 @@ mod narrow_panel_tests {
 
         app.frame_gen.margin += 5.0;
         app.frame_gen.reset();
-        assert_eq!(app.frame_gen.margin, crate::frame_gen::FrameSettings::default().margin);
+        assert_eq!(
+            app.frame_gen.margin,
+            crate::frame_gen::FrameSettings::default().margin
+        );
 
         let shape = app
             .new_shape(tracedraw_core::ShapeKind::Rect {
@@ -8164,25 +8243,37 @@ mod narrow_panel_tests {
         app.symbol_scatter.spacing += 9.0;
         app.symbol_scatter.reset();
         assert_eq!(app.symbol_scatter.picked.len(), 1);
-        assert_eq!(app.symbol_scatter.spacing, crate::symbol_scatter::ScatterSettings::default().spacing);
+        assert_eq!(
+            app.symbol_scatter.spacing,
+            crate::symbol_scatter::ScatterSettings::default().spacing
+        );
 
         app.shape_3d.art = vec![picked];
         app.shape_3d.tilt += 12.0;
         app.shape_3d.reset();
         assert_eq!(app.shape_3d.art.len(), 1);
-        assert_eq!(app.shape_3d.tilt, crate::shape3d::Settings3d::default().tilt);
+        assert_eq!(
+            app.shape_3d.tilt,
+            crate::shape3d::Settings3d::default().tilt
+        );
 
         app.vector_mosaic.custom = Some(tracedraw_core::geometry::BezPath::new());
         app.vector_mosaic.density += 3.0;
         app.vector_mosaic.reset();
         assert!(app.vector_mosaic.custom.is_some());
-        assert_eq!(app.vector_mosaic.density, crate::vector_mosaic::VectorMosaicSettings::default().density);
+        assert_eq!(
+            app.vector_mosaic.density,
+            crate::vector_mosaic::VectorMosaicSettings::default().density
+        );
 
         app.picture_mosaic.library = Some(std::path::PathBuf::from("pictures"));
         app.picture_mosaic.columns += 4;
         app.picture_mosaic.reset();
         assert!(app.picture_mosaic.library.is_some());
-        assert_eq!(app.picture_mosaic.columns, crate::picture_mosaic::PictureMosaicSettings::default().columns);
+        assert_eq!(
+            app.picture_mosaic.columns,
+            crate::picture_mosaic::PictureMosaicSettings::default().columns
+        );
     }
 }
 

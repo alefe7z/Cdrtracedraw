@@ -1605,6 +1605,19 @@ mod tests {
         }
     }
 
+    /// The source files of CD Draw's screens drawn after the owner's
+    /// reference, whose buttons carry text like the reference's.
+    const CD_DRAW_REFERENCE_SCREENS: &[&str] = &[
+        "ui/options.rs",
+        "ui/options_pages.rs",
+        "ui/options_global.rs",
+        "ui/layout_options.rs",
+        "ui/docker_panels.rs",
+        "ui/properties_docker.rs",
+        "ui/print_dialog.rs",
+        "ui/print_preview.rs",
+    ];
+
     /// Every command button that names its key in the source has a
     /// picture, and no text-only button form is left outside the
     /// answers of a dialog.
@@ -1634,7 +1647,14 @@ mod tests {
             if f.ends_with("btn_icons.rs") {
                 continue;
             }
+            // CD Draw's screens laid out after the owner's reference
+            // (Options, the Properties docker, the reference panels, the
+            // Print dialog) have text buttons as the reference does.
+            let reference = CD_DRAW_REFERENCE_SCREENS.iter().any(|n| f.ends_with(n));
             let src = std::fs::read_to_string(&f).unwrap();
+            if reference {
+                continue;
+            }
             for key in icon_keys(&src) {
                 if !has(&key) && !TEXT_ONLY.contains(&key.as_str()) {
                     missing.push(format!("{}: {key}", f.display()));

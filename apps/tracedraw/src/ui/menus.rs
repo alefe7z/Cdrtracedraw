@@ -5812,28 +5812,8 @@ fn window_menu(app: &mut App, ui: &mut Ui) {
         }
     });
     sub(ui, "menu.window.dockers", |ui| {
-        let row = |ui: &mut Ui, app: &mut App, tab: DockerTab| {
-            if check(ui, tab.key(), tab.shortcut(), app.docker_shown(tab)) {
-                app.open_docker(tab);
-            }
-        };
-        for (i, group) in DockerTab::MENU_GROUPS.iter().enumerate() {
-            if i > 0 {
-                sep(ui);
-            }
-            for tab in group.iter() {
-                row(ui, app, *tab);
-            }
-            // The effect panels follow the text group, as a submenu.
-            if i == 5 {
-                sep(ui);
-                sub(ui, "menu.window.dockers_effects", |ui| {
-                    for tab in DockerTab::EFFECTS_MENU {
-                        row(ui, app, tab);
-                    }
-                });
-            }
-        }
+        // Each panel with its picture, ticked while open (#3221).
+        panels_menu(app, ui);
         sep(ui);
         if check(ui, "menu.effects.picker", "", app.effect_picker.open) {
             app.effect_picker.open = !app.effect_picker.open;
