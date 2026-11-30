@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `8eb32537 Bring back 0.53 fixes the merge lost in the bars and the window`
-- Commits on the branch: 2225
+- Last commit before this one: `8c225c0c Print dialog reads the printer list again; tests follow the CD Draw screens`
+- Commits on the branch: 2226
 
 ## Last 20 commits
 
+- `8c225c0c` 2026-11-30 15:56 Claude: Print dialog reads the printer list again; tests follow the CD Draw screens
 - `8eb32537` 2026-11-30 15:09 Claude: Bring back 0.53 fixes the merge lost in the bars and the window
 - `625edf9a` 2026-11-30 14:25 Claude: No local port for a second start; tests follow CD Draw's icons and toolbox
 - `74cedbff` 2026-11-30 14:08 Claude: Log the v0.53.0 merge state in the agents' context
@@ -27,16 +28,17 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `58f5b80d` 2026-11-26 12:29 Claude: Page row under the scrollbar; named swatches in the document palette
 - `4396a68d` 2026-11-26 09:28 Codex: docs: hand off upstream update and segment delete to Claude
 - `6e5fe5c8` 2026-11-26 02:57 TraceDraw Maintainers: Release 0.53.0
-- `c51aaa1a` 2026-11-26 00:32 TraceDraw Maintainers: VBA macros: text files, the FileSystemObject, and keep going (#4315)
 
 ## Files changed in the last 10 commits
 
-- `apps/tracedraw/src/ui/menus.rs` (3)
+- `apps/tracedraw/src/ui/menus.rs` (4)
+- `apps/tracedraw/src/ui/mod.rs` (3)
+- `apps/tracedraw/src/pick_drag_tests.rs` (3)
 - `docs/help/pt-BR/get-started/workspace.md` (2)
 - `apps/tracedraw/src/ui/window_bars.rs` (2)
+- `apps/tracedraw/src/ui/print_dialog.rs` (2)
 - `apps/tracedraw/src/ui/palette.rs` (2)
-- `apps/tracedraw/src/ui/mod.rs` (2)
-- `apps/tracedraw/src/pick_drag_tests.rs` (2)
+- `apps/tracedraw/src/ui/dockers.rs` (2)
 - `apps/tracedraw/src/interaction.rs` (2)
 - `apps/tracedraw/src/app.rs` (2)
 - `apps/tracedraw/lang/pt-BR.toml` (2)
@@ -59,8 +61,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/help/tr/reference/menus.md` (1)
 - `docs/help/tr/customize/scripts.md` (1)
 - `docs/help/tr/customize/options-app.md` (1)
-- `docs/help/tr/bitmaps/resample-and-straighten.md` (1)
-- `docs/help/ru/welcome/whats-new.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -71,11 +71,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 ## Uncommitted when generated
 
     M  apps/tracedraw/src/pick_drag_tests.rs
-    M  apps/tracedraw/src/ui/dockers.rs
-    M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/mod.rs
-    M  apps/tracedraw/src/ui/print_dialog.rs
-    M  apps/tracedraw/src/ui/print_merge_docker.rs
-    M  apps/tracedraw/src/ui/text_path_bar.rs
-    M  apps/tracedraw/src/ui/transparency_docker.rs
+    M  apps/tracedraw/src/settings.rs
+    M  apps/tracedraw/src/ui/chrome.rs
+    M  apps/tracedraw/src/ui/options.rs
     ?? docs/agents/STATUS.md.tmp

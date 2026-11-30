@@ -799,7 +799,9 @@ fn draw_page(app: &mut App, ui: &mut Ui) {
 /// A label right-aligned in a grid's first column.
 pub(crate) fn row_label(ui: &mut Ui, text: &str) {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        ui.label(text);
+        // A drag on the label slides the number field of its row (#3044).
+        let resp = ui.add(egui::Label::new(text).sense(egui::Sense::DRAG));
+        crate::ui::field::label_slides(ui, &resp);
     });
 }
 
@@ -816,7 +818,7 @@ pub(crate) fn combo<T: Copy + PartialEq>(
     width: f32,
 ) -> bool {
     let mut changed = false;
-    egui::ComboBox::from_id_salt(id)
+    crate::ui::keynav::ComboBox::from_id_salt(id)
         .selected_text(label(*value))
         .width(width)
         .show_ui(ui, |ui| {
@@ -1267,7 +1269,7 @@ fn length_field(ui: &mut Ui, units: Units, mm: &mut f64, max_mm: f64) {
     let mut v = units.world_from_mm(*mm);
     let resp = ui.add_sized(
         [80.0, 22.0],
-        egui::DragValue::new(&mut v)
+        crate::ui::field::NumField::new(&mut v)
             .range(0.0..=units.world_from_mm(max_mm))
             .max_decimals(3)
             .speed(0.1),
@@ -1287,17 +1289,31 @@ fn guide_look(
 ) {
     grid(id).show(ui, |ui| {
         row_label(ui, &tr("options.guide_color"));
-        rgb_button(ui, color);
+        crate::ui::tips::tip_over(
+            ui,
+            crate::ui::tips::pair("options.guide_color", "options.guide_color_tip"),
+            |ui| {
+                rgb_button(ui, color);
+            },
+        );
+
         ui.end_row();
         row_label(ui, &tr("options.guide_style"));
-        combo(
+        crate::ui::tips::tip_over(
             ui,
-            &format!("{id}_style"),
-            style,
-            &crate::live_guides::GuideStyle::ALL,
-            |v| tr(v.key()),
-            140.0,
+            crate::ui::tips::pair("options.guide_style", "options.guide_style_tip"),
+            |ui| {
+                combo(
+                    ui,
+                    &format!("{id}_style"),
+                    style,
+                    &crate::live_guides::GuideStyle::ALL,
+                    |v| tr(v.key()),
+                    140.0,
+                );
+            },
         );
+
         ui.end_row();
     });
 }

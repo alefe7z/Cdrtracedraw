@@ -12285,8 +12285,9 @@ fn the_pen_continues_an_unselected_curve_with_the_mirrored_handle() {
     // Smooth through b: the handles on either side are in line.
     let (s0, s1) = (cubic(segs[0]), cubic(segs[1]));
     let (i, o) = (s0.p2 - b, s1.p1 - b);
+    // In line to the screen's precision (the clicks come through f32).
     assert!(
-        (i.x * o.y - i.y * o.x).abs() < 1e-6 && i.dot(o) < 0.0,
+        (i.x * o.y - i.y * o.x).abs() < 1e-5 * i.hypot() * o.hypot() && i.dot(o) < 0.0,
         "{s0:?} {s1:?}"
     );
 }
@@ -27175,13 +27176,14 @@ fn the_text_bar_has_a_strikethrough_button() {
         for _ in 0..3 {
             texts = texts_drawn(ctx, app, Vec::new());
         }
-        let u = text_at(&texts, "U").expect("Underline on the bar");
+        // CD Draw draws Underline as the owner's reference picture; the
+        // strikethrough "S" follows it on the property bar.
         texts
             .iter()
-            .filter(|(t, r)| t == "S" && (r.center().y - u.y).abs() < 4.0 && r.center().x > u.x)
+            .filter(|(t, r)| t == "S" && r.center().y < 120.0)
             .map(|(_, r)| r.center())
             .min_by(|a, b| a.x.total_cmp(&b.x))
-            .expect("Strikethrough beside Underline")
+            .expect("Strikethrough on the property bar")
     };
     let at = button(&ctx, &mut app);
     assert!(!struck(&app));
@@ -29175,14 +29177,16 @@ fn outline_width_and_zoom_boxes_take_the_typed_value() {
             .and_then(|s| s.stroke.as_ref())
             .map(|s| s.width);
         let shown = crate::ui::propbar::outline_text(&app, held);
-        assert_eq!(shown, "0.57 pt");
+        // CD Draw shows outline widths in millimetres (the owner's
+        // reference).
+        assert_eq!(shown, "0.2 mm");
         type_in_bar(&ctx, &mut app, &shown, "2", leave);
         let w = app
             .doc()
             .find_shape(id)
             .and_then(|s| s.stroke.as_ref())
             .map(|s| s.width);
-        let want = 2.0 * 25.4 / 72.0;
+        let want = 2.0;
         assert!(
             w.is_some_and(|w| (w - want).abs() < 1e-6),
             "{leave:?}: outline {w:?}, want {want}"

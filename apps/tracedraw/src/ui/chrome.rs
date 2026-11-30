@@ -1592,7 +1592,7 @@ mod tests {
     fn a_message_box_is_laid_out_in_its_own_size_from_its_first_frame() {
         let ctx = crate::theme::ui_context();
         let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1366.0, 700.0));
-        let id = egui::Id::new(("chrome_dialog", "TraceDraw".to_string()));
+        let id = egui::Id::new(("chrome_dialog", "CD Draw".to_string()));
         let run = |text: &str, buttons: &[&str]| {
             let input = egui::RawInput {
                 screen_rect: Some(screen),
