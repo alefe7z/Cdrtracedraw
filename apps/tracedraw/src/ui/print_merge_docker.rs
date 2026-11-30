@@ -2175,7 +2175,8 @@ mod tests {
             run(&mut app, Vec::new());
         }
         assert_eq!(app.docs.len(), docs + 1);
-        click_on(&mut app, &tr("menu.file.print_preview"));
+        // CD Draw's Print dialog: "Print Preview" (its V underlined).
+        click_on(&mut app, &tr("prt.preview").replace('&', ""));
         assert!(app.print_preview.is_some(), "the preview opened");
         for _ in 0..3 {
             run(&mut app, Vec::new());

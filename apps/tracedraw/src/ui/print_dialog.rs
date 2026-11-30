@@ -199,6 +199,12 @@ pub enum Outcome {
 
 /// File > Print.
 pub fn print_dialog(app: &mut App, ctx: &Context, st: &mut PrintState, close: &mut bool) {
+    crate::ui::dialogs::take_saved_sheet(app, st);
+    // The printers are read off the interface thread: their list comes
+    // in when it is ready, and the dialog looks again until then.
+    if app.poll_printers(st) {
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
     match show(app, ctx, st, Kind::Print, close) {
         Some(Outcome::Print) => {
             match crate::export::print(app, st) {
@@ -411,6 +417,8 @@ fn tab_general(app: &mut App, ui: &mut Ui, o: Pos2, st: &mut PrintState) {
                 if ui.selectable_label(on, &p.name).clicked() {
                     st.destination = 0;
                     st.printer = Some(p.name.clone());
+                    // Kept when the printer list comes in later.
+                    st.printer_picked = true;
                 }
             }
             if ui
@@ -419,6 +427,7 @@ fn tab_general(app: &mut App, ui: &mut Ui, o: Pos2, st: &mut PrintState) {
             {
                 st.destination = 0;
                 st.printer = None;
+                st.printer_picked = true;
             }
         },
     );

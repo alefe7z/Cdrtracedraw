@@ -1962,19 +1962,21 @@ mod tests {
         frame(&ctx, &mut app);
         app.zoom_to_page();
         frame(&ctx, &mut app);
-        // Where the first rectangle (10..60 x 10..40 mm) is on screen.
-        let on_rect = app
-            .view
-            .to_screen(tracedraw_core::geometry::Point::new(35.0, 25.0));
-        let empty = app
-            .view
-            .to_screen(tracedraw_core::geometry::Point::new(150.0, 250.0));
-        let far = app
-            .view
-            .to_screen(tracedraw_core::geometry::Point::new(190.0, 200.0));
         for tool in Tool::ALL {
             app.set_tool(tool);
             app.select_all();
+            // The tool's property bar can be taller (it wraps), which
+            // moves the drawing down: the places are found again after a
+            // frame, or a click meant for the canvas lands on the bar.
+            frame(&ctx, &mut app);
+            // Where the first rectangle (10..60 x 10..40 mm) is on screen.
+            let at = |app: &App, x: f64, y: f64| {
+                app.view
+                    .to_screen(tracedraw_core::geometry::Point::new(x, y))
+            };
+            let on_rect = at(&app, 35.0, 25.0);
+            let empty = at(&app, 150.0, 250.0);
+            let far = at(&app, 190.0, 200.0);
             drag(&ctx, &mut app, empty, far);
             drag(&ctx, &mut app, on_rect, far);
             click(&ctx, &mut app, on_rect, egui::PointerButton::Primary);
