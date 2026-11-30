@@ -360,6 +360,7 @@ pub(crate) fn item_action(id: &str) -> Option<icons::Action> {
 
 /// The name of a built-in Standard or Zoom toolbar button, by its id, as
 /// its tip names it (the Commands page lists them, #836).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn item_name(id: &str) -> Option<String> {
     let key = match id {
         crate::ui::bar_items::SEP => "options.separator",

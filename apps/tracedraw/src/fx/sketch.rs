@@ -6,7 +6,7 @@
 use super::paint::{blur_field, chans, gray, px, relief};
 use super::util::*;
 use super::*;
-use image::{Rgba, RgbaImage};
+use image::RgbaImage;
 
 /// Embossed Paper, listed in Texture.
 pub const EMBOSSED_PAPER: EffectSpec = EffectSpec {
@@ -346,6 +346,7 @@ fn broadcast_safe(img: &RgbaImage, p: &P) -> RgbaImage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::Rgba;
 
     fn run(src: &RgbaImage, id: &str, params: &[(&str, f64)]) -> RgbaImage {
         let mut e = new_effect(id);

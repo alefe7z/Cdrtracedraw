@@ -1969,7 +1969,7 @@ mod tests {
         );
         path("menu.object.center_to_page_v");
         assert_eq!(path("menu.object.convert_to_guidelines"), ["menu.object"]);
-        let mut run = |app: &mut App, key: &str| {
+        let run = |app: &mut App, key: &str| {
             let mut ran = false;
             run_frame(&ctx, |ui| ran = run_command(app, ui.ctx(), key));
             ran

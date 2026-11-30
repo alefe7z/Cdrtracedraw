@@ -117,6 +117,7 @@ impl FilteredPopup<'_> {
 #[derive(Clone, Copy)]
 pub(crate) struct MenuDefinition {
     pub id: &'static str,
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     pub key: &'static str,
     pub items: &'static [&'static str],
 }

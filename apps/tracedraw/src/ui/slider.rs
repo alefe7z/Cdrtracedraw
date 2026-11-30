@@ -228,6 +228,7 @@ impl<'a, N: Numeric> Slider<'a, N> {
 
     /// The groove is filled in the accent colour from its start to the
     /// thumb.
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     pub fn trailing_fill(mut self, fill: bool) -> Self {
         self.trailing_fill = fill;
         self

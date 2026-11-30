@@ -98,6 +98,7 @@ pub const SPREAD_COLUMNS: usize = 2;
 /// the spine. Every slot is as wide as the widest page, so a page added
 /// never moves the pages before it; a left page ends at the spine, a
 /// right page starts there, tops lined up in each row.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn facing_layout(
     pages: &[(PageId, Size)],
     active: PageId,

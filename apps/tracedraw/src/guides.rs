@@ -94,6 +94,7 @@ impl GuidePreset {
 /// the next and `column_gutter` between one column and the next, a line
 /// on every field edge (one line where a gutter is zero). The fields
 /// share what the gutters leave of the area.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn modular_grid_lines(
     area: tracedraw_core::geometry::Rect,
     rows: u32,

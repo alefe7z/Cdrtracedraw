@@ -101,6 +101,7 @@ impl Drop for Frame {
 /// `ask`, a dialog of the system that holds the frame until the user
 /// answers it (a file dialog): no hang however long it stays open; the
 /// frame counts again from its answer.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn waiting_for_user<T>(ask: impl FnOnce() -> T) -> T {
     let began = FRAME_BEGAN.swap(0, Ordering::SeqCst);
     let answer = ask();
@@ -334,55 +335,6 @@ fn offer(problem: Problem, path: &Path) -> Option<Offer> {
     })
 }
 
-/// The address of a new issue for `offer`, the bug report form with its
-/// fields filled in: the summary (never the log, which the user attaches
-/// after looking at it), the version and the system.
-pub fn issue_url(offer: &Offer) -> String {
-    let title = match offer.problem {
-        Problem::CrashLast => "TraceDraw closed with an error",
-    };
-    let file = offer
-        .path
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let what = format!(
-        "{title}. What I was doing:\n\n\n```\n{}\n```",
-        offer.summary.chars().take(3000).collect::<String>()
-    );
-    let files = format!("The report {file} is attached.");
-    let platform = if cfg!(windows) {
-        "Windows"
-    } else if cfg!(target_os = "macos") {
-        "macOS"
-    } else if cfg!(target_os = "android") {
-        "Android"
-    } else {
-        "Linux"
-    };
-    format!(
-        "https://github.com/tracedraw/tracedraw/issues/new?template=bug_report.yml&labels=bug&title={}&what={}&platform={}&version={}&files={}",
-        encode(title),
-        encode(&what),
-        encode(platform),
-        encode(env!("CARGO_PKG_VERSION")),
-        encode(&files)
-    )
-}
-
-/// `text` for a query string: every byte but the unreserved ones escaped.
-fn encode(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() * 3);
-    for b in text.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -481,22 +433,4 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// The issue is the bug report form with the summary, the system and
-    /// the version filled in, escaped for the address; the log is not in
-    /// it.
-    #[test]
-    fn the_issue_is_filled_in_with_the_summary() {
-        let offer = Offer {
-            problem: Problem::CrashLast,
-            path: PathBuf::from("/x/last-crash.log"),
-            summary: "TraceDraw 0.51.1 stopped: x\nDoing: tool Pick & more".into(),
-        };
-        let url = issue_url(&offer);
-        assert!(url.starts_with("https://github.com/tracedraw/tracedraw/issues/new?template=bug_report.yml"));
-        assert!(url.contains("&title=TraceDraw%20closed%20with%20an%20error&"));
-        assert!(url.contains("tool%20Pick%20%26%20more"), "{url}");
-        assert!(url.contains(&format!("&version={}", env!("CARGO_PKG_VERSION"))));
-        assert!(url.contains("last-crash.log%20is%20attached"));
-        assert!(!url.contains(' '));
-    }
 }

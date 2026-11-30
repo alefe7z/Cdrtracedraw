@@ -2794,6 +2794,7 @@ const LOOSE_FRINGE_LUMA: f64 = 40.0;
 /// edge (#611, #1250). The pieces of a thin letter in two shades, one
 /// touching the other and the fill, stay: the other shade is no solid
 /// area.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn dissolve_fringes(
     labels: &mut [usize],
     w: usize,
@@ -3745,6 +3746,7 @@ const GAP_CONTRAST: u32 = 120;
 /// join each other when within `TINY_REACH`: a glint blurred into a
 /// white and two greys, a pixel or two of each, is one speck of nine
 /// pixels, not nine specks of one that pass their pixels around.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn despeckle(
     labels: &mut [usize],
     w: usize,

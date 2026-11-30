@@ -92,6 +92,7 @@ pub struct FontPreviews {
     /// The folders of the installed font files, read once (#867).
     folders: Option<Vec<std::path::PathBuf>>,
     /// Families to download that were asked for, each once.
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     requested: Vec<String>,
 }
 
@@ -827,6 +828,7 @@ pub fn text_font_list(app: &mut App, ui: &mut Ui, id_salt: &str, width: f32) -> 
 
 /// The font of new text (Options > Text > Display): it changes the
 /// default only, never the text selected (#449).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn default_font_list(app: &mut App, ui: &mut Ui, id_salt: &str, width: f32) {
     let current = app.text_default_font.clone();
     let (pick, _) = font_list_live(app, ui, id_salt, &current, width);

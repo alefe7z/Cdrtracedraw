@@ -697,6 +697,7 @@ fn icon_side(ui: &Ui) -> f32 {
 
 /// The width the picture of `key` adds to its button: the picture and
 /// the gap after it (none for a key without a picture).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn extra_width(ui: &Ui, key: &str) -> f32 {
     if has(key) {
         icon_side(ui) + ui.spacing().icon_spacing

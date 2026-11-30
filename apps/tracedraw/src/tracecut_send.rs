@@ -11,9 +11,6 @@ use std::sync::Mutex;
 /// Whether this build can send to a port or over the network.
 pub const CAN_SEND: bool = !(crate::files::WEB || crate::files::ANDROID);
 
-/// The raw port network cutters and print servers listen on.
-pub const RAW_PORT: u16 = 9100;
-
 /// Where a plotter job goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Destination {
@@ -59,35 +56,6 @@ pub fn default_port() -> String {
         "/dev/cu.usbserial".into()
     } else {
         "/dev/ttyUSB0".into()
-    }
-}
-
-/// `host` or `host:port` split into its host and port (9100 when none
-/// is given). An IPv6 address goes in brackets with a port
-/// (`[fe80::1]:9100`). `None` when there is no host or the port is not
-/// a number.
-pub fn host_port(text: &str) -> Option<(String, u16)> {
-    let t = text.trim();
-    if t.is_empty() {
-        return None;
-    }
-    if let Some(rest) = t.strip_prefix('[') {
-        let (host, after) = rest.split_once(']')?;
-        let port = match after.strip_prefix(':') {
-            Some(p) => p.parse().ok()?,
-            None if after.is_empty() => RAW_PORT,
-            None => return None,
-        };
-        return (!host.is_empty()).then(|| (host.to_string(), port));
-    }
-    match t.rsplit_once(':') {
-        // More than one colon and no brackets: a bare IPv6 address.
-        Some((h, _)) if h.contains(':') => Some((t.to_string(), RAW_PORT)),
-        Some((h, p)) => {
-            let port = p.parse().ok()?;
-            (!h.is_empty()).then(|| (h.to_string(), port))
-        }
-        None => Some((t.to_string(), RAW_PORT)),
     }
 }
 
@@ -141,11 +109,6 @@ pub fn send(dest: Destination, target: &str, bytes: &[u8]) -> String {
         ),
     }
 }
-
-/// How long a controller may take to answer one line before the send
-/// gives up (a full planner holds the `ok` until a move finishes).
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
-pub const LINE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// Send a G-code program a line at a time over `to`, waiting after each
 /// for the controller's `ok` read from `answers` (GRBL and Marlin buffer
@@ -312,22 +275,6 @@ mod tests {
         );
     }
 
-
-    #[test]
-    fn hosts_and_ports() {
-        assert_eq!(host_port("cutter"), Some(("cutter".into(), 9100)));
-        assert_eq!(
-            host_port(" 192.168.1.20:9101 "),
-            Some(("192.168.1.20".into(), 9101))
-        );
-        assert_eq!(host_port("[fe80::1]:9100"), Some(("fe80::1".into(), 9100)));
-        assert_eq!(host_port("[fe80::1]"), Some(("fe80::1".into(), 9100)));
-        assert_eq!(host_port("fe80::1"), Some(("fe80::1".into(), 9100)));
-        assert_eq!(host_port(""), None);
-        assert_eq!(host_port("cutter:port"), None);
-        assert_eq!(host_port(":9100"), None);
-        assert_eq!(host_port("[]:9100"), None);
-    }
 
 
     #[test]

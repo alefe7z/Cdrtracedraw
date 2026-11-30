@@ -2820,6 +2820,7 @@ pub fn inks_page(
 /// edges (#4071), in mm, up to the 50 mm a bleed can take: a background
 /// made larger than its page to bleed. Objects that don't touch their
 /// page (beside it on the desktop) don't count.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn page_overhang(doc: &Document) -> f64 {
     let mut most: f64 = 0.0;
     for page in &doc.pages {
@@ -7092,7 +7093,7 @@ mod tests {
         app.set_facing_pages(true, tracedraw_core::spreads::PageSide::Right);
         app.page = app.doc().pages[1].id;
         let size = app.doc().pages[1].size;
-        let id = app
+        let _id = app
             .new_shape(ShapeKind::Rect {
                 rect: Rect::new(size.width - 20.0, 10.0, size.width + 30.0, 40.0),
                 radius: 0.0,

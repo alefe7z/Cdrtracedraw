@@ -102,6 +102,7 @@ impl AutocorrectPrefs {
 }
 
 /// The quotation marks the options offer for opening and closing.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub const QUOTE_CHOICES: [char; 16] = [
     '\'', '‘', '’', '‚', '‹', '›', '"', '“', '”', '„', '«', '»', '「', '」', '『', '』',
 ];
@@ -240,6 +241,7 @@ pub fn typographic_quotes(text: &str, style: QuoteStyle) -> String {
 
 /// Straight quotes to `double` and `single` (open, close) over the whole
 /// text; with `after_numbers` a quote right after a digit stays.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn quotes_with(
     text: &str,
     double: (char, char),
@@ -298,11 +300,13 @@ pub fn fix_two_initial_capitals_word(word: &str) -> String {
         .collect()
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn fix_two_initial_capitals(text: &str) -> String {
     map_words(text, fix_two_initial_capitals_word)
 }
 
 /// Apply `f` to every run of non-whitespace characters.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn map_words(text: &str, mut f: impl FnMut(&str) -> String) -> String {
     let mut out = String::new();
     let mut word = String::new();
@@ -324,6 +328,7 @@ fn map_words(text: &str, mut f: impl FnMut(&str) -> String) -> String {
 }
 
 /// Capitalise the first letter of every sentence.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn capitalize_sentences(text: &str) -> String {
     let mut out = String::new();
     let mut at_start = true;
@@ -378,6 +383,7 @@ pub fn capitalize_sentences(text: &str) -> String {
 }
 
 /// Replace whole words found in the table.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn apply_replacements(text: &str, table: &[(String, String)]) -> String {
     map_words(text, |w| replace_word(w, table))
 }
@@ -397,6 +403,7 @@ fn replace_word(word: &str, table: &[(String, String)]) -> String {
 }
 
 /// All enabled rules over a whole text (Apply to selection).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn apply_all(text: &str, prefs: &AutocorrectPrefs, style: QuoteStyle) -> String {
     let mut t = text.to_string();
     if prefs.replace_while_typing && !prefs.replacements.is_empty() {
@@ -565,6 +572,7 @@ fn lowercase_address_start(chars: &[char], start: usize, end: usize, word: &str)
 
 /// Apply every enabled rule to the selected text objects (span by span,
 /// so styling is kept). Returns the number of objects changed.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn apply_to_selection(app: &mut crate::app::App) -> usize {
     use tracedraw_core::{document::ShapeKind, Command, TextSpan};
     let prefs = app.settings.autocorrect.clone();

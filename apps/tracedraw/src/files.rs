@@ -703,6 +703,7 @@ pub enum FolderUse {
     /// Picture Mosaic's library: its pictures are read.
     MosaicLibrary,
     /// Options > Text > Spelling, More dictionaries: Hunspell files read.
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     DictionaryFolder,
     /// Options > Save, the backup made before saving.
     BackupFolder,
@@ -1603,6 +1604,7 @@ pub fn store(path: &Path, bytes: Vec<u8>) {
 /// Keep an uploaded file past the dialog that picked it (a profile that
 /// is read again later): returns the path to read it from. Natively the
 /// file stays where it is.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn keep(path: &Path) -> PathBuf {
     if !WEB {
         return path.to_path_buf();

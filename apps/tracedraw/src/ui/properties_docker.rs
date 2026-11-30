@@ -226,6 +226,7 @@ fn set_open(app: &mut App, id: &str, open: bool) {
 
 /// Open a closed section, close an open one (kept in the preferences).
 #[cfg(test)]
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn toggle_section(app: &mut App, id: &str) {
     let open = is_open(app, id);
     set_open(app, id, !open);

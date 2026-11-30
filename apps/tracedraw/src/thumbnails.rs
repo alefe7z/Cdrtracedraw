@@ -52,6 +52,7 @@ pub fn clear() {
 
 /// The first page of the active drawing as a PNG thumbnail, with what
 /// lies beside it on the desktop (#2357).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn first_page_png(app: &App) -> Option<Vec<u8>> {
     page_png(app.doc())
 }

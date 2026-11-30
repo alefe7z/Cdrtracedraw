@@ -7724,7 +7724,7 @@ fn clipped_away_contents_are_not_hit() {
 fn a_press_beside_a_corner_node_drags_the_corner() {
     let (ctx, mut app, _) = setup();
     let reach = app.settings.nodes.pick_px() as f32;
-    let mut grabbed = |app: &mut App, off: f32, dir: egui::Vec2| {
+    let grabbed = |app: &mut App, off: f32, dir: egui::Vec2| {
         let id = app
             .new_shape(ShapeKind::Rect {
                 rect: Rect::new(100.0, 100.0, 160.0, 140.0),

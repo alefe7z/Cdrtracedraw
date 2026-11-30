@@ -1120,6 +1120,7 @@ pub fn section(ui: &mut Ui, text: &str) {
 }
 
 /// A push button of the standard dialog size (100 x 27).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn button(ui: &mut Ui, text: &str) -> egui::Response {
     let resp = ui.add_sized([100.0, 27.0], egui::Button::new(text));
     crate::ui::tips::named(resp, text)

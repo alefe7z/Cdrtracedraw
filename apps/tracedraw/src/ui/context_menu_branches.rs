@@ -155,6 +155,7 @@ pub(crate) fn children(scene: &str, parent: &str) -> &'static [&'static str] {
 }
 
 /// Stable path for a sibling group's preferences. The root uses an empty key.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn path_key(parents: &[&str]) -> String {
     parents.join("/")
 }
@@ -162,6 +163,7 @@ pub(crate) fn path_key(parents: &[&str]) -> String {
 /// Direct editor rows, including conditional operations known to this version.
 /// A complete parent path distinguishes repeated operations in separate branches.
 /// Invalid paths do not turn into root menus or expose unrelated children.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn siblings(scene: &str, parents: &[&str]) -> Vec<&'static str> {
     let Some(menu) = super::context_menus::CATALOG
         .iter()
@@ -194,6 +196,7 @@ pub(crate) fn siblings(scene: &str, parents: &[&str]) -> Vec<&'static str> {
     items
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn order_roots(scene: &str, items: &mut [&'static str]) {
     let document = matches!(scene, "palette_document" | "palette_document_swatch");
     let swatch = matches!(scene, "palette_swatch" | "palette_document_swatch");
@@ -254,6 +257,7 @@ fn order_roots(scene: &str, items: &mut [&'static str]) {
 
 /// Target names remain managed by their owning document or library. The editor
 /// marks these parents as branches without inventing persistent target keys.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn is_dynamic_branch(scene: &str, key: &str) -> bool {
     matches!(
         (scene, key),

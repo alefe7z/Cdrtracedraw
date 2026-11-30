@@ -9,6 +9,7 @@ use egui::{Id, Ui};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Default)]
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 struct EditorState {
     menu: String,
     search: String,
@@ -16,12 +17,14 @@ struct EditorState {
 }
 
 #[derive(Clone)]
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 struct DragItem {
     menu: String,
     parent: String,
     item: String,
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 struct TreeRow {
     item: &'static str,
     parent: Vec<&'static str>,
@@ -34,6 +37,7 @@ struct TreeRow {
     siblings: Vec<&'static str>,
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn collect_rows(
     menu: &str,
     preferences: &crate::settings::ContextMenuPreferences,
@@ -95,6 +99,7 @@ fn collect_rows(
 }
 
 /// A move changes only siblings. Parent keys carry their complete subtree.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn move_item(
     preferences: &mut crate::settings::ContextMenuPreferences,
     menu: &str,
@@ -128,6 +133,7 @@ fn move_item(
     }
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 enum ControlIcon {
     MoveUp,
     MoveDown,
@@ -136,6 +142,7 @@ enum ControlIcon {
     Clear,
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn control(ui: &mut Ui, icon: ControlIcon, label: &str, enabled: bool) -> egui::Response {
     let response = ui.add_enabled(
         enabled,
@@ -173,6 +180,7 @@ fn control(ui: &mut Ui, icon: ControlIcon, label: &str, enabled: bool) -> egui::
     response.rich_tip(label)
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn tree_row(
     app: &mut App,
     ui: &mut Ui,
@@ -316,6 +324,7 @@ fn tree_row(
     .inner
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn tree(app: &mut App, ui: &mut Ui, menu: &str, state: &mut EditorState) {
     let rows = collect_rows(menu, &app.settings.context_menus, state);
     if rows.is_empty() {
@@ -416,11 +425,13 @@ fn tree(app: &mut App, ui: &mut Ui, menu: &str, state: &mut EditorState) {
     }
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn state_id() -> Id {
     Id::new("context_menu_editor_state")
 }
 
 #[cfg(test)]
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn set_test_view(ctx: &egui::Context, menu: &str, search: &str) {
     ctx.data_mut(|data| {
         data.insert_temp(
@@ -434,6 +445,7 @@ pub(crate) fn set_test_view(ctx: &egui::Context, menu: &str, search: &str) {
     });
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn menu_for(state: &EditorState) -> Option<&'static MenuDefinition> {
     CATALOG
         .iter()
@@ -442,6 +454,7 @@ fn menu_for(state: &EditorState) -> Option<&'static MenuDefinition> {
 }
 
 /// Search the translated label and stable item key, requiring every word.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn matches_filter(name: &str, item: &str, search: &str) -> bool {
     let name = name.to_lowercase();
     let item = item.to_lowercase();
@@ -452,6 +465,7 @@ fn matches_filter(name: &str, item: &str, search: &str) -> bool {
 }
 
 /// Edit settings in place; OptionsSnapshot restores them when cancelled.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn show(app: &mut App, ui: &mut Ui) {
     let mut state = ui
         .ctx()

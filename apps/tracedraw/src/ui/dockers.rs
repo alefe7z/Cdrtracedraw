@@ -267,6 +267,7 @@ pub fn tab_strip(app: &mut App, ui: &mut Ui, place: DockerPlace) {
 
 /// A docker ticked in the three-dot list of the column at `place`: in
 /// front of it, or under a locked docker there, which stays (#4254).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn open_from_list(app: &mut App, tab: DockerTab, place: DockerPlace) {
     if !app.open_beside_locked(tab, place) {
         app.move_docker(tab, place, None);

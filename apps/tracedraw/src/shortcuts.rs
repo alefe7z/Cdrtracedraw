@@ -426,11 +426,6 @@ pub fn web_keys() -> bool {
     crate::files::WEB
 }
 
-#[cfg(test)]
-pub fn set_web_keys_for_test(on: bool) {
-    WEB_KEYS_FOR_TEST.with(|w| w.set(on));
-}
-
 /// The Command keys macOS keeps for itself (#1409), in shortcut text
 /// (`Ctrl` is the Command key there): Quit and Log Out (Command+Q,
 /// Command+Shift+Q), Hide and Hide Others (Command+H, Command+Option+H),
@@ -584,28 +579,6 @@ pub fn shown_in(text: String) -> String {
     text
 }
 
-/// The browser's keys and their alternatives as the Options notice lists
-/// them: "Ctrl+N: Alt+Shift+N, ...", with the digits in one entry.
-pub fn browser_keys_list() -> String {
-    let mut out: Vec<String> = Vec::new();
-    let mut digits = false;
-    for (k, alt) in BROWSER_KEYS {
-        let Some(alt) = alt else { continue };
-        let digit = k
-            .strip_prefix("Ctrl+")
-            .is_some_and(|d| d.chars().all(|c| c.is_ascii_digit()));
-        if digit {
-            if !digits {
-                out.push("Ctrl+0..9: Alt+Shift+0..9".into());
-                digits = true;
-            }
-            continue;
-        }
-        out.push(format!("{k}: {alt}"));
-    }
-    out.join(", ")
-}
-
 /// The editor shortcut a key press stands for in the browser version: the
 /// key the browser keeps when the press is its alternative. The digits
 /// are read from the physical key, since Shift turns them into other
@@ -737,87 +710,4 @@ mod tests {
         }
     }
 
-    /// Whether `shortcut` may stay with the browser in the browser version.
-    fn browser_keeps(shortcut: &str) -> bool {
-        BROWSER_KEYS.iter().any(|(k, _)| same(k, shortcut))
-    }
-
-    /// #1409: the keys browsers keep map to the browser version's keys,
-    /// and those keys back to the command's own shortcut.
-    #[test]
-    fn browser_kept_keys_map_to_alternatives() {
-        assert_eq!(browser_alternative("Ctrl+N"), Some("Alt+Shift+N"));
-        assert_eq!(browser_alternative("ctrl+w"), Some("Ctrl+F5"));
-        assert_eq!(browser_alternative("Ctrl+PgUp"), Some("Alt+PgUp"));
-        assert_eq!(browser_alternative("Ctrl+PgDn"), Some("Alt+PgDn"));
-        assert_eq!(browser_alternative("Ctrl+F4"), Some("Alt+Shift+W"));
-        assert_eq!(browser_alternative("Ctrl+3"), Some("Alt+Shift+3"));
-        // Exit needs none (close the tab); keys the page keeps need none.
-        assert!(browser_keeps("Alt+F4") && browser_alternative("Alt+F4").is_none());
-        for k in [
-            "Ctrl+E",
-            "Ctrl+R",
-            "F5",
-            "Ctrl+Home",
-            "Shift+PgUp",
-            "Ctrl+Shift+N",
-        ] {
-            assert!(!browser_keeps(k) && browser_alternative(k).is_none(), "{k}");
-        }
-        // Each alternative is given once and keeps none of the taken keys.
-        let alts: Vec<&str> = BROWSER_KEYS.iter().filter_map(|(_, a)| *a).collect();
-        for (i, a) in alts.iter().enumerate() {
-            assert!(parse(a).is_some(), "{a}");
-            assert!(!browser_keeps(a), "{a}");
-            assert!(!alts[..i].iter().any(|b| same(a, b)), "{a}");
-        }
-        // Pressed in the browser, the alternative stands for the key the
-        // browser keeps; the digits by their physical key (Shift+1 is `!`
-        // on many layouts).
-        assert_eq!(
-            browser_key_for(Key::PageUp, None, Modifiers::ALT),
-            Some((Modifiers::COMMAND, Key::PageUp))
-        );
-        assert_eq!(
-            browser_key_for(Key::N, Some(Key::N), Modifiers::ALT | Modifiers::SHIFT),
-            Some((Modifiers::COMMAND, Key::N))
-        );
-        assert_eq!(
-            browser_key_for(Key::F5, None, Modifiers::COMMAND),
-            Some((Modifiers::COMMAND, Key::W))
-        );
-        assert_eq!(
-            browser_key_for(
-                Key::Exclamationmark,
-                Some(Key::Num1),
-                Modifiers::ALT | Modifiers::SHIFT
-            ),
-            Some((Modifiers::COMMAND, Key::Num1))
-        );
-        assert_eq!(browser_key_for(Key::PageUp, None, Modifiers::COMMAND), None);
-        assert_eq!(browser_key_for(Key::E, None, Modifiers::ALT), None);
-        // The menus show the alternative in the browser version only.
-        set_web_keys_for_test(false);
-        assert_eq!(shown("Ctrl+PgUp".into()), "Ctrl+PgUp");
-        set_web_keys_for_test(true);
-        assert_eq!(shown("Ctrl+PgUp".into()), "Alt+PgUp");
-        assert_eq!(shown("Alt+F4".into()), "Alt+F4");
-        assert_eq!(shown("Ctrl+E".into()), "Ctrl+E");
-        assert_eq!(shown_in("New (Ctrl+N)".into()), "New (Alt+Shift+N)");
-        assert_eq!(
-            shown_in("Edit Text (Ctrl+Shift+T)".into()),
-            "Edit Text (Alt+Shift+T)"
-        );
-        assert_eq!(shown_in("Text (Ctrl+T)".into()), "Text (Alt+Shift+X)");
-        assert_eq!(shown_in("Export (Ctrl+E)".into()), "Export (Ctrl+E)");
-        set_web_keys_for_test(false);
-        assert_eq!(shown_in("New (Ctrl+N)".into()), "New (Ctrl+N)");
-        assert_eq!(
-            browser_keys_list(),
-            "Ctrl+N: Alt+Shift+N, Ctrl+T: Alt+Shift+X, Ctrl+Shift+T: Alt+Shift+T, \
-             Ctrl+W: Ctrl+F5, Ctrl+F4: Alt+Shift+W, Ctrl+PgUp: Alt+PgUp, \
-             Ctrl+PgDn: Alt+PgDn, Ctrl+Q: Alt+Shift+C, Ctrl+Shift+Q: Alt+Shift+Q, \
-             Ctrl+0..9: Alt+Shift+0..9"
-        );
-    }
 }

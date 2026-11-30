@@ -605,7 +605,7 @@ mod tests {
         app.add_page();
         let ctx = crate::theme::ui_context();
         let ids: Vec<_> = app.doc().pages.iter().map(|p| p.id).collect();
-        let mut frame = |doc: &tracedraw_core::Document, rev: u64| {
+        let frame = |doc: &tracedraw_core::Document, rev: u64| {
             let mut got = Vec::new();
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
                 got = ids.iter().map(|id| page_thumb(ui, doc, rev, *id, 40.0)).collect();

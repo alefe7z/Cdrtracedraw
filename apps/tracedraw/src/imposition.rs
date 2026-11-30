@@ -375,6 +375,7 @@ pub fn folded_creep(pages: usize, b: &Booklet) -> Vec<Vec<f64>> {
 
 /// The page count of a booklet and what it takes to print it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub struct BookletInfo {
     /// The pages printed.
     pub pages: usize,
@@ -387,6 +388,7 @@ pub struct BookletInfo {
 }
 
 /// What a booklet of `pages` pages bound as `b` says takes.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn booklet_info(pages: usize, b: &Booklet) -> BookletInfo {
     if b.pages_per_side() > 2 {
         // One signature a sheet.
@@ -632,6 +634,7 @@ impl Default for Options {
 pub const CELL_NAME: &str = "cell ";
 
 /// The place on the sheet of a page's clip frame [`impose`] made.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn cell_of(s: &Shape) -> Option<usize> {
     s.name.as_deref()?.strip_prefix(CELL_NAME)?.parse().ok()
 }
@@ -687,6 +690,7 @@ pub fn place_order(order: &[usize], n: usize) -> Vec<usize> {
 /// Swap the pages in places `a` and `b` of `order` (see
 /// [`Options::cell_order`]); an order back to the layout's own is
 /// emptied.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn swap_places(order: &mut Vec<usize>, a: usize, b: usize) {
     let n = order.len().max(a + 1).max(b + 1);
     let mut o = place_order(order, n);
@@ -986,6 +990,7 @@ fn snap(v: f64) -> f64 {
 
 /// Whether a page of the plan runs off its sheet (pages kept at their
 /// size in a grid larger than the sheet, #496).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn overflows(plan: &[SheetPlan]) -> bool {
     const EPS: f64 = 1e-6;
     plan.iter().any(|sheet| {
@@ -1020,6 +1025,7 @@ fn rect_shape(r: Rect, color: Color) -> Shape {
 
 /// Crop marks: at every cut line, short lines in the margin outside the
 /// pages (so they never fall on a neighbouring page).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn crop_marks(cells: &[Cell], bleed: f64) -> BezPath {
     crop_marks_styled(cells, bleed, CropStyle::default())
 }
@@ -1628,7 +1634,7 @@ fn tile_marks(t: &Tiling, a: Rect, o: f64, near: [bool; 4], name: &str) -> Vec<S
     if near[1] {
         vline(a.x1 - o / 2.0);
     }
-    let mut hline = |y: f64, p: &mut BezPath| {
+    let hline = |y: f64, p: &mut BezPath| {
         let (l, r) = (tick(ml), tick(mr));
         p.move_to((a.x0 - l.min(0.0), y));
         p.line_to((a.x0 - l.max(0.0), y));

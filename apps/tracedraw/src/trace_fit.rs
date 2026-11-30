@@ -199,9 +199,11 @@ pub(crate) struct Fitted {
     pub path: BezPath,
     /// How many times it was fitted again more strictly (0: the first
     /// fit passed the check).
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     pub level: u8,
     /// The furthest the path and the border lie apart, in points of the
     /// border's grid, corners made sharp aside.
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     pub stray: f64,
 }
 
@@ -466,6 +468,7 @@ fn crossing(a: (Point, Vec2), b: (Point, Vec2)) -> Option<Point> {
 #[derive(Clone, Copy)]
 struct Side {
     line: (Point, Vec2),
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     straight: bool,
     trim: usize,
     /// How long (points of the grid) it runs straight.

@@ -644,6 +644,7 @@ fn found() -> &'static [(u8, String)] {
 
 /// The graphics adapters of this computer by name, software ones last;
 /// looked for once.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn adapters() -> &'static [String] {
     static LIST: OnceLock<Vec<String>> = OnceLock::new();
     LIST.get_or_init(|| {

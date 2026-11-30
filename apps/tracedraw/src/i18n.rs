@@ -279,6 +279,7 @@ thread_local! {
 /// Run `f` and return, with its result, every key it translated, in
 /// order (Help > Search Commands learns the Options pages' settings this
 /// way, `options::settings_index`).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn recording<R>(f: impl FnOnce() -> R) -> (R, Vec<String>) {
     let before = RECORDED.with(|r| r.replace(Some(Vec::new())));
     let out = f();
@@ -471,6 +472,7 @@ pub fn startup_language_here(saved: &str) -> &'static str {
 }
 
 /// The language the system prefers, as one of ours (English if none).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn system_language() -> &'static str {
     best_language(&crate::system_locale::preferred_languages()).unwrap_or("en")
 }

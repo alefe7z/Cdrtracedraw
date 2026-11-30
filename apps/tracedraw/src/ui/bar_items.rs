@@ -110,6 +110,7 @@ impl ItemBar {
 /// Every built-in button of the bars (each once, the separator first):
 /// what the Commands page offers to drag back onto a bar, so a button
 /// taken off can always be put back (#836).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn all_buttons() -> Vec<&'static str> {
     let mut out = vec![SEP];
     for b in ItemBar::ALL {
@@ -123,12 +124,14 @@ pub fn all_buttons() -> Vec<&'static str> {
 }
 
 /// Whether `id` is one of [`all_buttons`].
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn is_button(id: &str) -> bool {
     all_buttons().contains(&id)
 }
 
 /// The menu command a bar button runs, when the menus have one: its
 /// shortcut is the button's (Options > Customization > Commands, #1148).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn menu_command(id: &str) -> Option<&'static str> {
     Some(match id {
         "new" => "menu.file.new",

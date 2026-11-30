@@ -58,6 +58,7 @@ fn memory() -> &'static RwLock<std::collections::BTreeMap<String, Vec<u8>>> {
 
 /// Hold a dictionary file (`name.dic` or `name.aff`) in memory and read
 /// the dictionaries again on the next check.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn add_in_memory(file_name: &str, bytes: Vec<u8>) {
     memory()
         .write()
@@ -138,16 +139,19 @@ pub fn configure(cfg: SpellConfig) {
 }
 
 /// Read the dictionaries again on the next check (files were added).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn reload() {
     let mut st = state().write().unwrap_or_else(|e| e.into_inner());
     st.1 = None;
     GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// A number that changes each time dictionaries were added or the folders
 /// are to be read again, so a list of them knows to look again.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn generation() -> u64 {
     GENERATION.load(std::sync::atomic::Ordering::Relaxed)
 }

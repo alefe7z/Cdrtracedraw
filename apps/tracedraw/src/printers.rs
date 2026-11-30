@@ -254,15 +254,18 @@ pub fn starting_printer(remembered: Option<&str>, printers: &[Printer]) -> Optio
 /// driver's options) when the desktop has the printer settings tool,
 /// else the printer's page of the CUPS web interface in the browser.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn properties_command(printer: &str) -> (String, Vec<String>) {
     properties_command_with(printer, settings_tool_installed())
 }
 
 /// The desktop's printer settings tool, which opens one printer's
 /// properties with the options of its driver.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 const SETTINGS_TOOL: &str = "system-config-printer";
 
 /// Whether [`SETTINGS_TOOL`] is on the PATH (never on Windows or macOS).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn settings_tool_installed() -> bool {
     if cfg!(any(target_os = "windows", target_os = "macos")) {
         return false;
@@ -273,6 +276,7 @@ fn settings_tool_installed() -> bool {
 }
 
 /// [`properties_command`], told whether the settings tool is installed.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn properties_command_with(printer: &str, settings_tool: bool) -> (String, Vec<String>) {
     if cfg!(target_os = "windows") {
         (
@@ -309,6 +313,7 @@ fn properties_command_with(printer: &str, settings_tool: bool) -> (String, Vec<S
 
 /// Open `printer`'s settings ([`properties_command`]); Err says why not.
 #[cfg(not(target_arch = "wasm32"))]
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn open_properties(printer: &str) -> Result<(), String> {
     let (program, args) = properties_command(printer);
     let mut c = std::process::Command::new(&program);

@@ -1591,7 +1591,7 @@ pub struct App {
     pub selected_cache: std::cell::RefCell<Option<SelectedCache>>,
     /// Mesh guides flattened at the current zoom, reused while panning
     /// and between frames; only changed edges need new subdivision.
-    pub mesh_grid_cache: std::cell::RefCell<crate::canvas::MeshGridCache>,
+    pub(crate) mesh_grid_cache: std::cell::RefCell<crate::canvas::MeshGridCache>,
     /// The selection's outlines flattened for Mask Outside Page, with the
     /// gathered selection and the zoom they were made for (see
     /// [`App::selected_outlines`]).
@@ -13317,7 +13317,7 @@ mod tests {
         app.duplicate_offset = Vec2::new(5.0, 5.0);
         app.select(vec![a]);
         app.duplicate_in_place();
-        let b = app.selection[0];
+        let _b = app.selection[0];
         let pivot = Point::new(30.0, 5.0);
         let turn = Affine::translate(pivot.to_vec2())
             * Affine::rotate(30f64.to_radians())

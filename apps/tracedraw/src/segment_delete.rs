@@ -719,6 +719,7 @@ fn outlines_of(all: &[Shape]) -> Vec<Outline> {
 
 impl App {
     /// The visible objects of the page's unlocked layers.
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     fn segment_targets(&self) -> Vec<Shape> {
         self.segment_targets_in(self.builder.segment_scope.as_ref())
     }

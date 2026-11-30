@@ -229,7 +229,7 @@ mod tests {
         let field = Id::new("field");
         let run = |ctx: &Context, text: &mut String, raw: RawInput| {
             let mut out = ctx.run_ui(raw, |ui| {
-                egui::CentralPanel::default().show_inside(ui, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
                     ui.add(egui::TextEdit::singleline(text).id(field));
                 });
                 show(ui.ctx());
@@ -285,7 +285,7 @@ mod tests {
         let field_rect = std::cell::Cell::new(egui::Rect::NOTHING);
         let run = |ctx: &Context, value: &mut f64, raw: RawInput| {
             let mut out = ctx.run_ui(raw, |ui| {
-                egui::CentralPanel::default().show_inside(ui, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
                     let bg = ui.interact(ui.max_rect(), Id::new("bar_bg"), egui::Sense::click());
                     egui::Popup::context_menu(&bg).show(|ui| {
                         ui.label("bar menu");
@@ -352,7 +352,7 @@ mod tests {
         let field = Id::new("touch_field");
         let run = |ctx: &Context, text: &mut String, raw: RawInput| {
             let mut out = ctx.run_ui(raw, |ui| {
-                egui::CentralPanel::default().show_inside(ui, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
                     ui.add(egui::TextEdit::singleline(text).id(field));
                 });
                 show(ui.ctx());

@@ -2764,7 +2764,7 @@ mod smoke_tests {
     fn back_minus_front_with_a_group_keeps_each_objects_colours() {
         use tracedraw_core::{Color, Fill};
         let mut app = App::headless();
-        let mut square = |app: &mut App, r: Rect, c: Color| {
+        let square = |app: &mut App, r: Rect, c: Color| {
             let id = app
                 .new_shape(ShapeKind::Rect {
                     rect: r,

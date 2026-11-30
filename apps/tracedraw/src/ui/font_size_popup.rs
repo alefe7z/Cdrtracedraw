@@ -27,6 +27,7 @@ fn state_id() -> Id {
 const OWNER: &str = "font_size_popup";
 
 /// Whether the box is open.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn is_open(ctx: &Context) -> bool {
     ctx.data(|d| d.get_temp::<BoxState>(state_id()).is_some())
 }

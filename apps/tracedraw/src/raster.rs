@@ -2390,7 +2390,7 @@ mod tests {
             threaded: true,
             ..Default::default()
         };
-        let mut pass = |raster: &mut Raster, revision: u64, zoom: f32, time: f64| {
+        let pass = |raster: &mut Raster, revision: u64, zoom: f32, time: f64| {
             let view = View::new(zoom, egui::pos2(0.0, 400.0));
             let input = egui::RawInput {
                 time: Some(time),
@@ -2458,7 +2458,7 @@ mod tests {
             threaded: true,
             ..Default::default()
         };
-        let mut pass_at = |raster: &mut Raster, revision: u64, dpi: Option<f64>| {
+        let pass_at = |raster: &mut Raster, revision: u64, dpi: Option<f64>| {
             let mut out = None;
             let mut full = ctx.run_ui(egui::RawInput::default(), |ui| {
                 out = raster.texture(
@@ -3291,7 +3291,7 @@ mod tests {
             hold: Some(hold.clone()),
             ..Default::default()
         };
-        let mut frame = |raster: &mut Raster, revision: u64| {
+        let frame = |raster: &mut Raster, revision: u64| {
             let mut full = ctx.run_ui(egui::RawInput::default(), |ui| {
                 raster.texture(
                     ui.ctx(),

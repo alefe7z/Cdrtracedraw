@@ -21,6 +21,7 @@ const LIT: (f32, f32, f32) = (12.0, 76.0, 14.0);
 /// The lit button's blue.
 pub const LIT_BLUE: Color32 = Color32::from_rgb(0x1C, 0x46, 0x70);
 /// A monochrome icon on the lit blue, in either theme.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub const LIT_ICON: Color32 = Color32::from_rgb(0xE8, 0xEC, 0xF0);
 /// The files' background, showing through the holes of the checker.
 const BACK: [u8; 3] = [0x23, 0x23, 0x23];

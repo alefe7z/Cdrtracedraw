@@ -331,6 +331,7 @@ pub fn set_export_dpi(st: &mut ExportState, dpi: f64) {
 }
 
 /// Where a `.cdr` file that does not open right is sent in.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub const CDR_ISSUE: &str =
     "https://github.com/tracedraw/tracedraw/issues/new?template=cdr_file.yml";
 
@@ -1757,7 +1758,7 @@ fn desktop_message_text(text: &str, windows: bool) -> String {
 /// A browser-version message about the desktop app: OK closes it, the
 /// other buttons open the downloads or, on Windows, the Microsoft Store.
 /// Its close button and Esc only close it.
-fn desktop_app_message(app: &mut App, ctx: &egui::Context, text: &str, close: &mut bool) {
+fn desktop_app_message(_app: &mut App, ctx: &egui::Context, text: &str, close: &mut bool) {
     let windows = browser_on_windows();
     let choices = desktop_choices(windows);
     let labels: Vec<&str> = choices.iter().map(|(l, _)| l.as_str()).collect();
@@ -6392,6 +6393,7 @@ pub(crate) fn load_layout(app: &mut App, p: &crate::prefs::LayoutPreset) {
 /// The layout presets' rows at the top of the layout fields (#1796): the
 /// list, "+" to keep the layout under a name, "-" to delete the chosen
 /// preset (asked first), and the layout written to or read from a file.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn layout_preset_rows(app: &App, ui: &mut Ui, st: &mut PrintState) {
     let presets = &app.settings.printing.layout_presets;
     // A preset whose settings were changed since is no longer chosen.
@@ -6535,6 +6537,7 @@ fn layout_preset_rows(app: &App, ui: &mut Ui, st: &mut PrintState) {
 
 /// The paper's margins kept clear (left, right, top, bottom, mm), in a
 /// row: the Print dialog's Layout and Print Preview share them.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn margin_fields(ui: &mut Ui, margins: &mut [f64; 4]) {
     ui.horizontal(|ui| {
         for (m, key) in margins.iter_mut().zip([
@@ -6557,6 +6560,7 @@ pub(crate) fn margin_fields(ui: &mut Ui, margins: &mut [f64; 4]) {
 
 /// The crop marks' length, gap from the page and width, and the marks
 /// between the pages, under Crop marks (Print dialog and Print Preview).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn crop_mark_fields(ui: &mut Ui, st: &mut PrintState) {
     if !st.crop_marks {
         return;
@@ -6584,6 +6588,7 @@ pub(crate) fn crop_mark_fields(ui: &mut Ui, st: &mut PrintState) {
 /// Tile (a poster): the sheet printed in tiles of the Sheet field's
 /// paper, their overlap, the tiles across (which sets the scale) and the
 /// trim marks with each tile's name.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn tile_rows(app: &App, ui: &mut Ui, st: &mut PrintState) {
     ui.label(tr("print.tile"))
         .rich_tip(crate::ui::tips::keyed("print.tile"));
@@ -6648,6 +6653,7 @@ fn tile_rows(app: &App, ui: &mut Ui, st: &mut PrintState) {
 }
 
 /// Linked gaps (#2162): the one typed sets the other.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn link_gaps(st: &mut PrintState, across_changed: bool, down_changed: bool) {
     if across_changed {
         st.gutter_y = st.gutter;
@@ -6656,6 +6662,7 @@ fn link_gaps(st: &mut PrintState, across_changed: bool, down_changed: bool) {
     }
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn print_layout_fields(app: &App, ui: &mut Ui, st: &mut PrintState) {
     ui.strong(tr("print.layout"));
     ui.vertical(|ui| {
@@ -6955,6 +6962,7 @@ pub(crate) fn print_layout_fields(app: &App, ui: &mut Ui, st: &mut PrintState) {
 /// (#1001). The Layout sketch, its sheet count and the booklet summary
 /// count these, so a booklet of pages 1 to 20 of a hundred reports twenty
 /// pages, not a hundred (#788).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn printed_page_sizes(app: &App, st: &PrintState) -> Vec<Size> {
     if st.range == 3 && !st.selection_on_page {
         if let Some(size) = selection_print_size(app) {
@@ -6971,6 +6979,7 @@ pub(crate) fn printed_page_sizes(app: &App, st: &PrintState) -> Vec<Size> {
 /// The Booklet layout's fields under the layout grid: the binding (two
 /// pictured choices), sheets per signature or creep, and the gap between
 /// the pages of a spread (#788, #947).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn booklet_fields(ui: &mut Ui, st: &mut PrintState) {
     ui.label(tr("print.binding"));
     ui.horizontal(|ui| {
@@ -6992,6 +7001,7 @@ fn booklet_fields(ui: &mut Ui, st: &mut PrintState) {
         .show(ui, |ui| booklet_rows(ui, st));
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn booklet_rows(ui: &mut Ui, st: &mut PrintState) {
     // Pages on each side of the sheet: one fold, or a large sheet folded
     // into a signature of 8, 16 or 32 pages (#3380, #4279).
@@ -7049,6 +7059,7 @@ fn booklet_rows(ui: &mut Ui, st: &mut PrintState) {
 /// top, the spine at the bottom, and its name under it. Saddle stitch
 /// nests the sheets inside one another with a staple through the fold;
 /// perfect bound stacks separate folded signatures on a glued spine.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn binding_choice(ui: &mut Ui, on: bool, perfect: bool, label: &str) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(egui::vec2(96.0, 62.0), egui::Sense::click());
     let p = ui.painter();
@@ -7114,6 +7125,7 @@ fn binding_choice(ui: &mut Ui, on: bool, perfect: bool, label: &str) -> egui::Re
 }
 
 /// The booklet's page count, the blanks added and the sheets it takes.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn booklet_summary(pages: usize, b: &crate::imposition::Booklet) -> String {
     let info = crate::imposition::booklet_info(pages, b);
     let mut s = trf(
@@ -7135,6 +7147,7 @@ pub fn booklet_summary(pages: usize, b: &crate::imposition::Booklet) -> String {
 }
 
 /// A titled frame around a group of the Print dialog's options.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn print_group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
     egui::Frame::group(ui.style()).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -7143,6 +7156,7 @@ fn print_group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
     });
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn print_dialog(app: &mut App, ctx: &Context, st: &mut PrintState, close: &mut bool) {
     take_saved_sheet(app, st);
     if app.poll_printers(st) {
@@ -7303,6 +7317,7 @@ fn duplex_backs_prompt(app: &mut App, ctx: &Context) {
 
 /// The name of the destination that leaves the printer to the system:
 /// the PDF viewer, or on Android the system's print service (#1398).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn print_service_key() -> &'static str {
     if crate::files::ANDROID {
         "print.dest_android"
@@ -7316,6 +7331,7 @@ pub fn print_service_key() -> &'static str {
 /// of the chosen printer's own settings; the printer whose Properties
 /// button was clicked. The Print dialog's General tab and Print Preview
 /// show it (#614, #792).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn destination_row(ui: &mut Ui, st: &mut PrintState, width: f32) -> Option<String> {
     let mut properties = None;
     let dests = [print_service_key(), "print.dest_pdf", "print.dest_ps"];
@@ -7387,6 +7403,7 @@ pub fn destination_row(ui: &mut Ui, st: &mut PrintState, width: f32) -> Option<S
 /// The choice of every page, the odd ones or the even ones, for the
 /// whole drawing or the pages listed (greyed out for the current page
 /// and the selection), as wide as its longest choice (#951).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn parity_combo(ui: &mut Ui, st: &mut PrintState, id: &str) {
     let keys = [
         "print.odd_and_even",
@@ -7419,6 +7436,7 @@ pub fn parity_combo(ui: &mut Ui, st: &mut PrintState, id: &str) {
 }
 
 /// The General tab; the printer whose Properties button was clicked.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn print_tab_general(app: &App, ui: &mut Ui, st: &mut PrintState) -> Option<String> {
     let mut properties = None;
     print_group(ui, &tr("print.destination"), |ui| {
@@ -7562,6 +7580,7 @@ fn print_tab_general(app: &App, ui: &mut Ui, st: &mut PrintState) -> Option<Stri
 /// The printer's colour profile and its intent, on the Color tab (#3374):
 /// None, then the RGB and CMYK profiles found on this computer; composite
 /// output only.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn print_profile_row(ui: &mut Ui, st: &mut PrintState) {
     use crate::color_policy::Space;
     use tracedraw_core::icc::Intent;
@@ -7631,6 +7650,7 @@ fn print_profile_row(ui: &mut Ui, st: &mut PrintState) {
     ui.end_row();
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn print_tab_color(ui: &mut Ui, st: &mut PrintState) {
     egui::Grid::new("print_color")
         .num_columns(2)
@@ -7675,6 +7695,7 @@ fn print_tab_color(ui: &mut Ui, st: &mut PrintState) {
     ui.label(egui::RichText::new(tr("print.color_hint")).color(Tokens::text_dim()));
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn print_tab_composite(ui: &mut Ui, st: &mut PrintState) {
     print_group(ui, &tr("print.options"), |ui| {
         ui.checkbox(&mut st.text_black, tr("print.text_black"));
@@ -7683,6 +7704,7 @@ fn print_tab_composite(ui: &mut Ui, st: &mut PrintState) {
     });
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn print_tab_layout(app: &App, ui: &mut Ui, st: &mut PrintState) {
     print_group(ui, &tr("print.position_size"), |ui| {
         let mut mode = if st.fit_to_page {
@@ -7742,6 +7764,7 @@ pub(crate) fn print_tab_layout(app: &App, ui: &mut Ui, st: &mut PrintState) {
     print_layout_fields(app, ui, st);
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn print_tab_prepress(app: &App, ui: &mut Ui, st: &mut PrintState) {
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
@@ -7780,6 +7803,7 @@ fn print_tab_prepress(app: &App, ui: &mut Ui, st: &mut PrintState) {
     });
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn print_tab_postscript(app: &App, ui: &mut Ui, st: &mut PrintState) {
     // Windows hands a printer pictures of the sheets in RGB; a PostScript
     // printer can take PostScript instead, its colours kept in CMYK
@@ -7855,6 +7879,7 @@ fn print_tab_postscript(app: &App, ui: &mut Ui, st: &mut PrintState) {
     });
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn print_tab_issues(
     app: &mut App,
     ui: &mut Ui,
@@ -10865,6 +10890,7 @@ pub(crate) mod tests {
 /// The size of the area the selection prints on (#1001), worked out once
 /// for a drawing, its revision and the selection (the Print dialog's
 /// sketch asks every frame, and text has to be laid out for it).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn selection_print_size(app: &App) -> Option<Size> {
     type Key = (u64, u64, Vec<tracedraw_core::ShapeId>);
     thread_local! {

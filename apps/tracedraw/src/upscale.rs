@@ -18,10 +18,12 @@ use image::RgbaImage;
 use std::sync::{Arc, Condvar, Mutex};
 
 /// Where the model comes from, its file name, size and SHA-256.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub const MODEL_URL: &str =
     "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth";
 pub const MODEL_FILE: &str = "realesr-general-x4v3.pth";
 pub const MODEL_BYTES: u64 = 4_885_111;
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub const MODEL_SHA256: &str = "8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292";
 
 /// The enlarged picture's longest side is about this many pixels.

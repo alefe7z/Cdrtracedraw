@@ -574,6 +574,7 @@ impl Tokens {
     pub const ACCENT: Color32 = Color32::from_rgb(0x00, 0x78, 0xD7);
     pub const PAGE: Color32 = Color32::WHITE;
     /// Screen offset of the page shadow, pixels.
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     pub const PAGE_SHADOW_OFFSET: egui::Vec2 = egui::vec2(6.0, 4.0);
     pub const HANDLE: Color32 = Color32::from_rgb(0x1E, 0x1E, 0x1E);
     pub const SELECTION: Color32 = Color32::from_rgb(0x00, 0x78, 0xD7);
@@ -1284,6 +1285,7 @@ fn script_groups_for(code: &str) -> Vec<&'static [&'static str]> {
 /// system fonts again in the new order when the two languages want the
 /// Han characters from different fonts (see [`script_groups_for`]).
 #[cfg(not(target_arch = "wasm32"))]
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn language_changed(ctx: &egui::Context, old: &str, new: &str) {
     if cjk_lead(old) != cjk_lead(new) {
         install_fonts(ctx);
