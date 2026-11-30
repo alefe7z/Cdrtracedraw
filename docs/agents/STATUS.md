@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `de09a075 Layout and Bitmaps menu titles; tests follow CD Draw's twelve menus`
-- Commits on the branch: 2222
+- Last commit before this one: `74cedbff Log the v0.53.0 merge state in the agents' context`
+- Commits on the branch: 2223
 
 ## Last 20 commits
 
+- `74cedbff` 2026-11-30 14:08 Claude: Log the v0.53.0 merge state in the agents' context
 - `de09a075` 2026-11-30 14:08 Claude: Layout and Bitmaps menu titles; tests follow CD Draw's twelve menus
 - `69f30a55` 2026-11-30 13:52 Claude: Menus: merge v0.53.0 into CD Draw's menus three-way
 - `3c9bb620` 2026-11-30 13:21 Claude: Help: redo the v0.53.0 merge of the pages, offline
@@ -27,7 +28,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `c51aaa1a` 2026-11-26 00:32 TraceDraw Maintainers: VBA macros: text files, the FileSystemObject, and keep going (#4315)
 - `08d1fef3` 2026-11-26 00:19 Claude: Contributors and changelog: the contributor pull requests brought in
 - `8876fcb1` 2026-11-25 12:18 TraceDraw Maintainers: Contributor series: fit the pull requests to current main
-- `2bcda656` 2026-11-25 11:59 LeoSantosRS: text: fix vertical alignment after Convert to Paragraph
 
 ## Files changed in the last 10 commits
 
@@ -70,5 +70,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
+    M  apps/tracedraw/src/effect_line_tests.rs
+    M  apps/tracedraw/src/instance.rs
+    M  apps/tracedraw/src/lib.rs
+    M  apps/tracedraw/src/ops.rs
+    M  apps/tracedraw/src/recovery.rs
+    M  apps/tracedraw/src/ui/icons.rs
+    M  apps/tracedraw/src/ui/toolbox.rs
     ?? docs/agents/STATUS.md.tmp

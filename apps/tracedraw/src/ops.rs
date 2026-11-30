@@ -3119,7 +3119,9 @@ mod smoke_tests {
             (Tool::Knife, Tool::Crop),
             (Tool::Pan, Tool::Zoom),
             (Tool::Bezier, Tool::Freehand),
-            (Tool::Sketch, Tool::BrushStrokes),
+            // CD Draw: Artistic Media sits in the Curve flyout, the
+            // Sketch tool with the Painterly brush.
+            (Tool::Sketch, Tool::PainterlyBrush),
             (Tool::ThreePointRectangle, Tool::Rectangle),
             (Tool::ThreePointEllipse, Tool::Ellipse),
             (Tool::Star, Tool::Polygon),

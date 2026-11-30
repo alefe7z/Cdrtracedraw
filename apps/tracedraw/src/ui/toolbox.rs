@@ -1544,7 +1544,9 @@ mod tests {
     /// between the two, and the Rectangle flyout follows it.
     #[test]
     fn the_variable_outline_button_sits_under_the_brush_tools() {
-        let brushes = group_of(Tool::BrushStrokes);
+        // CD Draw keeps Artistic Media in the Curve flyout (the owner's
+        // reference); the brush flyout is the Painterly brush's.
+        let brushes = group_of(Tool::PainterlyBrush);
         let vo = group_of(Tool::VariableOutline);
         assert_eq!(vo, brushes + 1);
         assert_eq!(GROUPS[vo].tools, &[Tool::VariableOutline]);

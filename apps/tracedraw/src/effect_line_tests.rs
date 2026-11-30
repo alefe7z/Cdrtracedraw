@@ -228,9 +228,10 @@ fn the_shadow_line_moves_the_shadow() {
         (sh.anchor(b), sh.end_point(b), sh.opacity)
     };
     let (a, z, opacity) = ends(&app);
-    // A quarter of the way: off the handles and the opacity slider (half
-    // way), on the object itself.
-    let on = a + (z - a) * 0.25;
+    // A third of the way: off the handles (the feather one nearer the
+    // start, wider at CD Draw's smaller fit-to-page zoom) and the opacity
+    // slider (half way), on the object itself.
+    let on = a + (z - a) * 0.35;
     assert_eq!(cursor_at(&ctx, &mut app, on), MOVE);
     let before = steps(&app);
     let d = Vec2::new(5.0, 3.0);

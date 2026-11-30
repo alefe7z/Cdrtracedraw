@@ -436,19 +436,10 @@ fn roomy_thread_stacks() {
 pub fn run() -> eframe::Result<()> {
     roomy_thread_stacks();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // One window for every start (#646): files given to a start while
-    // TraceDraw runs go to its window, in tabs of their own, and this
-    // start ends (before its log would replace the running one's).
+    // Every start is a window of its own: CD Draw opens no port to hand
+    // files to a running one. The files after the first open in tabs.
     let files = instance::file_args(&args);
     let (inbox, handed_over) = std::sync::mpsc::channel();
-    let mut primary = None;
-    if instance::hands_over(&args) {
-        match instance::claim(settings::config_dir().as_deref(), &files, inbox.clone()) {
-            instance::Claim::HandedOver => return Ok(()),
-            instance::Claim::Primary(p) => primary = Some(p),
-            instance::Claim::Alone => {}
-        }
-    }
     // The log in a file too and panics reported: the Windows build has no
     // console to show them (#570).
     startup_log::init();
@@ -492,7 +483,7 @@ pub fn run() -> eframe::Result<()> {
     if !rest.is_empty() {
         let _ = inbox.send(rest);
     }
-    let wake = primary.as_ref().map(|p| p.wake.clone());
+    let wake: Option<std::sync::Arc<std::sync::OnceLock<egui::Context>>> = None;
     // macOS sends the files opened from Finder (double click, Open With,
     // the Dock icon) as an "open documents" event, at launch and while
     // TraceDraw runs, never on the command line (#646): they join the
@@ -596,7 +587,7 @@ pub fn run() -> eframe::Result<()> {
         mode,
         next,
         args.clone(),
-        primary.as_ref().map(|p| p.decline.clone()),
+        None,
     );
     let (renderer, wgpu_options) = gpu::options(mode, &settings.gpu_adapter);
     let options = eframe::NativeOptions {
@@ -661,8 +652,6 @@ pub fn run() -> eframe::Result<()> {
             Err(eframe::Error::AppCreation(what.into()))
         }
     };
-    // A start with the next renderer must be able to take the place.
-    drop(primary);
     let Err(e) = result else {
         // The window opened but what the renderer drew came back nearly
         // black (#616): the next renderer, in a new start.
