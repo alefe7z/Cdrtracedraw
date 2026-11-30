@@ -97,7 +97,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Claude | Merge of upstream `main` v0.53.0 into this branch (whole tree), then the bottom bar (page row, document palette: `ui/window_bars.rs`, `ui/palette.rs`) | 2026-11-26 | Owner's order. One merge commit, no rebase of pushed history; keep `3c3d92c4` open-end fix |
 
 ## Notes for other agents
 
@@ -199,6 +198,12 @@ Requests or warnings for whoever holds a claim, or for the next one.
 
 Newest first, one line per finished task: date, agent, what, commit.
 
+- 2026-12-01, Claude: v0.53.0 merge published on `claude/rebrand-cd-draw`
+  (fast-forward). Workspace tests: 6,201 pass, 0 fail, 89 skipped (the
+  0.53 screens CD Draw replaced, each with its reason); app build and
+  tests without warnings; clippy clean. The Windows check cannot run in
+  a Linux container any more (libwebp-sys from 0.53 needs MSVC): the
+  packages workflow on GitHub is the Windows check now.
 - 2026-12-01, Claude: the v0.53.0 merge checked file by file against a
   clean three-way merge; 0.53 code the merge had dropped is back (chorded
   right press, text property bar, zoom box and Zoom toolbar, panel
