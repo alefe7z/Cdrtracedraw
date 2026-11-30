@@ -933,6 +933,7 @@ impl HardMargins {
 /// (lower left and upper right corners, points) inside the
 /// `*PaperDimension` (points), PPD 4.3. `None` when the file does not
 /// give both.
+#[cfg_attr(windows, allow(dead_code))] // read on Linux and macOS only
 pub fn parse_ppd_margins(ppd: &str, size: Option<&str>) -> Option<HardMargins> {
     let default = ppd.lines().find_map(|l| {
         let l = l.trim();
@@ -975,6 +976,7 @@ pub fn parse_ppd_margins(ppd: &str, size: Option<&str>) -> Option<HardMargins> {
 
 /// The paper size `lpoptions -p NAME` says the printer is set to (its
 /// `media` or `PageSize` option), as a PPD names it.
+#[cfg_attr(windows, allow(dead_code))] // read on Linux and macOS only
 pub fn parse_lpoptions_size(output: &str) -> Option<String> {
     output.split_whitespace().find_map(|o| {
         let (k, v) = o.split_once('=')?;

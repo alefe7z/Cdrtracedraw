@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `1b0b7eea Agents' context: the v0.53.0 merge is done and published`
-- Commits on the branch: 2231
+- Last commit before this one: `754a5189 Request installers [exe]`
+- Commits on the branch: 2232
 
 ## Last 20 commits
 
+- `754a5189` 2026-11-30 18:17 Claude: Request installers [exe]
 - `1b0b7eea` 2026-11-30 18:14 Claude: Agents' context: the v0.53.0 merge is done and published
 - `1e73b5f7` 2026-11-30 17:59 Claude: Build and tests without warnings after the v0.53.0 merge
 - `37b4064b` 2026-11-30 16:30 Claude: Last test fixes after the v0.53.0 merge
@@ -28,20 +29,18 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `dc58fa42` 2026-11-30 12:34 Claude: Merge branch 'claude/rebrand-cd-draw' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `bee7184c` 2026-11-26 15:03 Claude: Keep the earlier bottom bar attempt in the history (based on 0.11; redone after the merge)
 - `bd9fbb4e` 2026-11-26 15:03 Claude: Merge upstream v0.53.0 into CD Draw (work in progress)
-- `80ae6791` 2026-11-26 10:08 Codex: Show supplied CD Draw artwork in About
 
 ## Files changed in the last 10 commits
 
 - `apps/tracedraw/src/pick_drag_tests.rs` (5)
-- `apps/tracedraw/src/ui/menus.rs` (4)
 - `docs/agents/CONTEXT.md` (3)
 - `apps/tracedraw/src/ui/toolbar.rs` (3)
 - `apps/tracedraw/src/ui/print_merge_docker.rs` (3)
 - `apps/tracedraw/src/ui/mod.rs` (3)
+- `apps/tracedraw/src/ui/menus.rs` (3)
 - `apps/tracedraw/src/ui/dockers.rs` (3)
 - `apps/tracedraw/src/ui/tip_audit.rs` (2)
 - `apps/tracedraw/src/ui/print_dialog.rs` (2)
-- `apps/tracedraw/src/ui/palette.rs` (2)
 - `apps/tracedraw/src/ui/options.rs` (2)
 - `apps/tracedraw/src/ui/context_menus.rs` (2)
 - `apps/tracedraw/src/ui/chrome.rs` (2)
@@ -50,8 +49,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/files.rs` (2)
 - `apps/tracedraw/src/app.rs` (2)
 - `apps/tracedraw/src/upscale.rs` (1)
-- `apps/tracedraw/src/ui/window_bars.rs` (1)
-- `apps/tracedraw/src/ui/welcome.rs` (1)
 - `apps/tracedraw/src/ui/transparency_docker.rs` (1)
 - `apps/tracedraw/src/ui/toolbox.rs` (1)
 - `apps/tracedraw/src/ui/text_path_bar.rs` (1)
@@ -59,9 +56,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/status.rs` (1)
 - `apps/tracedraw/src/ui/slider.rs` (1)
 - `apps/tracedraw/src/ui/screen_margins.rs` (1)
-- `apps/tracedraw/src/ui/save_as.rs` (1)
 - `apps/tracedraw/src/ui/properties_docker.rs` (1)
 - `apps/tracedraw/src/ui/prop_icons.rs` (1)
+- `apps/tracedraw/src/ui/preview.rs` (1)
+- `apps/tracedraw/src/ui/palette.rs` (1)
+- `apps/tracedraw/src/ui/keynav.rs` (1)
+- `apps/tracedraw/src/ui/icons.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,4 +69,7 @@ None.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/src/printers.rs
+    M  apps/tracedraw/src/spreadsheet_editor.rs
+    M  apps/tracedraw/src/system_locale.rs
     ?? docs/agents/STATUS.md.tmp
