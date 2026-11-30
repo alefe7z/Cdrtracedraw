@@ -488,11 +488,6 @@ fn shots() -> Vec<(String, Shot, bool)> {
         Shot::Dialog(|_| Dialog::ConfirmClose),
         false,
     ));
-    v.push((
-        name("get-started/browser-version"),
-        Shot::Dialog(|_| Dialog::WebNotice),
-        false,
-    ));
     // Text > Proofing > Autocorrect: the Autocorrect tab of
     // Options > Text.
     v.push((

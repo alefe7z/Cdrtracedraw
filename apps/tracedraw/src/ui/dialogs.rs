@@ -3288,26 +3288,18 @@ pub fn show(app: &mut App, ctx: &Context) {
                 Problem::CrashLast => tr("report.crash_last"),
             };
             let text = format!("{what}\n\n{}", tr("report.body"));
-            let (send, show, later) = (tr("report.send"), tr("report.show"), tr("report.not_now"));
+            // CD Draw is offline: the report stays on this computer and
+            // nothing opens a web page; Show Report opens it to read or
+            // pass on by hand.
+            let (show, later) = (tr("report.show"), tr("report.not_now"));
             match crate::ui::chrome::message_box_closing_with(
                 ctx,
                 crate::ui::chrome::MessageIcon::Info,
                 &text,
-                &[&send, &show, &later],
-                2,
+                &[&show, &later],
+                1,
             ) {
                 Some(0) => {
-                    let url = crate::hang_watch::issue_url(offer);
-                    let folder = offer.path.parent().map(std::path::Path::to_path_buf);
-                    app.open_url(&url);
-                    if let Some(folder) = folder {
-                        if let Err(e) = crate::export::open_with_system(&folder) {
-                            app.status = e;
-                        }
-                    }
-                    close = true;
-                }
-                Some(1) => {
                     let path = offer.path.clone();
                     if let Err(e) = crate::export::open_with_system(&path) {
                         app.status = e;

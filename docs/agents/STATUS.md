@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `aaf5c995 Page row under the scrollbar; named swatches in the document palette`
-- Commits on the branch: 2217
+- Last commit before this one: `c58cdc72 Space is a key of the Pick tool again, next to 1`
+- Commits on the branch: 2218
 
 ## Last 20 commits
 
+- `c58cdc72` 2026-11-30 13:21 Claude: Space is a key of the Pick tool again, next to 1
 - `aaf5c995` 2026-11-30 12:56 Claude: Page row under the scrollbar; named swatches in the document palette
 - `535af8c8` 2026-11-30 12:56 Claude: Adapt two tests to CD Draw after the v0.53.0 merge
 - `dc58fa42` 2026-11-30 12:34 Claude: Merge branch 'claude/rebrand-cd-draw' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
@@ -27,7 +28,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `7e5a837b` 2026-11-25 11:55 muchenkezhan: Fix large image pastes and paste at the pointer
 - `967e969c` 2026-11-25 11:54 muchenkezhan: Add a Select Same panel with combined property matching
 - `b24cd68e` 2026-11-25 11:53 ratmanz0000: An instance draws with its own transparency and shadow
-- `0ee15edb` 2026-11-25 11:52 muchenkezhan: Attach text to outlines with a right-button drop
 
 ## Files changed in the last 10 commits
 
@@ -35,15 +35,22 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/help/en/get-started/workspace.md` (2)
 - `docs/behavior/drawing-window.md` (2)
 - `docs/behavior/color-palettes.md` (2)
-- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/window_bars.rs` (2)
 - `apps/tracedraw/src/ui/rulers.rs` (2)
 - `apps/tracedraw/src/ui/palette.rs` (2)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `apps/tracedraw/src/app.rs` (2)
+- `docs/help/pt-BR/welcome/about-and-updates.md` (1)
+- `docs/help/pt-BR/get-started/tablets-and-android.md` (1)
+- `docs/help/en/welcome/about-and-updates.md` (1)
+- `docs/help/en/get-started/tablets-and-android.md` (1)
+- `docs/help/de/welcome/about-and-updates.md` (1)
+- `docs/agents/CONTEXT.md` (1)
 - `crates/vba/tests/host.rs` (1)
 - `assets/about/cd-draw.jpg` (1)
 - `apps/tracedraw/src/ui/about.rs` (1)
+- `apps/tracedraw/src/pick_drag_tests.rs` (1)
+- `apps/tracedraw/src/interaction.rs` (1)
 - `apps/tracedraw-thumbnailer/src/lib.rs` (1)
 - `CHANGELOG.md` (1)
 
@@ -55,13 +62,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-     M apps/tracedraw/lang/en.toml
-     M apps/tracedraw/lang/pt-BR.toml
-     M apps/tracedraw/src/help.rs
-     M apps/tracedraw/src/help_shots.rs
-    M  apps/tracedraw/src/interaction.rs
-    M  apps/tracedraw/src/pick_drag_tests.rs
-     M apps/tracedraw/src/ui/dialogs.rs
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/help.rs
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/dialogs.rs
      M docs/help/ar/reference/menus.md
      M docs/help/ar/welcome/whats-new.md
      M docs/help/bn/reference/menus.md
@@ -74,7 +79,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
      M docs/help/cs/welcome/whats-new.md
      M docs/help/de/file-formats/export.md
      M docs/help/de/reference/menus.md
-    M  docs/help/de/welcome/about-and-updates.md
      M docs/help/de/welcome/whats-new.md
      M docs/help/en/bitmaps/ai-photo.md
      M docs/help/en/bitmaps/remove-background.md
@@ -85,7 +89,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
      M docs/help/en/file-formats/package.md
      M docs/help/en/file-formats/supported-formats.md
      M docs/help/en/get-started/open-and-save.md
-    D  docs/help/en/get-started/tablets-and-android.md
      M docs/help/en/lines-shapes/pen-pressure.md
      M docs/help/en/lines-shapes/polygons-stars-spirals.md
      M docs/help/en/objects/charts.md
@@ -100,7 +103,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
      M docs/help/en/text/missing-fonts.md
      M docs/help/en/text/writing-tools.md
      M docs/help/en/web-graphics/export-docker.md
-    M  docs/help/en/welcome/about-and-updates.md
      M docs/help/en/welcome/whats-new.md
      M docs/help/es/bitmaps/resample-and-straighten.md
      M docs/help/es/customize/options-app.md
@@ -154,7 +156,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
      M docs/help/pt-BR/file-formats/package.md
      M docs/help/pt-BR/file-formats/supported-formats.md
      M docs/help/pt-BR/get-started/open-and-save.md
-    D  docs/help/pt-BR/get-started/tablets-and-android.md
      M docs/help/pt-BR/get-started/workspace.md
      M docs/help/pt-BR/lines-shapes/lines.md
      M docs/help/pt-BR/lines-shapes/pen-pressure.md
@@ -170,7 +171,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
      M docs/help/pt-BR/text/fonts.md
      M docs/help/pt-BR/text/missing-fonts.md
      M docs/help/pt-BR/text/writing-tools.md
-    M  docs/help/pt-BR/welcome/about-and-updates.md
      M docs/help/pt-BR/welcome/whats-new.md
      M docs/help/ru/bitmaps/resample-and-straighten.md
      M docs/help/ru/customize/options-app.md
