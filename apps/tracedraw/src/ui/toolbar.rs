@@ -994,43 +994,10 @@ pub fn text_toolbar(app: &mut App, ui: &mut Ui) {
 
 /// Window > Toolbars > Zoom.
 pub fn zoom_toolbar(app: &mut App, ui: &mut Ui) {
-    use crate::ui::propbar::{pic_button, Pic};
-    ui.horizontal(|ui| {
+    bar_row(ui, |ui| {
         ui.spacing_mut().item_spacing.x = 1.0;
-        for (label, percent) in [
-            ("25%", 25.0),
-            ("50%", 50.0),
-            ("100%", 100.0),
-            ("200%", 200.0),
-            ("400%", 400.0),
-        ] {
-            if ui
-                .add_enabled(app.drawing_shown(), egui::Button::new(label))
-                .clicked()
-            {
-                app.set_zoom_percent(percent);
-            }
-        }
-        vsep(ui);
-        zoom_box(app, ui, "zoom_toolbar", 86.0);
-        vsep(ui);
-        for (pic, key) in [
-            (Pic::ZoomIn, "menu.view.zoom_in"),
-            (Pic::ZoomOut, "menu.view.zoom_out"),
-            (Pic::ZoomSelected, "toolbar.zoom_to_selected"),
-            (Pic::ZoomAll, "toolbar.zoom_to_fit"),
-            (Pic::ZoomPage, "toolbar.zoom_to_page"),
-        ] {
-            if pic_button(ui, pic, &tr(key), app.drawing_shown(), false).clicked() {
-                match pic {
-                    Pic::ZoomIn => app.zoom_step(true),
-                    Pic::ZoomOut => app.zoom_step(false),
-                    Pic::ZoomSelected => app.zoom_to_selection(),
-                    Pic::ZoomAll => app.zoom_to_fit(),
-                    _ => app.zoom_to_page(),
-                }
-            }
-        }
+        ui.set_min_height(std_btn());
+        crate::ui::bar_items::draw_bar(app, ui, crate::ui::bar_items::ItemBar::Zoom, draw_item);
     });
 }
 

@@ -2182,7 +2182,17 @@ mod tests {
             run(&mut app, Vec::new());
         }
         assert_eq!(app.docs.len(), docs + 1, "still there under the preview");
-        click_on(&mut app, &tr("dialog.close"));
+        // CD Draw's preview closes from a picture button or Esc.
+        run(
+            &mut app,
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
         assert!(app.print_preview.is_none(), "the preview closed");
         for _ in 0..6 {
             run(&mut app, Vec::new());
