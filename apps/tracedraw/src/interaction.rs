@@ -5766,12 +5766,10 @@ impl App {
         if pressed(Key::D, cmd) && !(segments && self.duplicate_segments()) {
             self.duplicate();
         }
-        // Space remains a selection alias outside curve drawing. During a
-        // transform it still drops a copy, and Bezier uses it to finish.
-        let space_pick = pressed(Key::Space, Modifiers::NONE)
-            && self.tool != Tool::Bezier
-            && matches!(self.drag, Drag::None);
-        if (pressed(Key::Space, cmd) || space_pick) && self.tool != Tool::Pick {
+        // Ctrl+Space: the Pick tool, whatever tool is active. Plain Space
+        // is a key of the Pick tool next to 1 (below, with the tools'
+        // keys), so it also goes back to the tool used before.
+        if pressed(Key::Space, cmd) && self.tool != Tool::Pick {
             self.set_tool(Tool::Pick);
         }
         // Order: Ctrl+Home/End to the front/back of the page, Shift+PgUp/PgDn
@@ -6029,7 +6027,6 @@ impl App {
                 self.freehand_node_at_pointer(ctx.input(|i| i.modifiers));
             }
             self.finish_curve();
-            self.set_tool(Tool::Pick);
         }
         // Esc with a menu or a list open only closes it.
         // Esc with a crop area waiting only clears it.
@@ -6207,8 +6204,13 @@ impl App {
         for group in crate::tools::GROUPS {
             for t in group.tools {
                 // Every key the tool has (#822).
-                let labels =
+                let mut labels =
                     crate::shortcuts::keys_for(&self.settings.shortcuts, t.id(), t.shortcut());
+                // CD Draw gives the Pick tool 1 (Shift+1 the Freehand Pick
+                // tool) and keeps Space as its key too.
+                if *t == Tool::Pick && !labels.iter().any(|l| l == "Space") {
+                    labels.push("Space".to_string());
+                }
                 for label in labels {
                     // Any of Ctrl, Alt and Shift with a key, as menu commands.
                     let keys = crate::shortcuts::parse(&label).or_else(|| {

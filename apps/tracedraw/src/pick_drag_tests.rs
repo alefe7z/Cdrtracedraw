@@ -32581,6 +32581,13 @@ fn selection_reference_shortcuts_preserve_selection_and_space_alias() {
         app.selection, selected,
         "1 must not recall an empty numbered group"
     );
+    // The key is let go first: a press while it is held is a repeat.
+    frame(
+        &ctx,
+        &mut app,
+        vec![key_up(egui::Key::Num1, Modifiers::NONE)],
+        Modifiers::NONE,
+    );
     frame(
         &ctx,
         &mut app,
