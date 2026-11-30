@@ -1,9 +1,10 @@
-//! The drawing window's edges, laid out: the
-//! vertical scrollbar on the right; along the bottom the document
+//! The drawing window's edges, laid out: the vertical scrollbar on the
+//! right; under the drawing the horizontal scrollbar, with the Navigator
+//! button in its corner; and under that the page row: the document
 //! navigator (insert page before, first, previous, "1 of N", next, last,
-//! insert page after), the page tabs, a splitter, the horizontal
-//! scrollbar; and the Navigator button in the corner. With View >
-//! Scrollbars off the two scrollbars and the splitter are left out.
+//! insert page after), the Multipage View buttons and one rounded tab per
+//! page. With View > Scrollbars off the two scrollbars are left out and
+//! the page row moves up under the drawing.
 
 use crate::app::App;
 use crate::i18n::{tr, trf};
@@ -11,8 +12,24 @@ use crate::theme::Tokens;
 use crate::ui::tips::RichTip;
 use egui::{Color32, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 
-/// Height of the bottom row and width of the vertical scrollbar.
+/// Height of the horizontal scrollbar and width of the vertical one.
 pub const BAR: f32 = 17.0;
+/// Height of the page row under the horizontal scrollbar.
+pub const PAGE_ROW: f32 = 22.0;
+/// The narrowest page tab; a longer name makes it wider.
+const TAB_W: f32 = 100.0;
+/// The space between two page tabs.
+const TAB_GAP: f32 = 2.0;
+
+/// Everything under the drawing: the horizontal scrollbar (when shown)
+/// and the page row.
+pub fn bottom(scrollbars: bool) -> f32 {
+    if scrollbars {
+        BAR + PAGE_ROW
+    } else {
+        PAGE_ROW
+    }
+}
 /// One click on a scroll arrow moves the view this many pixels.
 pub(crate) const LINE: f32 = 40.0;
 
@@ -21,59 +38,64 @@ pub(crate) const LINE: f32 = 40.0;
 pub fn window_bars(app: &mut App, ui: &mut Ui, full: Rect, canvas: Rect, ruler: f32) {
     let scrollbars = app.settings.show_scrollbars;
     let p = ui.painter_at(full);
-    let row = Rect::from_min_max(
-        Pos2::new(full.min.x, full.max.y - BAR),
-        Pos2::new(full.max.x - BAR, full.max.y),
+    let below = bottom(scrollbars);
+    let pages = Rect::from_min_max(Pos2::new(full.min.x, full.max.y - PAGE_ROW), full.max);
+    p.rect_filled(pages, 0.0, Tokens::panel());
+    p.hline(
+        pages.x_range(),
+        pages.min.y,
+        Stroke::new(1.0, Tokens::border()),
     );
-    let vbar = Rect::from_min_max(
-        Pos2::new(full.max.x - BAR, full.min.y + ruler),
-        Pos2::new(full.max.x, full.max.y - BAR),
+    // The corner beside the horizontal scrollbar, or beside the page row
+    // when there are no scrollbars, holds the Navigator button.
+    let corner = Rect::from_min_max(
+        Pos2::new(full.max.x - BAR, full.max.y - below),
+        Pos2::new(full.max.x, full.max.y - below + BAR.min(below)),
     );
-    let corner = Rect::from_min_max(Pos2::new(full.max.x - BAR, full.max.y - BAR), full.max);
-    p.rect_filled(row, 0.0, Tokens::panel());
-    if scrollbars {
-        p.rect_filled(vbar, 0.0, crate::theme::Tokens::panel());
-    }
-    p.rect_filled(corner, 0.0, Tokens::panel());
-    p.hline(row.x_range(), row.min.y, Stroke::new(1.0, Tokens::border()));
-
-    // Bottom row: navigator, page tabs, splitter, horizontal scrollbar.
-    let nav_w = 200.0_f32.min(row.width() * 0.4);
+    let row_end = if scrollbars {
+        pages.max.x
+    } else {
+        corner.min.x
+    };
+    // The page row: navigator, then the page tabs right after it.
     let nav = Rect::from_min_max(
-        Pos2::new(row.min.x + ruler, row.min.y),
-        Pos2::new(row.min.x + ruler + nav_w, row.max.y),
+        Pos2::new(pages.min.x + 4.0, pages.min.y + 1.0),
+        Pos2::new(row_end, pages.max.y),
     );
-    let rest = Rect::from_min_max(Pos2::new(nav.max.x, row.min.y), row.max);
-    if !scrollbars {
-        // No scrollbars (#1344): the page tabs take the rest of the row,
-        // the Navigator button stays in its corner.
-        ui.scope_builder(egui::UiBuilder::new().max_rect(nav), |ui| {
+    let used = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(nav), |ui| {
+            ui.set_clip_rect(nav);
             page_navigator(app, ui)
-        });
-        ui.scope_builder(egui::UiBuilder::new().max_rect(rest), |ui| {
-            ui.set_clip_rect(rest);
-            page_tabs(app, ui, rest)
-        });
-        super::view_navigator(app, ui, corner, canvas);
-        return;
-    }
-    let split_x = rest.min.x + rest.width() * app.page_tabs_fraction.clamp(0.1, 0.9);
-    let tabs = Rect::from_min_max(rest.min, Pos2::new(split_x - 4.0, rest.max.y));
-    let grip = Rect::from_min_max(
-        Pos2::new(split_x - 4.0, rest.min.y),
-        Pos2::new(split_x + 4.0, rest.max.y),
+        })
+        .response
+        .rect;
+    let tabs = Rect::from_min_max(
+        Pos2::new(used.max.x + 6.0, pages.min.y),
+        Pos2::new(row_end, pages.max.y),
     );
-    let hbar = Rect::from_min_max(Pos2::new(split_x + 4.0, rest.min.y + 1.0), rest.max);
-    ui.scope_builder(egui::UiBuilder::new().max_rect(nav), |ui| {
-        page_navigator(app, ui)
-    });
-    ui.scope_builder(egui::UiBuilder::new().max_rect(tabs), |ui| {
-        ui.set_clip_rect(tabs);
-        page_tabs(app, ui, tabs)
-    });
-    splitter(app, ui, grip, rest);
-    horizontal(app, ui, hbar, canvas);
-    vertical(app, ui, vbar, canvas);
+    if tabs.width() > 0.0 {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(tabs), |ui| {
+            ui.set_clip_rect(tabs);
+            page_tabs(app, ui, tabs)
+        });
+    }
+    if scrollbars {
+        let hbar = Rect::from_min_max(
+            Pos2::new(full.min.x + ruler, full.max.y - below),
+            Pos2::new(full.max.x - BAR, full.max.y - PAGE_ROW),
+        );
+        let vbar = Rect::from_min_max(
+            Pos2::new(full.max.x - BAR, full.min.y + ruler),
+            Pos2::new(full.max.x, full.max.y - below),
+        );
+        p.rect_filled(hbar, 0.0, Tokens::panel());
+        p.rect_filled(vbar, 0.0, Tokens::panel());
+        p.rect_filled(corner, 0.0, Tokens::panel());
+        horizontal(app, ui, hbar, canvas);
+        vertical(app, ui, vbar, canvas);
+    } else {
+        p.rect_filled(corner, 0.0, Tokens::panel());
+    }
     super::view_navigator(app, ui, corner, canvas);
 }
 
@@ -295,39 +317,9 @@ fn chevron(p: &egui::Painter, c: Pos2, dir: Dir, color: Color32) {
     p.line_segment([c + d, c + b], s);
 }
 
-/// The dotted grip between the page tabs and the horizontal scrollbar;
-/// dragging it shares the row between them.
-fn splitter(app: &mut App, ui: &mut Ui, grip: Rect, rest: Rect) {
-    let resp = ui
-        .interact(grip, egui::Id::new("page_tabs_splitter"), Sense::drag())
-        .rich_tip(crate::ui::tips::keyed("view.page_tabs_splitter"));
-    if resp.hovered() || resp.dragged() {
-        ui.output_mut(|o| o.cursor_icon = egui::CursorIcon::ResizeHorizontal);
-    }
-    if resp.dragged() {
-        if let Some(pos) = resp.interact_pointer_pos() {
-            app.page_tabs_fraction = ((pos.x - rest.min.x) / rest.width().max(1.0)).clamp(0.1, 0.9);
-        }
-    }
-    let p = ui.painter();
-    for row in 0..5 {
-        for col in 0..2 {
-            let c = Pos2::new(
-                grip.center().x - 1.5 + col as f32 * 3.0,
-                grip.min.y + 3.0 + row as f32 * 2.6,
-            );
-            p.rect_filled(
-                Rect::from_center_size(c, Vec2::splat(1.0)),
-                0.0,
-                Tokens::text_dim(),
-            );
-        }
-    }
-}
-
 /// Insert before, first, previous, "1 of N", next, last, insert after.
 pub fn page_navigator(app: &mut App, ui: &mut Ui) {
-    ui.horizontal_centered(|ui| {
+    ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 1.0;
         let n = app.doc().pages.len();
         let idx = app.page_index();
@@ -346,8 +338,8 @@ pub fn page_navigator(app: &mut App, ui: &mut Ui) {
                     "status.page_n_of_m",
                     &[("n", &(idx + 1).to_string()), ("m", &n.to_string())],
                 ))
-                .size(11.0)
-                .color(Tokens::text_dim()),
+                .size(12.0)
+                .color(Tokens::text()),
             )
             .sense(Sense::click()),
         );
@@ -387,7 +379,7 @@ pub const MULTIPAGE_PAGES_BUTTON: &str = "page_bar_multipage_pages";
 /// second, on a lit square while a range of pages is chosen. True when
 /// clicked.
 fn multipage_pages_button(ui: &mut Ui, some: bool) -> bool {
-    let (r, _) = ui.allocate_exact_size(Vec2::new(18.0, BAR - 1.0), Sense::hover());
+    let (r, _) = ui.allocate_exact_size(Vec2::new(18.0, PAGE_ROW - 3.0), Sense::hover());
     let resp = ui.interact(r, egui::Id::new(MULTIPAGE_PAGES_BUTTON), Sense::click());
     let p = ui.painter();
     if some {
@@ -435,7 +427,7 @@ pub const MULTIPAGE_BUTTON: &str = "page_bar_multipage";
 /// Multipage View on or off: four small pages, on a lit square while
 /// the view is on. True when clicked.
 fn multipage_button(ui: &mut Ui, on: bool) -> bool {
-    let (r, _) = ui.allocate_exact_size(Vec2::new(18.0, BAR - 1.0), Sense::hover());
+    let (r, _) = ui.allocate_exact_size(Vec2::new(18.0, PAGE_ROW - 3.0), Sense::hover());
     let resp = ui.interact(r, egui::Id::new(MULTIPAGE_BUTTON), Sense::click());
     let p = ui.painter();
     if on {
@@ -471,13 +463,13 @@ enum Glyph {
 }
 
 fn nav_button(ui: &mut Ui, g: Glyph, tip: &str) -> bool {
-    let (r, resp) = ui.allocate_exact_size(Vec2::new(16.0, BAR - 1.0), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(19.0, PAGE_ROW - 3.0), Sense::click());
     let p = ui.painter();
     if resp.hovered() {
-        p.rect_filled(r, 0.0, Tokens::tool_hover());
+        p.rect_filled(r, 2.0, Tokens::tool_hover());
     }
     let c = r.center();
-    let color = Tokens::text_dim();
+    let color = Tokens::text();
     let s = Stroke::new(1.0, color);
     let tri = |p: &egui::Painter, tip: f32| {
         // A filled triangle pointing left (tip < 0) or right.
@@ -493,10 +485,10 @@ fn nav_button(ui: &mut Ui, g: Glyph, tip: &str) -> bool {
     };
     match g {
         Glyph::AddPage => {
-            let page = Rect::from_center_size(c, Vec2::new(9.0, 11.0));
-            p.rect_stroke(page, 0.0, s, egui::StrokeKind::Inside);
-            p.line_segment([c + Vec2::new(-2.5, 0.5), c + Vec2::new(2.5, 0.5)], s);
-            p.line_segment([c + Vec2::new(0.0, -2.0), c + Vec2::new(0.0, 3.0)], s);
+            // A plus in a circle.
+            p.circle_stroke(c, 5.5, s);
+            p.line_segment([c + Vec2::new(-3.0, 0.0), c + Vec2::new(3.0, 0.0)], s);
+            p.line_segment([c + Vec2::new(0.0, -3.0), c + Vec2::new(0.0, 3.0)], s);
         }
         Glyph::Previous => tri(p, -1.0),
         Glyph::Next => tri(p, 1.0),
@@ -516,12 +508,11 @@ fn nav_button(ui: &mut Ui, g: Glyph, tip: &str) -> bool {
 /// (#2932).
 const TAB_THUMB: f32 = 140.0;
 
-/// One tab per page, slanted at the sides; the current page's tab is white.
+/// One rounded tab per page, side by side; the current page's tab is blue.
 /// The tabs that fit are shown from `App::page_tabs_first`: they slide so
 /// the current page's tab shows whenever the page changes, and the mouse
 /// wheel over them slides them one tab a notch (#794).
 fn page_tabs(app: &mut App, ui: &mut Ui, area: Rect) {
-    const SLANT: f32 = 5.0;
     app.page_tab_rects.clear();
     let names: Vec<String> = app.doc().pages.iter().map(|p| p.name.clone()).collect();
     let current = app.page_index();
@@ -531,11 +522,13 @@ fn page_tabs(app: &mut App, ui: &mut Ui, area: Rect) {
     }
     let font = egui::FontId::proportional(12.0);
     let width = |ui: &Ui, name: &str| {
-        ui.painter()
+        (ui.painter()
             .layout_no_wrap(name.to_string(), font.clone(), Tokens::text())
             .size()
             .x
-            + 24.0
+            + 24.0)
+            .max(TAB_W)
+            .round()
     };
     let mut first = app.page_tabs_first.min(n.saturating_sub(1));
     // A new current page: slide just enough for its tab to show whole.
@@ -547,9 +540,9 @@ fn page_tabs(app: &mut App, ui: &mut Ui, area: Rect) {
             let room = area.width() - 4.0;
             let widths: Vec<f32> = names[first..=current.min(n - 1).max(first)]
                 .iter()
-                .map(|name| width(ui, name) - SLANT)
+                .map(|name| width(ui, name) + TAB_GAP)
                 .collect();
-            let mut used: f32 = widths.iter().sum::<f32>() + SLANT;
+            let mut used: f32 = widths.iter().sum::<f32>() - TAB_GAP;
             let mut k = 0;
             while used > room && first + k < current {
                 used -= widths[k];
@@ -604,9 +597,9 @@ fn page_tabs(app: &mut App, ui: &mut Ui, area: Rect) {
     let held_to = held.zip(pointer_x).map(|((from, grab), px)| {
         let others: Vec<f32> = (first..n)
             .filter(|j| *j != from)
-            .map(|j| width(ui, &names[j]) - SLANT)
+            .map(|j| width(ui, &names[j]) + TAB_GAP)
             .collect();
-        let held_w = width(ui, &names[from]) - SLANT;
+        let held_w = width(ui, &names[from]);
         // The dragged tab's middle decides, not the pointer's spot on it.
         let mid = px - grab + held_w / 2.0;
         (from, first + tab_drop_slot(&others, start_x, mid))
@@ -625,8 +618,11 @@ fn page_tabs(app: &mut App, ui: &mut Ui, area: Rect) {
         let galley = ui
             .painter()
             .layout_no_wrap(name.clone(), font.clone(), Tokens::text());
-        let w = galley.size().x + 24.0;
-        let slot = Rect::from_min_max(Pos2::new(x, area.min.y), Pos2::new(x + w, area.max.y - 1.0));
+        let w = (galley.size().x + 24.0).max(TAB_W).round();
+        let slot = Rect::from_min_max(
+            Pos2::new(x, area.min.y + 3.0),
+            Pos2::new(x + w, area.max.y - 2.0),
+        );
         if slot.min.x > area.max.x && held_to.is_none_or(|(from, _)| from != i) {
             continue;
         }
@@ -636,10 +632,7 @@ fn page_tabs(app: &mut App, ui: &mut Ui, area: Rect) {
         let r = match (held_here, pointer_x) {
             (Some((_, grab)), Some(px)) => {
                 let left = (px - grab).clamp(area.min.x, (area.max.x - w).max(area.min.x));
-                Rect::from_min_max(
-                    Pos2::new(left, area.min.y),
-                    Pos2::new(left + w, area.max.y - 1.0),
-                )
+                Rect::from_min_max(Pos2::new(left, slot.min.y), Pos2::new(left + w, slot.max.y))
             }
             _ => slot,
         };
@@ -652,13 +645,8 @@ fn page_tabs(app: &mut App, ui: &mut Ui, area: Rect) {
             format!("{name}\n{}", tr("view.page_tab_desc")),
             |ui| {
                 if let Some((id, size)) = page_id {
-                    let thumb = crate::ui::preview::page_thumb(
-                        ui,
-                        app.doc(),
-                        revision,
-                        id,
-                        TAB_THUMB,
-                    );
+                    let thumb =
+                        crate::ui::preview::page_thumb(ui, app.doc(), revision, id, TAB_THUMB);
                     let aspect = (size.width / size.height.max(1e-6)) as f32;
                     let box_size = if aspect >= 1.0 {
                         Vec2::new(TAB_THUMB, TAB_THUMB / aspect.min(8.0))
@@ -693,53 +681,38 @@ fn page_tabs(app: &mut App, ui: &mut Ui, area: Rect) {
             // drawn last, over its neighbours.
             let p = ui.painter();
             p.rect_stroke(
-                slot.shrink2(Vec2::new(SLANT, 2.0)),
-                2.0,
+                slot,
+                3.0,
                 Stroke::new(1.0, Tokens::text_dim()),
                 egui::StrokeKind::Inside,
             );
             app.page_tab_rects.push((i, slot.intersect(area)));
             floating = Some((i, r));
-            x += w - SLANT;
+            x += w + TAB_GAP;
             continue;
         }
         // A selection moved onto the tab goes to its page (#1346).
         app.page_tab_rects.push((i, r.intersect(area)));
         let drop_target = app.page_tab_hover.is_some_and(|(j, _)| j == i);
         let selected = i == current;
-        let slant = SLANT;
-        let shape = vec![
-            Pos2::new(r.min.x, r.min.y),
-            Pos2::new(r.max.x, r.min.y),
-            Pos2::new(r.max.x - slant, r.max.y),
-            Pos2::new(r.min.x + slant, r.max.y),
-        ];
-        // The current page's tab is highlighted as the active document
-        // tab above the rulers is (#2049).
-        let fill = if selected {
-            crate::theme::Tokens::tab_active()
+        // The current page's tab is blue, as the active document tab
+        // above the rulers is (#2049).
+        let (fill, text) = if selected {
+            current_tab_colors()
         } else if resp.hovered() || drop_target {
-            Tokens::tool_hover()
+            (Tokens::control_border(), Tokens::text())
         } else {
-            Tokens::panel_dark()
+            (Tokens::button(), Tokens::text())
         };
         let p = ui.painter();
-        p.add(egui::epaint::PathShape::convex_polygon(
-            shape.clone(),
-            fill,
-            Stroke::NONE,
-        ));
-        let edge = Stroke::new(1.0, Tokens::text_dim());
-        p.line_segment([shape[0], shape[3]], edge);
-        p.line_segment([shape[3], shape[2]], edge);
-        p.line_segment([shape[2], shape[1]], edge);
+        p.rect_filled(r, 3.0, fill);
         p.galley(
             Pos2::new(
-                r.center().x - galley.size().x / 2.0,
+                (r.center().x - galley.size().x / 2.0).max(r.min.x + 4.0),
                 r.center().y - galley.size().y / 2.0,
             ),
             galley,
-            Tokens::text(),
+            text,
         );
         if resp.double_clicked() {
             double = Some(i);
@@ -765,36 +738,32 @@ fn page_tabs(app: &mut App, ui: &mut Ui, area: Rect) {
         if let Some(a) = action {
             apply_page_tab_action(app, a);
         }
-        x += w - slant;
+        x += w + TAB_GAP;
     }
     if let Some((i, r)) = floating {
         let galley = ui
             .painter()
             .layout_no_wrap(names[i].clone(), font.clone(), Tokens::text());
-        let shape = vec![
-            Pos2::new(r.min.x, r.min.y),
-            Pos2::new(r.max.x, r.min.y),
-            Pos2::new(r.max.x - SLANT, r.max.y),
-            Pos2::new(r.min.x + SLANT, r.max.y),
-        ];
         let p = ui.painter();
-        let fill = if i == current {
-            crate::theme::Tokens::tab_active()
+        let (fill, text) = if i == current {
+            current_tab_colors()
         } else {
-            Tokens::tool_hover()
+            (Tokens::control_border(), Tokens::text())
         };
-        p.add(egui::epaint::PathShape::convex_polygon(
-            shape.clone(),
-            fill,
+        p.rect_filled(r, 3.0, fill);
+        p.rect_stroke(
+            r,
+            3.0,
             Stroke::new(1.0, Tokens::text_dim()),
-        ));
+            egui::StrokeKind::Inside,
+        );
         p.galley(
             Pos2::new(
-                r.center().x - galley.size().x / 2.0,
+                (r.center().x - galley.size().x / 2.0).max(r.min.x + 4.0),
                 r.center().y - galley.size().y / 2.0,
             ),
             galley,
-            Tokens::text(),
+            text,
         );
         ui.ctx().request_repaint();
     }
@@ -821,6 +790,16 @@ fn page_tabs(app: &mut App, ui: &mut Ui, area: Rect) {
             .map(|p| p.name.clone())
             .unwrap_or_default();
         app.dialog = crate::ui::dialogs::Dialog::RenamePage { name };
+    }
+}
+
+/// The current page's tab: white text on blue, or the high contrast
+/// theme's own highlight.
+fn current_tab_colors() -> (Color32, Color32) {
+    if crate::theme::theme() == crate::theme::Theme::HighContrast {
+        (Tokens::tab_active(), crate::theme::on_highlight())
+    } else {
+        (Tokens::ACCENT, Color32::WHITE)
     }
 }
 

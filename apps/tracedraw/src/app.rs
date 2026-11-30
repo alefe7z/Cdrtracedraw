@@ -2579,9 +2579,6 @@ pub struct App {
     pub quit_after_closing: bool,
     /// Close the window on the next frame.
     pub quit_now: bool,
-    /// Share of the drawing window's bottom row given to the page tabs
-    /// (the rest is the horizontal scrollbar); set with the splitter.
-    pub page_tabs_fraction: f32,
     /// The first page tab shown in that row, and the page it last slid
     /// to show: the tabs slide so the current page's tab shows, and the
     /// mouse wheel over them slides them (#794).
@@ -3992,7 +3989,6 @@ impl App {
             closing_all: false,
             quit_after_closing: false,
             quit_now: false,
-            page_tabs_fraction: 0.45,
             page_tabs_first: 0,
             page_tabs_followed: None,
             page_tab_rects: Vec::new(),

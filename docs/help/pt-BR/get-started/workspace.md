@@ -108,15 +108,14 @@ para trazer o painel de volta à janela principal.
 ## A janela de desenho {#drawing-window}
 
 A página fica sobre a área de trabalho ao redor, onde você também pode deixar
-objetos. Abaixo do desenho ficam:
+objetos. Logo abaixo do desenho fica a barra de rolagem horizontal e, sob
+ela, a linha das páginas:
 
 - o **navegador de páginas**: inserir página antes, primeira página, página
   anterior, o número da página, próxima página, última página e inserir página
   depois;
-- uma **guia por página** (clique para ir à página, clique duas vezes para
-  renomeá-la);
-- a barra de rolagem horizontal. Arraste o divisor pontilhado entre as guias
-  das páginas e a barra de rolagem para dividir o espaço entre elas.
+- uma **guia por página**, a da página atual em azul (clique para ir à
+  página, clique duas vezes para renomeá-la).
 
 O botão **Navegador**, no canto entre as barras de rolagem, mostra uma
 miniatura da página enquanto você o mantém pressionado; mova o ponteiro sobre a

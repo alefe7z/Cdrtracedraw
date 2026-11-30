@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `dc58fa42 Merge branch 'claude/rebrand-cd-draw' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 2215
+- Last commit before this one: `535af8c8 Adapt two tests to CD Draw after the v0.53.0 merge`
+- Commits on the branch: 2216
 
 ## Last 20 commits
 
+- `535af8c8` 2026-11-30 12:56 Claude: Adapt two tests to CD Draw after the v0.53.0 merge
 - `dc58fa42` 2026-11-30 12:34 Claude: Merge branch 'claude/rebrand-cd-draw' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `bee7184c` 2026-11-26 15:03 Claude: Keep the earlier bottom bar attempt in the history (based on 0.11; redone after the merge)
 - `bd9fbb4e` 2026-11-26 15:03 Claude: Merge upstream v0.53.0 into CD Draw (work in progress)
@@ -27,40 +28,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `b24cd68e` 2026-11-25 11:53 ratmanz0000: An instance draws with its own transparency and shadow
 - `0ee15edb` 2026-11-25 11:52 muchenkezhan: Attach text to outlines with a right-button drop
 - `dc6edcba` 2026-11-25 11:51 fegrifo: Properties: show perimeter or curve length for one vector object
-- `c8040d1a` 2026-11-25 11:51 muchenkezhan: Support gradient fills and transparency on detached shadows
 
 ## Files changed in the last 10 commits
 
-- `CHANGELOG.md` (3)
 - `docs/agents/CONTEXT.md` (2)
-- `apps/tracedraw/lang/zh-TW.toml` (2)
-- `apps/tracedraw/lang/zh-CN.toml` (2)
-- `apps/tracedraw/lang/vi.toml` (2)
-- `apps/tracedraw/lang/tr.toml` (2)
-- `apps/tracedraw/lang/ru.toml` (2)
-- `apps/tracedraw/lang/pt-BR.toml` (2)
-- `apps/tracedraw/lang/pl.toml` (2)
-- `apps/tracedraw/lang/nl.toml` (2)
-- `apps/tracedraw/lang/lo.toml` (2)
-- `apps/tracedraw/lang/ja.toml` (2)
-- `apps/tracedraw/lang/it.toml` (2)
-- `apps/tracedraw/lang/id.toml` (2)
-- `apps/tracedraw/lang/hi.toml` (2)
-- `apps/tracedraw/lang/fr.toml` (2)
-- `apps/tracedraw/lang/es.toml` (2)
-- `apps/tracedraw/lang/eo.toml` (2)
-- `apps/tracedraw/lang/en.toml` (2)
-- `apps/tracedraw/lang/de.toml` (2)
-- `apps/tracedraw/lang/cs.toml` (2)
-- `apps/tracedraw/lang/bn.toml` (2)
-- `apps/tracedraw/lang/ar.toml` (2)
+- `CHANGELOG.md` (2)
 - `docs/help/pt-BR/get-started/workspace.md` (1)
 - `docs/help/en/get-started/workspace.md` (1)
-- `docs/behavior/vba.md` (1)
 - `docs/behavior/drawing-window.md` (1)
 - `docs/behavior/color-palettes.md` (1)
-- `crates/vba/tests/language.rs` (1)
 - `crates/vba/tests/host.rs` (1)
+- `assets/about/cd-draw.jpg` (1)
+- `apps/tracedraw/src/ui/window_bars.rs` (1)
+- `apps/tracedraw/src/ui/welcome.rs` (1)
+- `apps/tracedraw/src/ui/rulers.rs` (1)
+- `apps/tracedraw/src/ui/palette.rs` (1)
+- `apps/tracedraw/src/ui/mod.rs` (1)
+- `apps/tracedraw/src/ui/about.rs` (1)
+- `apps/tracedraw/src/app.rs` (1)
+- `apps/tracedraw/lang/zh-TW.toml` (1)
+- `apps/tracedraw/lang/zh-CN.toml` (1)
+- `apps/tracedraw/lang/vi.toml` (1)
+- `apps/tracedraw/lang/uk.toml` (1)
+- `apps/tracedraw/lang/tr.toml` (1)
+- `apps/tracedraw/lang/ru.toml` (1)
+- `apps/tracedraw/lang/pt-BR.toml` (1)
+- `apps/tracedraw/lang/pl.toml` (1)
+- `apps/tracedraw/lang/nl.toml` (1)
+- `apps/tracedraw/lang/lo.toml` (1)
+- `apps/tracedraw/lang/ja.toml` (1)
+- `apps/tracedraw/lang/it.toml` (1)
+- `apps/tracedraw/lang/id.toml` (1)
+- `apps/tracedraw/lang/hi.toml` (1)
+- `apps/tracedraw/lang/fr.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -70,15 +70,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw-thumbnailer/src/lib.rs
-     M apps/tracedraw/src/app.rs
-     M apps/tracedraw/src/ui/mod.rs
-     M apps/tracedraw/src/ui/palette.rs
-     M apps/tracedraw/src/ui/rulers.rs
-     M apps/tracedraw/src/ui/window_bars.rs
-    M  crates/vba/tests/host.rs
-     M docs/behavior/color-palettes.md
-     M docs/behavior/drawing-window.md
-     M docs/help/en/get-started/workspace.md
-     M docs/help/pt-BR/get-started/workspace.md
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/ui/mod.rs
+    M  apps/tracedraw/src/ui/palette.rs
+    M  apps/tracedraw/src/ui/rulers.rs
+    M  apps/tracedraw/src/ui/window_bars.rs
+    M  docs/behavior/color-palettes.md
+    M  docs/behavior/drawing-window.md
+    M  docs/help/en/get-started/workspace.md
+    M  docs/help/pt-BR/get-started/workspace.md
     ?? docs/agents/STATUS.md.tmp

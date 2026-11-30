@@ -99,13 +99,13 @@ panel back into the main window.
 ## The drawing window {#drawing-window}
 
 The page sits on the desktop, the area around it, where you can also keep
-objects. Below the drawing are:
+objects. Right below the drawing is the horizontal scroll bar, and under it
+the page row:
 
 - the **page navigator**: insert a page before, first page, previous page,
   the page number, next page, last page and insert a page after;
-- one **tab per page** (click to go to a page, double-click to rename it);
-- the horizontal scroll bar. Drag the dotted splitter between the page tabs
-  and the scroll bar to share the space between them.
+- one **tab per page**, the current page's in blue (click to go to a page,
+  double-click to rename it).
 
 The **Navigator** button in the corner between the scroll bars shows a
 thumbnail of the page while you hold it (or the <kbd>N</kbd> key); move the

@@ -179,6 +179,13 @@ opening such a file names the palette from it.
 - The No Color well comes first: white with a red diagonal.
 - The swatch under the pointer gets a white frame; the document palette's
   current swatch (the one clicked last) keeps it.
+- The document palette, when it lies along the window in one row, shows
+  its colours as named swatches instead: 160 px wide (the swatch size
+  high), each framed, with the colour's name centred in it (dark text on
+  light colours, white on dark ones), or its values in short
+  (`C100 M100 Y100 K100`, `R46 G48 B145`) when the colour has no name. It
+  has no No Color well; the scroll arrows move one swatch at a time
+  (`ui::palette::tests::named_swatches_say_the_name_or_the_short_values`).
 - An empty document palette shows "Drop colors or objects here to keep
   them with the document".
 

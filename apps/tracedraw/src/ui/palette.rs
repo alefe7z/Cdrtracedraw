@@ -127,7 +127,12 @@ fn name_list(
                     vec2(NAME_LINE - 4.0, NAME_LINE - 4.0),
                 );
                 painter.rect_filled(cell, 0.0, crate::canvas::to_color32(*c));
-                painter.rect_stroke(cell, 0.0, Stroke::new(1.0, FRAME), egui::StrokeKind::Outside);
+                painter.rect_stroke(
+                    cell,
+                    0.0,
+                    Stroke::new(1.0, FRAME),
+                    egui::StrokeKind::Outside,
+                );
                 let label = if name.trim().is_empty() {
                     color_values(*c)
                 } else {
@@ -280,6 +285,9 @@ pub fn swatch_count(app: &App, which: Row) -> usize {
 const LEAD: f32 = 77.0;
 /// Room for the scroll and expand buttons at the right.
 const TAIL: f32 = 51.0;
+/// Width of a named swatch in the document palette laid along the
+/// window: the colour across, its name (or its values) written in it.
+const NAMED_W: f32 = 160.0;
 const FRAME: Color32 = Color32::from_gray(90);
 const NO_COLOR_LINE: Color32 = Color32::from_rgb(255, 64, 64);
 /// Seconds a swatch is held before its shades pop up.
@@ -665,6 +673,33 @@ pub fn fit_lines(app: &App, which: Row) -> usize {
         .clamp(1, usize::from(crate::settings::MAX_ROWS))
 }
 
+/// What a named swatch says: the colour's name, else its values in
+/// short (`C100 M100 Y100 K100`).
+pub fn swatch_label(name: &str, c: Color) -> String {
+    if !name.trim().is_empty() {
+        return name.to_string();
+    }
+    let pct = |v: f32| (v * 100.0).round() as i32;
+    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as i32;
+    match c {
+        Color::Cmyk { c, m, y, k } => {
+            format!("C{} M{} Y{} K{}", pct(c), pct(m), pct(y), pct(k))
+        }
+        Color::Rgb { r, g, b } => format!("R{} G{} B{}", byte(r), byte(g), byte(b)),
+        other => color_values(other),
+    }
+}
+
+/// Text that reads on a swatch of colour `fill`.
+fn label_color(fill: Color32) -> Color32 {
+    let l = 0.299 * fill.r() as f32 + 0.587 * fill.g() as f32 + 0.114 * fill.b() as f32;
+    if l > 150.0 {
+        Color32::from_gray(40)
+    } else {
+        Color32::WHITE
+    }
+}
+
 /// How many swatches `stride` apart fit in a row of this width (the No
 /// Color well counts as one).
 pub fn visible_slots(width: f32, stride: f32) -> usize {
@@ -678,6 +713,10 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     let thick = thickness(app, which);
     let sw = swatch_side_of(app, which);
     let st = stride_of(app, which);
+    // The document palette, laid along the window, shows its colours as
+    // wide swatches with their names, and no No Color well.
+    let named = which == Row::Document && !vertical && lines == 1;
+    let along = if named { NAMED_W } else { st };
     let is_doc = shows_document(app, which);
     let size = if vertical {
         vec2(thick, ui.available_height())
@@ -762,11 +801,11 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     }
 
     let colors = colors_of(app, which);
-    let no_color = app.settings.palette.show_no_color;
+    let no_color = app.settings.palette.show_no_color && !named;
     let count = colors.len() + usize::from(no_color);
     // Several rows fill line by line: each line holds the next run of the
     // palette, and the strip scrolls a swatch at a time (#610).
-    let cols = visible_slots(len, st);
+    let cols = visible_slots(len, along);
     let slots = cols * lines;
     let max_scroll = count.saturating_sub(slots);
     let scroll = (*scroll_of(app, which)).min(max_scroll);
@@ -939,6 +978,9 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     let mut px = Pixels::default();
     // One frame per line, as long as the swatches it holds.
     for line in 0..shown.div_ceil(cols) {
+        if named {
+            break;
+        }
         let n = cols.min(shown - line * cols);
         px.rect(
             ax.rect(LEAD, EDGE + line as f32 * st, n as f32 * st + 1.0, st + 1.0),
@@ -989,11 +1031,11 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
         let mut grab = before;
         if max_scroll > 0 {
             let room = ax.rect(LEAD, 0.0, (len - LEAD - TAIL).max(0.0), thick);
-            let was = scroll as f32 * st;
+            let was = scroll as f32 * along;
             if let Some(pos) =
                 crate::ui::overflow::finger_slide(ui, key, &mut grab, room, !vertical, was)
             {
-                let to = (pos / st).round().max(0.0) as usize;
+                let to = (pos / along).round().max(0.0) as usize;
                 *scroll_of(app, which) = to.min(max_scroll);
                 app.palette_drag = None;
             }
@@ -1014,9 +1056,9 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     for slot in 0..shown {
         let index = scroll + slot;
         let cell = ax.rect(
-            LEAD + 1.0 + (slot % cols) as f32 * st,
+            LEAD + 1.0 + (slot % cols) as f32 * along,
             EDGE + 1.0 + (slot / cols) as f32 * st,
-            sw,
+            if named { NAMED_W - 2.0 } else { sw },
             sw,
         );
         let color_index = if no_color {
@@ -1029,7 +1071,7 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     }
     if let Some(hint) = hint.filter(|_| shown < slots && colors.is_empty() && !vertical) {
         painter.text(
-            ax.point(LEAD + shown as f32 * st + 9.0, EDGE + 11.0),
+            ax.point(LEAD + shown as f32 * along + 9.0, EDGE + 11.0),
             Align2::LEFT_CENTER,
             tr(hint),
             FontId::proportional(11.0),
@@ -1071,8 +1113,21 @@ fn swatch(
                 Stroke::new(1.0, NO_COLOR_LINE),
             );
         }
-        Some((_, c)) => {
-            painter.rect_filled(cell, 0.0, crate::canvas::to_color32(*c));
+        Some((name, c)) => {
+            let fill = crate::canvas::to_color32(*c);
+            painter.rect_filled(cell, 0.0, fill);
+            if cell.width() > cell.height() * 2.0 {
+                // A named swatch: its name in the middle, clipped to it,
+                // framed so a white one shows on the bar.
+                painter.rect_stroke(cell, 0.0, Stroke::new(1.0, FRAME), egui::StrokeKind::Inside);
+                painter.with_clip_rect(cell.shrink(2.0)).text(
+                    cell.center(),
+                    Align2::CENTER_CENTER,
+                    swatch_label(name, *c),
+                    FontId::proportional(12.0),
+                    label_color(fill),
+                );
+            }
             if matches!(c, tracedraw_core::Color::Spot { .. }) {
                 spot_mark(painter, cell, *c);
             }
@@ -2055,7 +2110,10 @@ pub fn popups(app: &mut App, ctx: &egui::Context) {
             .unwrap_or(false);
         let names = app.settings.palette.show_names;
         // A list of names: one line a colour, scrolling past 20 lines.
-        let list = vec2(240.0, (colors.len().max(1) as f32 * NAME_LINE).min(20.0 * NAME_LINE) + 8.0);
+        let list = vec2(
+            240.0,
+            (colors.len().max(1) as f32 * NAME_LINE).min(20.0 * NAME_LINE) + 8.0,
+        );
         let (cols, size, pos) = if vertical {
             // Beside a column: towards the middle of the window.
             let cols = 12usize;
@@ -2608,6 +2666,30 @@ mod tests {
         // Lighter above, darker below.
         assert!(g[2].luminance() > c.luminance());
         assert!(g[22].luminance() < c.luminance());
+    }
+
+    #[test]
+    fn named_swatches_say_the_name_or_the_short_values() {
+        let c = Color::cmyk_pct(100.0, 100.0, 100.0, 100.0);
+        assert_eq!(swatch_label("", c), "C100 M100 Y100 K100");
+        assert_eq!(swatch_label("  ", c), "C100 M100 Y100 K100");
+        assert_eq!(swatch_label("Preto", c), "Preto");
+        assert_eq!(swatch_label("", Color::rgb8(46, 48, 145)), "R46 G48 B145");
+        // Dark text on light colours, white on dark ones.
+        assert_eq!(label_color(Color32::WHITE), Color32::from_gray(40));
+        assert_eq!(
+            label_color(Color32::from_rgb(255, 242, 0)),
+            Color32::from_gray(40)
+        );
+        assert_eq!(label_color(Color32::BLACK), Color32::WHITE);
+        assert_eq!(label_color(Color32::from_rgb(46, 48, 145)), Color32::WHITE);
+    }
+
+    #[test]
+    fn named_swatches_fit_fewer_to_a_row() {
+        let w = LEAD + TAIL + 1.0 + NAMED_W * 4.0;
+        assert_eq!(visible_slots(w, NAMED_W), 4);
+        assert!(visible_slots(w, STRIDE) > 4);
     }
 
     #[test]

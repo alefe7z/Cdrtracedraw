@@ -1110,7 +1110,7 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
     let ruler = if app.show_rulers { Tokens::RULER } else { 0.0 };
     let sb = window_bars::BAR;
     // Without scrollbars (View > Scrollbars off, #1344) the drawing takes
-    // the vertical bar's room; the bottom row keeps the page tabs.
+    // the vertical bar's room; the page row stays under it.
     let vbar = if app.settings.show_scrollbars {
         sb
     } else {
@@ -1118,7 +1118,7 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
     };
     let canvas_rect = egui::Rect::from_min_max(
         full.min + egui::vec2(ruler, ruler),
-        full.max - egui::vec2(vbar, sb),
+        full.max - egui::vec2(vbar, window_bars::bottom(app.settings.show_scrollbars)),
     );
     app.canvas_rect = canvas_rect;
     app.anchor_view(canvas_rect.min);
