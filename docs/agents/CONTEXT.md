@@ -199,6 +199,19 @@ Requests or warnings for whoever holds a claim, or for the next one.
 
 Newest first, one line per finished task: date, agent, what, commit.
 
+- 2026-12-01, Claude: the v0.53.0 merge checked file by file against a
+  clean three-way merge; 0.53 code the merge had dropped is back (chorded
+  right press, text property bar, zoom box and Zoom toolbar, panel
+  pictures, interface scale, Print dialog's printer list, folder
+  pickers), instance.rs opens no port, font sizes are in points again.
+  Still CD Draw's own, and 0.53's version not merged (owner to decide):
+  Tools > Options pages and Document Options (`ui/options.rs`,
+  `ui/layout_options.rs`: about 2,500 lines of 0.53, among them
+  autocorrect and spelling pages, custom command bars, command icons,
+  settings search, the Guidelines panel's keyboard focus), the
+  Properties docker and the Print dialog. Tests that check those 0.53
+  screens are `#[ignore]` with that reason. The reference screens have
+  no tip on every control yet (`tip_audit` leaves them out).
 - 2026-11-30, Claude: upstream v0.53.0 merged into CD Draw on
   `claude/dazzling-gauss-f5ilgt` (merge `bd9fbb4e`, then fixes up to
   this commit); not yet on `claude/rebrand-cd-draw`. Done: offline kept

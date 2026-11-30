@@ -2194,6 +2194,13 @@ mod tests {
             }],
         );
         assert!(app.print_preview.is_none(), "the preview closed");
+        // CD Draw's preview opened from the Print dialog goes back to it;
+        // the merged drawing goes once the dialog is closed too.
+        run(&mut app, Vec::new());
+        if matches!(app.dialog, crate::ui::dialogs::Dialog::Print(_)) {
+            assert_eq!(app.docs.len(), docs + 1, "still there under the dialog");
+            app.dialog = crate::ui::dialogs::Dialog::None;
+        }
         for _ in 0..6 {
             run(&mut app, Vec::new());
         }

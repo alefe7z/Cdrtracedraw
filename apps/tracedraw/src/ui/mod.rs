@@ -3096,6 +3096,7 @@ mod tests {
     /// at the Touch size, the last titles go under » too), and nothing is
     /// cut off there either.
     #[test]
+    #[ignore = "CD Draw is desktop only (AGENTS.md): it has no phone layout"]
     fn phones_fit_and_tablets_keep_their_layout() {
         let menu_bar = |ctx: &egui::Context| {
             ctx.data(|d| {
