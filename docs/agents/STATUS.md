@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `3c9bb620 Help: redo the v0.53.0 merge of the pages, offline`
-- Commits on the branch: 2220
+- Last commit before this one: `69f30a55 Menus: merge v0.53.0 into CD Draw's menus three-way`
+- Commits on the branch: 2221
 
 ## Last 20 commits
 
+- `69f30a55` 2026-11-30 13:52 Claude: Menus: merge v0.53.0 into CD Draw's menus three-way
 - `3c9bb620` 2026-11-30 13:21 Claude: Help: redo the v0.53.0 merge of the pages, offline
 - `2883bf46` 2026-11-30 13:21 Claude: The crash report stays on the computer
 - `c58cdc72` 2026-11-30 13:21 Claude: Space is a key of the Pick tool again, next to 1
@@ -27,7 +28,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `8876fcb1` 2026-11-25 12:18 TraceDraw Maintainers: Contributor series: fit the pull requests to current main
 - `2bcda656` 2026-11-25 11:59 LeoSantosRS: text: fix vertical alignment after Convert to Paragraph
 - `f051a645` 2026-11-25 11:56 TraceDraw Maintainers: Ctrl+Shift+V stays Paste in View; Paste at Pointer in the page's menu
-- `7e5a837b` 2026-11-25 11:55 muchenkezhan: Fix large image pastes and paste at the pointer
 
 ## Files changed in the last 10 commits
 
@@ -70,5 +70,27 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
     M  apps/tracedraw/src/ui/menus.rs
+    M  apps/tracedraw/src/ui/palette.rs
+    M  apps/tracedraw/src/ui/save_as.rs
+    M  apps/tracedraw/src/ui/welcome.rs
+    M  apps/tracedraw/src/ui/window_bars.rs
     ?? docs/agents/STATUS.md.tmp

@@ -963,6 +963,20 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
         );
     });
     let shown = slots.min(count.saturating_sub(scroll));
+    // Ctrl+wheel over the strip sizes its swatches, no other palette's
+    // (#2900), an empty one too; the plain wheel scrolls it.
+    if let Some(steps) = crate::ui::bars::ctrl_wheel_steps(
+        ui,
+        rect,
+        ui.id().with(("palette_size_wheel", which.key())),
+    ) {
+        let now = strip_prefs(app, which).swatch;
+        crate::ui::palette_bars::set_swatch(
+            app,
+            which,
+            crate::settings::swatch_resized(now, steps),
+        );
+    }
     if shown == 0 {
         if let Some(hint) = hint.filter(|_| !vertical) {
             painter.text(
@@ -988,20 +1002,6 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
         );
     }
     px.paint(&painter);
-    // Ctrl+wheel over the strip sizes its swatches, no other palette's
-    // (#2900); the plain wheel scrolls it.
-    if let Some(steps) = crate::ui::bars::ctrl_wheel_steps(
-        ui,
-        rect,
-        ui.id().with(("palette_size_wheel", which.key())),
-    ) {
-        let now = strip_prefs(app, which).swatch;
-        crate::ui::palette_bars::set_swatch(
-            app,
-            which,
-            crate::settings::swatch_resized(now, steps),
-        );
-    }
     // The plain wheel: a swatch a notch, on the desktop and in the
     // browser alike (#1406).
     let steps = if ui.rect_contains_pointer(rect) {

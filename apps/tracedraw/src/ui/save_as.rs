@@ -2029,7 +2029,7 @@ mod tests {
         assert_eq!(tdraw_version_choices()[0], TDRAW_FORMAT_VERSION);
         // Only the packed format is offered (#2849): nothing to choose.
         assert_eq!(tdraw_version_choices(), vec![2]);
-        assert_eq!(tdraw_version_label(2), "v2 (TraceDraw 0.47)");
+        assert_eq!(tdraw_version_label(2), "v2 (CD Draw 0.47)");
         let mut st = st.clone();
         assert!(app.finish_save_as(&mut st));
         let packed = |p: &std::path::Path| {

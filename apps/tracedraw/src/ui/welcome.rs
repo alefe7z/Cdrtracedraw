@@ -1281,7 +1281,7 @@ mod tests {
         };
         for tab in [WelcomeTab::GetStarted, WelcomeTab::Learn] {
             app.welcome_tab = tab;
-            assert_ne!(cursor_over(&mut app, "TraceDraw"), egui::CursorIcon::Text);
+            assert_ne!(cursor_over(&mut app, "CD Draw"), egui::CursorIcon::Text);
         }
         app.welcome_tab = WelcomeTab::News;
         assert_eq!(

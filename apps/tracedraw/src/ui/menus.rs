@@ -1825,12 +1825,13 @@ mod tests {
         all_menus().to_vec()
     }
 
-    /// The menu bar holds eleven menus in this order: File, Edit, View,
-    /// Object, Text, Image, Effects, Page, Tools, Window, Help. Table is
-    /// a submenu of Text and the trace commands sit under Image > Trace;
-    /// the command keys stay as they were, so saved shortcuts still work.
+    /// The menu bar holds CD Draw's twelve menus in the order of the
+    /// owner's reference (`docs/reference/ui-reference.md`): File, Edit,
+    /// View, Layout, Object, Effects, Bitmaps, Text, Table, Tools, Window,
+    /// Help. The trace commands sit under Bitmaps > Trace; the command
+    /// keys stay as they were, so saved shortcuts still work.
     #[test]
-    fn the_menu_bar_lists_eleven_menus_in_order() {
+    fn the_menu_bar_lists_twelve_menus_in_order() {
         let keys: Vec<&str> = all_menus().iter().map(|(k, _)| *k).collect();
         assert_eq!(
             keys,
@@ -1838,11 +1839,12 @@ mod tests {
                 "menu.file",
                 "menu.edit",
                 "menu.view",
-                "menu.object",
-                "menu.text",
-                "menu.bitmaps",
-                "menu.effects",
                 "menu.layout",
+                "menu.object",
+                "menu.effects",
+                "menu.bitmaps",
+                "menu.text",
+                "menu.table",
                 "menu.tools",
                 "menu.window",
                 "menu.help",
@@ -1852,8 +1854,8 @@ mod tests {
         assert_eq!(
             titles,
             [
-                "File", "Edit", "View", "Object", "Text", "Image", "Effects", "Page", "Tools",
-                "Window", "Help",
+                "File", "Edit", "View", "Layout", "Object", "Effects", "Bitmaps", "Text", "Table",
+                "Tools", "Window", "Help",
             ]
         );
         for key in MENUS_WITHOUT_DRAWING {
@@ -1864,14 +1866,8 @@ mod tests {
         let mut entries = Vec::new();
         run_frame(&ctx, |ui| entries = commands(&mut app, ui.ctx()));
         let find = |key: &str| entries.iter().find(|e| e.key == key).cloned();
-        assert!(
-            !entries
-                .iter()
-                .any(|e| e.path.first() == Some(&"menu.table".to_string())),
-            "Table is no menu of its own"
-        );
         let table = find("menu.table.create_new_table").expect("Create New Table");
-        assert_eq!(table.path, ["menu.text", "menu.table"]);
+        assert_eq!(table.path, ["menu.table"], "Table is a menu of its own");
         assert_eq!(
             find("menu.table.merge_cells")
                 .expect("Merge Cells")
@@ -1894,9 +1890,7 @@ mod tests {
         );
         assert!(find("menu.text.grammar").is_some(), "the grammar checker");
         assert!(find("menu.text.grammatik").is_none(), "the old key is gone");
-        // The commands come in menu order: a File command before an
-        // Object one, that before a Text one, and Page's last but for
-        // Tools, Window and Help.
+        // The commands come in menu order, as the bar shows the menus.
         let first = |menu: &str| {
             entries
                 .iter()
@@ -2281,7 +2275,9 @@ mod tests {
             find("menu.effects.flatten").expect("flatten").path,
             ["menu.effects"]
         );
-        assert!(find("menu.effects.picker").is_none_or(|e| e.path == ["menu.window"]));
+        // CD Draw lists it with the panels, under Window > Dockers.
+        assert!(find("menu.effects.picker")
+            .is_none_or(|e| e.path == ["menu.window", "menu.window.dockers"]));
         assert_eq!(
             find("menu.effects.contour").expect("contour").shortcut,
             "Ctrl+F9"
@@ -2301,10 +2297,10 @@ mod tests {
             ]
         );
         assert!(find("menu.table.create_new_table").is_some());
-        // Table's commands sit in a submenu of Text.
+        // Table's commands have a menu of their own.
         assert_eq!(
             find("menu.table.create_new_table").expect("table").path,
-            ["menu.text", "menu.table"]
+            ["menu.table"]
         );
         // The panels: checked while their tab is in the shown column.
         app.show_dockers = false;

@@ -1193,7 +1193,11 @@ mod tests {
             (without.right() - with.right() - super::BAR).abs() < 0.5,
             "{with:?} {without:?}"
         );
-        assert_eq!(without.bottom(), with.bottom(), "the page tabs stay");
+        // The drawing takes the horizontal bar's row; the page row stays.
+        assert!(
+            (without.bottom() - with.bottom() - super::BAR).abs() < 0.5,
+            "{with:?} {without:?}"
+        );
         assert!(drawn(&ctx, "view_navigator"));
         assert!(
             ctx.read_response(egui::Id::new(("page_tab", 0usize)))
