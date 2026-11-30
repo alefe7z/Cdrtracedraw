@@ -16,7 +16,6 @@ find out what changed and lists the highlights of the latest versions.
   command, beside the arrow of a submenu that leads to one, and over the
   title of a menu that holds one. The marks go away when you turn the
   command off, and the command is off again the next time CD Draw starts.
-  command off, and the command is off again the next time TraceDraw starts.
 - The complete list of changes of every version is in the project's
   [change log](https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md).
 
@@ -47,9 +46,6 @@ find out what changed and lists the highlights of the latest versions.
 - **Object thumbnails.** The [[docker.objects]] panel shows each object
   drawn small beside its name; Ctrl+wheel over the list or the slider at its
   bottom sets the size. See [Organizing objects and layers](../objects/objects-and-layers.md#objects-docker).
-- **Tablets and Android.** The browser version installs as an app on a
-  tablet or a desktop, and an Android app runs on tablets, phones and
-  Chromebooks. See [Tablets and the Android app](../get-started/tablets-and-android.md).
 - **Pen pressure.** A graphics tablet's pressure sets the width of Freehand
   lines and brush strokes. See
   [Drawing with a graphics tablet](../lines-shapes/pen-pressure.md).
@@ -73,8 +69,6 @@ find out what changed and lists the highlights of the latest versions.
 - **Help in your language.** Every **?** button and <kbd>F1</kbd> open the
   page of this Help about the dialog box, panel or tool in front of you, in
   the language CD Draw is set to.
-- **Document properties.** [[menu.file > menu.file.document_properties]]
-  the language TraceDraw is set to.
 - **Document info.** [[menu.file > menu.file.document_properties]]
   keeps the language, title, subject, author, copyright, tags, notes and
   rating of a drawing, over a full report of what the drawing holds. See

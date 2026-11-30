@@ -11,9 +11,6 @@ get-started/index
   get-started/open-and-save
   get-started/undo-and-views
   get-started/hints
-  get-started/browser-version
-  get-started/tablets-and-android
-  get-started/github
 lines-shapes/index
   lines-shapes/lines
   lines-shapes/artistic-media

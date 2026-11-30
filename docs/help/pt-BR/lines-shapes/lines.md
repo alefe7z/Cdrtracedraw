@@ -1,9 +1,8 @@
 # Desenhar linhas e curvas
 
-No CD Draw, uma linha é uma **curva**: um caminho feito de **segmentos** que
 > *Tradução automática: esta página pode estar atrasada em relação à versão em inglês.*
 
-No TraceDraw, uma linha é uma **curva**: um caminho feito de **segmentos** que
+No CD Draw, uma linha é uma **curva**: um caminho feito de **segmentos** que
 se unem em **nós**. Os segmentos podem ser retos ou curvos. Uma curva pode ser
 aberta, com duas pontas, ou fechada, quando o fim encontra o início, e então
 pode ser preenchida.

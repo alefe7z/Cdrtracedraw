@@ -12,7 +12,7 @@ bitmap selecionado tem o mesmo comando.
 2. Clique em [[menu.bitmaps > menu.bitmaps.remove_background_local]]. A
    prévia mostra o bitmap antes e depois, com um quadriculado onde ele fica
    transparente.
-3. Com **[[dialog.bg_colors_auto_button]]**, o TraceDraw encontra o assunto
+3. Com **[[dialog.bg_colors_auto_button]]**, o CD Draw encontra o assunto
    sozinho e remove o resto. Se sobrar ou faltar alguma coisa, corrija com
    as opções e os pincéis abaixo.
 4. Clique em [[dialog.ok]]. Todos os bitmaps selecionados mudam em uma única
@@ -20,17 +20,8 @@ bitmap selecionado tem o mesmo comando.
 
 ## Opções {#options}
 
-- **[[dialog.bg_colors]]** O CD Draw aprende as cores do fundo nas bordas da
-  imagem (até quatro, então um degradê ou um fundo de dois tons funciona).
-  Para escolhê-las você mesmo, clique no conta-gotas e clique no fundo em uma
-  prévia; cada clique acrescenta uma cor. Clique em uma amostra de cor para
-  tirá-la, e em **[[dialog.bg_colors_auto_button]]** para voltar às cores
-  aprendidas.
-- **[[dialog.tolerance]]** Quanto uma cor pode se afastar da cor do fundo e
-  ainda contar como fundo (0 a 100). Aumente quando sobrar fundo; diminua
-  quando partes do assunto sumirem.
 - **[[dialog.bg_colors]]** O que remover, uma linha para cada coisa. No
-  início há uma só linha, **[[dialog.bg_colors_auto_button]]**: o TraceDraw
+  início há uma só linha, **[[dialog.bg_colors_auto_button]]**: o CD Draw
   encontra o assunto da imagem (uma pessoa, um produto, um logotipo) e
   remove todo o resto, sejam quais forem as cores. Um assunto que sai da
   imagem, como ombros na borda de baixo, fica inteiro; um fundo com tons
@@ -83,15 +74,12 @@ bitmap selecionado tem o mesmo comando.
   setas ao lado desfazem e refazem as mudanças feitas na caixa de diálogo.
 
 [[dialog.ok]] guarda as opções e a lista de cores até você fechar o
-TraceDraw, e o próximo Remover fundo começa com elas.
+CD Draw, e o próximo Remover fundo começa com elas.
 
 ## Dicas {#tips}
 
 - Funciona melhor com um fundo diferente do assunto: um fundo de estúdio, um
-  céu, um produto sobre uma mesa lisa.
-  céu, uma parede lisa. Para cenas carregadas, o comando de IA
-  [[menu.bitmaps.remove_background]] (veja [IA](../customize/ai.md)) separa
-  assunto e cena pelo significado.
+  céu, uma parede lisa.
 - Um piso ou uma mesa em que o assunto está apoiado fica quando a cor não é
   a do fundo: clique em **[[dialog.bg_add_color]]** (+) e depois no piso
   para removê-lo também.

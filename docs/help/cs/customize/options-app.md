@@ -12,7 +12,7 @@ nastavuje, jak program pracuje. Stránku zvolte ze seznamu vlevo.
 - [[options.show_new_document_dialog]] (zapnuto): ptát se na nastavení nové
   kresby; viz [Vytvoření kresby](../get-started/new-document.md).
 - [[options.show_splash]] (zapnuto).
-- [[options.hardware_acceleration]] (zapnuto): okno se kreslí grafickou kartou vybranou vedle ([[options.gpu_automatic]] na začátku); vypnuto, softwarovým vykreslováním počítače. Platí od dalšího spuštění. Pokud se okno takto neotevře, TraceDraw se spustí znovu se softwarovým vykreslováním, pak s OpenGL, a pamatuje si, co fungovalo.
+- [[options.hardware_acceleration]] (zapnuto): okno se kreslí grafickou kartou vybranou vedle ([[options.gpu_automatic]] na začátku); vypnuto, softwarovým vykreslováním počítače. Platí od dalšího spuštění. Pokud se okno takto neotevře, CD Draw se spustí znovu se softwarovým vykreslováním, pak s OpenGL, a pamatuje si, co fungovalo.
 - [[options.undo_levels]]: kolik kroků můžete vrátit zpět (výchozí 150).
 
 ## Zobrazení {#display}
@@ -30,7 +30,7 @@ nastavuje, jak program pracuje. Stránku zvolte ze seznamu vlevo.
   [[options.open_view_objects]], [[options.open_view_width]],
   [[options.open_view_height]], [[options.open_view_actual]], [[options.open_view_percent]] nebo
   [[options.open_view_saved]] (stránka, místo a zvětšení uložené s každým
-  uložením souboru TraceDraw).
+  uložením souboru CD Draw).
 - [[options.ruler_calibration]]: přiložte k obrazovce pravítko a měňte
   [[options.screen_resolution]], dokud se značky neshodují, aby zvětšení
   100 % ukazovalo skutečné velikosti. [[options.reset]] vrátí hodnotu 96.

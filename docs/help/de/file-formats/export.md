@@ -25,7 +25,6 @@ zeigt links eine Vorschau und rechts die Einstellungen.
 4. Stellen Sie die Optionen des Formats ein (siehe unten).
 5. Aktivieren Sie **Nur Auswahl**, um nur die Auswahl zu exportieren, oder
    **Alle Seiten**, um jede Seite zu exportieren.
-5. Klicken Sie auf [[dialog.ok]] und wählen Sie den Speicherort.
 6. Klicken Sie auf [[dialog.ok]], um die Datei zu schreiben.
    [[dialog.cancel]] schreibt nichts.
 

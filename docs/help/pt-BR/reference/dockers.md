@@ -58,12 +58,10 @@ clique em qualquer das duas abas fecha e abre a coluna sem desfazer a divisão.
 - Clique em uma aba para trazer o painel para a frente; clique na aba da frente
   para recolher os painéis.
 - O botão de fechar na barra de título de um painel o tira das abas; o botão de
-  recolher dobra a área dos painéis.
-- Os painéis que você deixa abertos voltam na próxima vez que o CD Draw
   recolher dobra a área dos painéis;
   as setas dele apontam para o lado da janela para onde ela se dobra (para a
   esquerda nos painéis encaixados à esquerda).
-- Os painéis que você deixa abertos voltam na próxima vez que o TraceDraw
+- Os painéis que você deixa abertos voltam na próxima vez que o CD Draw
   inicia.
 - Os atalhos dos painéis alternam: pressionar um quando o painel dele está na
   frente oculta os painéis.

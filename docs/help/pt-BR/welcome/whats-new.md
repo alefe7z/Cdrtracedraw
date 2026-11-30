@@ -1,9 +1,8 @@
 # Novidades
 
-Cada versão do CD Draw traz recursos e correções. Esta página explica como
 > *Tradução automática: esta página pode estar atrasada em relação à versão em inglês.*
 
-Cada versão do TraceDraw traz recursos e correções. Esta página explica como
+Cada versão do CD Draw traz recursos e correções. Esta página explica como
 saber o que mudou e lista os destaques das versões mais recentes.
 
 ## Ver as novidades no programa {#in-the-program}
@@ -19,7 +18,6 @@ saber o que mudou e lista os destaques das versões mais recentes.
   novo, ao lado da seta de um submenu que leva a um deles e sobre o título de
   um menu que contém um. As marcas somem quando você desativa o comando, e ele
   volta desativado na próxima vez que o CD Draw é iniciado.
-  volta desativado na próxima vez que o TraceDraw é iniciado.
 - A lista completa de mudanças de cada versão está no
   [registro de alterações](https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md)
   do projeto.
@@ -53,9 +51,6 @@ saber o que mudou e lista os destaques das versões mais recentes.
   desenhado em tamanho pequeno ao lado do nome; Ctrl+roda sobre a lista ou o
   controle deslizante na parte de baixo define o tamanho. Veja
   [Organizar objetos e camadas](../objects/objects-and-layers.md#objects-docker).
-- **Tablets e Android.** A versão para navegador se instala como app num
-  tablet ou computador, e um app para Android roda em tablets, celulares e
-  Chromebooks. Veja [Tablets e o app para Android](../get-started/tablets-and-android.md).
 - **Pressão da caneta.** A pressão de uma mesa digitalizadora define a
   largura das linhas de Mão livre e das pinceladas. Veja
   [Desenhar com uma mesa digitalizadora](../lines-shapes/pen-pressure.md).

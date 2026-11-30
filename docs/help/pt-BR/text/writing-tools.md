@@ -1,9 +1,8 @@
 # Ferramentas de escrita
 
-O CD Draw verifica ortografia e gramática, encontra sinônimos, corrige
 > *Tradução automática: esta página pode estar atrasada em relação à versão em inglês.*
 
-O TraceDraw verifica ortografia e gramática, encontra sinônimos, corrige
+O CD Draw verifica ortografia e gramática, encontra sinônimos, corrige
 enquanto você digita e conserta textos que chegaram com caracteres errados. Os
 comandos ficam em [[menu.text > menu.text.writing_tools]] e no menu
 [[menu.text]].
@@ -29,15 +28,12 @@ da página ([[writing.scope_document]]) ou só os textos selecionados
    ou [[writing.add]] para acrescentá-la à sua lista de palavras.
 4. [[writing.undo]] desfaz a última substituição.
 
-[[writing.options]] tem [[writing.ignore_digits]] e
-[[writing.ignore_capitals]]. O CD Draw usa os dicionários instalados no seu
-sistema; sem nenhum, só uma lista de palavras incluída é usada.
 [[writing.options]] tem [[writing.ignore_digits]],
 [[writing.ignore_capitals]] e [[options.add_to_autocorrect]].
 
 ### Dicionários {#dictionaries}
 
-O TraceDraw verifica a ortografia com dicionários Hunspell: para cada idioma,
+O CD Draw verifica a ortografia com dicionários Hunspell: para cada idioma,
 um arquivo `.dic` e um arquivo `.aff` com o mesmo nome, como `pt_BR.dic` e
 `pt_BR.aff`. Dicionários gratuitos para a maioria dos idiomas podem ser baixados
 dos projetos que os fazem; outros programas costumam instalá-los também.

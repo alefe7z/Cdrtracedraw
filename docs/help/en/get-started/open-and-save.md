@@ -22,7 +22,7 @@ itself stays where it is.
 content of a file to the drawing that is open; see
 [Importing files](../file-formats/import.md).
 
-You can also drag files from your file manager onto TraceDraw. A drawing
+You can also drag files from your file manager onto CD Draw. A drawing
 (such as a `.tdraw` or `.cdr` file) let go over the title bar, the menus,
 the toolbars or the document tabs opens in a tab of its own; let go over the
 drawing window, it is imported into the open drawing. The frame and the
@@ -30,7 +30,7 @@ label shown while you drag say which will happen. Where the system does not
 say where the pointer is (Linux, macOS), drawings open in a tab and pictures
 are imported.
 
-A drawing opened from the system while TraceDraw runs (a double click in
+A drawing opened from the system while CD Draw runs (a double click in
 the file manager or in Finder, Open with, or Share on Android) opens in a
 tab of the running window, which comes to the front. The browser version
 installed as an app does the same for `.tdraw`, `.cdr`, `.svg` and `.pdf`
@@ -94,13 +94,13 @@ To save a drawing under a new name:
    - For `.cdr` files from version 16, [[dialog.embed_color_profile_none]]
      stores the drawing's CMYK profile in the file.
    - [[dialog.embed_fonts]] (off at first) stores the fonts the text uses,
-     when their licence allows it, in TraceDraw files and in `.cdr` files
+     when their licence allows it, in CD Draw files and in `.cdr` files
      from version 16. The box shows how much the fonts add to the file. Tick
      it for drawings that go to a computer that may not have the fonts.
      A note under the box names any font the file will not carry and why:
      its licence forbids embedding, or there is no font file to embed (the
      text is drawn by a stand-in font, or the font is in a collection file).
-   - For TraceDraw files on the desktop, [[dialog.save_package]] saves the
+   - For CD Draw files on the desktop, [[dialog.save_package]] saves the
      drawing in a folder of its name with the pictures it links to, the
      font files and a report, and [[package.pdf]] adds a PDF. See
      [Packaging a drawing](../file-formats/package.md).
@@ -129,13 +129,10 @@ template (see [Templates](../templates-styles/templates.md)),
 [[menu.file.export]] writes other formats (see
 [Exporting](../file-formats/export.md)), [[menu.file.publish_to_pdf]] writes
 a PDF (see [Publishing to PDF](../file-formats/publish-pdf.md)),
-and [[menu.file.send_to]] saves a PDF to your desktop or documents folder or
-attaches it to an email. [[menu.file.revert]] goes back to the
 [[menu.file.send_to]] saves a PDF to your desktop or documents folder or
-attaches it to an email, [[menu.file.package]] puts the drawing, its pictures
+attaches it to an email, and [[menu.file.package]] puts the drawing, its pictures
 and its fonts into one folder (see
-[Packaging a drawing](../file-formats/package.md)), and [[menu.file.github]] keeps drawings in a GitHub
-repository (see [GitHub](github.md)). [[menu.file.revert]] goes back to the
+[Packaging a drawing](../file-formats/package.md)). [[menu.file.revert]] goes back to the
 version last saved.
 
 Drag a drawing's tab along the strip to change the order of the tabs: the
@@ -158,7 +155,6 @@ When several drawings have changes, it asks about each one; Cancel stops.
 ## Auto-backup and recovery {#recovery}
 
 CD Draw keeps backups of your open drawings while
-TraceDraw keeps backups of your open drawings while
 auto-backup is on (the [[options.save]] page of
 [[menu.tools > menu.tools.options > menu.tools.options_app]] sets how often
 and where; every 20 minutes at first). Closing CD Draw normally removes
@@ -168,9 +164,7 @@ If CD Draw ended without closing, for example after a power cut, it offers
 the backups the next time it starts: [[dialog.recover]] opens each one as an
 unsaved drawing (Save then asks where to save it), and [[dialog.discard]]
 leaves the backups in their folder. Two CD Draw windows running at once
-never offer each other's drawings.
-leaves the backups in their folder. Two TraceDraw windows running at once
-never offer each other's drawings. When the system quits TraceDraw without
+never offer each other's drawings. When the system quits CD Draw without
 asking about unsaved drawings (the Quit of the macOS menu, logging out)
 or sends the Android app to the background, their backups are written at
 once, and the next start offers them.

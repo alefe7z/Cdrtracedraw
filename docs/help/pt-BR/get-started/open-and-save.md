@@ -1,9 +1,8 @@
 # Abrir e salvar desenhos
 
-O CD Draw salva os desenhos no próprio formato, `.tdraw`, que guarda tudo, e
 > *Tradução automática: esta página pode estar atrasada em relação à versão em inglês.*
 
-O TraceDraw salva os desenhos no próprio formato, `.tdraw`, que guarda tudo, e
+O CD Draw salva os desenhos no próprio formato, `.tdraw`, que guarda tudo, e
 também pode salvar arquivos `.cdr`. Ele abre muitos outros formatos; veja
 [Formatos de arquivo compatíveis](../file-formats/supported-formats.md).
 
@@ -23,14 +22,14 @@ direita, ou clique nele com o botão direito e escolha
 um arquivo ao desenho aberto; veja [Importar arquivos](../file-formats/import.md).
 
 Você também pode arrastar arquivos do gerenciador de arquivos para o
-TraceDraw. Um desenho (como um arquivo `.tdraw` ou `.cdr`) solto sobre a barra
+CD Draw. Um desenho (como um arquivo `.tdraw` ou `.cdr`) solto sobre a barra
 de título, os menus, as barras de ferramentas ou as guias de documentos abre em
 uma guia própria; solto sobre a janela de desenho, é importado no desenho
 aberto. A moldura e o rótulo mostrados durante o arraste dizem o que vai
 acontecer. Onde o sistema não informa onde está o ponteiro (Linux, macOS),
 desenhos abrem em uma guia e imagens são importadas.
 
-Um desenho aberto pelo sistema enquanto o TraceDraw está em execução (um
+Um desenho aberto pelo sistema enquanto o CD Draw está em execução (um
 clique duplo no gerenciador de arquivos ou no Finder, Abrir com, ou
 Compartilhar no Android) abre em uma guia da janela já aberta, que vem para
 a frente. A versão para navegador instalada como aplicativo faz o mesmo com
@@ -45,7 +44,7 @@ página, o tamanho real, ou a página, a posição e o zoom que tinha ao ser sal
 ### Avisos depois de abrir {#open-notes}
 
 Quando alguns objetos de um arquivo aberto não puderam ser lidos, ou o desenho
-usa fontes que não estão instaladas no seu computador, o TraceDraw avisa
+usa fontes que não estão instaladas no seu computador, o CD Draw avisa
 depois que o arquivo abre:
 
 - Para objetos que não puderam ser lidos, uma mensagem informa quantos são. Um
@@ -96,7 +95,7 @@ Para salvar um desenho com um nome novo:
      [[dialog.embed_color_profile_none]] guarda o perfil CMYK do desenho no
      arquivo.
    - [[dialog.embed_fonts]] (desligado de início) guarda as fontes que o texto
-     usa, quando a licença permite, em arquivos TraceDraw e em arquivos `.cdr`
+     usa, quando a licença permite, em arquivos CD Draw e em arquivos `.cdr`
      a partir da versão 16. A caixa mostra quanto as fontes acrescentam ao
      arquivo. Marque-a para desenhos que vão para um computador que talvez não
      tenha as fontes.
@@ -104,7 +103,7 @@ Para salvar um desenho com um nome novo:
      por quê: a licença proíbe incorporar, ou não há arquivo de fonte para
      incorporar (o texto é desenhado por uma fonte substituta, ou a fonte está
      num arquivo de coleção).
-   - Para arquivos TraceDraw no computador, [[dialog.save_package]] salva o
+   - Para arquivos CD Draw no computador, [[dialog.save_package]] salva o
      desenho em uma pasta com o nome dele, com as imagens vinculadas, os
      arquivos de fonte e um relatório, e [[package.pdf]] acrescenta um PDF.
      Veja [Empacotar um desenho](../file-formats/package.md).
@@ -132,14 +131,11 @@ Outras formas de salvar: [[menu.file > menu.file.save_as_template]] salva um
 modelo (veja [Modelos](../templates-styles/templates.md)),
 [[menu.file.export]] grava outros formatos (veja
 [Exportar](../file-formats/export.md)), [[menu.file.publish_to_pdf]] grava um
-PDF (veja [Publicar em PDF](../file-formats/publish-pdf.md)) e
+PDF (veja [Publicar em PDF](../file-formats/publish-pdf.md)),
 [[menu.file.send_to]] salva um PDF na área de trabalho ou na pasta de
-documentos ou o anexa a um e-mail. [[menu.file.revert]] volta à
-versão salva por último.
-documentos ou o anexa a um e-mail, [[menu.file.package]] reúne o desenho, suas
+documentos ou o anexa a um e-mail e [[menu.file.package]] reúne o desenho, suas
 imagens e suas fontes em uma pasta (veja
-[Empacotar um desenho](../file-formats/package.md)), e [[menu.file.github]]
-guarda desenhos em um repositório do GitHub (veja [GitHub](github.md)).
+[Empacotar um desenho](../file-formats/package.md)).
 [[menu.file.revert]] volta à versão salva por último.
 
 Arraste a guia de um desenho ao longo da faixa para mudar a ordem das guias:
@@ -162,8 +158,7 @@ um; Cancelar interrompe.
 
 ## Backup automático e recuperação {#recovery}
 
-No computador, o CD Draw guarda cópias de segurança dos desenhos abertos
-O TraceDraw guarda cópias de segurança dos desenhos abertos
+O CD Draw guarda cópias de segurança dos desenhos abertos
 enquanto o backup automático estiver ativado (a página [[options.save]] de
 [[menu.tools > menu.tools.options > menu.tools.options_app]] define a
 frequência e o local; a cada 20 minutos de início). Fechar o CD Draw
@@ -173,10 +168,8 @@ Se o CD Draw terminou sem fechar, por exemplo depois de uma queda de energia,
 ele oferece as cópias na próxima vez que iniciar: [[dialog.recover]] abre cada
 uma como um desenho não salvo (Salvar então pergunta onde salvá-lo), e
 [[dialog.discard]] deixa as cópias na pasta. Duas janelas do CD Draw abertas
-ao mesmo tempo nunca oferecem os desenhos uma da outra.
-[[dialog.discard]] deixa as cópias na pasta. Duas janelas do TraceDraw abertas
 ao mesmo tempo nunca oferecem os desenhos uma da outra. Quando o sistema fecha
-o TraceDraw sem perguntar sobre desenhos não salvos (o Encerrar do menu do
+o CD Draw sem perguntar sobre desenhos não salvos (o Encerrar do menu do
 macOS, sair da sessão) ou manda o app para Android para o segundo plano, as
 cópias são gravadas na hora, e o próximo início as oferece.
 

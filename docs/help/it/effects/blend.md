@@ -98,5 +98,5 @@ Una fusione salvata come `.cdr` (versione 9 o successiva) resta una fusione: il 
 contiene i due oggetti e il record della fusione tra loro, quindi il programma
 che apre il file mostra i passaggi e permette di cambiare la fusione. I passaggi, la
 spaziatura e i due oggetti vanno nel file; accelerazione, rotazione, un tracciato e la
-direzione del colore tornano in TraceDraw (versione 14 o successiva); gli altri programmi
+direzione del colore tornano in CD Draw (versione 14 o successiva); gli altri programmi
 partono dai loro valori predefiniti.

@@ -13,24 +13,15 @@ the same command.
 2. Click [[menu.bitmaps > menu.bitmaps.remove_background_local]]. The
    preview shows the bitmap before and after, with a checkerboard where it
    becomes transparent.
-3. With **[[dialog.bg_colors_auto_button]]**, TraceDraw finds the subject
+3. With **[[dialog.bg_colors_auto_button]]**, CD Draw finds the subject
    by itself and removes the rest. If something is left or missing, fix it
    with the options and the brushes below.
 4. Click [[dialog.ok]]. Every selected bitmap changes in one undo step.
 
 ## Options {#options}
 
-- **[[dialog.bg_colors]]** CD Draw learns the background's colors from the
-  edges of the picture (up to four, so a gradient or a two-tone backdrop
-  works). To choose them yourself, click the eyedropper and click the
-  background in a preview; each click adds a color. Click a color swatch to
-  take it out, and **[[dialog.bg_colors_auto_button]]** to go back to the
-  learnt colors.
-- **[[dialog.tolerance]]** How far a color may be from the background's and
-  still count as background (0 to 100). Raise it when some backdrop stays;
-  lower it when parts of the subject go.
 - **[[dialog.bg_colors]]** What to remove, one row each. At first there is
-  one row, **[[dialog.bg_colors_auto_button]]**: TraceDraw finds the subject
+  one row, **[[dialog.bg_colors_auto_button]]**: CD Draw finds the subject
   of the picture (a person, a product, a logo) and removes everything else,
   whatever its colors. A subject that leaves the picture, such as shoulders
   at the bottom edge, stays whole; a backdrop with shades, such as a sky
@@ -83,15 +74,12 @@ the same command.
   redo the changes made in the dialog box.
 
 [[dialog.ok]] remembers the options and the list of colors until you close
-TraceDraw, so the next Remove Background starts with them.
+CD Draw, so the next Remove Background starts with them.
 
 ## Tips {#tips}
 
 - It works best on a backdrop that differs from the subject: a studio
-  background, a sky, a product on a plain table.
-  background, a sky, a plain wall. For busy scenes, the AI
-  command [[menu.bitmaps.remove_background]] (see
-  [AI](../customize/ai.md)) separates subject and scene by their meaning.
+  background, a sky, a plain wall.
 - A floor or a table the subject stands on is kept when its color is not
   the backdrop's: click **[[dialog.bg_add_color]]** (+) and then the floor
   to remove it too.

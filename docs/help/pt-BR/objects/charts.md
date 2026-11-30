@@ -2,7 +2,7 @@
 
 > *Tradução automática: esta página pode estar atrasada em relação à versão em inglês.*
 
-O TraceDraw desenha um gráfico a partir de uma tabela de números: colunas,
+O CD Draw desenha um gráfico a partir de uma tabela de números: colunas,
 barras, linhas, áreas empilhadas, pontos, pizza ou teia radar, com eixos,
 rótulos e legenda. O gráfico entra como um grupo de objetos simples, por isso
 cada coluna, linha, fatia e rótulo aceita qualquer preenchimento, contorno ou

@@ -13,7 +13,7 @@ bir sayfa seçin.
 - [[options.show_new_document_dialog]] (açık): yeni bir çizimin ayarlarını
   sor; bkz. [Çizim oluşturma](../get-started/new-document.md).
 - [[options.show_splash]] (açık).
-- [[options.hardware_acceleration]] (açık): pencere yanında seçilen ekran kartıyla çizilir (başta [[options.gpu_automatic]]); kapalıyken bilgisayarın yazılım oluşturucusuyla. Bir sonraki açılışta geçerli olur. Pencere böyle açılamazsa TraceDraw yazılım oluşturucuyla, ardından OpenGL ile yeniden başlar ve çalışanı hatırlar.
+- [[options.hardware_acceleration]] (açık): pencere yanında seçilen ekran kartıyla çizilir (başta [[options.gpu_automatic]]); kapalıyken bilgisayarın yazılım oluşturucusuyla. Bir sonraki açılışta geçerli olur. Pencere böyle açılamazsa CD Draw yazılım oluşturucuyla, ardından OpenGL ile yeniden başlar ve çalışanı hatırlar.
 - [[options.undo_levels]]: kaç adımı geri alabileceğiniz (başlangıçta 150).
 
 ## Ekran {#display}
@@ -30,7 +30,7 @@ bir sayfa seçin.
 - [[options.open_view]]: [[options.open_view_page]] (başlangıçta),
   [[options.open_view_objects]], [[options.open_view_width]],
   [[options.open_view_height]], [[options.open_view_actual]], [[options.open_view_percent]] veya
-  [[options.open_view_saved]] (her TraceDraw dosyası kaydedilişinde saklanan
+  [[options.open_view_saved]] (her CD Draw dosyası kaydedilişinde saklanan
   sayfa, yer ve yakınlaştırma).
 - [[options.ruler_calibration]]: ekrana bir cetvel tutun ve işaretler
   eşleşene kadar [[options.screen_resolution]] değerini değiştirin; böylece

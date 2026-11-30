@@ -239,58 +239,6 @@
 | [[menu.object.properties]] | [The Properties panel](../objects/properties-docker.md) |
 | [[menu.object.objects]] | [Organizing objects and layers](../objects/objects-and-layers.md) |
 
-## [[menu.effects]] {#effects}
-
-| 命令 | 參閱 |
-|---|---|
-| [[menu.effects.flatten]] | [Bitmap effects](../effects/bitmap-effects.md) |
-| [[menu.effects.brush_strokes]] | [Brush strokes and painterly brushes](../lines-shapes/artistic-media.md) |
-| [[menu.effects.bevel]] | [Bevels](../effects/bevel.md) |
-| [[menu.effects.blend]] | [Blends](../effects/blend.md) |
-| [[menu.effects.contour]] | [Contours](../effects/contour.md) |
-| [[menu.effects.envelope]] | [Envelopes](../effects/envelope.md) |
-| [[menu.effects.extrude]] | [Extrusions](../effects/extrude.md) |
-| [[menu.effects.lens]] | [Lenses](../effects/lens.md) |
-| [[menu.effects.picture_mosaic]] | [Vector and picture mosaics](../effects/mosaics.md) |
-| [[menu.effects.vector_mosaic]] | [Vector and picture mosaics](../effects/mosaics.md) |
-
-## [[menu.bitmaps]] {#bitmaps}
-
-| 命令 | 參閱 |
-|---|---|
-| [[menu.bitmaps.convert_to_bitmap]] | [Converting objects to bitmaps](../bitmaps/convert-to-bitmap.md) |
-| [[menu.bitmaps.straighten_image]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.edit_bitmap]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.crop_bitmap]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.resample]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.remove_background_local]] | [移除背景](../bitmaps/remove-background.md) |
-| [[menu.bitmaps.mode]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_bw]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_grayscale]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_duotone]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_paletted]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_rgb]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_lab]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_cmyk]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.inflate]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.inflate_auto]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.inflate_manual]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.break_link]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.update_from_link]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.quick_trace]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.centerline_trace]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_technical]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_line_drawing]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.outline_trace]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_line_art]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_logo]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_detailed_logo]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_clipart]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_low_quality]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_high_quality]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.plugins]] | [點陣圖](../bitmaps/index.md) |
-| [[menu.bitmaps.bitmap_mask]] | [Masking colors out of bitmaps](../bitmaps/bitmap-mask.md) |
-
 ## [[menu.text]] {#text}
 
 | 命令 | 參閱 |
@@ -375,8 +323,6 @@
 | [[menu.bitmaps.crop_bitmap]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
 | [[menu.bitmaps.resample]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
 | [[menu.bitmaps.remove_background_local]] | [移除背景](../bitmaps/remove-background.md) |
-| [[menu.bitmaps.remove_background]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.bitmaps.ai_art_styles]] | [AI drawing and generating](../customize/ai.md) |
 | [[menu.bitmaps.mode]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
 | [[menu.bitmaps.mode_bw]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
 | [[menu.bitmaps.mode_grayscale]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
@@ -523,11 +469,6 @@
 | [[menu.help.user_guide]] | [關於 CD Draw](../welcome/about-and-updates.md) |
 | [[menu.help.whats_new]] | [新功能](../welcome/whats-new.md) |
 | [[menu.help.highlight_whats_new]] | [新功能](../welcome/whats-new.md) |
-| [[menu.help.message_settings]] | [關於 CD Draw](../welcome/about-and-updates.md) |
-| [[menu.help.about]] | [關於 CD Draw](../welcome/about-and-updates.md) |
-| [[menu.help.updates]] | [關於 TraceDraw 和更新](../welcome/about-and-updates.md) |
-| [[menu.help.benchmark]] | [TraceDraw 選項](../customize/options-app.md#benchmark) |
-| [[menu.help.message_settings]] | [關於 TraceDraw 和更新](../welcome/about-and-updates.md) |
-| [[menu.help.community]] | [關於 TraceDraw 和更新](../welcome/about-and-updates.md) |
-| [[menu.help.support]] | [關於 TraceDraw 和更新](../welcome/about-and-updates.md) |
-| [[menu.help.about]] | [關於 TraceDraw 和更新](../welcome/about-and-updates.md) |
+| [[menu.help.benchmark]] | [CD Draw 選項](../customize/options-app.md#benchmark) |
+| [[menu.help.message_settings]] | [關於 CD Draw 和更新](../welcome/about-and-updates.md) |
+| [[menu.help.about]] | [關於 CD Draw 和更新](../welcome/about-and-updates.md) |

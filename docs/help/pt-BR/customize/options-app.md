@@ -12,7 +12,7 @@ define como o programa funciona. Escolha uma página na lista à esquerda.
 - [[options.show_new_document_dialog]] (ligado): pedir as configurações de um
   desenho novo; veja [Criar um desenho](../get-started/new-document.md).
 - [[options.show_splash]] (ligado).
-- [[options.hardware_acceleration]] (ligado): desenha a janela com a placa de vídeo escolhida ao lado ([[options.gpu_automatic]] de início); desligado, com o renderizador por software do computador. Vale a partir da próxima abertura. Se a janela não abrir assim, o TraceDraw abre de novo com o renderizador por software, depois com OpenGL, e guarda o que funcionou.
+- [[options.hardware_acceleration]] (ligado): desenha a janela com a placa de vídeo escolhida ao lado ([[options.gpu_automatic]] de início); desligado, com o renderizador por software do computador. Vale a partir da próxima abertura. Se a janela não abrir assim, o CD Draw abre de novo com o renderizador por software, depois com OpenGL, e guarda o que funcionou.
 - [[options.undo_levels]]: quantos passos você pode desfazer (150 de início).
 
 ## Exibição {#display}
@@ -30,7 +30,7 @@ define como o programa funciona. Escolha uma página na lista à esquerda.
   [[options.open_view_objects]], [[options.open_view_width]],
   [[options.open_view_height]], [[options.open_view_actual]], [[options.open_view_percent]] ou
   [[options.open_view_saved]] (a página, o lugar e o zoom guardados a cada
-  vez que um arquivo do TraceDraw é salvo).
+  vez que um arquivo do CD Draw é salvo).
 - [[options.ruler_calibration]]: segure uma régua contra a tela e mude a
   [[options.screen_resolution]] até as marcas coincidirem, para que o zoom de
   100% mostre tamanhos reais. [[options.reset]] devolve 96.

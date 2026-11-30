@@ -78,7 +78,7 @@ file. To set them on text:
 Letting go of the slider, or typing a value, keeps it as one undo step.
 **Default axes** takes the values off. The values are saved in `.tdraw`
 files and drawn in exports and PDF files; a weight set this way replaces
-the bold TraceDraw would otherwise draw.
+the bold CD Draw would otherwise draw.
 
 ## Missing fonts {#missing}
 
@@ -153,9 +153,6 @@ organizes your fonts.
 
 To use the Font Manager:
 
-- **Add folder** scans a folder for font files (TTF, OTF, TTC, OTC); its fonts
-  show as not installed. **Add font** installs one file at once.
-- **Install** makes the picked fonts available in CD Draw, now and at every
 - **Add folder** scans a folder for font files (TTF, OTF, TTC, OTC and
   Type 1 PFB, three levels down). Its fonts can be used in drawings at once and at every start
   while the folder is in the libraries, without installing them one by one;
@@ -170,7 +167,7 @@ To use the Font Manager:
   `.pfb` or the `.pfm`. A Type 1 font with the same name and style as an
   installed TrueType or OpenType font is left out, so the installed one
   stays the one used.
-- **Install** makes the picked fonts available in TraceDraw, now and at every
+- **Install** makes the picked fonts available in CD Draw, now and at every
   start. **Uninstall** removes them; the system's own fonts are protected.
 - **Add to collection** and **Remove from collection** organize fonts; drag
   fonts onto Favorites or a collection to add them.

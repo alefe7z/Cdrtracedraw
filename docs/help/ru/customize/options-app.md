@@ -12,7 +12,7 @@
 - [[options.show_new_document_dialog]] (включено): спрашивать параметры
   нового рисунка; см. [Создание рисунка](../get-started/new-document.md).
 - [[options.show_splash]] (включено).
-- [[options.hardware_acceleration]] (вкл.): окно рисуется видеокартой, выбранной рядом (сначала [[options.gpu_automatic]]); выкл. — программным рендерером компьютера. Действует со следующего запуска. Если окно так не открывается, TraceDraw запускается снова с программным рендерером, затем с OpenGL, и запоминает сработавший.
+- [[options.hardware_acceleration]] (вкл.): окно рисуется видеокартой, выбранной рядом (сначала [[options.gpu_automatic]]); выкл. — программным рендерером компьютера. Действует со следующего запуска. Если окно так не открывается, CD Draw запускается снова с программным рендерером, затем с OpenGL, и запоминает сработавший.
 - [[options.undo_levels]]: сколько шагов можно отменить (по умолчанию 150).
 
 ## Отображение {#display}
@@ -31,7 +31,7 @@
   [[options.open_view_objects]], [[options.open_view_width]],
   [[options.open_view_height]], [[options.open_view_actual]], [[options.open_view_percent]] или
   [[options.open_view_saved]] (страница, место и масштаб, запоминаемые при
-  каждом сохранении файла TraceDraw).
+  каждом сохранении файла CD Draw).
 - [[options.ruler_calibration]]: приложите линейку к экрану и меняйте
   [[options.screen_resolution]], пока деления не совпадут, чтобы масштаб 100%
   показывал реальные размеры. [[options.reset]] возвращает 96.

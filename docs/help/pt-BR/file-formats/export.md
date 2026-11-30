@@ -25,7 +25,6 @@ esquerda e as configurações à direita.
 4. Defina as opções do formato (abaixo).
 5. Marque **Somente selecionados** para exportar só a seleção, ou **Todas as
    páginas** para exportar cada página.
-5. Clique em [[dialog.ok]] e escolha onde salvar.
 6. Clique em [[dialog.ok]] para gravar o arquivo. [[dialog.cancel]] não grava
    nada.
 

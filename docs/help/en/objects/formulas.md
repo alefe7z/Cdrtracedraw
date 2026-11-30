@@ -1,6 +1,6 @@
 # Formulas
 
-TraceDraw sets mathematical formulas: fractions, roots, powers and indices,
+CD Draw sets mathematical formulas: fractions, roots, powers and indices,
 Greek letters, sums and integrals with their limits, and brackets that grow
 with what they hold. A formula comes in as one curve object, so it prints
 sharp at any size and takes any fill, outline or effect.

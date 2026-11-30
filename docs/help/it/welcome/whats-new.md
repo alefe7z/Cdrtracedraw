@@ -17,7 +17,6 @@ come scoprire cosa è cambiato ed elenca i punti salienti delle ultime versioni.
   sopra il titolo di un menu che ne contiene uno. I segni spariscono quando
   disattivate il comando, e il comando torna disattivato al prossimo avvio di
   CD Draw.
-  TraceDraw.
 - L'elenco completo delle modifiche di ogni versione si trova nel
   [registro delle modifiche](https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md)
   del progetto.

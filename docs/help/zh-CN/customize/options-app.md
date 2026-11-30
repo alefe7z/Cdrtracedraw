@@ -9,7 +9,7 @@
 - [[options.on_startup]]：显示欢迎屏幕、新建文档，或打开上次编辑的文档。
 - [[options.show_new_document_dialog]]（打开）：询问新绘图的设置；请参阅 [创建绘图](../get-started/new-document.md)。
 - [[options.show_splash]]（打开）。
-- [[options.hardware_acceleration]]（开）：用旁边选择的显卡绘制窗口（开始时为 [[options.gpu_automatic]]）；关闭时使用计算机的软件渲染器。下次启动时生效。如果窗口无法这样打开，TraceDraw 会改用软件渲染器、再改用 OpenGL 重新启动，并记住可用的那个。
+- [[options.hardware_acceleration]]（开）：用旁边选择的显卡绘制窗口（开始时为 [[options.gpu_automatic]]）；关闭时使用计算机的软件渲染器。下次启动时生效。如果窗口无法这样打开，CD Draw 会改用软件渲染器、再改用 OpenGL 重新启动，并记住可用的那个。
 - [[options.undo_levels]]：可以撤消的步骤数（起初为 150）。
 
 ## 显示 {#display}
@@ -20,7 +20,7 @@
 - [[options.show_tooltips]]（打开）、[[options.hide_bbox_curve_tools]] 和 [[options.node_tracking]]（关闭：打开时，[[tool.pick]] 工具可以拖动所选曲线的节点）。
 - [[options.full_screen_preview]]：[[options.show_page_border]]。
 - [[options.wheel_default_action]]：[[options.wheel_zoom]]（起初选用）或 [[options.wheel_scroll]]。
-- [[options.open_view]]：[[options.open_view_page]]（起初选用）、[[options.open_view_objects]]、[[options.open_view_width]]、[[options.open_view_height]]、[[options.open_view_actual]]、[[options.open_view_percent]]或[[options.open_view_saved]]（每次保存 TraceDraw 文件时记下的页面、位置和缩放）。
+- [[options.open_view]]：[[options.open_view_page]]（起初选用）、[[options.open_view_objects]]、[[options.open_view_width]]、[[options.open_view_height]]、[[options.open_view_actual]]、[[options.open_view_percent]]或[[options.open_view_saved]]（每次保存 CD Draw 文件时记下的页面、位置和缩放）。
 - [[options.ruler_calibration]]：将一把尺子贴在屏幕上，更改 [[options.screen_resolution]] 直到刻度吻合，使 100% 缩放显示真实尺寸。[[options.reset]] 恢复为 96。
 
 ## 编辑 {#edit}

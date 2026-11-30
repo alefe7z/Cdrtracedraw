@@ -19,7 +19,6 @@ dernières versions.
   mène, et au-dessus du titre d'un menu qui en contient une. Les marques
   disparaissent quand vous désactivez la commande, et la commande est de
   nouveau désactivée au prochain démarrage de CD Draw.
-  nouveau désactivée au prochain démarrage de TraceDraw.
 - La liste complète des changements de chaque version se trouve dans le
   [journal des modifications](https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md)
   du projet.

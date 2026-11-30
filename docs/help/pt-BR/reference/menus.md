@@ -241,58 +241,6 @@ próprios atalhos; veja
 | [[menu.object.properties]] | [O painel Propriedades](../objects/properties-docker.md) |
 | [[menu.object.objects]] | [Organizar objetos e camadas](../objects/objects-and-layers.md) |
 
-## [[menu.effects]] {#effects}
-
-| Comando | Veja |
-|---|---|
-| [[menu.effects.flatten]] | [Efeitos de bitmap](../effects/bitmap-effects.md) |
-| [[menu.effects.brush_strokes]] | [Pinceladas e pincéis pictóricos](../lines-shapes/artistic-media.md) |
-| [[menu.effects.bevel]] | [Chanfros](../effects/bevel.md) |
-| [[menu.effects.blend]] | [Misturas](../effects/blend.md) |
-| [[menu.effects.contour]] | [Contornos concêntricos](../effects/contour.md) |
-| [[menu.effects.envelope]] | [Envelopes](../effects/envelope.md) |
-| [[menu.effects.extrude]] | [Extrusões](../effects/extrude.md) |
-| [[menu.effects.lens]] | [Lentes](../effects/lens.md) |
-| [[menu.effects.picture_mosaic]] | [Mosaicos vetoriais e de imagens](../effects/mosaics.md) |
-| [[menu.effects.vector_mosaic]] | [Mosaicos vetoriais e de imagens](../effects/mosaics.md) |
-
-## [[menu.bitmaps]] {#bitmaps}
-
-| Comando | Veja |
-|---|---|
-| [[menu.bitmaps.convert_to_bitmap]] | [Converter objetos em bitmaps](../bitmaps/convert-to-bitmap.md) |
-| [[menu.bitmaps.straighten_image]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.edit_bitmap]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.crop_bitmap]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.resample]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.remove_background_local]] | [Remover fundo](../bitmaps/remove-background.md) |
-| [[menu.bitmaps.mode]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_bw]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_grayscale]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_duotone]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_paletted]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_rgb]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_lab]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_cmyk]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.inflate]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.inflate_auto]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.inflate_manual]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.break_link]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.update_from_link]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.quick_trace]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.centerline_trace]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_technical]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_line_drawing]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.outline_trace]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_line_art]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_logo]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_detailed_logo]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_clipart]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_low_quality]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_high_quality]] | [Vetorizar bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.plugins]] | [Bitmaps](../bitmaps/index.md) |
-| [[menu.bitmaps.bitmap_mask]] | [Mascarar cores de bitmaps](../bitmaps/bitmap-mask.md) |
-
 ## [[menu.text]] {#text}
 
 | Comando | Veja |
@@ -377,8 +325,6 @@ próprios atalhos; veja
 | [[menu.bitmaps.crop_bitmap]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
 | [[menu.bitmaps.resample]] | [Reamostrar, endireitar e expandir bitmaps](../bitmaps/resample-and-straighten.md) |
 | [[menu.bitmaps.remove_background_local]] | [Remover fundo](../bitmaps/remove-background.md) |
-| [[menu.bitmaps.remove_background]] | [Desenhar e gerar com IA](../customize/ai.md) |
-| [[menu.bitmaps.ai_art_styles]] | [Desenhar e gerar com IA](../customize/ai.md) |
 | [[menu.bitmaps.mode]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
 | [[menu.bitmaps.mode_bw]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
 | [[menu.bitmaps.mode_grayscale]] | [Mudar o modo de cor de bitmaps](../bitmaps/color-modes.md) |
@@ -525,11 +471,6 @@ próprios atalhos; veja
 | [[menu.help.user_guide]] | [Sobre o CD Draw](../welcome/about-and-updates.md) |
 | [[menu.help.whats_new]] | [Novidades](../welcome/whats-new.md) |
 | [[menu.help.highlight_whats_new]] | [Novidades](../welcome/whats-new.md) |
-| [[menu.help.message_settings]] | [Sobre o CD Draw](../welcome/about-and-updates.md) |
-| [[menu.help.about]] | [Sobre o CD Draw](../welcome/about-and-updates.md) |
-| [[menu.help.updates]] | [Sobre o TraceDraw e atualizações](../welcome/about-and-updates.md) |
-| [[menu.help.benchmark]] | [Opções do TraceDraw](../customize/options-app.md#benchmark) |
-| [[menu.help.message_settings]] | [Sobre o TraceDraw e atualizações](../welcome/about-and-updates.md) |
-| [[menu.help.community]] | [Sobre o TraceDraw e atualizações](../welcome/about-and-updates.md) |
-| [[menu.help.support]] | [Sobre o TraceDraw e atualizações](../welcome/about-and-updates.md) |
-| [[menu.help.about]] | [Sobre o TraceDraw e atualizações](../welcome/about-and-updates.md) |
+| [[menu.help.benchmark]] | [Opções do CD Draw](../customize/options-app.md#benchmark) |
+| [[menu.help.message_settings]] | [Sobre o CD Draw e atualizações](../welcome/about-and-updates.md) |
+| [[menu.help.about]] | [Sobre o CD Draw e atualizações](../welcome/about-and-updates.md) |

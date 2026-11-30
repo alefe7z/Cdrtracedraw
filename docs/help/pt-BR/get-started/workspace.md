@@ -1,9 +1,8 @@
 # O espaço de trabalho
 
-A janela do CD Draw contém seus desenhos e tudo o que é preciso para
 > *Tradução automática: esta página pode estar atrasada em relação à versão em inglês.*
 
-A janela do TraceDraw contém seus desenhos e tudo o que é preciso para
+A janela do CD Draw contém seus desenhos e tudo o que é preciso para
 trabalhar neles. Esta página dá nome às suas partes, para que as outras páginas
 desta Ajuda façam sentido.
 
@@ -108,14 +107,15 @@ para trazer o painel de volta à janela principal.
 ## A janela de desenho {#drawing-window}
 
 A página fica sobre a área de trabalho ao redor, onde você também pode deixar
-objetos. Logo abaixo do desenho fica a barra de rolagem horizontal e, sob
-ela, a linha das páginas:
+objetos. Abaixo do desenho ficam:
 
 - o **navegador de páginas**: inserir página antes, primeira página, página
   anterior, o número da página, próxima página, última página e inserir página
   depois;
-- uma **guia por página**, a da página atual em azul (clique para ir à
-  página, clique duas vezes para renomeá-la).
+- uma **guia por página** (clique para ir à página, clique duas vezes para
+  renomeá-la);
+- a barra de rolagem horizontal. Arraste o divisor pontilhado entre as guias
+  das páginas e a barra de rolagem para dividir o espaço entre elas.
 
 O botão **Navegador**, no canto entre as barras de rolagem, mostra uma
 miniatura da página enquanto você o mantém pressionado; mova o ponteiro sobre a

@@ -5,11 +5,8 @@
 | Format | Notes |
 |---|---|
 | CD Draw (`.tdraw`) | the native format; keeps everything, including effects, styles, comments and fonts |
-| CDR (`.cdr`) | versions 14 to 27 from Save As; keeps pages, layers, shapes, curves, groups, text, bitmaps, fills, outlines and transparency; effects are written as plain objects |
+| CDR (`.cdr`) | versions 7 to 27 from Save As; keeps pages and their sizes, layers, shapes, curves, groups and their names, text, bitmaps, fills, outlines and transparency, and the fonts with [[dialog.embed_fonts]]. From version 14, blends, contours, distortions, envelopes, perspectives, extrusions, bevels, block shadows and symmetries open again in CD Draw as live effects; other programs see the objects the effects drew. Drop shadows are written as a picture of the shadow under the object |
 | CD Draw template (`.tdt`) | from [[menu.file.save_as_template]] |
-| TraceDraw (`.tdraw`) | the native format; keeps everything, including effects, styles, comments and fonts |
-| CDR (`.cdr`) | versions 7 to 27 from Save As; keeps pages and their sizes, layers, shapes, curves, groups and their names, text, bitmaps, fills, outlines and transparency, and the fonts with [[dialog.embed_fonts]]. From version 14, blends, contours, distortions, envelopes, perspectives, extrusions, bevels, block shadows and symmetries open again in TraceDraw as live effects; other programs see the objects the effects drew. Drop shadows are written as a picture of the shadow under the object |
-| TraceDraw template (`.tdt`) | from [[menu.file.save_as_template]] |
 | A package (a folder) | from [[menu.file.package]]: the drawing, its linked pictures, its fonts and a report; see [Packaging a drawing](package.md) |
 
 ## Opening and importing {#open}
@@ -17,8 +14,6 @@
 | Format | What comes in |
 |---|---|
 | CD Draw (`.tdraw`, `.tdt`) | everything |
-| CDR (`.cdr`), from the oldest versions to the newest | pages, layers, shapes, curves, groups, text, bitmaps, fills, outlines, transparency, embedded fonts, the color profile |
-| TraceDraw (`.tdraw`, `.tdt`) | everything |
 | CDR (`.cdr`), from the oldest versions to the newest | pages, layers, shapes, curves, groups, text, bitmaps (CMYK pictures in the CMYK mode), fills including mesh fills, outlines, transparency, blends, embedded objects drawn as pictures (such as barcodes), embedded fonts, the color profile |
 | CMX | pages, layers, shapes, fills, outlines, images, clips, text |
 | SVG, SVGZ | shapes, groups, clips, gradients, images, text |
@@ -33,7 +28,7 @@
 
 Some applications keep the format of their own files closed, with no public
 description to read them from (for example `.af`, `.afdesign`, `.afphoto` and
-`.afpub` files). TraceDraw does not open those; opening one says so. Export the
+`.afpub` files). CD Draw does not open those; opening one says so. Export the
 drawing from the application that made it as PDF, which keeps curves, text and
 pictures editable, or as SVG, and open that file.
 

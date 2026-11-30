@@ -1,6 +1,6 @@
 # Charts from data
 
-TraceDraw draws a chart from a table of numbers: columns, bars, lines,
+CD Draw draws a chart from a table of numbers: columns, bars, lines,
 stacked areas, points, a pie or a radar web, with its axes, labels and a
 legend. The chart comes in as one group of plain objects, so every column,
 line, slice and label takes any fill, outline or effect, and it prints sharp

@@ -12,7 +12,7 @@ stelt in hoe het programma werkt. Kies een pagina in de lijst links.
 - [[options.show_new_document_dialog]] (aan): om de instellingen van een
   nieuwe tekening vragen; zie [Een tekening maken](../get-started/new-document.md).
 - [[options.show_splash]] (aan).
-- [[options.hardware_acceleration]] (aan): tekent het venster met de grafische kaart die ernaast is gekozen ([[options.gpu_automatic]] in het begin); uit, met de softwarerenderer van de computer. Het geldt vanaf de volgende start. Als het venster zo niet opent, start TraceDraw opnieuw met de softwarerenderer, daarna met OpenGL, en onthoudt wat werkte.
+- [[options.hardware_acceleration]] (aan): tekent het venster met de grafische kaart die ernaast is gekozen ([[options.gpu_automatic]] in het begin); uit, met de softwarerenderer van de computer. Het geldt vanaf de volgende start. Als het venster zo niet opent, start CD Draw opnieuw met de softwarerenderer, daarna met OpenGL, en onthoudt wat werkte.
 - [[options.undo_levels]]: hoeveel stappen u ongedaan kunt maken (in het begin
   150).
 
@@ -31,7 +31,7 @@ stelt in hoe het programma werkt. Kies een pagina in de lijst links.
   [[options.open_view_objects]], [[options.open_view_width]],
   [[options.open_view_height]], [[options.open_view_actual]], [[options.open_view_percent]] of
   [[options.open_view_saved]] (de pagina, plek en zoom die bij elke keer
-  opslaan van een TraceDraw-bestand worden bewaard).
+  opslaan van een CD Draw-bestand worden bewaard).
 - [[options.ruler_calibration]]: houd een liniaal tegen het scherm en wijzig de
   [[options.screen_resolution]] totdat de streepjes overeenkomen, zodat zoom
   100% echte maten toont. [[options.reset]] zet 96 terug.

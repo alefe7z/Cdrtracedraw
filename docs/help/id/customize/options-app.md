@@ -12,7 +12,7 @@ mengatur cara kerja program. Pilih halaman dari daftar di sebelah kiri.
 - [[options.show_new_document_dialog]] (aktif): menanyakan pengaturan gambar
   baru; lihat [Membuat gambar](../get-started/new-document.md).
 - [[options.show_splash]] (aktif).
-- [[options.hardware_acceleration]] (aktif): jendela digambar dengan kartu grafis yang dipilih di sebelahnya ([[options.gpu_automatic]] pada awalnya); nonaktif, dengan perender perangkat lunak komputer. Berlaku pada mulai berikutnya. Jika jendela tidak bisa terbuka dengan cara itu, TraceDraw mulai lagi dengan perender perangkat lunak, lalu dengan OpenGL, dan mengingat yang berhasil.
+- [[options.hardware_acceleration]] (aktif): jendela digambar dengan kartu grafis yang dipilih di sebelahnya ([[options.gpu_automatic]] pada awalnya); nonaktif, dengan perender perangkat lunak komputer. Berlaku pada mulai berikutnya. Jika jendela tidak bisa terbuka dengan cara itu, CD Draw mulai lagi dengan perender perangkat lunak, lalu dengan OpenGL, dan mengingat yang berhasil.
 - [[options.undo_levels]]: berapa langkah yang dapat Anda urungkan (awalnya
   150).
 
@@ -31,7 +31,7 @@ mengatur cara kerja program. Pilih halaman dari daftar di sebelah kiri.
   [[options.open_view_objects]], [[options.open_view_width]],
   [[options.open_view_height]], [[options.open_view_actual]], [[options.open_view_percent]] atau
   [[options.open_view_saved]] (halaman, posisi, dan zoom yang disimpan
-  setiap kali berkas TraceDraw disimpan).
+  setiap kali berkas CD Draw disimpan).
 - [[options.ruler_calibration]]: tempelkan penggaris ke layar dan ubah
   [[options.screen_resolution]] sampai tandanya cocok, agar zum 100%
   menampilkan ukuran sebenarnya. [[options.reset]] mengembalikan nilai 96.

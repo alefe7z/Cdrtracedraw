@@ -13,7 +13,7 @@ page dans la liste de gauche.
 - [[options.show_new_document_dialog]] (actif) : demander les réglages d'un
   nouveau dessin ; voir [Créer un dessin](../get-started/new-document.md).
 - [[options.show_splash]] (actif).
-- [[options.hardware_acceleration]] (activé) : la fenêtre est dessinée avec la carte graphique choisie à côté ([[options.gpu_automatic]] au départ) ; désactivé, avec le rendu logiciel de l'ordinateur. Le réglage s'applique au prochain démarrage. Si la fenêtre ne peut pas s'ouvrir ainsi, TraceDraw redémarre avec le rendu logiciel, puis avec OpenGL, et garde celui qui a fonctionné.
+- [[options.hardware_acceleration]] (activé) : la fenêtre est dessinée avec la carte graphique choisie à côté ([[options.gpu_automatic]] au départ) ; désactivé, avec le rendu logiciel de l'ordinateur. Le réglage s'applique au prochain démarrage. Si la fenêtre ne peut pas s'ouvrir ainsi, CD Draw redémarre avec le rendu logiciel, puis avec OpenGL, et garde celui qui a fonctionné.
 - [[options.undo_levels]] : combien d'étapes vous pouvez annuler (150 au
   départ).
 
@@ -33,7 +33,7 @@ page dans la liste de gauche.
   [[options.open_view_objects]], [[options.open_view_width]],
   [[options.open_view_height]], [[options.open_view_actual]], [[options.open_view_percent]] ou
   [[options.open_view_saved]] (la page, l'endroit et le zoom gardés à chaque
-  enregistrement d'un fichier TraceDraw).
+  enregistrement d'un fichier CD Draw).
 - [[options.ruler_calibration]] : tenez une règle contre l'écran et changez
   la [[options.screen_resolution]] jusqu'à ce que les graduations
   correspondent, afin que le zoom à 100 % montre les tailles réelles.

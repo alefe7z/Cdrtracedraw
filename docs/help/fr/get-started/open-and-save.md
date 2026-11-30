@@ -1,9 +1,8 @@
 # Ouvrir et enregistrer des dessins
 
-CD Draw enregistre les dessins dans son propre format, `.tdraw`, qui
 > *Traduction automatique : cette page peut être en retard sur la version anglaise.*
 
-TraceDraw enregistre les dessins dans son propre format, `.tdraw`, qui
+CD Draw enregistre les dessins dans son propre format, `.tdraw`, qui
 conserve tout, et peut aussi enregistrer des fichiers `.cdr`. Il ouvre de
 nombreux autres formats ; voir
 [Formats de fichier pris en charge](../file-formats/supported-formats.md).
@@ -26,7 +25,7 @@ d'un fichier au dessin ouvert ; voir
 [Importer des fichiers](../file-formats/import.md).
 
 Vous pouvez aussi faire glisser des fichiers depuis votre gestionnaire de
-fichiers sur TraceDraw. Un dessin (un fichier `.tdraw` ou `.cdr`, par
+fichiers sur CD Draw. Un dessin (un fichier `.tdraw` ou `.cdr`, par
 exemple) lâché sur la barre de titre, les menus, les barres d'outils ou les
 onglets de documents s'ouvre dans son propre onglet ; lâché sur la fenêtre
 de dessin, il est importé dans le dessin ouvert. Le cadre et l'étiquette
@@ -34,7 +33,7 @@ affichés pendant le glissement indiquent ce qui va se passer. Là où le
 système n'indique pas où se trouve le pointeur (Linux, macOS), les dessins
 s'ouvrent dans un onglet et les images sont importées.
 
-Un dessin ouvert depuis le système pendant que TraceDraw tourne (un double
+Un dessin ouvert depuis le système pendant que CD Draw tourne (un double
 clic dans le gestionnaire de fichiers ou le Finder, Ouvrir avec, ou Partager
 sous Android) s'ouvre dans un onglet de la fenêtre déjà ouverte, qui passe
 au premier plan. La version navigateur installée comme application fait de
@@ -103,11 +102,11 @@ Pour enregistrer un dessin sous un nouveau nom :
      [[dialog.embed_color_profile_none]] stocke le profil CMJN du dessin dans
      le fichier.
    - [[dialog.embed_fonts]] (décoché au départ) stocke les polices utilisées
-     par le texte, quand leur licence le permet, dans les fichiers TraceDraw
+     par le texte, quand leur licence le permet, dans les fichiers CD Draw
      et dans les fichiers `.cdr` à partir de la version 16. La case indique
      ce que les polices ajoutent au fichier. Cochez-la pour les dessins qui
      vont sur un ordinateur qui n'a peut-être pas les polices.
-   - Pour les fichiers TraceDraw sur ordinateur, [[dialog.save_package]]
+   - Pour les fichiers CD Draw sur ordinateur, [[dialog.save_package]]
      enregistre le dessin dans un dossier à son nom avec les images liées,
      les fichiers de police et un rapport, et [[package.pdf]] ajoute un PDF.
      Voir [Créer un paquet](../file-formats/package.md).
@@ -138,11 +137,9 @@ enregistre un modèle (voir [Modèles](../templates-styles/templates.md)),
 [Exporter](../file-formats/export.md)), [[menu.file.publish_to_pdf]] écrit
 un PDF (voir [Publier au format PDF](../file-formats/publish-pdf.md)) et
 [[menu.file.send_to]] enregistre un PDF sur votre bureau ou dans votre
-dossier de documents, ou le joint à un e-mail.
 dossier de documents, ou le joint à un e-mail, [[menu.file.package]] réunit
 le dessin, ses images et ses polices dans un dossier (voir
-[Créer un paquet](../file-formats/package.md)), et [[menu.file.github]]
-conserve les dessins dans un dépôt GitHub (voir [GitHub](github.md)).
+[Créer un paquet](../file-formats/package.md)).
 [[menu.file.revert]] revient à la dernière version enregistrée.
 
 Faites glisser l'onglet d'un dessin le long de la barre pour changer l'ordre
@@ -166,8 +163,7 @@ arrête.
 
 ## Sauvegarde automatique et récupération {#recovery}
 
-Sur le bureau, CD Draw conserve des sauvegardes de vos dessins ouverts
-TraceDraw conserve des sauvegardes de vos dessins ouverts
+CD Draw conserve des sauvegardes de vos dessins ouverts
 tant que la sauvegarde automatique est active (la page [[options.save]] de
 [[menu.tools > menu.tools.options > menu.tools.options_app]] règle la
 fréquence et l'emplacement ; toutes les 20 minutes au départ). Fermer

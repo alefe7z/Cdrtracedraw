@@ -1,7 +1,7 @@
 # Light flare
 
 A light flare is the glow a bright light leaves on a picture: a halo, a
-bright core, rays, a thin ring and a trail of faint discs. TraceDraw draws it
+bright core, rays, a thin ring and a trail of faint discs. CD Draw draws it
 with vector objects, so it stays sharp at any size and prints like the rest of
 the drawing.
 

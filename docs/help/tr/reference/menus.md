@@ -240,58 +240,6 @@ soluk görünür. Menüler kendi kısayollarınızı gösterebilir; bkz.
 | [[menu.object.properties]] | [The Properties panel](../objects/properties-docker.md) |
 | [[menu.object.objects]] | [Organizing objects and layers](../objects/objects-and-layers.md) |
 
-## [[menu.effects]] {#effects}
-
-| Komut | Bkz. |
-|---|---|
-| [[menu.effects.flatten]] | [Bitmap effects](../effects/bitmap-effects.md) |
-| [[menu.effects.brush_strokes]] | [Brush strokes and painterly brushes](../lines-shapes/artistic-media.md) |
-| [[menu.effects.bevel]] | [Bevels](../effects/bevel.md) |
-| [[menu.effects.blend]] | [Blends](../effects/blend.md) |
-| [[menu.effects.contour]] | [Contours](../effects/contour.md) |
-| [[menu.effects.envelope]] | [Envelopes](../effects/envelope.md) |
-| [[menu.effects.extrude]] | [Extrusions](../effects/extrude.md) |
-| [[menu.effects.lens]] | [Lenses](../effects/lens.md) |
-| [[menu.effects.picture_mosaic]] | [Vector and picture mosaics](../effects/mosaics.md) |
-| [[menu.effects.vector_mosaic]] | [Vector and picture mosaics](../effects/mosaics.md) |
-
-## [[menu.bitmaps]] {#bitmaps}
-
-| Komut | Bkz. |
-|---|---|
-| [[menu.bitmaps.convert_to_bitmap]] | [Converting objects to bitmaps](../bitmaps/convert-to-bitmap.md) |
-| [[menu.bitmaps.straighten_image]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.edit_bitmap]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.crop_bitmap]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.resample]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.remove_background_local]] | [Arka Planı Kaldır](../bitmaps/remove-background.md) |
-| [[menu.bitmaps.mode]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_bw]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_grayscale]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_duotone]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_paletted]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_rgb]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_lab]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.mode_cmyk]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
-| [[menu.bitmaps.inflate]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.inflate_auto]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.inflate_manual]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.break_link]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.update_from_link]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
-| [[menu.bitmaps.quick_trace]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.centerline_trace]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_technical]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_line_drawing]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.outline_trace]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_line_art]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_logo]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_detailed_logo]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_clipart]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_low_quality]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_high_quality]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.plugins]] | [Bitmapler](../bitmaps/index.md) |
-| [[menu.bitmaps.bitmap_mask]] | [Masking colors out of bitmaps](../bitmaps/bitmap-mask.md) |
-
 ## [[menu.text]] {#text}
 
 | Komut | Bkz. |
@@ -376,8 +324,6 @@ soluk görünür. Menüler kendi kısayollarınızı gösterebilir; bkz.
 | [[menu.bitmaps.crop_bitmap]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
 | [[menu.bitmaps.resample]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
 | [[menu.bitmaps.remove_background_local]] | [Arka Planı Kaldır](../bitmaps/remove-background.md) |
-| [[menu.bitmaps.remove_background]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.bitmaps.ai_art_styles]] | [AI drawing and generating](../customize/ai.md) |
 | [[menu.bitmaps.mode]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
 | [[menu.bitmaps.mode_bw]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
 | [[menu.bitmaps.mode_grayscale]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
@@ -524,11 +470,6 @@ soluk görünür. Menüler kendi kısayollarınızı gösterebilir; bkz.
 | [[menu.help.user_guide]] | [CD Draw hakkında](../welcome/about-and-updates.md) |
 | [[menu.help.whats_new]] | [Yenilikler](../welcome/whats-new.md) |
 | [[menu.help.highlight_whats_new]] | [Yenilikler](../welcome/whats-new.md) |
-| [[menu.help.message_settings]] | [CD Draw hakkında](../welcome/about-and-updates.md) |
-| [[menu.help.about]] | [CD Draw hakkında](../welcome/about-and-updates.md) |
-| [[menu.help.updates]] | [TraceDraw hakkında ve güncellemeler](../welcome/about-and-updates.md) |
-| [[menu.help.benchmark]] | [TraceDraw seçenekleri](../customize/options-app.md#benchmark) |
-| [[menu.help.message_settings]] | [TraceDraw hakkında ve güncellemeler](../welcome/about-and-updates.md) |
-| [[menu.help.community]] | [TraceDraw hakkında ve güncellemeler](../welcome/about-and-updates.md) |
-| [[menu.help.support]] | [TraceDraw hakkında ve güncellemeler](../welcome/about-and-updates.md) |
-| [[menu.help.about]] | [TraceDraw hakkında ve güncellemeler](../welcome/about-and-updates.md) |
+| [[menu.help.benchmark]] | [CD Draw seçenekleri](../customize/options-app.md#benchmark) |
+| [[menu.help.message_settings]] | [CD Draw hakkında ve güncellemeler](../welcome/about-and-updates.md) |
+| [[menu.help.about]] | [CD Draw hakkında ve güncellemeler](../welcome/about-and-updates.md) |
