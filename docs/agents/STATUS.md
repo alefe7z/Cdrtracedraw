@@ -4,12 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `e76c18b4 Merge branch 'claude/rebrand-cd-draw' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt`
+- Last commit before this one: `dc58fa42 Merge branch 'claude/rebrand-cd-draw' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt`
 - Commits on the branch: 2215
 
 ## Last 20 commits
 
-- `e76c18b4` 2026-11-30 12:34 Claude: Merge branch 'claude/rebrand-cd-draw' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
+- `dc58fa42` 2026-11-30 12:34 Claude: Merge branch 'claude/rebrand-cd-draw' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `bee7184c` 2026-11-26 15:03 Claude: Keep the earlier bottom bar attempt in the history (based on 0.11; redone after the merge)
 - `bd9fbb4e` 2026-11-26 15:03 Claude: Merge upstream v0.53.0 into CD Draw (work in progress)
 - `80ae6791` 2026-11-26 10:08 Codex: Show supplied CD Draw artwork in About
@@ -70,4 +70,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw-thumbnailer/src/lib.rs
+     M apps/tracedraw/src/app.rs
+     M apps/tracedraw/src/ui/mod.rs
+     M apps/tracedraw/src/ui/palette.rs
+     M apps/tracedraw/src/ui/rulers.rs
+     M apps/tracedraw/src/ui/window_bars.rs
+    M  crates/vba/tests/host.rs
+     M docs/behavior/color-palettes.md
+     M docs/behavior/drawing-window.md
+     M docs/help/en/get-started/workspace.md
+     M docs/help/pt-BR/get-started/workspace.md
     ?? docs/agents/STATUS.md.tmp
