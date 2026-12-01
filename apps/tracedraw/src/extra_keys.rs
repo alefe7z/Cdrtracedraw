@@ -339,7 +339,7 @@ mod tests {
                 let ctx = crate::theme::ui_context();
                 let mut app = App::headless();
                 app.show_welcome = false;
-                let mut run = |app: &mut App, events: Vec<Event>| {
+                let run = |app: &mut App, events: Vec<Event>| {
                     let input = egui::RawInput {
                         screen_rect: Some(egui::Rect::from_min_size(
                             egui::Pos2::ZERO,

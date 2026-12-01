@@ -55,6 +55,14 @@ fn active_id() -> egui::Id {
 
 /// The docker's page.
 pub fn show(app: &mut App, ui: &mut Ui) {
+    // A uniform fill's colour editor open in the Fill section (the
+    // reference), set for this docker's drawing only.
+    crate::ui::color_panel::set_inline(ui.ctx(), true);
+    show_inner(app, ui);
+    crate::ui::color_panel::set_inline(ui.ctx(), false);
+}
+
+fn show_inner(app: &mut App, ui: &mut Ui) {
     let cc = app.current_colors;
     ui.data_mut(|d| d.insert_temp(dk::current_colors_id(), cc));
     // A jump from elsewhere (F11 to the fill, the outline from the status

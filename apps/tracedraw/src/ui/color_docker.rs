@@ -28,7 +28,7 @@ pub fn hex_view(app: &App) -> bool {
 
 /// The views the top buttons show or hide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum View {
+pub(crate) enum View {
     Viewer,
     Sliders,
     Palette,
@@ -130,7 +130,7 @@ pub fn take_sampled_color(app: &mut App, c: Color) {
 }
 
 /// A 28 x 26 picture button, shaded while `on`.
-fn view_button(ui: &mut Ui, view: View, tip: &str, on: bool) -> Response {
+pub(crate) fn view_button(ui: &mut Ui, view: View, tip: &str, on: bool) -> Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(28.0, 26.0), Sense::click());
     if on {
         ui.painter().rect_filled(rect, 2.0, Tokens::tool_active());
@@ -196,7 +196,7 @@ fn view_button(ui: &mut Ui, view: View, tip: &str, on: bool) -> Response {
     resp.rich_tip(tip)
 }
 
-fn to32(c: [f32; 3]) -> Color32 {
+pub(crate) fn to32(c: [f32; 3]) -> Color32 {
     let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     Color32::from_rgb(q(c[0]), q(c[1]), q(c[2]))
 }
@@ -232,7 +232,7 @@ fn square_colors(hue: f32, model: &str, n: usize) -> Vec<Color32> {
 /// The colours of the square `id` for `hue` in `model`, kept between
 /// frames while the hue, the model and the colour engine stay the same:
 /// CMYK looks cost more than a frame should spend on them every time.
-fn cached_square_colors(
+pub(crate) fn cached_square_colors(
     ui: &Ui,
     id: egui::Id,
     hue: f32,
@@ -259,7 +259,7 @@ fn cached_square_colors(
 }
 
 /// The viewer's square from its vertex colours (`n` x `n` cells).
-fn color_square(p: &Painter, r: Rect, colors: &[Color32], n: usize) {
+pub(crate) fn color_square(p: &Painter, r: Rect, colors: &[Color32], n: usize) {
     let mut mesh = Mesh::default();
     let n = n.max(1);
     for j in 0..=n {

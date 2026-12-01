@@ -3443,6 +3443,16 @@ pub(crate) fn fill_editor_mixed(
     let shown_kind = (!mix.kind).then_some(kind);
     // The kinds as pictures: none, uniform, gradient, two-colour, vector
     // and bitmap pattern, texture, mesh, procedural.
+    // CD Draw's Properties docker: the reference's six buttons.
+    if crate::ui::color_panel::inline(ui.ctx()) {
+        if let Some(i) = crate::ui::color_panel::fill_kind_row(ui, shown_kind) {
+            if kind == i {
+                touched.push(FillField::All);
+            }
+            kind = i;
+            changed = true;
+        }
+    } else {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         for (i, n) in FILL_KINDS {
@@ -3468,6 +3478,7 @@ pub(crate) fn fill_editor_mixed(
             }
         }
     });
+    }
     if mix.kind && !changed {
         crate::ui::field::mixed_note(ui);
         return false;
@@ -3542,8 +3553,19 @@ pub(crate) fn fill_editor_mixed(
     if !mix.kind && !mix.fields.is_empty() && !matches!(fill, Fill::Solid(_)) {
         crate::ui::field::mixed_note(ui);
     }
+    let mut to_none = false;
     match fill {
         Fill::None => {}
+        // CD Draw's Properties docker: the colour editor open in the
+        // section, as the owner's reference shows it.
+        Fill::Solid(c)
+            if crate::ui::color_panel::inline(ui.ctx())
+                && (mix.kind || !mix.has(FillField::All)) =>
+        {
+            let out = crate::ui::color_panel::panel(ui, egui::Id::new("prp_fill_color"), c, true);
+            changed |= out.changed;
+            to_none = out.none;
+        }
         Fill::Solid(c) if classic::active(ui.ctx()) && (mix.kind || !mix.has(FillField::All)) => {
             // The classic layout lays the picker open in the section.
             changed |= classic::inline_color(ui, c);
@@ -3590,6 +3612,10 @@ pub(crate) fn fill_editor_mixed(
                     .size(11.0),
             );
         }
+    }
+    if to_none {
+        *fill = Fill::None;
+        changed = true;
     }
     changed
 }

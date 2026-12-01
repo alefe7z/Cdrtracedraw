@@ -20,6 +20,7 @@ pub mod callout_bar;
 pub mod chrome;
 pub mod clip_bar;
 pub mod color_docker;
+pub mod color_panel;
 pub mod color_management;
 pub mod color_picker;
 pub mod color_styles_docker;
@@ -464,6 +465,12 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
     // Keys beyond egui's, modifier taps, and the keys of a command
     // waiting for its shortcut, before anything else reads the keyboard.
     crate::extra_keys::frame(app, &ctx);
+    // The colour editor's palette view: the default palette's colours.
+    if let Some(p) = app.palettes.first() {
+        let colors: Vec<(String, tracedraw_core::Color)> =
+            p.colors.iter().map(|(n, c)| (n.clone(), *c)).collect();
+        crate::ui::color_panel::set_palette(&ctx, colors);
+    }
     menus::set_command_icons(&app.settings.command_icons);
     // F1: the Help page of the open dialog, the docker or the tool.
     if app.shortcut_editor.capture.is_none() {
