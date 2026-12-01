@@ -305,4 +305,96 @@ mod tests {
         assert_eq!(app.tool, tool);
         assert!(app.pending_command.is_none());
     }
+
+    /// Any key egui reports, alone or with any of Ctrl, Alt and Shift,
+    /// can be given to a tool and picks it in the drawing window: none is
+    /// held back for the program (Esc, Tab, Enter, Space, the arrows and
+    /// the letters too, Alt and a letter over the menus' access keys).
+    #[test]
+    fn every_key_with_every_modifier_can_be_a_shortcut() {
+        use crate::tools::Tool;
+        let combos = [
+            Modifiers::NONE,
+            Modifiers::SHIFT,
+            Modifiers::COMMAND,
+            Modifiers::ALT,
+            Modifiers::COMMAND | Modifiers::SHIFT,
+            Modifiers::COMMAND | Modifiers::ALT,
+            Modifiers::ALT | Modifiers::SHIFT,
+            Modifiers::COMMAND | Modifiers::ALT | Modifiers::SHIFT,
+        ];
+        let mut refused = Vec::new();
+        for k in Key::ALL
+            .iter()
+            .copied()
+            .filter(|k| shortcuts::allowed(Modifiers::NONE, *k))
+        {
+            for m in combos {
+                let text = shortcuts::format(m, k);
+                if shortcuts::parse(&text) != Some((m, k)) {
+                    refused.push(format!("{text}: not read back"));
+                    continue;
+                }
+                // A window of its own for each key.
+                let ctx = crate::theme::ui_context();
+                let mut app = App::headless();
+                app.show_welcome = false;
+                let mut run = |app: &mut App, events: Vec<Event>| {
+                    let input = egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(1400.0, 900.0),
+                        )),
+                        events,
+                        ..Default::default()
+                    };
+                    let mut out = ctx.run_ui(input, |ui| crate::ui::root(app, ui));
+                    out.textures_delta.clear();
+                };
+                run(&mut app, Vec::new());
+                app.settings.shortcuts = vec![(Tool::Rectangle.id().to_string(), text.clone())];
+                // As a keyboard sends it: the modifiers go down one by one,
+                // then the key, then everything comes up again.
+                let mods: Vec<(Key, Modifiers)> = [
+                    (m.command, Key::ControlLeft, Modifiers::COMMAND),
+                    (m.alt, Key::AltLeft, Modifiers::ALT),
+                    (m.shift, Key::ShiftLeft, Modifiers::SHIFT),
+                ]
+                .into_iter()
+                .filter(|(on, _, _)| *on)
+                .map(|(_, k, f)| (k, f))
+                .collect();
+                let mut held = Modifiers::NONE;
+                for (mk, f) in &mods {
+                    held = held | *f;
+                    run(
+                        &mut app,
+                        vec![Event::ModifiersChanged(held), key(*mk, true, held)],
+                    );
+                }
+                run(&mut app, vec![key(k, true, m)]);
+                run(&mut app, vec![key(k, false, m)]);
+                for (mk, f) in mods.iter().rev() {
+                    held = Modifiers {
+                        alt: held.alt && *f != Modifiers::ALT,
+                        shift: held.shift && *f != Modifiers::SHIFT,
+                        ctrl: held.ctrl && *f != Modifiers::COMMAND,
+                        command: held.command && *f != Modifiers::COMMAND,
+                        mac_cmd: false,
+                    };
+                    run(
+                        &mut app,
+                        vec![Event::ModifiersChanged(held), key(*mk, false, held)],
+                    );
+                }
+                if app.tool != Tool::Rectangle {
+                    refused.push(format!(
+                        "{text} (menu open: {:?})",
+                        crate::ui::keynav::open_title(&ctx)
+                    ));
+                }
+            }
+        }
+        assert!(refused.is_empty(), "keys that did not work: {refused:#?}");
+    }
 }

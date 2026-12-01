@@ -116,13 +116,13 @@ pub fn dialog_topic(d: &Dialog, options: OptionsPage) -> &'static str {
         Dialog::OldCdrVersion { .. } => "get-started/open-and-save#save-as",
         Dialog::DamagedFile { .. } => "get-started/open-and-save",
         Dialog::NewRangeLayer(_) => "objects/objects-and-layers#range-pages",
-        Dialog::LayerProperties(st) if st.use_page_range => "objects/objects-and-layers#range-pages",
+        Dialog::LayerProperties(st) if st.use_page_range => {
+            "objects/objects-and-layers#range-pages"
+        }
         Dialog::RenameLayer { .. }
         | Dialog::LayerProperties(_)
         | Dialog::RenameObject { .. }
-        | Dialog::RenameGuide { .. } => {
-            "objects/objects-and-layers#rename"
-        }
+        | Dialog::RenameGuide { .. } => "objects/objects-and-layers#rename",
         Dialog::DocumentProperties(_) => "pages-layout/document-properties",
         Dialog::ConfirmClose => "get-started/open-and-save#closing",
         Dialog::ConfirmResetSettings => "customize/reset-settings",
@@ -428,12 +428,30 @@ impl App {
     }
 }
 
-/// F1, from anywhere: the help of what is in front.
+/// F1, from anywhere: the help of what is in front. Only F1 alone (Shift,
+/// Alt or Ctrl with it is free for shortcuts), and not when the user gave
+/// F1 to another command or tool: any key can be anyone's shortcut.
 pub fn handle_f1(app: &mut App, ctx: &egui::Context) {
-    if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F1)) {
-        let t = context_topic(app);
-        app.open_help(t);
+    let pressed = ctx.input(|i| {
+        i.events.iter().any(|e| {
+            matches!(e, egui::Event::Key { key: egui::Key::F1, pressed: true, modifiers, .. }
+                if modifiers.is_none())
+        })
+    });
+    if !pressed {
+        return;
     }
+    let given = app
+        .settings
+        .shortcuts
+        .iter()
+        .any(|(id, v)| id != "menu.help.product_help" && crate::shortcuts::same(v, "F1"));
+    if given {
+        return;
+    }
+    ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F1));
+    let t = context_topic(app);
+    app.open_help(t);
 }
 
 #[cfg(test)]

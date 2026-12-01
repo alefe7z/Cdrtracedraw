@@ -544,3 +544,11 @@ Shortcuts on these keys run like the others (the command's menu item,
 or the tool), from `extra_keys::frame`, which `ui::show` calls before
 `App::keyboard`; they run only when no dialog, field, text edit or menu
 has the keyboard.
+
+No key is held back for the program: F1 opens the help only alone and
+only while no one else has it (Shift+F1, Alt+F1 and F1 given to a command
+or a tool run that), and Alt with Shift or Ctrl and a menu's letter runs
+the user's shortcut rather than opening the menu.
+`extra_keys::tests::every_key_with_every_modifier_can_be_a_shortcut`
+gives every key egui reports, alone and with every mix of Ctrl, Alt and
+Shift, to a tool and presses it as a keyboard does.

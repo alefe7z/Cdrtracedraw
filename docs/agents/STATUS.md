@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `6a61da5c Windows build: the Store check lives with the installer language`
-- Commits on the branch: 2233
+- Last commit before this one: `f50337bd Request installers [exe]`
+- Commits on the branch: 2234
 
 ## Last 20 commits
 
+- `f50337bd` 2026-11-30 18:58 Claude: Request installers [exe]
 - `6a61da5c` 2026-11-30 18:58 Claude: Windows build: the Store check lives with the installer language
 - `754a5189` 2026-11-30 18:17 Claude: Request installers [exe]
 - `1b0b7eea` 2026-11-30 18:14 Claude: Agents' context: the v0.53.0 merge is done and published
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `aaf5c995` 2026-11-30 12:56 Claude: Page row under the scrollbar; named swatches in the document palette
 - `535af8c8` 2026-11-30 12:56 Claude: Adapt two tests to CD Draw after the v0.53.0 merge
 - `dc58fa42` 2026-11-30 12:34 Claude: Merge branch 'claude/rebrand-cd-draw' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
-- `bee7184c` 2026-11-26 15:03 Claude: Keep the earlier bottom bar attempt in the history (based on 0.11; redone after the merge)
 
 ## Files changed in the last 10 commits
 
@@ -46,12 +46,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/chrome.rs` (2)
 - `apps/tracedraw/src/ui/btn_icons.rs` (2)
 - `apps/tracedraw/src/printers.rs` (2)
-- `apps/tracedraw/src/ops.rs` (2)
 - `apps/tracedraw/src/files.rs` (2)
 - `apps/tracedraw/src/app.rs` (2)
 - `apps/tracedraw/src/upscale.rs` (1)
 - `apps/tracedraw/src/ui/transparency_docker.rs` (1)
-- `apps/tracedraw/src/ui/toolbox.rs` (1)
 - `apps/tracedraw/src/ui/text_path_bar.rs` (1)
 - `apps/tracedraw/src/ui/text_field_menu.rs` (1)
 - `apps/tracedraw/src/ui/status.rs` (1)
@@ -62,6 +60,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/preview.rs` (1)
 - `apps/tracedraw/src/ui/palette.rs` (1)
 - `apps/tracedraw/src/ui/keynav.rs` (1)
+- `apps/tracedraw/src/ui/hints.rs` (1)
+- `apps/tracedraw/src/ui/font_size_popup.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,4 +69,7 @@ None.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/src/extra_keys.rs
+    M  apps/tracedraw/src/help.rs
+    M  docs/behavior/shortcuts.md
     ?? docs/agents/STATUS.md.tmp
