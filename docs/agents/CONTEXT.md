@@ -44,6 +44,8 @@ open claims); do not edit that one by hand.
 - Standing order: **do not change anything until the owner gives the
   order**; they explain first, then ask. Questions get answers, not
   edits.
+- Build an installer (`.exe` or other) ONLY when the owner orders it
+  in that message (owner, 2026-12-10); never offer it as a next step.
 - When the owner asks for a Windows `.exe`: commit and push, run
   `scripts/request-exe.sh`, then give the release link from
   `https://api.github.com/repos/alefe7z/Cdrtracedraw/releases` (build
