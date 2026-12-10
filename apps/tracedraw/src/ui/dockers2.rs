@@ -3616,93 +3616,165 @@ fn fonts(app: &mut App, ui: &mut Ui) {
 /// the result on the drawing.
 fn corners(app: &mut App, ui: &mut Ui) {
     use crate::corners::CornerOp;
+    use crate::ui::tips::RichTip;
     let u = app.units;
-    let field = |ui: &mut Ui, label: &str, tip: String, mm: &mut f64| {
-        ui.horizontal(|ui| {
-            ui.label(label);
-            let mut v = u.world_from_mm(*mm);
-            if ui
-                .add_sized(
-                    [90.0, 22.0],
-                    crate::ui::field::NumField::new(&mut v)
-                        .range(0.0..=100_000.0)
-                        .max_decimals(3)
-                        .suffix(format!(" {}", u.short()))
-                        .unit_mm(u.mm()),
-                )
-                .rich_tip(tip)
-                .changed()
-            {
-                *mm = u.world_to_mm(v);
+    let width = ui.available_width();
+    let mut c = app.corners;
+    let chamfer = c.op == CornerOp::Chamfer;
+    // A length field with its arrows, `enabled` or greyed.
+    let field = |ui: &mut Ui, mm: f64, tip: String, enabled: bool| -> Option<f64> {
+        let mut v = u.world_from_mm(mm);
+        let resp = ui
+            .add_enabled(
+                enabled,
+                crate::ui::field::NumField::new(&mut v)
+                    .range(0.0..=100_000.0)
+                    .max_decimals(3)
+                    .local_decimals()
+                    .suffix(format!(" {}", u.short()))
+                    .unit_mm(u.mm())
+                    .width(120.0),
+            )
+            .rich_tip(tip.clone())
+            .rich_disabled_tip(tip);
+        resp.changed().then(|| u.world_to_mm(v))
+    };
+    let line = |ui: &mut Ui| {
+        let (r, _) = ui.allocate_exact_size(egui::vec2(width, 9.0), egui::Sense::hover());
+        ui.painter().hline(
+            r.x_range(),
+            r.center().y,
+            egui::Stroke::new(1.0, Tokens::border()),
+        );
+    };
+
+    // The operations at the left, a picture of the corner at the right
+    // (as the owner's reference shows them).
+    ui.horizontal_top(|ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 14.0;
+            for (op, key, under) in [
+                (CornerOp::Fillet, "docker.corners_fillet", 0usize),
+                (CornerOp::Scallop, "docker.corners_scallop", 0),
+                (CornerOp::Chamfer, "docker.corners_chamfer", 1),
+            ] {
+                // The access letter underlined, as the reference shows.
+                let text = tr(key);
+                let marked: String = text
+                    .chars()
+                    .enumerate()
+                    .flat_map(|(i, ch)| {
+                        let amp = (i == under).then_some('&');
+                        amp.into_iter().chain(std::iter::once(ch))
+                    })
+                    .collect();
+                let job = crate::ui::print_dialog::underlined(&marked, true);
+                if ui
+                    .add(egui::RadioButton::new(c.op == op, job))
+                    .rich_tip(crate::ui::tips::keyed(key))
+                    .clicked()
+                {
+                    c.op = op;
+                }
             }
         });
-    };
-    ui.strong(tr("docker.corners_operation"));
-    for (op, key) in [
-        (CornerOp::Fillet, "docker.corners_fillet"),
-        (CornerOp::Scallop, "docker.corners_scallop"),
-        (CornerOp::Chamfer, "docker.corners_chamfer"),
-    ] {
-        ui.radio_value(&mut app.corners.op, op, tr(key))
-            .rich_tip(crate::ui::tips::keyed(key));
-    }
-    ui.add_space(6.0);
-    let mut c = app.corners;
-    if c.op == CornerOp::Chamfer {
-        ui.strong(tr("docker.corners_chamfer_distance"));
-        field(
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+            let (r, pic) = ui.allocate_exact_size(egui::vec2(72.0, 64.0), egui::Sense::click());
+            corner_picture(ui.painter(), r, c.op);
+            let pic = pic.rich_tip(crate::ui::tips::keyed("docker.corners_preview"));
+            // The preview on the drawing is switched from the picture's
+            // menu, so the panel itself stays as the reference shows it.
+            pic.context_menu(|ui| {
+                ui.checkbox(&mut app.settings.corners_preview, tr("dialog.preview"))
+                    .rich_tip(crate::ui::tips::keyed("docker.corners_preview"));
+            });
+        });
+    });
+    line(ui);
+
+    // The radius, for fillet and scallop.
+    ui.horizontal(|ui| {
+        ui.add_space(28.0);
+        ui.add_enabled(!chamfer, egui::Label::new(tr("docker.corners_radius")));
+        if let Some(v) = field(
             ui,
-            "A:",
-            crate::ui::tips::keyed("docker.corners_a"),
-            &mut c.a,
-        );
-        ui.horizontal(|ui| {
-            ui.add_enabled_ui(!c.lock, |ui| {
-                ui.label("B:");
-                let mut v = u.world_from_mm(if c.lock { c.a } else { c.b });
-                if ui
-                    .add_sized(
-                        [90.0, 22.0],
-                        crate::ui::field::NumField::new(&mut v)
-                            .range(0.0..=100_000.0)
-                            .max_decimals(3)
-                            .suffix(format!(" {}", u.short()))
-                            .unit_mm(u.mm()),
-                    )
-                    .rich_tip(crate::ui::tips::keyed("docker.corners_b"))
-                    .rich_disabled_tip(crate::ui::tips::keyed("docker.corners_b"))
-                    .changed()
-                {
-                    c.b = u.world_to_mm(v);
+            c.radius,
+            crate::ui::tips::pair("docker.corners_radius", "docker.corners_radius_desc"),
+            !chamfer,
+        ) {
+            c.radius = v;
+        }
+    });
+
+    // The chamfer's distances, A and B joined by a bracket with the lock.
+    ui.add_enabled(
+        chamfer,
+        egui::Label::new(tr("docker.corners_chamfer_distance")),
+    );
+    let rows = ui.horizontal(|ui| {
+        ui.add_space(28.0);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 14.0;
+            ui.horizontal(|ui| {
+                ui.add_enabled_ui(chamfer, |ui| {
+                    ui.add_sized([14.0, 20.0], egui::Label::new("A:"));
+                });
+                if let Some(v) = field(ui, c.a, crate::ui::tips::keyed("docker.corners_a"), chamfer) {
+                    c.a = v;
                 }
             });
-            if crate::ui::propbar::pic_button(
-                ui,
-                crate::ui::propbar::Pic::Lock(c.lock),
-                &tr("docker.corners_lock"),
-                true,
-                c.lock,
-            )
-            .clicked()
-            {
-                c.lock = !c.lock;
-            }
-        });
+            ui.horizontal(|ui| {
+                ui.add_enabled_ui(chamfer, |ui| {
+                    ui.add_sized([14.0, 20.0], egui::Label::new("B:"));
+                });
+                let b = if c.lock { c.a } else { c.b };
+                if let Some(v) = field(
+                    ui,
+                    b,
+                    crate::ui::tips::keyed("docker.corners_b"),
+                    chamfer && !c.lock,
+                ) {
+                    c.b = v;
+                }
+            });
+        })
+        .response
+        .rect
+    });
+    // The bracket from A to B, the lock in its middle.
+    let fields = rows.inner;
+    let x = fields.right() + 8.0;
+    let (top, bottom) = (fields.top() + 11.0, fields.bottom() - 11.0);
+    let ink = if chamfer {
+        Tokens::icon()
     } else {
-        field(
-            ui,
-            &tr("docker.corners_radius"),
-            crate::ui::tips::pair("docker.corners_radius", "docker.corners_radius_desc"),
-            &mut c.radius,
-        );
+        Tokens::icon_off()
+    };
+    let st = egui::Stroke::new(1.0, ink);
+    let p = ui.painter();
+    p.line_segment([egui::pos2(x, top), egui::pos2(x + 6.0, top)], st);
+    p.line_segment([egui::pos2(x + 6.0, top), egui::pos2(x + 6.0, top + 8.0)], st);
+    p.line_segment([egui::pos2(x, bottom), egui::pos2(x + 6.0, bottom)], st);
+    p.line_segment([egui::pos2(x + 6.0, bottom), egui::pos2(x + 6.0, bottom - 8.0)], st);
+    let lock = egui::Rect::from_center_size(
+        egui::pos2(x + 6.0, (top + bottom) / 2.0),
+        egui::vec2(18.0, 18.0),
+    );
+    let resp = ui
+        .interact(lock, ui.id().with("corners_lock"), egui::Sense::click())
+        .rich_tip(tr("docker.corners_lock"));
+    crate::ui::propbar::draw_pic(
+        ui.painter(),
+        lock.shrink(2.0),
+        crate::ui::propbar::Pic::Lock(c.lock),
+        ink,
+    );
+    if chamfer && resp.clicked() {
+        c.lock = !c.lock;
     }
     app.corners = c;
-    ui.add_space(6.0);
-    ui.checkbox(&mut app.settings.corners_preview, tr("dialog.preview"))
-        .rich_tip(crate::ui::tips::pair(
-            "dialog.preview",
-            "docker.corners_preview_desc",
-        ));
+    line(ui);
+
     // Preview what Apply would do, unless Preview is off (#1759).
     let preview = app.corner_preview();
     let valid = !preview.is_empty();
@@ -3711,22 +3783,97 @@ fn corners(app: &mut App, ui: &mut Ui) {
     } else {
         Vec::new()
     };
-    ui.add_space(8.0);
-    if ui
-        .add_enabled(valid, crate::ui::btn_icons::Ib::new("docker.apply"))
-        .rich_tip(crate::ui::tips::pair(
-            "docker.apply",
-            "docker.corners_apply_desc",
-        ))
-        .rich_disabled_tip(crate::ui::tips::pair(
-            "docker.apply",
-            "docker.corners_apply_desc",
-        ))
-        .clicked()
-    {
-        app.apply_corners();
-        app.docker_preview.clear();
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+        if ui
+            .add_enabled(
+                valid,
+                egui::Button::new(tr("docker.apply")).min_size(egui::vec2(84.0, 26.0)),
+            )
+            .rich_tip(crate::ui::tips::pair(
+                "docker.apply",
+                "docker.corners_apply_desc",
+            ))
+            .rich_disabled_tip(crate::ui::tips::pair(
+                "docker.apply",
+                "docker.corners_apply_desc",
+            ))
+            .clicked()
+        {
+            app.apply_corners();
+            app.docker_preview.clear();
+        }
+    });
+}
+
+/// The Corners docker's picture of a corner as `op` cuts it: the shape's
+/// edges in black (dotted where they are cut away), the new corner in
+/// red and its size in blue.
+fn corner_picture(p: &egui::Painter, r: egui::Rect, op: crate::corners::CornerOp) {
+    use crate::corners::CornerOp;
+    use egui::{pos2, vec2, Color32, Stroke};
+    p.rect_filled(r, 0.0, Color32::WHITE);
+    // The dark bands above and below, as in the reference.
+    p.rect_filled(egui::Rect::from_min_size(r.min, vec2(r.width(), 5.0)), 0.0, Color32::from_gray(40));
+    p.rect_filled(
+        egui::Rect::from_min_size(pos2(r.left(), r.bottom() - 5.0), vec2(r.width(), 5.0)),
+        0.0,
+        Color32::from_gray(40),
+    );
+    let black = Stroke::new(2.0, Color32::BLACK);
+    let red = Stroke::new(2.0, Color32::from_rgb(0xE0, 0x20, 0x20));
+    let blue = Stroke::new(1.5, Color32::from_rgb(0x20, 0x90, 0xE0));
+    let corner = pos2(r.left() + 12.0, r.top() + 16.0);
+    let size = 24.0;
+    let end_h = pos2(corner.x + size, corner.y);
+    let end_v = pos2(corner.x, corner.y + size);
+    // The kept edges.
+    p.line_segment([end_h, pos2(r.right() - 8.0, corner.y)], black);
+    p.line_segment([end_v, pos2(corner.x, r.bottom() - 9.0)], black);
+    // The cut-away part, dotted.
+    for k in 0..6 {
+        let t = k as f32 * 4.0;
+        p.circle_filled(pos2(corner.x + t, corner.y), 1.0, Color32::BLACK);
+        p.circle_filled(pos2(corner.x, corner.y + t), 1.0, Color32::BLACK);
     }
+    let arc = |center: egui::Pos2, from: f32, to: f32| -> Vec<egui::Pos2> {
+        (0..=16)
+            .map(|k| {
+                let a = from + (to - from) * k as f32 / 16.0;
+                center + vec2(a.cos(), a.sin()) * size
+            })
+            .collect()
+    };
+    use std::f32::consts::PI;
+    let (center, mid) = match op {
+        CornerOp::Fillet => {
+            let center = pos2(corner.x + size, corner.y + size);
+            p.add(egui::epaint::PathShape::line(arc(center, PI, 1.5 * PI), red));
+            (center, center + vec2(-1.0, -1.0).normalized() * size)
+        }
+        CornerOp::Scallop => {
+            p.add(egui::epaint::PathShape::line(arc(corner, 0.0, 0.5 * PI), red));
+            (corner, corner + vec2(1.0, 1.0).normalized() * size)
+        }
+        CornerOp::Chamfer => {
+            p.line_segment([end_h, end_v], red);
+            let m = pos2((end_h.x + end_v.x) / 2.0, (end_h.y + end_v.y) / 2.0);
+            (corner, m)
+        }
+    };
+    // The size: an arrow from the centre to the curve, with its letter.
+    p.line_segment([center, mid], blue);
+    let dir = (mid - center).normalized();
+    let side = vec2(-dir.y, dir.x);
+    p.line_segment([mid, mid - dir * 5.0 + side * 3.0], blue);
+    p.line_segment([mid, mid - dir * 5.0 - side * 3.0], blue);
+    let label = if op == CornerOp::Chamfer { "A" } else { "r" };
+    p.text(
+        center + (mid - center) * 0.45 + side * 7.0,
+        egui::Align2::CENTER_CENTER,
+        label,
+        egui::FontId::proportional(13.0),
+        blue.color,
+    );
 }
 
 /// Join Curves: the joint (Extend, Chamfer, Fillet, Bezier Curve), the
@@ -4585,7 +4732,7 @@ mod find_properties_tests {
 mod corners_docker_tests {
     use super::*;
 
-    /// The Corners panel's Preview box hides the dashed result on the
+    /// The Corners picture's Preview switch hides the dashed result on the
     /// drawing and brings it back; it is on at first, kept in the
     /// settings, and Apply still works with it off (#1759).
     #[test]
@@ -4622,6 +4769,22 @@ mod corners_docker_tests {
                 .collect()
         };
         let click = |app: &mut App, key: &str| {
+            // The switch is in the corner picture's menu: right-click the
+            // picture (at its "r" label) to open it.
+            let pic = run(app, Vec::new())
+                .iter()
+                .find(|(t, _)| t == "r")
+                .map(|(_, r)| r.center())
+                .expect("the corner picture shown");
+            let right = |pressed| egui::Event::PointerButton {
+                pos: pic,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            run(app, vec![egui::Event::PointerMoved(pic)]);
+            run(app, vec![right(true)]);
+            run(app, vec![right(false)]);
             let texts = run(app, Vec::new());
             let at = texts
                 .iter()
