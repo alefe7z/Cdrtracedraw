@@ -12211,3 +12211,13 @@ paper.photo = "Fotoğraf {size}"
 paper.square = "Kare {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.object_guides = "Kılavuz ve cetvel ekle" # mt
+menu.tools.object_guides_cross = "Merkezden haç" # mt
+menu.tools.object_guides_diagonals = "Çapraz haç" # mt
+menu.tools.object_guides_star = "Yıldız (haç ve köşegenler)" # mt
+menu.tools.object_guides_edges = "Kenarlar" # mt
+menu.tools.object_guides_edges_center = "Kenarlar ve merkez" # mt
+menu.tools.object_guides_quarters = "Dörde bölme" # mt
+menu.tools.object_guides_circle_cross = "Haçlı daire" # mt
+menu.tools.object_guides_circle_star = "Yıldızlı daire" # mt
+menu.tools.object_guides_circle_name = "Kılavuz daire" # mt

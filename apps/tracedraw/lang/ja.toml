@@ -12211,3 +12211,13 @@ paper.photo = "写真 {size}"
 paper.square = "正方形 {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.object_guides = "ガイドと定規を挿入" # mt
+menu.tools.object_guides_cross = "中心を通る十字" # mt
+menu.tools.object_guides_diagonals = "斜めの十字" # mt
+menu.tools.object_guides_star = "星形 (十字と対角線)" # mt
+menu.tools.object_guides_edges = "端" # mt
+menu.tools.object_guides_edges_center = "端と中心" # mt
+menu.tools.object_guides_quarters = "4 分割" # mt
+menu.tools.object_guides_circle_cross = "十字付きの円" # mt
+menu.tools.object_guides_circle_star = "星形付きの円" # mt
+menu.tools.object_guides_circle_name = "ガイド円" # mt

@@ -12211,3 +12211,13 @@ paper.photo = "Foto {size}"
 paper.square = "Vierkant {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.object_guides = "Hulplijnen en linialen invoegen" # mt
+menu.tools.object_guides_cross = "Kruis door het midden" # mt
+menu.tools.object_guides_diagonals = "Diagonaal kruis" # mt
+menu.tools.object_guides_star = "Ster (kruis en diagonalen)" # mt
+menu.tools.object_guides_edges = "Randen" # mt
+menu.tools.object_guides_edges_center = "Randen en midden" # mt
+menu.tools.object_guides_quarters = "In vieren delen" # mt
+menu.tools.object_guides_circle_cross = "Cirkel met kruis" # mt
+menu.tools.object_guides_circle_star = "Cirkel met ster" # mt
+menu.tools.object_guides_circle_name = "Hulpcirkel" # mt

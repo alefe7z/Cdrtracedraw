@@ -12211,3 +12211,13 @@ paper.photo = "Фото {size}"
 paper.square = "Квадрат {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.object_guides = "Вставить направляющие и линейки" # mt
+menu.tools.object_guides_cross = "Крест через центр" # mt
+menu.tools.object_guides_diagonals = "Диагональный крест" # mt
+menu.tools.object_guides_star = "Звезда (крест и диагонали)" # mt
+menu.tools.object_guides_edges = "Края" # mt
+menu.tools.object_guides_edges_center = "Края и центр" # mt
+menu.tools.object_guides_quarters = "Деление на четыре" # mt
+menu.tools.object_guides_circle_cross = "Круг с крестом" # mt
+menu.tools.object_guides_circle_star = "Круг со звездой" # mt
+menu.tools.object_guides_circle_name = "Направляющий круг" # mt

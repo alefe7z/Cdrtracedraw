@@ -12211,3 +12211,13 @@ paper.photo = "फ़ोटो {size}"
 paper.square = "वर्ग {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.object_guides = "गाइड और रूलर डालें" # mt
+menu.tools.object_guides_cross = "केंद्र से क्रॉस" # mt
+menu.tools.object_guides_diagonals = "विकर्ण क्रॉस" # mt
+menu.tools.object_guides_star = "तारा (क्रॉस और विकर्ण)" # mt
+menu.tools.object_guides_edges = "किनारे" # mt
+menu.tools.object_guides_edges_center = "किनारे और केंद्र" # mt
+menu.tools.object_guides_quarters = "चार भागों में" # mt
+menu.tools.object_guides_circle_cross = "क्रॉस के साथ वृत्त" # mt
+menu.tools.object_guides_circle_star = "तारे के साथ वृत्त" # mt
+menu.tools.object_guides_circle_name = "गाइड वृत्त" # mt

@@ -12211,3 +12211,13 @@ paper.photo = "照片 {size}"
 paper.square = "正方形 {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.object_guides = "插入辅助线和标尺" # mt
+menu.tools.object_guides_cross = "过中心的十字" # mt
+menu.tools.object_guides_diagonals = "斜十字" # mt
+menu.tools.object_guides_star = "星形（十字和对角线）" # mt
+menu.tools.object_guides_edges = "边缘" # mt
+menu.tools.object_guides_edges_center = "边缘和中心" # mt
+menu.tools.object_guides_quarters = "四等分" # mt
+menu.tools.object_guides_circle_cross = "带十字的圆" # mt
+menu.tools.object_guides_circle_star = "带星形的圆" # mt
+menu.tools.object_guides_circle_name = "辅助圆" # mt

@@ -12211,3 +12211,13 @@ paper.photo = "Foto {size}"
 paper.square = "Cuadrado {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.object_guides = "Insertar guías y reglas" # mt
+menu.tools.object_guides_cross = "Cruz por el centro" # mt
+menu.tools.object_guides_diagonals = "Cruz diagonal" # mt
+menu.tools.object_guides_star = "Estrella (cruz y diagonales)" # mt
+menu.tools.object_guides_edges = "Bordes" # mt
+menu.tools.object_guides_edges_center = "Bordes y centro" # mt
+menu.tools.object_guides_quarters = "Divisiones en cuatro" # mt
+menu.tools.object_guides_circle_cross = "Círculo con cruz" # mt
+menu.tools.object_guides_circle_star = "Círculo con estrella" # mt
+menu.tools.object_guides_circle_name = "Círculo guía" # mt

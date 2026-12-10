@@ -2412,3 +2412,240 @@ mod tests {
         );
     }
 }
+
+/// The guidelines Tools > Insert Guides and Rulers puts over the
+/// selected objects: a cross through their centre, diagonals, their
+/// edges, divisions, and a circle round them crossed by the lines, so
+/// the points where they meet can be snapped to (the owner's request,
+/// 2026-12-10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ObjectGuides {
+    /// A horizontal and a vertical guideline through the centre.
+    Cross,
+    /// Two guidelines through the centre at 45 and 135 degrees.
+    Diagonals,
+    /// The cross and the diagonals: eight directions from the centre.
+    Star,
+    /// A guideline along each of the four edges.
+    Edges,
+    /// The four edges and the cross through the centre.
+    EdgesCenter,
+    /// The width and the height divided in four.
+    Quarters,
+    /// A circle round the objects (through the corners of their box)
+    /// and the cross: four points where they meet.
+    CircleCross,
+    /// The circle and the star: eight points where they meet.
+    CircleStar,
+}
+
+impl ObjectGuides {
+    pub const ALL: [ObjectGuides; 8] = [
+        ObjectGuides::Cross,
+        ObjectGuides::Diagonals,
+        ObjectGuides::Star,
+        ObjectGuides::Edges,
+        ObjectGuides::EdgesCenter,
+        ObjectGuides::Quarters,
+        ObjectGuides::CircleCross,
+        ObjectGuides::CircleStar,
+    ];
+
+    /// The menu item's text key.
+    pub fn key(self) -> &'static str {
+        match self {
+            ObjectGuides::Cross => "menu.tools.object_guides_cross",
+            ObjectGuides::Diagonals => "menu.tools.object_guides_diagonals",
+            ObjectGuides::Star => "menu.tools.object_guides_star",
+            ObjectGuides::Edges => "menu.tools.object_guides_edges",
+            ObjectGuides::EdgesCenter => "menu.tools.object_guides_edges_center",
+            ObjectGuides::Quarters => "menu.tools.object_guides_quarters",
+            ObjectGuides::CircleCross => "menu.tools.object_guides_circle_cross",
+            ObjectGuides::CircleStar => "menu.tools.object_guides_circle_star",
+        }
+    }
+
+    /// Whether a circle round the objects comes with the lines.
+    pub fn circle(self) -> bool {
+        matches!(self, ObjectGuides::CircleCross | ObjectGuides::CircleStar)
+    }
+
+    /// The guidelines over objects whose box is `b`.
+    pub fn lines(self, b: Rect) -> Vec<GuideLine> {
+        let c = b.center();
+        let cross = [GuideLine::Vertical { x: c.x }, GuideLine::Horizontal { y: c.y }];
+        let diagonals = [
+            GuideLine::Angled { x: c.x, y: c.y, angle: 45.0 },
+            GuideLine::Angled { x: c.x, y: c.y, angle: 135.0 },
+        ];
+        let edges = [
+            GuideLine::Vertical { x: b.x0 },
+            GuideLine::Vertical { x: b.x1 },
+            GuideLine::Horizontal { y: b.y0 },
+            GuideLine::Horizontal { y: b.y1 },
+        ];
+        match self {
+            ObjectGuides::Cross | ObjectGuides::CircleCross => cross.to_vec(),
+            ObjectGuides::Diagonals => diagonals.to_vec(),
+            ObjectGuides::Star | ObjectGuides::CircleStar => {
+                cross.iter().chain(&diagonals).copied().collect()
+            }
+            ObjectGuides::Edges => edges.to_vec(),
+            ObjectGuides::EdgesCenter => edges.iter().chain(&cross).copied().collect(),
+            ObjectGuides::Quarters => (0..=4)
+                .flat_map(|i| {
+                    let t = i as f64 / 4.0;
+                    [
+                        GuideLine::Vertical { x: b.x0 + b.width() * t },
+                        GuideLine::Horizontal { y: b.y0 + b.height() * t },
+                    ]
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The circle round a box `b`: centred on it, through its corners.
+pub fn circle_round(b: Rect) -> Rect {
+    let r = (b.width().hypot(b.height()) / 2.0).max(0.5);
+    Rect::from_center_size(b.center(), (2.0 * r, 2.0 * r))
+}
+
+impl App {
+    /// Whether Tools > Insert Guides and Rulers has objects to work on.
+    pub fn can_insert_object_guides(&self) -> bool {
+        self.has_document() && self.selection_bounds().is_some()
+    }
+
+    /// Puts `kind`'s guidelines (and its circle) over the selected
+    /// objects, in one undo step. Lines already there are not doubled.
+    pub fn insert_object_guides(&mut self, kind: ObjectGuides) {
+        let Some(b) = self.selection_bounds() else {
+            return;
+        };
+        let have = self.page_guides();
+        let mut added: Vec<GuideLine> = Vec::new();
+        for line in kind.lines(b) {
+            let known = have.iter().any(|g| same_line(&g.line, &line))
+                || added.iter().any(|g| same_line(g, &line));
+            if !known {
+                added.push(line);
+            }
+        }
+        let mut cmds = Vec::new();
+        if self.edit_master_guides {
+            if !added.is_empty() {
+                let mut guides = have;
+                guides.extend(added.into_iter().map(Guide::from));
+                cmds.push(Command::SetMasterGuides { guides });
+            }
+        } else {
+            let page = self.page;
+            cmds.extend(added.into_iter().map(|line| Command::AddGuide {
+                page,
+                guide: Guide::from(line),
+            }));
+        }
+        if kind.circle() {
+            if let Some(layer) = self.active_layer() {
+                let id = self.engine.new_shape_id();
+                let mut shape = tracedraw_core::document::Shape::new(
+                    id,
+                    tracedraw_core::document::ShapeKind::Ellipse {
+                        rect: circle_round(b),
+                        arc: None,
+                    },
+                );
+                shape.fill = tracedraw_core::style::Fill::None;
+                let color = self.doc().metadata.guides.color;
+                shape.stroke = Some(tracedraw_core::style::Stroke::new(color, 0.0762));
+                shape.name = Some(crate::i18n::tr("menu.tools.object_guides_circle_name"));
+                cmds.push(Command::AddShape { layer, shape });
+            }
+        }
+        if cmds.is_empty() {
+            return;
+        }
+        if let Err(e) = self.engine.run_batch("Insert Guides", &cmds) {
+            self.status = e.to_string();
+            return;
+        }
+    }
+}
+
+#[cfg(test)]
+mod object_guides_tests {
+    use super::*;
+
+    fn app_with_rect() -> (App, Rect) {
+        let mut app = App::headless();
+        let id = app
+            .new_shape(tracedraw_core::ShapeKind::Rect {
+                rect: Rect::new(10.0, 20.0, 50.0, 80.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("rect");
+        app.select(vec![id]);
+        let b = app.selection_bounds().expect("bounds");
+        (app, b)
+    }
+
+    /// The cross goes through the object's centre, as the owner's
+    /// picture shows, in one undo step.
+    #[test]
+    fn the_cross_goes_through_the_centre() {
+        let (mut app, b) = app_with_rect();
+        let before = app.page_guides().len();
+        app.insert_object_guides(ObjectGuides::Cross);
+        let lines: Vec<_> = app.page_guides()[before..].iter().map(|g| g.line).collect();
+        let c = b.center();
+        assert_eq!(
+            lines,
+            vec![GuideLine::Vertical { x: c.x }, GuideLine::Horizontal { y: c.y }]
+        );
+        // Again: nothing doubled.
+        app.insert_object_guides(ObjectGuides::Cross);
+        assert_eq!(app.page_guides().len(), before + 2);
+        app.undo();
+        app.undo();
+        assert_eq!(app.page_guides().len(), before);
+    }
+
+    /// The circle passes through the box's corners and the star's lines
+    /// cross it at eight points.
+    #[test]
+    fn the_circle_with_star_adds_a_circle_and_four_lines() {
+        let (mut app, b) = app_with_rect();
+        let layer = app.active_layer().expect("layer");
+        let count = |app: &App| app.doc().layer(layer).map(|l| l.shapes.len()).unwrap_or(0);
+        let shapes = count(&app);
+        let before = app.page_guides().len();
+        app.insert_object_guides(ObjectGuides::CircleStar);
+        assert_eq!(app.page_guides().len(), before + 4);
+        assert_eq!(count(&app), shapes + 1);
+        let r = circle_round(b);
+        assert!((r.width() - b.width().hypot(b.height())).abs() < 1e-9);
+        assert_eq!(r.center(), b.center());
+        app.undo();
+        assert_eq!(app.page_guides().len(), before);
+        assert_eq!(count(&app), shapes);
+    }
+
+    #[test]
+    fn nothing_selected_nothing_inserted() {
+        let mut app = App::headless();
+        assert!(!app.can_insert_object_guides());
+        let before = app.page_guides().len();
+        app.insert_object_guides(ObjectGuides::Star);
+        assert_eq!(app.page_guides().len(), before);
+    }
+
+    #[test]
+    fn every_kind_has_its_text() {
+        for k in ObjectGuides::ALL {
+            assert_ne!(crate::i18n::tr(k.key()), k.key(), "{k:?}");
+            assert!(!k.lines(Rect::new(0.0, 0.0, 10.0, 10.0)).is_empty());
+        }
+    }
+}

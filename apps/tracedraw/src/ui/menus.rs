@@ -5476,6 +5476,18 @@ fn tools_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.tools.workflow", "", true) {
         app.open_workflow();
     }
+    // Guidelines over the selected objects (the owner's request).
+    sub(ui, "menu.tools.object_guides", |ui| {
+        let can = app.can_insert_object_guides();
+        for kind in crate::guides::ObjectGuides::ALL {
+            let pic = |p: &egui::Painter, r: egui::Rect, ink: egui::Color32| {
+                object_guides_pic(kind, p, r, ink)
+            };
+            if item_drawn(ui, &tr(kind.key()), "", can, kind.key(), &pic) {
+                app.insert_object_guides(kind);
+            }
+        }
+    });
     if item(ui, "menu.tools.sizes_areas", "", true) {
         app.dialog = Dialog::SizesAreas(Default::default());
     }
@@ -5488,6 +5500,67 @@ fn tools_menu(app: &mut App, ui: &mut Ui) {
         app.dialog = Dialog::TimeTracker(Default::default());
     }
 }
+/// The picture of an Insert Guides and Rulers item: a small box for the
+/// object and the lines (and circle) the item puts over it.
+fn object_guides_pic(
+    kind: crate::guides::ObjectGuides,
+    p: &egui::Painter,
+    r: egui::Rect,
+    ink: egui::Color32,
+) {
+    use crate::guides::ObjectGuides as K;
+    let thin = egui::Stroke::new(1.0, ink);
+    let faint = egui::Stroke::new(1.0, ink.gamma_multiply(0.45));
+    let c = r.center();
+    let obj = egui::Rect::from_center_size(c, egui::vec2(8.0, 8.0));
+    p.rect_stroke(obj, 0.0, faint, egui::StrokeKind::Middle);
+    let (l, rt, t, b) = (r.left(), r.right(), r.top(), r.bottom());
+    let cross = || {
+        p.hline(l..=rt, c.y, thin);
+        p.vline(c.x, t..=b, thin);
+    };
+    let diagonals = || {
+        p.line_segment([r.left_top(), r.right_bottom()], thin);
+        p.line_segment([r.left_bottom(), r.right_top()], thin);
+    };
+    let edges = || {
+        for x in [obj.left(), obj.right()] {
+            p.vline(x, t..=b, thin);
+        }
+        for y in [obj.top(), obj.bottom()] {
+            p.hline(l..=rt, y, thin);
+        }
+    };
+    match kind {
+        K::Cross => cross(),
+        K::Diagonals => diagonals(),
+        K::Star => {
+            cross();
+            diagonals();
+        }
+        K::Edges => edges(),
+        K::EdgesCenter => {
+            edges();
+            cross();
+        }
+        K::Quarters => {
+            for i in 0..=4 {
+                let f = i as f32 / 4.0;
+                p.vline(obj.left() + obj.width() * f, t..=b, faint);
+                p.hline(l..=rt, obj.top() + obj.height() * f, faint);
+            }
+            p.rect_stroke(obj, 0.0, thin, egui::StrokeKind::Middle);
+        }
+        K::CircleCross | K::CircleStar => {
+            p.circle_stroke(c, 6.0, thin);
+            cross();
+            if kind == K::CircleStar {
+                diagonals();
+            }
+        }
+    }
+}
+
 /// Every bar with a check at each one shown (Window > Toolbars and the
 /// bars' menu): the menu bar (always there), the standard toolbar, the
 /// property bar, the toolbox, the colour palette, the status bar, the Text, Zoom and Transform toolbars and the time

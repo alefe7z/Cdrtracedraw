@@ -12211,3 +12211,13 @@ paper.photo = "Fotografie {size}"
 paper.square = "Čtverec {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.object_guides = "Vložit vodítka a pravítka" # mt
+menu.tools.object_guides_cross = "Kříž středem" # mt
+menu.tools.object_guides_diagonals = "Úhlopříčný kříž" # mt
+menu.tools.object_guides_star = "Hvězda (kříž a úhlopříčky)" # mt
+menu.tools.object_guides_edges = "Okraje" # mt
+menu.tools.object_guides_edges_center = "Okraje a střed" # mt
+menu.tools.object_guides_quarters = "Dělení na čtvrtiny" # mt
+menu.tools.object_guides_circle_cross = "Kruh s křížem" # mt
+menu.tools.object_guides_circle_star = "Kruh s hvězdou" # mt
+menu.tools.object_guides_circle_name = "Vodicí kruh" # mt

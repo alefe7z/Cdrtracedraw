@@ -12211,3 +12211,13 @@ paper.photo = "صورة {size}"
 paper.square = "مربع {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.object_guides = "إدراج أدلة ومساطر" # mt
+menu.tools.object_guides_cross = "صليب عبر المركز" # mt
+menu.tools.object_guides_diagonals = "صليب قطري" # mt
+menu.tools.object_guides_star = "نجمة (صليب وأقطار)" # mt
+menu.tools.object_guides_edges = "الحواف" # mt
+menu.tools.object_guides_edges_center = "الحواف والمركز" # mt
+menu.tools.object_guides_quarters = "تقسيم إلى أربعة" # mt
+menu.tools.object_guides_circle_cross = "دائرة مع صليب" # mt
+menu.tools.object_guides_circle_star = "دائرة مع نجمة" # mt
+menu.tools.object_guides_circle_name = "دائرة دليل" # mt

@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `c1a88075 Allow the Corners docker's text-only Apply button`
-- Commits on the branch: 2238
+- Last commit before this one: `3e9924e1 Request installers [exe]`
+- Commits on the branch: 2239
 
 ## Last 20 commits
 
+- `3e9924e1` 2026-12-10 11:59 Claude: Request installers [exe]
 - `c1a88075` 2026-12-10 11:35 Claude: Allow the Corners docker's text-only Apply button
 - `e01fdd6a` 2026-12-10 11:22 Claude: Corners docker laid out as the owner's reference
 - `189346ec` 2026-12-01 15:57 Claude: Colour editor laid out as the owner's reference
@@ -28,29 +29,26 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `de09a075` 2026-11-30 14:08 Claude: Layout and Bitmaps menu titles; tests follow CD Draw's twelve menus
 - `69f30a55` 2026-11-30 13:52 Claude: Menus: merge v0.53.0 into CD Draw's menus three-way
 - `3c9bb620` 2026-11-30 13:21 Claude: Help: redo the v0.53.0 merge of the pages, offline
-- `2883bf46` 2026-11-30 13:21 Claude: The crash report stays on the computer
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/properties_docker.rs` (2)
-- `apps/tracedraw/src/ui/mod.rs` (2)
 - `apps/tracedraw/src/ui/dockers.rs` (2)
 - `apps/tracedraw/src/ui/btn_icons.rs` (2)
 - `apps/tracedraw/src/printers.rs` (2)
 - `apps/tracedraw/src/extra_keys.rs` (2)
 - `docs/behavior/shortcuts.md` (1)
+- `docs/agents/CONTEXT.md` (1)
 - `apps/tracedraw/src/upscale.rs` (1)
 - `apps/tracedraw/src/ui/toolbar.rs` (1)
-- `apps/tracedraw/src/ui/tip_audit.rs` (1)
 - `apps/tracedraw/src/ui/text_field_menu.rs` (1)
 - `apps/tracedraw/src/ui/status.rs` (1)
 - `apps/tracedraw/src/ui/slider.rs` (1)
 - `apps/tracedraw/src/ui/screen_margins.rs` (1)
 - `apps/tracedraw/src/ui/prop_icons.rs` (1)
-- `apps/tracedraw/src/ui/print_merge_docker.rs` (1)
 - `apps/tracedraw/src/ui/preview.rs` (1)
 - `apps/tracedraw/src/ui/palette.rs` (1)
+- `apps/tracedraw/src/ui/mod.rs` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/ui/hints.rs` (1)
 - `apps/tracedraw/src/ui/font_size_popup.rs` (1)
@@ -62,6 +60,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/context_menu_editor.rs` (1)
 - `apps/tracedraw/src/ui/context_menu_branches.rs` (1)
 - `apps/tracedraw/src/ui/color_picker.rs` (1)
+- `apps/tracedraw/src/ui/color_panel.rs` (1)
+- `apps/tracedraw/src/ui/color_docker.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,4 +69,28 @@ None.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/guides.rs
+    M  apps/tracedraw/src/ui/menus.rs
     ?? docs/agents/STATUS.md.tmp

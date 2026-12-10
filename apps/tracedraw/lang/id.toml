@@ -12211,3 +12211,13 @@ paper.photo = "Foto {size}"
 paper.square = "Persegi {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.object_guides = "Sisipkan Panduan dan Penggaris" # mt
+menu.tools.object_guides_cross = "Silang melalui pusat" # mt
+menu.tools.object_guides_diagonals = "Silang diagonal" # mt
+menu.tools.object_guides_star = "Bintang (silang dan diagonal)" # mt
+menu.tools.object_guides_edges = "Tepi" # mt
+menu.tools.object_guides_edges_center = "Tepi dan pusat" # mt
+menu.tools.object_guides_quarters = "Bagi empat" # mt
+menu.tools.object_guides_circle_cross = "Lingkaran dengan silang" # mt
+menu.tools.object_guides_circle_star = "Lingkaran dengan bintang" # mt
+menu.tools.object_guides_circle_name = "Lingkaran panduan" # mt
