@@ -1666,7 +1666,10 @@ mod tests {
                 while let Some(i) = rest.find(p) {
                     rest = &rest[i + p.len()..];
                     let key: String = rest.chars().take_while(|c| *c != '"').collect();
-                    if !TEXT_ONLY.contains(&key.as_str()) {
+                    // The Corners docker's Apply is text-only, as in the
+                    // owner's reference for that panel.
+                    let corners_apply = f.ends_with("dockers2.rs") && key == "docker.apply";
+                    if !TEXT_ONLY.contains(&key.as_str()) && !corners_apply {
                         plain_left.push(format!("{}: {key}", f.display()));
                     }
                 }

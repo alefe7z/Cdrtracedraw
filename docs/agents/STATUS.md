@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `189346ec Colour editor laid out as the owner's reference`
-- Commits on the branch: 2236
+- Last commit before this one: `e01fdd6a Corners docker laid out as the owner's reference`
+- Commits on the branch: 2237
 
 ## Last 20 commits
 
+- `e01fdd6a` 2026-12-10 11:22 Claude: Corners docker laid out as the owner's reference
 - `189346ec` 2026-12-01 15:57 Claude: Colour editor laid out as the owner's reference
 - `2cee562c` 2026-12-01 14:20 Claude: Any key is a shortcut: F1 too, checked for every key and modifier
 - `f50337bd` 2026-11-30 18:58 Claude: Request installers [exe]
@@ -28,19 +29,17 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `3c9bb620` 2026-11-30 13:21 Claude: Help: redo the v0.53.0 merge of the pages, offline
 - `2883bf46` 2026-11-30 13:21 Claude: The crash report stays on the computer
 - `c58cdc72` 2026-11-30 13:21 Claude: Space is a key of the Pick tool again, next to 1
-- `aaf5c995` 2026-11-30 12:56 Claude: Page row under the scrollbar; named swatches in the document palette
 
 ## Files changed in the last 10 commits
 
-- `apps/tracedraw/src/pick_drag_tests.rs` (3)
 - `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/toolbar.rs` (2)
 - `apps/tracedraw/src/ui/properties_docker.rs` (2)
 - `apps/tracedraw/src/ui/print_merge_docker.rs` (2)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `apps/tracedraw/src/ui/dockers.rs` (2)
-- `apps/tracedraw/src/ui/chrome.rs` (2)
 - `apps/tracedraw/src/printers.rs` (2)
+- `apps/tracedraw/src/pick_drag_tests.rs` (2)
 - `apps/tracedraw/src/extra_keys.rs` (2)
 - `docs/behavior/shortcuts.md` (1)
 - `apps/tracedraw/src/upscale.rs` (1)
@@ -52,16 +51,17 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/prop_icons.rs` (1)
 - `apps/tracedraw/src/ui/preview.rs` (1)
 - `apps/tracedraw/src/ui/palette.rs` (1)
-- `apps/tracedraw/src/ui/options.rs` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/ui/hints.rs` (1)
 - `apps/tracedraw/src/ui/font_size_popup.rs` (1)
 - `apps/tracedraw/src/ui/font_list.rs` (1)
 - `apps/tracedraw/src/ui/fill_tool_bars.rs` (1)
+- `apps/tracedraw/src/ui/dockers2.rs` (1)
 - `apps/tracedraw/src/ui/dialogs.rs` (1)
 - `apps/tracedraw/src/ui/context_menus.rs` (1)
 - `apps/tracedraw/src/ui/context_menu_editor.rs` (1)
 - `apps/tracedraw/src/ui/context_menu_branches.rs` (1)
+- `apps/tracedraw/src/ui/color_picker.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,7 +69,5 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/ui/dockers2.rs
-     M scripts/visual/__pycache__/drive.cpython-313.pyc
+    M  apps/tracedraw/src/ui/btn_icons.rs
     ?? docs/agents/STATUS.md.tmp
