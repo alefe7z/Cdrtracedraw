@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `e01fdd6a Corners docker laid out as the owner's reference`
-- Commits on the branch: 2237
+- Last commit before this one: `c1a88075 Allow the Corners docker's text-only Apply button`
+- Commits on the branch: 2238
 
 ## Last 20 commits
 
+- `c1a88075` 2026-12-10 11:35 Claude: Allow the Corners docker's text-only Apply button
 - `e01fdd6a` 2026-12-10 11:22 Claude: Corners docker laid out as the owner's reference
 - `189346ec` 2026-12-01 15:57 Claude: Colour editor laid out as the owner's reference
 - `2cee562c` 2026-12-01 14:20 Claude: Any key is a shortcut: F1 too, checked for every key and modifier
@@ -28,27 +29,26 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `69f30a55` 2026-11-30 13:52 Claude: Menus: merge v0.53.0 into CD Draw's menus three-way
 - `3c9bb620` 2026-11-30 13:21 Claude: Help: redo the v0.53.0 merge of the pages, offline
 - `2883bf46` 2026-11-30 13:21 Claude: The crash report stays on the computer
-- `c58cdc72` 2026-11-30 13:21 Claude: Space is a key of the Pick tool again, next to 1
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (2)
-- `apps/tracedraw/src/ui/toolbar.rs` (2)
 - `apps/tracedraw/src/ui/properties_docker.rs` (2)
-- `apps/tracedraw/src/ui/print_merge_docker.rs` (2)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `apps/tracedraw/src/ui/dockers.rs` (2)
+- `apps/tracedraw/src/ui/btn_icons.rs` (2)
 - `apps/tracedraw/src/printers.rs` (2)
-- `apps/tracedraw/src/pick_drag_tests.rs` (2)
 - `apps/tracedraw/src/extra_keys.rs` (2)
 - `docs/behavior/shortcuts.md` (1)
 - `apps/tracedraw/src/upscale.rs` (1)
+- `apps/tracedraw/src/ui/toolbar.rs` (1)
 - `apps/tracedraw/src/ui/tip_audit.rs` (1)
 - `apps/tracedraw/src/ui/text_field_menu.rs` (1)
 - `apps/tracedraw/src/ui/status.rs` (1)
 - `apps/tracedraw/src/ui/slider.rs` (1)
 - `apps/tracedraw/src/ui/screen_margins.rs` (1)
 - `apps/tracedraw/src/ui/prop_icons.rs` (1)
+- `apps/tracedraw/src/ui/print_merge_docker.rs` (1)
 - `apps/tracedraw/src/ui/preview.rs` (1)
 - `apps/tracedraw/src/ui/palette.rs` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
@@ -69,5 +69,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/ui/btn_icons.rs
     ?? docs/agents/STATUS.md.tmp
