@@ -234,7 +234,7 @@ pub fn tab_strip(app: &mut App, ui: &mut Ui, place: DockerPlace) {
                 },
             )
         });
-        // The panel list: three dots.
+        // The add button opens the panel list.
         ui.add_space(8.0);
         let (r, _) = ui.allocate_exact_size(egui::vec2(full.width(), 22.0), egui::Sense::hover());
         let resp = ui.interact(r, more_button_id(place), egui::Sense::click());
@@ -246,13 +246,16 @@ pub fn tab_strip(app: &mut App, ui: &mut Ui, place: DockerPlace) {
                 crate::theme::Tokens::icon_off(),
             );
         }
-        for dx in [-4.5, 0.0, 4.5] {
-            ui.painter().circle_filled(
-                c + egui::vec2(dx, 0.0),
-                1.4,
-                crate::theme::Tokens::text_dim(),
-            );
-        }
+        let ink = if resp.hovered() {
+            Tokens::text()
+        } else {
+            Tokens::text_dim()
+        };
+        let stroke = egui::Stroke::new(1.5, ink);
+        ui.painter()
+            .line_segment([c - egui::vec2(5.0, 0.0), c + egui::vec2(5.0, 0.0)], stroke);
+        ui.painter()
+            .line_segment([c - egui::vec2(0.0, 5.0), c + egui::vec2(0.0, 5.0)], stroke);
         let resp = resp.rich_tip(tr("docker.add_docker"));
         // The panels in the groups of the Window menu, each row a box
         // ticked at a panel open anywhere, the panel's picture (the one

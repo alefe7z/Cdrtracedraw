@@ -1809,42 +1809,16 @@ fn blend_pic(
 
 use egui::Color32;
 
-/// Where the blend's start and end objects sit along its path, in % of
-/// its length: changing either moves the object there (#2946).
-pub(crate) fn blend_path_ends(app: &mut App, ui: &mut Ui, opt: &tracedraw_core::live::BlendOptions) {
-    let (a, b) = opt.path_ends();
-    let (mut from, mut to) = (a * 100.0, b * 100.0);
-    let mut moved = false;
-    for (key, v) in [
-        ("docker.blend_path_start", &mut from),
-        ("docker.blend_path_end", &mut to),
-    ] {
-        ui.horizontal(|ui| {
-            ui.label(tr(key));
-            moved |= ui
-                .add(
-                    crate::ui::field::NumField::new(v)
-                        .range(0.0..=100.0)
-                        .speed(0.5)
-                        .max_decimals(1)
-                        .suffix(" %"),
-                )
-                .rich_tip(crate::ui::tips::keyed(key))
-                .changed();
-        });
-    }
-    if moved {
-        app.set_blend_path_ends(from / 100.0, to / 100.0);
-    }
-}
-
-/// The Blend docker: steps or spacing, rotation with Loop, the path
-/// options, the acceleration of objects and colours (with Apply to
-/// sizing, Link acceleration and Reset), the way the colours turn, and
-/// Apply for two selected objects.
+/// The Blend docker, laid out as the owner's reference: the steps and
+/// spacing pictures, the steps and spacing fields, the rotation with
+/// Loop and the path options, Acceleration (Object, Colour, Apply sizing,
+/// Link acceleration, Reset), Colour Blend, Apply, a folding part with
+/// Map Nodes, Split and the fuse buttons, and the start, end and path
+/// menus at the bottom.
 fn blend(app: &mut App, ui: &mut Ui) {
-    use crate::ui::docker_form::section;
     use tracedraw_core::live::{BlendOptions, ColorBlend};
+    // Where the fields and check boxes begin, from the panel's left.
+    const COL: f32 = 70.0;
     let cur = app.selected_blends().into_iter().next().map(|(_, e)| e);
     let (mut steps, mut accel_o, mut accel_c, mut rot, mut rotate_on_path, has_path, mut opt) =
         match &cur {
@@ -1881,8 +1855,42 @@ fn blend(app: &mut App, ui: &mut Ui) {
     // apply.
     let follows = has_path || opt.bend.is_some();
     let mut spacing_mm = opt.spacing.unwrap_or(app.blend_spacing_mm);
-    // Steps or spacing: spacing needs a path.
+    let left = ui.max_rect().left();
+    let full = ui.available_width();
+    // A thin line across the panel.
+    let line = |ui: &mut Ui| {
+        let (r, _) = ui.allocate_exact_size(egui::vec2(full, 9.0), egui::Sense::hover());
+        ui.painter()
+            .hline(r.x_range(), r.center().y, egui::Stroke::new(1.0, Tokens::border()));
+    };
+    // A heading with its line running to the panel's right edge.
+    let heading = |ui: &mut Ui, text: String| {
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            let t = ui.label(text);
+            let y = t.rect.center().y;
+            let x0 = t.rect.right() + 8.0;
+            let x1 = left + full;
+            if x1 > x0 {
+                ui.painter()
+                    .hline(x0..=x1, y, egui::Stroke::new(1.0, Tokens::border()));
+            }
+        });
+        ui.add_space(2.0);
+    };
+    // Moves the cursor of a row to `x` from the panel's left.
+    let to = |ui: &mut Ui, x: f32| {
+        let gap = left + x - ui.cursor().left();
+        if gap > 0.0 {
+            ui.add_space(gap);
+        }
+    };
+    let field_w = (full - COL - 40.0).clamp(60.0, 170.0);
+
+    // The steps and spacing pictures.
+    ui.add_space(2.0);
     ui.horizontal(|ui| {
+        to(ui, COL + 8.0);
         let by_spacing = opt.spacing.is_some();
         if blend_pic(
             ui,
@@ -1925,12 +1933,26 @@ fn blend(app: &mut App, ui: &mut Ui) {
             changed = true;
         }
     });
+    line(ui);
+
+    // The steps, with their picture, and the spacing under them.
     ui.horizontal(|ui| {
-        ui.label(tr("docker.steps"));
+        to(ui, COL - 22.0);
+        small_pic(ui, opt.spacing.is_none(), |p, r, c| {
+            let s = egui::Stroke::new(1.0, c);
+            let a = egui::Rect::from_min_size(r.left_top(), egui::vec2(6.0, 6.0));
+            let b = egui::Rect::from_min_size(r.right_bottom() - egui::vec2(6.0, 6.0), egui::vec2(6.0, 6.0));
+            p.rect_stroke(a, 0.0, s, egui::StrokeKind::Inside);
+            p.rect_stroke(b, 0.0, s, egui::StrokeKind::Inside);
+            p.line_segment([a.right_bottom(), b.left_top()], s);
+        });
+        to(ui, COL);
         changed |= ui
             .add_enabled(
                 opt.spacing.is_none(),
-                crate::ui::field::NumField::new(&mut steps).range(1..=999),
+                crate::ui::field::NumField::new(&mut steps)
+                    .width(field_w)
+                    .range(1..=999),
             )
             .rich_tip(crate::ui::tips::pair(
                 "docker.steps",
@@ -1939,15 +1961,27 @@ fn blend(app: &mut App, ui: &mut Ui) {
             .changed();
     });
     ui.horizontal(|ui| {
-        ui.label(tr("docker.blend_spacing"));
+        to(ui, COL - 22.0);
+        small_pic(ui, opt.spacing.is_some(), |p, r, c| {
+            let s = egui::Stroke::new(1.0, c);
+            let y = r.center().y;
+            p.line_segment([egui::pos2(r.left(), y), egui::pos2(r.right(), y)], s);
+            for (x, d) in [(r.left(), 3.0), (r.right(), -3.0)] {
+                p.line_segment([egui::pos2(x, y), egui::pos2(x + d, y - 3.0)], s);
+                p.line_segment([egui::pos2(x, y), egui::pos2(x + d, y + 3.0)], s);
+            }
+        });
+        to(ui, COL);
         let units = app.units;
         let mut v = units.from_mm(spacing_mm);
         if ui
             .add_enabled(
                 opt.spacing.is_some(),
                 crate::ui::field::NumField::new(&mut v)
+                    .width(field_w)
                     .speed(0.1)
-                    .max_decimals(3)
+                    .max_decimals(4)
+                    .local_decimals()
                     .suffix(format!(" {}", units.short())),
             )
             .rich_tip(crate::ui::tips::keyed("docker.blend_spacing"))
@@ -1960,71 +1994,104 @@ fn blend(app: &mut App, ui: &mut Ui) {
         }
     });
     app.blend_spacing_mm = spacing_mm;
+    line(ui);
+
+    // The rotation, then Loop and the path options.
     ui.horizontal(|ui| {
-        ui.label(tr("docker.rotation"));
+        to(ui, COL - 18.0);
+        small_pic(ui, true, |p, r, c| {
+            let s = egui::Stroke::new(1.0, c);
+            let ctr = r.center();
+            let pts: Vec<egui::Pos2> = (0..=10)
+                .map(|k| {
+                    let a = std::f32::consts::PI * (0.9 + 1.3 * k as f32 / 10.0);
+                    ctr + egui::vec2(a.cos(), a.sin()) * 6.0
+                })
+                .collect();
+            let end = *pts.last().unwrap_or(&ctr);
+            p.add(egui::Shape::line(pts, s));
+            p.line_segment([end, end + egui::vec2(-3.0, 0.0)], s);
+            p.line_segment([end, end + egui::vec2(0.0, 3.0)], s);
+            p.rect_stroke(
+                egui::Rect::from_center_size(ctr, egui::vec2(5.0, 5.0)),
+                0.0,
+                s,
+                egui::StrokeKind::Inside,
+            );
+        });
+        to(ui, COL + 4.0);
         changed |= ui
             .add(
                 crate::ui::field::NumField::new(&mut rot)
+                    .width(field_w - 4.0)
                     .range(-3600.0..=3600.0)
                     .speed(1.0)
-                    .max_decimals(1)
-                    .suffix("\u{b0}"),
+                    .fixed_decimals(1)
+                    .local_decimals(),
             )
             .rich_tip(crate::ui::tips::pair(
                 "docker.rotation",
                 "toolbar.blend_rotation_desc",
             ))
             .changed();
+        ui.label("\u{b0}");
     });
-    changed |= ui
-        .add_enabled(
-            rot != 0.0,
-            egui::Checkbox::new(&mut opt.loop_rotation, tr("docker.blend_loop")),
-        )
-        .rich_tip(crate::ui::tips::keyed("docker.blend_loop"))
-        .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_loop"))
-        .changed();
-    changed |= ui
-        .add_enabled(
-            has_path,
-            egui::Checkbox::new(&mut opt.full_path, tr("docker.blend_full_path")),
-        )
-        .rich_tip(crate::ui::tips::keyed("docker.blend_full_path"))
-        .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_full_path"))
-        .changed();
-    changed |= ui
-        .add_enabled(
-            follows,
-            egui::Checkbox::new(&mut rotate_on_path, tr("docker.rotate_all_objects")),
-        )
-        .rich_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
-        .rich_disabled_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
-        .changed();
-    // Two groups: object by object, each in its own colours.
-    changed |= ui
-        .checkbox(&mut opt.by_parts, tr("docker.blend_by_parts"))
-        .rich_tip(crate::ui::tips::keyed("docker.blend_by_parts"))
-        .changed();
-    // A bent line (the round handle in its middle, Blend tool) made
-    // straight again.
-    if opt.bend.is_some()
-        && ui
-            .ibutton("docker.blend_straighten")
-            .rich_tip(crate::ui::tips::keyed("docker.blend_straighten"))
-            .clicked()
-    {
-        opt.bend = None;
-        changed = true;
-    }
-    if has_path {
-        blend_path_ends(app, ui, &opt);
-    }
-    section(ui, Some(&tr("docker.blend_acceleration")));
-    ui.spacing_mut().slider_width = (ui.available_width() - 80.0).clamp(80.0, 200.0);
     ui.horizontal(|ui| {
-        ui.label(tr("docker.blend_object"));
+        to(ui, COL + 4.0);
+        ui.vertical(|ui| {
+            changed |= ui
+                .add_enabled(
+                    rot != 0.0,
+                    egui::Checkbox::new(&mut opt.loop_rotation, tr("docker.blend_loop")),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.blend_loop"))
+                .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_loop"))
+                .changed();
+            changed |= ui
+                .add_enabled(
+                    has_path,
+                    egui::Checkbox::new(&mut opt.full_path, tr("docker.blend_full_path")),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.blend_full_path"))
+                .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_full_path"))
+                .changed();
+            changed |= ui
+                .add_enabled(
+                    follows,
+                    egui::Checkbox::new(&mut rotate_on_path, tr("docker.rotate_all_objects")),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
+                .rich_disabled_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
+                .changed();
+        });
+    });
+
+    // Acceleration.
+    heading(ui, tr("docker.blend_acceleration"));
+    let slider_row = |ui: &mut Ui, label: String, add: &mut dyn FnMut(&mut Ui)| {
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(COL - 4.0, 22.0),
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| {
+                    ui.set_min_width(COL - 4.0);
+                    ui.label(label);
+                },
+            );
+            to(ui, COL + 4.0);
+            ui.spacing_mut().slider_width = (left + full - ui.cursor().left() - 4.0).max(40.0);
+            add(ui);
+        });
+    };
+    let link_on = app.blend_link_accel;
+    slider_row(ui, tr("docker.blend_object"), &mut |ui| {
         if ui
-            .add(crate::ui::Slider::new(&mut accel_o, -1.0..=1.0).show_value(false))
+            .add(
+                crate::ui::Slider::new(&mut accel_o, -1.0..=1.0)
+                    .show_value(false)
+                    .ticks(false)
+                    .trailing_fill(true),
+            )
             .rich_tip(crate::ui::tips::pair(
                 "docker.blend_object",
                 "docker.object_acceleration_desc",
@@ -2032,17 +2099,19 @@ fn blend(app: &mut App, ui: &mut Ui) {
             .changed()
         {
             changed = true;
-            if app.blend_link_accel {
+            if link_on {
                 accel_c = accel_o;
             }
         }
     });
-    ui.horizontal(|ui| {
-        ui.label(tr("docker.blend_color"));
+    slider_row(ui, tr("docker.blend_color"), &mut |ui| {
         if ui
             .add_enabled(
-                !app.blend_link_accel,
-                crate::ui::Slider::new(&mut accel_c, -1.0..=1.0).show_value(false),
+                !link_on,
+                crate::ui::Slider::new(&mut accel_c, -1.0..=1.0)
+                    .show_value(false)
+                    .ticks(false)
+                    .trailing_fill(true),
             )
             .rich_tip(crate::ui::tips::pair(
                 "docker.blend_color",
@@ -2053,34 +2122,41 @@ fn blend(app: &mut App, ui: &mut Ui) {
             changed = true;
         }
     });
-    changed |= ui
-        .checkbox(&mut opt.accel_sizing, tr("docker.blend_apply_sizing"))
-        .rich_tip(crate::ui::tips::keyed("docker.blend_apply_sizing"))
-        .changed();
-    let mut link = app.blend_link_accel;
-    if ui
-        .checkbox(&mut link, tr("docker.blend_link_accel"))
-        .rich_tip(crate::ui::tips::keyed("docker.blend_link_accel"))
-        .changed()
-    {
-        app.blend_link_accel = link;
-        if link && accel_c != accel_o {
-            accel_c = accel_o;
-            changed = true;
-        }
-    }
-    // One row high: laid out right to left over the whole rest of the
-    // panel, it pushed Color Blend out of sight (#815).
+    ui.horizontal(|ui| {
+        to(ui, COL + 4.0);
+        ui.vertical(|ui| {
+            changed |= ui
+                .checkbox(&mut opt.accel_sizing, tr("docker.blend_apply_sizing"))
+                .rich_tip(crate::ui::tips::keyed("docker.blend_apply_sizing"))
+                .changed();
+            let mut link = app.blend_link_accel;
+            if ui
+                .checkbox(&mut link, tr("docker.blend_link_accel"))
+                .rich_tip(crate::ui::tips::keyed("docker.blend_link_accel"))
+                .changed()
+            {
+                app.blend_link_accel = link;
+                if link && accel_c != accel_o {
+                    accel_c = accel_o;
+                    changed = true;
+                }
+            }
+        });
+    });
     ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), 24.0),
+        egui::vec2(full, 28.0),
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
             if ui
                 .add_enabled(
                     accel_o != 0.0 || accel_c != 0.0,
-                    crate::ui::btn_icons::Ib::new("docker.reset").min_size(egui::vec2(90.0, 22.0)),
+                    egui::Button::new(tr("docker.reset")).min_size(egui::vec2(70.0, 24.0)),
                 )
                 .rich_tip(crate::ui::tips::pair(
+                    "docker.reset",
+                    "docker.blend_reset_desc",
+                ))
+                .rich_disabled_tip(crate::ui::tips::pair(
                     "docker.reset",
                     "docker.blend_reset_desc",
                 ))
@@ -2092,8 +2168,11 @@ fn blend(app: &mut App, ui: &mut Ui) {
             }
         },
     );
-    section(ui, Some(&tr("docker.blend_color_blend")));
+
+    // Colour Blend.
+    heading(ui, tr("docker.blend_color_blend"));
     ui.horizontal(|ui| {
+        to(ui, COL + 4.0);
         for (how, key) in [
             (ColorBlend::Direct, "docker.blend_direct"),
             (ColorBlend::Clockwise, "docker.blend_clockwise"),
@@ -2104,24 +2183,21 @@ fn blend(app: &mut App, ui: &mut Ui) {
         ] {
             let on = opt.color_blend == how;
             if blend_pic(ui, &tr(key), on, true, |p, r, c| {
-                let s = egui::Stroke::new(1.3, c);
+                let s = egui::Stroke::new(1.2, c);
                 let ctr = r.center();
                 let rad = r.width().min(r.height()) / 2.0;
+                // A circle with a smaller one inside and the way round.
+                p.circle_stroke(ctr, rad, s);
+                p.circle_stroke(ctr, rad * 0.45, s);
                 match how {
                     ColorBlend::Direct => {
-                        p.line_segment([r.left_bottom(), r.right_top()], s);
+                        p.line_segment([ctr + egui::vec2(-rad, rad), ctr], s);
                     }
                     _ => {
-                        let pts: Vec<egui::Pos2> = (0..=12)
-                            .map(|k| {
-                                let a = std::f32::consts::PI * (0.15 + 1.4 * k as f32 / 12.0);
-                                let a = if how == ColorBlend::Clockwise { -a } else { a };
-                                ctr + egui::vec2(a.cos(), a.sin()) * rad
-                            })
-                            .collect();
-                        let end = *pts.last().unwrap_or(&ctr);
-                        p.add(egui::Shape::line(pts, s));
-                        p.circle_filled(end, 2.2, c);
+                        let sign = if how == ColorBlend::Clockwise { 1.0 } else { -1.0 };
+                        let a = ctr + egui::vec2(-rad * 0.7, rad * 0.7);
+                        p.line_segment([a, a + egui::vec2(sign * 3.0, 0.0)], s);
+                        p.line_segment([a, a + egui::vec2(0.0, -sign * 3.0)], s);
                     }
                 }
             }) && !on
@@ -2135,25 +2211,30 @@ fn blend(app: &mut App, ui: &mut Ui) {
     // changes once in both ends (#1568).
     if let Some((_, linked)) = app.blend_text_ends() {
         let mut on = linked;
-        if ui
-            .checkbox(&mut on, tr("docker.blend_link_text"))
-            .rich_tip(crate::ui::tips::keyed("docker.blend_link_text"))
-            .changed()
-        {
-            app.set_blend_text_link(on);
-        }
+        ui.horizontal(|ui| {
+            to(ui, COL + 4.0);
+            if ui
+                .checkbox(&mut on, tr("docker.blend_link_text"))
+                .rich_tip(crate::ui::tips::keyed("docker.blend_link_text"))
+                .changed()
+            {
+                app.set_blend_text_link(on);
+            }
+        });
     }
+    line(ui);
+
     // Apply: two objects selected and no blend yet, a blend between them
     // with these settings (#815).
     let two = cur.is_none() && app.selection.len() == 2;
     let apply = ui
         .allocate_ui_with_layout(
-            egui::vec2(ui.available_width(), 28.0),
+            egui::vec2(full, 28.0),
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
                 ui.add_enabled(
                     two,
-                    crate::ui::btn_icons::Ib::new("docker.apply").min_size(egui::vec2(90.0, 22.0)),
+                    egui::Button::new(tr("docker.apply")).min_size(egui::vec2(84.0, 24.0)),
                 )
                 .rich_tip(crate::ui::tips::pair(
                     "docker.apply",
@@ -2172,75 +2253,258 @@ fn blend(app: &mut App, ui: &mut Ui) {
     if apply {
         app.blend_selection(steps, accel_o, accel_c, rot);
     }
-    if let Some(Effect::Blend { .. }) = cur {
-        if changed {
-            app.change_blends("Blend", |e| {
-                let mut e = e.clone();
-                if let Effect::Blend {
-                    steps: s,
-                    accel_objects,
-                    accel_colors,
-                    rotation,
-                    rotate_on_path: r,
-                    options,
-                    ..
-                } = &mut e
-                {
-                    *s = steps;
-                    *accel_objects = accel_o;
-                    *accel_colors = accel_c;
-                    *rotation = rot;
-                    *r = rotate_on_path;
-                    *options = opt;
+    let is_blend = matches!(cur, Some(Effect::Blend { .. }));
+    if is_blend && changed {
+        app.change_blends("Blend", |e| {
+            let mut e = e.clone();
+            if let Effect::Blend {
+                steps: s,
+                accel_objects,
+                accel_colors,
+                rotation,
+                rotate_on_path: r,
+                options,
+                ..
+            } = &mut e
+            {
+                *s = steps;
+                *accel_objects = accel_o;
+                *accel_colors = accel_c;
+                *rotation = rot;
+                *r = rotate_on_path;
+                *options = opt;
+            }
+            Some(e)
+        });
+    }
+
+    // The folding part: a chevron, then Map Nodes, Fuse Start, Split and
+    // Fuse End.
+    let open_id = egui::Id::new("blend_docker_more_open");
+    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
+    let (cr, chev) = ui.allocate_exact_size(egui::vec2(full, 12.0), egui::Sense::click());
+    {
+        let c = cr.center();
+        let ink = if chev.hovered() {
+            Tokens::text()
+        } else {
+            Tokens::text_dim()
+        };
+        let s = egui::Stroke::new(1.0, ink);
+        let d = if open { -2.0 } else { 2.0 };
+        ui.painter()
+            .line_segment([c + egui::vec2(-4.0, -d), c + egui::vec2(0.0, d)], s);
+        ui.painter()
+            .line_segment([c + egui::vec2(0.0, d), c + egui::vec2(4.0, -d)], s);
+    }
+    if chev
+        .rich_tip(crate::ui::tips::keyed("docker.blend_more"))
+        .clicked()
+    {
+        open = !open;
+        ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
+    }
+    if open {
+        let half = ((full - 6.0) / 2.0).max(40.0);
+        for keys in [
+            ["docker.blend_map_nodes", "docker.blend_fuse_start"],
+            ["docker.blend_split", "docker.blend_fuse_end"],
+        ] {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for key in keys {
+                    // Not in CD Draw yet: shown as the reference has them.
+                    ui.add_enabled(
+                        false,
+                        egui::Button::new(tr(key)).min_size(egui::vec2(half, 24.0)),
+                    )
+                    .rich_disabled_tip(crate::ui::tips::keyed(key));
                 }
-                Some(e)
             });
         }
-        section(ui, None);
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .ibutton("docker.new_path")
-                .rich_tip(crate::ui::tips::keyed("docker.new_path"))
-                .clicked()
-            {
+    }
+    line(ui);
+
+    // The start, end and path menus.
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let start = menu_pic(ui, has_path && is_blend, "docker.blend_start_menu", |p, r, c| {
+            let s = egui::Stroke::new(1.2, c);
+            p.vline(r.left() + 1.0, r.y_range(), s);
+            let y = r.center().y;
+            p.line_segment([egui::pos2(r.left() + 3.0, y), egui::pos2(r.right(), y)], s);
+            p.line_segment([egui::pos2(r.left() + 3.0, y), egui::pos2(r.left() + 7.0, y - 4.0)], s);
+            p.line_segment([egui::pos2(r.left() + 3.0, y), egui::pos2(r.left() + 7.0, y + 4.0)], s);
+        });
+        let end = menu_pic(ui, has_path && is_blend, "docker.blend_end_menu", |p, r, c| {
+            let s = egui::Stroke::new(1.2, c);
+            p.vline(r.right() - 1.0, r.y_range(), s);
+            let y = r.center().y;
+            p.line_segment([egui::pos2(r.left(), y), egui::pos2(r.right() - 3.0, y)], s);
+            p.line_segment([egui::pos2(r.right() - 3.0, y), egui::pos2(r.right() - 7.0, y - 4.0)], s);
+            p.line_segment([egui::pos2(r.right() - 3.0, y), egui::pos2(r.right() - 7.0, y + 4.0)], s);
+        });
+        let path = menu_pic(ui, true, "docker.blend_path_menu", |p, r, c| {
+            let s = egui::Stroke::new(1.2, c);
+            let pts: Vec<egui::Pos2> = (0..=10)
+                .map(|k| {
+                    let t = k as f32 / 10.0;
+                    egui::pos2(
+                        r.left() + t * r.width(),
+                        r.bottom() - (t * std::f32::consts::PI).sin() * r.height() * 0.8,
+                    )
+                })
+                .collect();
+            p.add(egui::Shape::line(pts, s));
+        });
+        let menu = |resp: &egui::Response, id: &str, body: &mut dyn FnMut(&mut Ui)| {
+            egui::Popup::menu(resp)
+                .id(egui::Id::new(id))
+                .style(crate::ui::menus::menu_popup_style)
+                .show(|ui| {
+                    ui.set_min_width(200.0);
+                    body(ui);
+                });
+        };
+        menu(&start, "blend_start_menu", &mut |ui| {
+            blend_path_end(app, ui, &opt, true);
+        });
+        menu(&end, "blend_end_menu", &mut |ui| {
+            blend_path_end(app, ui, &opt, false);
+        });
+        menu(&path, "blend_path_menu", &mut |ui| {
+            use crate::ui::menus::item;
+            if item(ui, "docker.new_path", "", is_blend) {
                 app.pending_blend_path = true;
                 app.status = tr("status.click_blend_path");
             }
-            if has_path
-                && ui
-                    .ibutton("docker.detach_path")
-                    .rich_tip(crate::ui::tips::keyed("docker.detach_path"))
-                    .clicked()
-            {
+            if item(ui, "docker.detach_path", "", is_blend && has_path) {
                 app.detach_blend_path();
             }
+            // A bent line (the round handle in its middle, Blend tool)
+            // made straight again.
+            if item(ui, "docker.blend_straighten", "", is_blend && opt.bend.is_some()) {
+                let mut o = opt;
+                o.bend = None;
+                app.blend_options = o;
+                app.change_blends("Blend", |e| {
+                    let mut e = e.clone();
+                    if let Effect::Blend { options, .. } = &mut e {
+                        options.bend = None;
+                    }
+                    Some(e)
+                });
+            }
+            crate::ui::menus::sep(ui);
+            // Two groups: object by object, each in its own colours.
+            let mut parts = opt.by_parts;
             if ui
-                .ibutton("docker.clear_blend")
-                .rich_tip(crate::ui::tips::keyed("docker.clear_blend"))
-                .clicked()
+                .checkbox(&mut parts, tr("docker.blend_by_parts"))
+                .rich_tip(crate::ui::tips::keyed("docker.blend_by_parts"))
+                .changed()
             {
+                let mut o = app.blend_options;
+                o.by_parts = parts;
+                app.blend_options = o;
+                if is_blend {
+                    app.change_blends("Blend", |e| {
+                        let mut e = e.clone();
+                        if let Effect::Blend { options, .. } = &mut e {
+                            options.by_parts = parts;
+                        }
+                        Some(e)
+                    });
+                }
+            }
+            crate::ui::menus::sep(ui);
+            if item(ui, "docker.clear_blend", "", is_blend) {
                 app.clear_blend();
             }
-            if ui
-                .ibutton("docker.break_apart")
-                .rich_tip(crate::ui::tips::pair(
-                    "docker.break_apart",
-                    "toolbar.effect_break_apart_desc",
-                ))
-                .clicked()
-            {
+            if item(ui, "docker.break_apart", "", is_blend) {
                 app.break_effect_groups();
             }
         });
+    });
+    if !is_blend && !two {
+        dim(ui, tr("docker.blend_hint"));
+    }
+}
+
+/// A 16-point picture beside a Blend docker field.
+fn small_pic(ui: &mut Ui, on: bool, draw: impl Fn(&egui::Painter, egui::Rect, Color32)) {
+    let (r, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+    let ink = if on { Tokens::text() } else { Tokens::text_dim() };
+    draw(ui.painter(), r.shrink(1.0), ink);
+}
+
+/// A picture button with the small corner mark of a menu, at the bottom
+/// of the Blend docker; its response opens the menu.
+fn menu_pic(
+    ui: &mut Ui,
+    enabled: bool,
+    tip: &str,
+    draw: impl Fn(&egui::Painter, egui::Rect, Color32),
+) -> egui::Response {
+    let sense = if enabled {
+        egui::Sense::click()
     } else {
-        let two = app.selection.len() == 2;
-        let tip = crate::ui::tips::pair("docker.apply", "docker.blend_apply_desc");
-        if crate::ui::docker_form::wide_button(ui, "docker.apply", two, &tip) {
-            app.blend_selection(steps, accel_o, accel_c, rot);
-        }
-        if !two {
-            dim(ui, tr("docker.blend_hint"));
-        }
+        egui::Sense::hover()
+    };
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(28.0, 24.0), sense);
+    let ink = if enabled {
+        Tokens::text()
+    } else {
+        Tokens::text_dim()
+    };
+    if enabled && resp.hovered() {
+        ui.painter().rect_stroke(
+            r,
+            2.0,
+            egui::Stroke::new(1.0, Tokens::border()),
+            egui::StrokeKind::Inside,
+        );
+    }
+    draw(ui.painter(), r.shrink2(egui::vec2(7.0, 6.0)), ink);
+    let m = r.right_bottom() + egui::vec2(-3.0, -3.0);
+    ui.painter().add(egui::Shape::convex_polygon(
+        vec![m, m + egui::vec2(-4.0, 0.0), m + egui::vec2(0.0, -4.0)],
+        ink,
+        egui::Stroke::NONE,
+    ));
+    resp.rich_tip(crate::ui::tips::keyed(tip))
+}
+
+/// Where the blend's start (or end) object sits along its path, in % of
+/// its length, in the start (or end) menu (#2946).
+fn blend_path_end(
+    app: &mut App,
+    ui: &mut Ui,
+    opt: &tracedraw_core::live::BlendOptions,
+    start: bool,
+) {
+    let (a, b) = opt.path_ends();
+    let (mut from, mut to) = (a * 100.0, b * 100.0);
+    let (key, v) = if start {
+        ("docker.blend_path_start", &mut from)
+    } else {
+        ("docker.blend_path_end", &mut to)
+    };
+    let mut moved = false;
+    ui.horizontal(|ui| {
+        ui.label(tr(key));
+        moved |= ui
+            .add(
+                crate::ui::field::NumField::new(v)
+                    .range(0.0..=100.0)
+                    .speed(0.5)
+                    .max_decimals(1)
+                    .suffix(" %"),
+            )
+            .rich_tip(crate::ui::tips::keyed(key))
+            .changed();
+    });
+    if moved {
+        app.set_blend_path_ends(from / 100.0, to / 100.0);
     }
 }
 
@@ -4599,6 +4863,19 @@ mod blend_docker_tests {
         };
         let color = find(&texts, "docker.blend_color_blend").expect("Color Blend shown");
         let apply = find(&texts, "docker.apply").expect("Apply shown");
+        let acceleration = find(&texts, "docker.blend_acceleration").expect("Acceleration shown");
+        // The rotation field has a picture, no name: its Loop box under it.
+        let rotation = find(&texts, "docker.blend_loop").expect("Loop shown");
+        assert!(rotation.bottom() < acceleration.top());
+        assert!(acceleration.bottom() < color.top());
+        assert!(color.bottom() < apply.top());
+        assert_eq!(
+            texts
+                .iter()
+                .filter(|(t, _)| *t == tr("docker.apply"))
+                .count(),
+            1
+        );
         assert!(
             color.bottom() < 600.0 && apply.bottom() < 600.0,
             "{color:?} {apply:?}"

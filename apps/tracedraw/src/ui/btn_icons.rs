@@ -1666,9 +1666,18 @@ mod tests {
                 while let Some(i) = rest.find(p) {
                     rest = &rest[i + p.len()..];
                     let key: String = rest.chars().take_while(|c| *c != '"').collect();
-                    // The Corners docker's Apply is text-only, as in the
-                    // owner's reference for that panel.
-                    let corners_apply = f.ends_with("dockers2.rs") && key == "docker.apply";
+                    // The Corners and Blend dockers' text buttons, as in
+                    // the owner's references for those panels.
+                    let corners_apply = f.ends_with("dockers2.rs")
+                        && [
+                            "docker.apply",
+                            "docker.reset",
+                            "docker.blend_map_nodes",
+                            "docker.blend_fuse_start",
+                            "docker.blend_split",
+                            "docker.blend_fuse_end",
+                        ]
+                        .contains(&key.as_str());
                     if !TEXT_ONLY.contains(&key.as_str()) && !corners_apply {
                         plain_left.push(format!("{}: {key}", f.display()));
                     }

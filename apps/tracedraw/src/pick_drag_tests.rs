@@ -20168,11 +20168,11 @@ fn the_fit_to_path_origin_grid_picks_a_point() {
     assert!((b.y0 - 100.0).abs() < 1e-6, "{b:?}");
 }
 
-/// The three-dot button at the end of a docker column opens CD Draw's
+/// The add button at the end of a docker column opens CD Draw's
 /// panel catalog (`ui/docker_catalog.rs`, after the owner's reference),
 /// whose rows and toggling `docker_catalog`'s tests check.
 #[test]
-fn the_three_dot_button_opens_the_panel_catalog() {
+fn the_add_button_opens_the_panel_catalog() {
     use crate::app::DockerPlace;
     use crate::ui::dockers::{more_button_id, more_menu_id};
     let (ctx, mut app, _) = setup();
@@ -20184,7 +20184,7 @@ fn the_three_dot_button_opens_the_panel_catalog() {
     assert!(!egui::Popup::is_id_open(&ctx, menu));
     let button = ctx
         .read_response(more_button_id(place))
-        .expect("the three-dot button")
+        .expect("the add button")
         .rect
         .center();
     click_at(&ctx, &mut app, button, Modifiers::NONE);

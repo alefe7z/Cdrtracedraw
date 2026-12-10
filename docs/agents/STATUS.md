@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `659b6938 Tools > Insert Guides and Rulers: guides over the selected objects`
-- Commits on the branch: 2240
+- Last commit before this one: `f613046f CONTEXT: installers only when the owner orders them`
+- Commits on the branch: 2241
 
 ## Last 20 commits
 
+- `f613046f` 2026-12-10 16:39 Claude: CONTEXT: installers only when the owner orders them
 - `659b6938` 2026-12-10 16:32 Claude: Tools > Insert Guides and Rulers: guides over the selected objects
 - `3e9924e1` 2026-12-10 11:59 Claude: Request installers [exe]
 - `c1a88075` 2026-12-10 11:35 Claude: Allow the Corners docker's text-only Apply button
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `625edf9a` 2026-11-30 14:25 Claude: No local port for a second start; tests follow CD Draw's icons and toolbox
 - `74cedbff` 2026-11-30 14:08 Claude: Log the v0.53.0 merge state in the agents' context
 - `de09a075` 2026-11-30 14:08 Claude: Layout and Bitmaps menu titles; tests follow CD Draw's twelve menus
-- `69f30a55` 2026-11-30 13:52 Claude: Menus: merge v0.53.0 into CD Draw's menus three-way
 
 ## Files changed in the last 10 commits
 
@@ -69,5 +69,30 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/pick_drag_tests.rs
+    M  apps/tracedraw/src/ui/btn_icons.rs
+    M  apps/tracedraw/src/ui/dockers.rs
+    M  apps/tracedraw/src/ui/dockers2.rs
     ?? docs/agents/STATUS.md.tmp
