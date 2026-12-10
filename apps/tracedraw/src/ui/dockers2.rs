@@ -1844,7 +1844,7 @@ pub(crate) fn blend_path_ends(app: &mut App, ui: &mut Ui, opt: &tracedraw_core::
 /// sizing, Link acceleration and Reset), the way the colours turn, and
 /// Apply for two selected objects.
 fn blend(app: &mut App, ui: &mut Ui) {
-    use crate::ui::docker_form::section;
+    use crate::ui::docker_form::{fit_w, indented, row, section};
     use tracedraw_core::live::{BlendOptions, ColorBlend};
     let cur = app.selected_blends().into_iter().next().map(|(_, e)| e);
     let (mut steps, mut accel_o, mut accel_c, mut rot, mut rotate_on_path, has_path, mut opt) =
@@ -1883,7 +1883,7 @@ fn blend(app: &mut App, ui: &mut Ui) {
     let follows = has_path || opt.bend.is_some();
     let mut spacing_mm = opt.spacing.unwrap_or(app.blend_spacing_mm);
     // Steps or spacing: spacing needs a path.
-    ui.horizontal(|ui| {
+    indented(ui, |ui| {
         let by_spacing = opt.spacing.is_some();
         if blend_pic(
             ui,
@@ -1926,12 +1926,15 @@ fn blend(app: &mut App, ui: &mut Ui) {
             changed = true;
         }
     });
-    ui.horizontal(|ui| {
-        ui.label(tr("docker.steps"));
+    section(ui, None);
+    row(ui, &tr("docker.steps"), |ui| {
+        let width = fit_w(ui, 144.0);
         changed |= ui
             .add_enabled(
                 opt.spacing.is_none(),
-                crate::ui::field::NumField::new(&mut steps).range(1..=999),
+                crate::ui::field::NumField::new(&mut steps)
+                    .width(width)
+                    .range(1..=999),
             )
             .rich_tip(crate::ui::tips::pair(
                 "docker.steps",
@@ -1939,14 +1942,15 @@ fn blend(app: &mut App, ui: &mut Ui) {
             ))
             .changed();
     });
-    ui.horizontal(|ui| {
-        ui.label(tr("docker.blend_spacing"));
+    row(ui, &tr("docker.blend_spacing"), |ui| {
+        let width = fit_w(ui, 144.0);
         let units = app.units;
         let mut v = units.from_mm(spacing_mm);
         if ui
             .add_enabled(
                 opt.spacing.is_some(),
                 crate::ui::field::NumField::new(&mut v)
+                    .width(width)
                     .speed(0.1)
                     .max_decimals(3)
                     .suffix(format!(" {}", units.short())),
@@ -1961,11 +1965,12 @@ fn blend(app: &mut App, ui: &mut Ui) {
         }
     });
     app.blend_spacing_mm = spacing_mm;
-    ui.horizontal(|ui| {
-        ui.label(tr("docker.rotation"));
+    row(ui, &tr("docker.rotation"), |ui| {
+        let width = fit_w(ui, 144.0);
         changed |= ui
             .add(
                 crate::ui::field::NumField::new(&mut rot)
+                    .width(width)
                     .range(-3600.0..=3600.0)
                     .speed(1.0)
                     .max_decimals(1)
@@ -1977,30 +1982,34 @@ fn blend(app: &mut App, ui: &mut Ui) {
             ))
             .changed();
     });
-    changed |= ui
-        .add_enabled(
-            rot != 0.0,
-            egui::Checkbox::new(&mut opt.loop_rotation, tr("docker.blend_loop")),
-        )
-        .rich_tip(crate::ui::tips::keyed("docker.blend_loop"))
-        .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_loop"))
-        .changed();
-    changed |= ui
-        .add_enabled(
-            has_path,
-            egui::Checkbox::new(&mut opt.full_path, tr("docker.blend_full_path")),
-        )
-        .rich_tip(crate::ui::tips::keyed("docker.blend_full_path"))
-        .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_full_path"))
-        .changed();
-    changed |= ui
-        .add_enabled(
-            follows,
-            egui::Checkbox::new(&mut rotate_on_path, tr("docker.rotate_all_objects")),
-        )
-        .rich_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
-        .rich_disabled_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
-        .changed();
+    indented(ui, |ui| {
+        ui.vertical(|ui| {
+            changed |= ui
+                .add_enabled(
+                    rot != 0.0,
+                    egui::Checkbox::new(&mut opt.loop_rotation, tr("docker.blend_loop")),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.blend_loop"))
+                .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_loop"))
+                .changed();
+            changed |= ui
+                .add_enabled(
+                    has_path,
+                    egui::Checkbox::new(&mut opt.full_path, tr("docker.blend_full_path")),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.blend_full_path"))
+                .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_full_path"))
+                .changed();
+            changed |= ui
+                .add_enabled(
+                    follows,
+                    egui::Checkbox::new(&mut rotate_on_path, tr("docker.rotate_all_objects")),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
+                .rich_disabled_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
+                .changed();
+        });
+    });
     // Two groups: object by object, each in its own colours.
     changed |= ui
         .checkbox(&mut opt.by_parts, tr("docker.blend_by_parts"))
@@ -2017,15 +2026,15 @@ fn blend(app: &mut App, ui: &mut Ui) {
         opt.bend = None;
         changed = true;
     }
-    if has_path {
-        blend_path_ends(app, ui, &opt);
-    }
     section(ui, Some(&tr("docker.blend_acceleration")));
-    ui.spacing_mut().slider_width = (ui.available_width() - 80.0).clamp(80.0, 200.0);
-    ui.horizontal(|ui| {
-        ui.label(tr("docker.blend_object"));
+    row(ui, &tr("docker.blend_object"), |ui| {
+        ui.spacing_mut().slider_width = fit_w(ui, f32::INFINITY);
         if ui
-            .add(crate::ui::Slider::new(&mut accel_o, -1.0..=1.0).show_value(false))
+            .add(
+                crate::ui::Slider::new(&mut accel_o, -1.0..=1.0)
+                    .show_value(false)
+                    .ticks(false),
+            )
             .rich_tip(crate::ui::tips::pair(
                 "docker.blend_object",
                 "docker.object_acceleration_desc",
@@ -2038,12 +2047,14 @@ fn blend(app: &mut App, ui: &mut Ui) {
             }
         }
     });
-    ui.horizontal(|ui| {
-        ui.label(tr("docker.blend_color"));
+    row(ui, &tr("docker.blend_color"), |ui| {
+        ui.spacing_mut().slider_width = fit_w(ui, f32::INFINITY);
         if ui
             .add_enabled(
                 !app.blend_link_accel,
-                crate::ui::Slider::new(&mut accel_c, -1.0..=1.0).show_value(false),
+                crate::ui::Slider::new(&mut accel_c, -1.0..=1.0)
+                    .show_value(false)
+                    .ticks(false),
             )
             .rich_tip(crate::ui::tips::pair(
                 "docker.blend_color",
@@ -2054,22 +2065,26 @@ fn blend(app: &mut App, ui: &mut Ui) {
             changed = true;
         }
     });
-    changed |= ui
-        .checkbox(&mut opt.accel_sizing, tr("docker.blend_apply_sizing"))
-        .rich_tip(crate::ui::tips::keyed("docker.blend_apply_sizing"))
-        .changed();
-    let mut link = app.blend_link_accel;
-    if ui
-        .checkbox(&mut link, tr("docker.blend_link_accel"))
-        .rich_tip(crate::ui::tips::keyed("docker.blend_link_accel"))
-        .changed()
-    {
-        app.blend_link_accel = link;
-        if link && accel_c != accel_o {
-            accel_c = accel_o;
-            changed = true;
-        }
-    }
+    indented(ui, |ui| {
+        ui.vertical(|ui| {
+            changed |= ui
+                .checkbox(&mut opt.accel_sizing, tr("docker.blend_apply_sizing"))
+                .rich_tip(crate::ui::tips::keyed("docker.blend_apply_sizing"))
+                .changed();
+            let mut link = app.blend_link_accel;
+            if ui
+                .checkbox(&mut link, tr("docker.blend_link_accel"))
+                .rich_tip(crate::ui::tips::keyed("docker.blend_link_accel"))
+                .changed()
+            {
+                app.blend_link_accel = link;
+                if link && accel_c != accel_o {
+                    accel_c = accel_o;
+                    changed = true;
+                }
+            }
+        });
+    });
     // One row high: laid out right to left over the whole rest of the
     // panel, it pushed Color Blend out of sight (#815).
     ui.allocate_ui_with_layout(
@@ -2094,7 +2109,7 @@ fn blend(app: &mut App, ui: &mut Ui) {
         },
     );
     section(ui, Some(&tr("docker.blend_color_blend")));
-    ui.horizontal(|ui| {
+    indented(ui, |ui| {
         for (how, key) in [
             (ColorBlend::Direct, "docker.blend_direct"),
             (ColorBlend::Clockwise, "docker.blend_clockwise"),
@@ -2146,6 +2161,7 @@ fn blend(app: &mut App, ui: &mut Ui) {
     }
     // Apply: two objects selected and no blend yet, a blend between them
     // with these settings (#815).
+    section(ui, None);
     let two = cur.is_none() && app.selection.len() == 2;
     let apply = ui
         .allocate_ui_with_layout(
@@ -2198,6 +2214,9 @@ fn blend(app: &mut App, ui: &mut Ui) {
             });
         }
         section(ui, None);
+        if has_path {
+            blend_path_ends(app, ui, &opt);
+        }
         ui.horizontal_wrapped(|ui| {
             if ui
                 .ibutton("docker.new_path")
@@ -2233,15 +2252,8 @@ fn blend(app: &mut App, ui: &mut Ui) {
                 app.break_effect_groups();
             }
         });
-    } else {
-        let two = app.selection.len() == 2;
-        let tip = crate::ui::tips::pair("docker.apply", "docker.blend_apply_desc");
-        if crate::ui::docker_form::wide_button(ui, "docker.apply", two, &tip) {
-            app.blend_selection(steps, accel_o, accel_c, rot);
-        }
-        if !two {
-            dim(ui, tr("docker.blend_hint"));
-        }
+    } else if !two {
+        dim(ui, tr("docker.blend_hint"));
     }
 }
 
@@ -4453,6 +4465,18 @@ mod blend_docker_tests {
         };
         let color = find(&texts, "docker.blend_color_blend").expect("Color Blend shown");
         let apply = find(&texts, "docker.apply").expect("Apply shown");
+        let acceleration = find(&texts, "docker.blend_acceleration").expect("Acceleration shown");
+        let rotation = find(&texts, "docker.rotation").expect("Rotation shown");
+        assert!(rotation.bottom() < acceleration.top());
+        assert!(acceleration.bottom() < color.top());
+        assert!(color.bottom() < apply.top());
+        assert_eq!(
+            texts
+                .iter()
+                .filter(|(t, _)| *t == tr("docker.apply"))
+                .count(),
+            1
+        );
         assert!(
             color.bottom() < 600.0 && apply.bottom() < 600.0,
             "{color:?} {apply:?}"

@@ -20211,12 +20211,12 @@ fn the_fit_to_path_origin_grid_picks_a_point() {
     assert!((b.y0 - 100.0).abs() < 1e-6, "{b:?}");
 }
 
-/// The three-dot button at the end of a docker column opens the panel
+/// The add button at the end of a docker column opens the panel
 /// list: a row per panel of the Window menu's groups (check box, picture,
 /// name), the list no taller than the window, so it scrolls; a click on
 /// an open panel's row closes it, the next click opens it in that column.
 #[test]
-fn the_three_dot_button_lists_the_panels_with_their_pictures() {
+fn the_add_button_lists_the_panels_with_their_pictures() {
     use crate::app::{DockerPlace, DockerTab};
     use crate::ui::dockers::{more_button_id, more_menu_id};
     use crate::ui::menus::replay;
@@ -20231,7 +20231,7 @@ fn the_three_dot_button_lists_the_panels_with_their_pictures() {
     assert!(!egui::Popup::is_id_open(&ctx, menu));
     let button = |ctx: &egui::Context| {
         ctx.read_response(more_button_id(place))
-            .expect("the three-dot button")
+            .expect("the add button")
             .rect
             .center()
     };
