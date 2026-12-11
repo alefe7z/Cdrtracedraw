@@ -33,6 +33,8 @@ use std::ops::RangeInclusive;
 /// The thumb, points.
 const THUMB_W: f32 = 6.0;
 const THUMB_H: f32 = 14.0;
+/// The radius of the round thumb ([`Slider::round_thumb`]).
+const ROUND_THUMB_R: f32 = 6.0;
 /// The groove's thickness, and where it lies in the control's height.
 const GROOVE_H: f32 = 3.0;
 const GROOVE_TOP: f32 = 6.0;
@@ -135,6 +137,8 @@ pub struct Slider<'a, N: Numeric> {
     ticks: bool,
     logarithmic: bool,
     trailing_fill: bool,
+    /// The thumb is a round knob instead of an upright slip.
+    round_thumb: bool,
     vertical: bool,
     mixed: bool,
     /// The groove's length when the layout does not decide it.
@@ -160,6 +164,7 @@ impl<'a, N: Numeric> Slider<'a, N> {
             ticks: true,
             logarithmic: false,
             trailing_fill: false,
+            round_thumb: false,
             vertical: false,
             mixed: false,
             length: None,
@@ -228,9 +233,14 @@ impl<'a, N: Numeric> Slider<'a, N> {
 
     /// The groove is filled in the accent colour from its start to the
     /// thumb.
-    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     pub fn trailing_fill(mut self, fill: bool) -> Self {
         self.trailing_fill = fill;
+        self
+    }
+
+    /// A round knob for the thumb (the Blend docker's look).
+    pub fn round_thumb(mut self, round: bool) -> Self {
+        self.round_thumb = round;
         self
     }
 
@@ -773,6 +783,12 @@ impl<N: Numeric> Slider<'_, N> {
         } else {
             (Tokens::button(), Tokens::control_border())
         };
+        if self.round_thumb {
+            let c = center.round_to_pixel_center(ppp);
+            p.circle_filled(c, ROUND_THUMB_R, fill);
+            p.circle_stroke(c, ROUND_THUMB_R - 0.5, egui::Stroke::new(1.0, border));
+            return;
+        }
         p.rect_filled(thumb, 1.0, fill);
         p.rect_stroke(
             thumb,

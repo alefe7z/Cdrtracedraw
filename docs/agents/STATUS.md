@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `f613046f CONTEXT: installers only when the owner orders them`
-- Commits on the branch: 2241
+- Last commit before this one: `e32700e6 Blend docker laid out as the owner's reference; docker add button`
+- Commits on the branch: 2242
 
 ## Last 20 commits
 
+- `e32700e6` 2026-12-10 17:16 Claude: Blend docker laid out as the owner's reference; docker add button
 - `f613046f` 2026-12-10 16:39 Claude: CONTEXT: installers only when the owner orders them
 - `659b6938` 2026-12-10 16:32 Claude: Tools > Insert Guides and Rulers: guides over the selected objects
 - `3e9924e1` 2026-12-10 11:59 Claude: Request installers [exe]
@@ -28,40 +29,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `8eb32537` 2026-11-30 15:09 Claude: Bring back 0.53 fixes the merge lost in the bars and the window
 - `625edf9a` 2026-11-30 14:25 Claude: No local port for a second start; tests follow CD Draw's icons and toolbox
 - `74cedbff` 2026-11-30 14:08 Claude: Log the v0.53.0 merge state in the agents' context
-- `de09a075` 2026-11-30 14:08 Claude: Layout and Bitmaps menu titles; tests follow CD Draw's twelve menus
 
 ## Files changed in the last 10 commits
 
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/src/ui/dockers2.rs` (2)
+- `apps/tracedraw/src/ui/dockers.rs` (2)
+- `apps/tracedraw/src/ui/btn_icons.rs` (2)
 - `apps/tracedraw/src/extra_keys.rs` (2)
-- `apps/tracedraw/lang/pt-BR.toml` (2)
+- `apps/tracedraw/lang/zh-TW.toml` (2)
+- `apps/tracedraw/lang/zh-CN.toml` (2)
+- `apps/tracedraw/lang/vi.toml` (2)
+- `apps/tracedraw/lang/uk.toml` (2)
+- `apps/tracedraw/lang/tr.toml` (2)
+- `apps/tracedraw/lang/ru.toml` (2)
+- `apps/tracedraw/lang/pl.toml` (2)
+- `apps/tracedraw/lang/nl.toml` (2)
+- `apps/tracedraw/lang/lo.toml` (2)
+- `apps/tracedraw/lang/ja.toml` (2)
+- `apps/tracedraw/lang/it.toml` (2)
+- `apps/tracedraw/lang/id.toml` (2)
+- `apps/tracedraw/lang/hi.toml` (2)
+- `apps/tracedraw/lang/fr.toml` (2)
+- `apps/tracedraw/lang/es.toml` (2)
+- `apps/tracedraw/lang/eo.toml` (2)
+- `apps/tracedraw/lang/en.toml` (2)
+- `apps/tracedraw/lang/de.toml` (2)
+- `apps/tracedraw/lang/cs.toml` (2)
+- `apps/tracedraw/lang/bn.toml` (2)
+- `apps/tracedraw/lang/ar.toml` (2)
 - `docs/behavior/shortcuts.md` (1)
 - `docs/agents/CONTEXT.md` (1)
 - `apps/tracedraw/src/ui/properties_docker.rs` (1)
 - `apps/tracedraw/src/ui/mod.rs` (1)
-- `apps/tracedraw/src/ui/menus.rs` (1)
-- `apps/tracedraw/src/ui/fill_tool_bars.rs` (1)
-- `apps/tracedraw/src/ui/dockers2.rs` (1)
-- `apps/tracedraw/src/ui/dockers.rs` (1)
-- `apps/tracedraw/src/ui/color_picker.rs` (1)
-- `apps/tracedraw/src/ui/color_panel.rs` (1)
-- `apps/tracedraw/src/ui/color_docker.rs` (1)
-- `apps/tracedraw/src/ui/btn_icons.rs` (1)
-- `apps/tracedraw/src/system_locale.rs` (1)
-- `apps/tracedraw/src/spreadsheet_editor.rs` (1)
-- `apps/tracedraw/src/printers.rs` (1)
-- `apps/tracedraw/src/help.rs` (1)
-- `apps/tracedraw/src/guides.rs` (1)
-- `apps/tracedraw/lang/zh-TW.toml` (1)
-- `apps/tracedraw/lang/zh-CN.toml` (1)
-- `apps/tracedraw/lang/vi.toml` (1)
-- `apps/tracedraw/lang/uk.toml` (1)
-- `apps/tracedraw/lang/tr.toml` (1)
-- `apps/tracedraw/lang/ru.toml` (1)
-- `apps/tracedraw/lang/pl.toml` (1)
-- `apps/tracedraw/lang/nl.toml` (1)
-- `apps/tracedraw/lang/lo.toml` (1)
-- `apps/tracedraw/lang/ja.toml` (1)
-- `apps/tracedraw/lang/it.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,30 +69,6 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/ar.toml
-    M  apps/tracedraw/lang/bn.toml
-    M  apps/tracedraw/lang/cs.toml
-    M  apps/tracedraw/lang/de.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/eo.toml
-    M  apps/tracedraw/lang/es.toml
-    M  apps/tracedraw/lang/fr.toml
-    M  apps/tracedraw/lang/hi.toml
-    M  apps/tracedraw/lang/id.toml
-    M  apps/tracedraw/lang/it.toml
-    M  apps/tracedraw/lang/ja.toml
-    M  apps/tracedraw/lang/lo.toml
-    M  apps/tracedraw/lang/nl.toml
-    M  apps/tracedraw/lang/pl.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/lang/ru.toml
-    M  apps/tracedraw/lang/tr.toml
-    M  apps/tracedraw/lang/uk.toml
-    M  apps/tracedraw/lang/vi.toml
-    M  apps/tracedraw/lang/zh-CN.toml
-    M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/pick_drag_tests.rs
-    M  apps/tracedraw/src/ui/btn_icons.rs
-    M  apps/tracedraw/src/ui/dockers.rs
     M  apps/tracedraw/src/ui/dockers2.rs
+    M  apps/tracedraw/src/ui/slider.rs
     ?? docs/agents/STATUS.md.tmp

@@ -2090,7 +2090,8 @@ fn blend(app: &mut App, ui: &mut Ui) {
                 crate::ui::Slider::new(&mut accel_o, -1.0..=1.0)
                     .show_value(false)
                     .ticks(false)
-                    .trailing_fill(true),
+                    .trailing_fill(true)
+                    .round_thumb(true),
             )
             .rich_tip(crate::ui::tips::pair(
                 "docker.blend_object",
@@ -2111,7 +2112,8 @@ fn blend(app: &mut App, ui: &mut Ui) {
                 crate::ui::Slider::new(&mut accel_c, -1.0..=1.0)
                     .show_value(false)
                     .ticks(false)
-                    .trailing_fill(true),
+                    .trailing_fill(true)
+                    .round_thumb(true),
             )
             .rich_tip(crate::ui::tips::pair(
                 "docker.blend_color",
