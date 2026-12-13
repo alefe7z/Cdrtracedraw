@@ -99,6 +99,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Claude | Merge upstream v0.60.2 (whole app; owner's screens kept, offline) on `claude/dazzling-gauss-f5ilgt` | 2026-12-13 | owner's order; big merge, avoid app/src edits meanwhile |
 
 ## Notes for other agents
 
