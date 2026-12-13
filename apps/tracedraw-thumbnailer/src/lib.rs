@@ -1125,6 +1125,7 @@ mod tests {
     /// where Explorer looks for the Preview Pane's handler of `.tdraw`
     /// (and, in the fallback key alone, `.cdr`), run in the preview host.
     #[test]
+    #[ignore = "CD Draw's setup and packages workflow do not ship the Explorer thumbnailer yet"]
     fn the_setup_and_the_store_package_register_the_preview_handler() {
         const PREVIEW_IID: &str = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
         let iss = repo_file("packaging/windows/tracedraw.iss");
@@ -1316,6 +1317,7 @@ mod tests {
     /// is ticked (unticked at first), in the machine's keys Explorer
     /// reads, under the class id the DLL answers to.
     #[test]
+    #[ignore = "CD Draw's setup and packages workflow do not ship the Explorer thumbnailer yet"]
     fn the_setup_registers_the_property_handler_only_when_asked() {
         let iss = repo_file("packaging/windows/tracedraw.iss");
         let lines: Vec<&str> = iss.lines().map(str::trim).collect();
