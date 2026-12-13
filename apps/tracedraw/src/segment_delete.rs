@@ -685,6 +685,17 @@ fn point_at(sub: &Sub, u: f64) -> Point {
     sub.segs[i].eval(u - i as f64)
 }
 
+/// Whether `piece` encloses an area once closed with a straight line:
+/// more than one segment, or one curve.
+fn closes_round(piece: &BezPath) -> bool {
+    let mut segs = piece.segments();
+    match (segs.next(), segs.next()) {
+        (Some(_), Some(_)) => true,
+        (Some(PathSeg::Line(_)), None) | (None, _) => false,
+        (Some(_), None) => true,
+    }
+}
+
 fn cuttable(s: &Shape) -> bool {
     matches!(
         s.kind,
@@ -696,22 +707,59 @@ fn cuttable(s: &Shape) -> bool {
 }
 
 /// An object's outline on the page and its box, worked out once for a
-/// click or a drag.
-struct Outline {
+/// click or a drag, and only for an object that comes near: its box
+/// first, from the object as it is, so the objects far from the pointer
+/// or the stroke are never flattened (#4413).
+struct Outline<'a> {
     id: ShapeId,
-    path: BezPath,
-    bounds: Rect,
+    shape: &'a Shape,
+    /// The object's box, a little grown: never smaller than its outline's.
+    coarse: Rect,
+    path: std::cell::OnceCell<(BezPath, Rect)>,
 }
 
-fn outlines_of(all: &[Shape]) -> Vec<Outline> {
+impl Outline<'_> {
+    fn prepared(&self) -> &(BezPath, Rect) {
+        self.path.get_or_init(|| {
+            let path = self.shape.page_path();
+            let bounds = path.bounding_box();
+            (path, bounds)
+        })
+    }
+
+    fn path(&self) -> &BezPath {
+        &self.prepared().0
+    }
+
+    /// The outline's exact box.
+    fn bounds(&self) -> Rect {
+        self.prepared().1
+    }
+
+    /// Whether the outline's box can meet `r`, overlap counted inclusive
+    /// (a level or upright line has a box of no height or width): its
+    /// coarse box first, the outline made only when that meets `r`.
+    fn meets(&self, r: Rect) -> bool {
+        let meets = |b: Rect| !(b.x0 > r.x1 || b.x1 < r.x0 || b.y0 > r.y1 || b.y1 < r.y0);
+        meets(self.coarse) && meets(self.bounds())
+    }
+}
+
+fn outlines_of(all: &[Shape]) -> Vec<Outline<'_>> {
     all.iter()
         .map(|s| {
-            let path = s.page_path();
-            let bounds = path.bounding_box();
+            let b = s.bounds();
+            let grow = 1e-6 * (1.0 + b.width().abs().max(b.height().abs())) + 1e-3;
+            let finite = b.x0.is_finite() && b.y0.is_finite() && b.x1.is_finite() && b.y1.is_finite();
             Outline {
                 id: s.id,
-                path,
-                bounds,
+                shape: s,
+                coarse: if finite {
+                    b.inflate(grow, grow)
+                } else {
+                    Rect::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::INFINITY)
+                },
+                path: std::cell::OnceCell::new(),
             }
         })
         .collect()
@@ -728,22 +776,22 @@ impl App {
     /// `scope` when given (the Shape Builder's Alt: the selected objects
     /// alone, #4079).
     fn segment_targets_in(&self, scope: Option<&Vec<ShapeId>>) -> Vec<Shape> {
-        self.doc()
-            .page(self.page)
-            .map(|pg| {
-                pg.layers
+        // The desktop layer first (it lies behind the pages): objects
+        // drawn beside the page go there, and their segments are cut and
+        // picked as those on the page are (#5365).
+        let desktop = self.doc().master.iter().filter(|l| l.desktop);
+        let page = self.doc().page(self.page).map(|pg| pg.layers.iter());
+        desktop
+            .chain(page.into_iter().flatten())
+            .filter(|l| l.visible && !l.locked)
+            .flat_map(|l| {
+                l.shapes
                     .iter()
-                    .filter(|l| l.visible && !l.locked)
-                    .flat_map(|l| {
-                        l.shapes
-                            .iter()
-                            .filter(|s| s.visible && !s.locked)
-                            .filter(|s| scope.is_none_or(|ids| ids.contains(&s.id)))
-                            .cloned()
-                    })
-                    .collect()
+                    .filter(|s| s.visible && !s.locked)
+                    .filter(|s| scope.is_none_or(|ids| ids.contains(&s.id)))
+                    .cloned()
             })
-            .unwrap_or_default()
+            .collect()
     }
 
     /// The targets with every group opened (not linked groups such as
@@ -754,22 +802,67 @@ impl App {
         self.segment_leaves_in(self.builder.segment_scope.as_ref())
     }
 
+    /// With a `scope`, membership is worked out while the groups are
+    /// opened: a selected group brings everything inside it, and a
+    /// selected object inside a group comes alone, without its siblings
+    /// (#4412).
     fn segment_leaves_in(&self, scope: Option<&Vec<ShapeId>>) -> Vec<Shape> {
-        fn open(s: Shape, out: &mut Vec<Shape>) {
+        fn open(s: Shape, scope: Option<&Vec<ShapeId>>, inside: bool, out: &mut Vec<Shape>) {
+            let inside = inside || scope.is_none_or(|ids| ids.contains(&s.id));
             match &s.kind {
                 ShapeKind::Group { children } => {
                     for c in children.iter().filter(|c| c.visible && !c.locked) {
                         let mut c = c.clone();
                         c.transform = s.transform * c.transform;
-                        open(c, out);
+                        open(c, scope, inside, out);
                     }
                 }
-                _ => out.push(s),
+                _ if inside => out.push(s),
+                _ => {}
             }
         }
         let mut out = Vec::new();
-        for s in self.segment_targets_in(scope) {
-            open(s, &mut out);
+        for s in self.segment_targets_in(None) {
+            open(s, scope, false, &mut out);
+        }
+        out
+    }
+
+    /// With the Shape Builder's Alt (a `scope`), the lines that cut its
+    /// parts (guidelines with Use Guidelines on, the grid, the page edge)
+    /// end segments too, as far as `reach` (page space) (#4677).
+    fn guide_cutters(&self, scope: Option<&Vec<ShapeId>>, reach: Rect) -> Vec<Cutter> {
+        use tracedraw_core::document::GuideLine;
+        if scope.is_none() {
+            return Vec::new();
+        }
+        let r = reach.inflate(1.0, 1.0);
+        let mut out = Vec::new();
+        for line in self.builder_lines() {
+            let (a, b) = match line {
+                GuideLine::Horizontal { y } if y >= r.y0 && y <= r.y1 => {
+                    (Point::new(r.x0, y), Point::new(r.x1, y))
+                }
+                GuideLine::Vertical { x } if x >= r.x0 && x <= r.x1 => {
+                    (Point::new(x, r.y0), Point::new(x, r.y1))
+                }
+                GuideLine::Angled { .. } => {
+                    let a = match line {
+                        GuideLine::Angled { angle, .. } => angle.to_radians(),
+                        _ => 0.0,
+                    };
+                    let d = tracedraw_core::geometry::Vec2::new(a.cos(), a.sin());
+                    let c = r.center();
+                    let foot = c - line.distance(c) * tracedraw_core::geometry::Vec2::new(-d.y, d.x);
+                    let len = r.width().hypot(r.height());
+                    (foot - d * len, foot + d * len)
+                }
+                _ => continue,
+            };
+            let mut path = BezPath::new();
+            path.move_to(a);
+            path.line_to(b);
+            out.extend(cutters_of(&path));
         }
         out
     }
@@ -781,16 +874,10 @@ impl App {
         let reach = reach.inflate(0.1, 0.1);
         let mut out = Vec::new();
         for o in outlines {
-            let b = o.bounds;
-            if o.id == id
-                || b.x0 > reach.x1
-                || b.x1 < reach.x0
-                || b.y0 > reach.y1
-                || b.y1 < reach.y0
-            {
+            if o.id == id || !o.meets(reach) {
                 continue;
             }
-            out.extend(cutters_of(&o.path));
+            out.extend(cutters_of(o.path()));
         }
         out
     }
@@ -802,11 +889,8 @@ impl App {
         let reach = reach.inflate(0.1, 0.1);
         outlines
             .iter()
-            .filter(|o| {
-                let b = o.bounds;
-                o.id != id && b.x0 <= reach.x1 && b.x1 >= reach.x0 && b.y0 <= reach.y1 && b.y1 >= reach.y0
-            })
-            .flat_map(|o| open_ends(&o.path))
+            .filter(|o| o.id != id && o.meets(reach))
+            .flat_map(|o| open_ends(o.path()))
             .collect()
     }
 
@@ -843,6 +927,14 @@ impl App {
                     changed = true;
                     for p in pieces {
                         path.extend(p.elements().iter().copied());
+                        // A closed outline that was opened is closed
+                        // again with a straight line between its new
+                        // ends, when the bar says so (#5301); a lone
+                        // straight piece would close on itself.
+                        if self.segment_close && sub.closed && closes_round(&p) {
+                            path.close_path();
+                            any_closed = true;
+                        }
                     }
                 }
             }
@@ -933,7 +1025,8 @@ impl App {
         let (s, subs, k, u, _) = found?;
         let reach = s.page_path().bounding_box();
         let outlines = outlines_of(&all);
-        let cutters = Self::cutters_near(&outlines, s.id, reach);
+        let mut cutters = Self::cutters_near(&outlines, s.id, reach);
+        cutters.extend(self.guide_cutters(scope, reach));
         let ends = Self::ends_near(&outlines, s.id, reach);
         let bounds = crossings(&subs, k, &cutters, &ends);
         let st = around(&subs[k], &bounds, u);
@@ -984,6 +1077,48 @@ impl App {
         out
     }
 
+    /// The virtual segments a stroke through `points` crosses, as page
+    /// paths, each with the object it is a stretch of: the Shape
+    /// Builder's segment mode copies them into lines of their own
+    /// (#4746).
+    pub fn virtual_segments_with_source_along(
+        &self,
+        points: &[Point],
+        scope: Option<&Vec<ShapeId>>,
+    ) -> Vec<(Shape, BezPath)> {
+        let mut out = Vec::new();
+        for (s, subs, cut) in self.segments_along(points, scope) {
+            for (sub, c) in subs.iter().zip(&cut) {
+                let n = sub.segs.len() as f64;
+                for &(a, b) in c {
+                    let runs = if a <= b { vec![(a, b)] } else { vec![(a, n), (0.0, b)] };
+                    let mut piece = BezPath::new();
+                    for (a, b) in runs {
+                        let mut p = BezPath::new();
+                        stretch(&sub.segs, a, b, &mut p);
+                        join_runs(&mut piece, &p);
+                    }
+                    if piece.elements().len() > 1 {
+                        out.push((s.clone(), piece));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The virtual segment under `p`, as a page path, and the object it
+    /// is a stretch of (#4746).
+    pub fn virtual_segment_with_source_at(
+        &self,
+        p: Point,
+        scope: Option<&Vec<ShapeId>>,
+    ) -> Option<(Shape, BezPath)> {
+        let (s, _, _, _) = self.virtual_segment_under(p, scope)?;
+        let path = self.virtual_segment_at(p, scope)?;
+        Some((s, path))
+    }
+
     /// The objects a stroke through `points` crosses, each with its
     /// subpaths and the stretches of them it removes.
     #[allow(clippy::type_complexity)]
@@ -1009,15 +1144,11 @@ impl App {
         let outlines = outlines_of(&all);
         let mut found = Vec::new();
         for (s, o) in all.iter().zip(&outlines).filter(|(s, _)| cuttable(s)) {
-            let b = o.bounds;
-            if b.x0 > stroke_box.x1
-                || b.x1 < stroke_box.x0
-                || b.y0 > stroke_box.y1
-                || b.y1 < stroke_box.y0
-            {
+            if !o.meets(stroke_box) {
                 continue;
             }
-            let subs = subs_of(&o.path);
+            let b = o.bounds();
+            let subs = subs_of(o.path());
             let reached: Vec<bool> = subs
                 .iter()
                 .map(|sub| {
@@ -1029,7 +1160,8 @@ impl App {
             if !reached.contains(&true) {
                 continue;
             }
-            let cutters = Self::cutters_near(&outlines, s.id, b);
+            let mut cutters = Self::cutters_near(&outlines, s.id, b);
+            cutters.extend(self.guide_cutters(scope, b));
             let ends = Self::ends_near(&outlines, s.id, b);
             let mut cut = vec![Vec::new(); subs.len()];
             for (k, sub) in subs.iter().enumerate() {
@@ -1064,11 +1196,11 @@ impl App {
         for (s, o) in all.iter().zip(&outlines).filter(|(s, _)| cuttable(s)) {
             // Overlap, not area: a level or upright line has a box of no
             // height or width.
-            let b = o.bounds;
-            if b.x0 > rect.x1 || b.x1 < rect.x0 || b.y0 > rect.y1 || b.y1 < rect.y0 {
+            if !o.meets(rect) {
                 continue;
             }
-            let subs = subs_of(&o.path);
+            let b = o.bounds();
+            let subs = subs_of(o.path());
             // Only subpaths the rectangle reaches need their crossings.
             let reached: Vec<bool> = subs
                 .iter()
@@ -1077,7 +1209,8 @@ impl App {
             if !reached.contains(&true) {
                 continue;
             }
-            let cutters = Self::cutters_near(&outlines, s.id, b);
+            let mut cutters = Self::cutters_near(&outlines, s.id, b);
+            cutters.extend(self.guide_cutters(self.builder.segment_scope.as_ref(), b));
             let ends = Self::ends_near(&outlines, s.id, b);
             let mut cut = vec![Vec::new(); subs.len()];
             for (k, sub) in subs.iter().enumerate() {
@@ -1124,6 +1257,28 @@ mod tests {
 
     fn path_of(app: &App, id: ShapeId) -> BezPath {
         app.doc().find_shape(id).expect("object").page_path()
+    }
+
+    /// #4413: the outlines of objects far from where a segment is cut
+    /// are never made; a level line (a box of no height) that crosses is.
+    #[test]
+    fn distant_outlines_are_not_prepared() {
+        let mut app = App::headless();
+        let near = line(&mut app, (0.0, 0.0), (30.0, 0.0));
+        let far = line(&mut app, (500.0, 500.0), (600.0, 500.0));
+        let all = app.segment_leaves_in(None);
+        let outlines = outlines_of(&all);
+        let reach = Rect::new(10.0, -5.0, 20.0, 5.0);
+        let cutters = App::cutters_near(&outlines, ShapeId(999_999), reach);
+        assert!(!cutters.is_empty(), "the line that crosses cuts");
+        for o in &outlines {
+            if o.id == far {
+                assert!(o.path.get().is_none(), "the distant line was flattened");
+            }
+            if o.id == near {
+                assert!(o.path.get().is_some());
+            }
+        }
     }
 
     #[test]
@@ -1454,6 +1609,38 @@ mod tests {
         assert!((last - x).hypot() < 1e-6, "{last:?} {x:?}");
     }
 
+    /// The selection scope (Alt) reaches an object picked inside a moved
+    /// group, without its siblings (#4412: only a selected group counted).
+    #[test]
+    fn the_selection_scope_reaches_a_child_of_a_group() {
+        let mut app = App::headless();
+        let h = line(&mut app, (0.0, 0.0), (30.0, 0.0));
+        let v1 = line(&mut app, (10.0, -5.0), (10.0, 5.0));
+        let v2 = line(&mut app, (20.0, -5.0), (20.0, 5.0));
+        app.select(vec![h, v1, v2]);
+        app.group_selection();
+        let g = app.selection[0];
+        app.run(Command::TransformShapes {
+            shapes: vec![g],
+            transform: tracedraw_core::geometry::Affine::translate((100.0, 50.0)),
+        });
+        let scope = vec![h, v1, v2];
+        assert!(app.virtual_segment_at(Point::new(115.0, 50.0), Some(&scope)).is_some());
+        // Only the horizontal picked: nothing crosses it inside the scope,
+        // so its whole length is the stretch.
+        let only_h = vec![h];
+        let seg = app
+            .virtual_segment_at(Point::new(115.0, 50.0), Some(&only_h))
+            .expect("the picked child is in scope");
+        let b = seg.bounding_box();
+        assert!((b.x0 - 100.0).abs() < 1e-6 && (b.x1 - 130.0).abs() < 1e-6, "{b:?}");
+        // A sibling that was not picked stays out.
+        assert!(app.virtual_segment_at(Point::new(110.0, 53.0), Some(&only_h)).is_none());
+        // The whole group picked brings every child.
+        let whole = vec![g];
+        assert!(app.virtual_segment_at(Point::new(110.0, 53.0), Some(&whole)).is_some());
+    }
+
     /// Curves inside a group (an imported ornament is one) are cut as
     /// curves on their own, by a click and by a drag, the group moved
     /// first so its transform counts (#427: nothing happened).
@@ -1572,6 +1759,67 @@ mod tests {
             .expect("ellipse");
         assert!(app.delete_virtual_segment_at(Point::new(120.0, 5.0)));
         assert!(app.doc().find_shape(e).is_none());
+    }
+
+    /// #5301: with Close the curve on the bar, a closed outline that
+    /// loses a stretch is closed again by a straight line between its
+    /// new ends; off (the default) it stays open.
+    #[test]
+    fn close_the_curve_closes_what_a_cut_opens() {
+        let mut app = App::headless();
+        assert!(!app.segment_close);
+        app.segment_close = true;
+        let sq = app
+            .new_shape(ShapeKind::Rect {
+                rect: Rect::new(0.0, 0.0, 20.0, 20.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("square");
+        line(&mut app, (5.0, -5.0), (5.0, 5.0));
+        line(&mut app, (15.0, -5.0), (15.0, 5.0));
+        assert!(app.delete_virtual_segment_at(Point::new(10.0, 0.0)));
+        let s = app.doc().find_shape(sq).expect("square");
+        let ShapeKind::Path { closed, .. } = &s.kind else {
+            panic!("a curve");
+        };
+        assert!(*closed);
+        let p = s.page_path();
+        let count = |f: fn(&PathEl) -> bool| p.elements().iter().filter(|e| f(e)).count();
+        assert_eq!(count(|e| matches!(e, PathEl::MoveTo(_))), 1);
+        assert_eq!(count(|e| matches!(e, PathEl::ClosePath)), 1);
+        // Closed with the straight line where the side was: the
+        // square's area again.
+        assert!((p.area().abs() - 400.0).abs() < 1e-6);
+        // An open line cut in the middle is not closed.
+        let open = line(&mut app, (100.0, 0.0), (140.0, 0.0));
+        line(&mut app, (110.0, -5.0), (110.0, 5.0));
+        line(&mut app, (130.0, -5.0), (130.0, 5.0));
+        assert!(app.delete_virtual_segment_at(Point::new(120.0, 0.0)));
+        let s = app.doc().find_shape(open).expect("line");
+        assert!(matches!(&s.kind, ShapeKind::Path { closed: false, .. }));
+    }
+
+    /// #5029: Shift+drag of a box joins the end nodes inside it that lie
+    /// near each other; separate curves become one, ends far apart and
+    /// ends outside the box stay as they were; one undo step.
+    #[test]
+    fn a_shift_box_joins_the_near_end_nodes_inside_it() {
+        let mut app = App::headless();
+        let a = line(&mut app, (0.0, 0.0), (10.0, 0.0));
+        let b = line(&mut app, (10.05, 0.0), (20.0, 5.0));
+        let far = line(&mut app, (40.0, 0.0), (50.0, 0.0));
+        let steps = app.engine.history_labels().0.len();
+        let joined = app.join_ends_in(Rect::new(5.0, -3.0, 15.0, 3.0));
+        assert_eq!(joined, 1);
+        assert_eq!(app.engine.history_labels().0.len(), steps + 1);
+        assert!(app.doc().find_shape(a).is_some());
+        assert!(app.doc().find_shape(b).is_none(), "joined into the first curve");
+        let ends = super::super::join_tool::open_ends(&path_of(&app, a));
+        assert_eq!(ends.len(), 2, "one open curve with two ends: {ends:?}");
+        assert!(app.doc().find_shape(far).is_some());
+        // Nothing near anything inside the box: nothing happens.
+        assert_eq!(app.join_ends_in(Rect::new(35.0, -3.0, 55.0, 3.0)), 0);
     }
 
     fn closed(app: &mut App, pts: &[(f64, f64)]) -> ShapeId {
@@ -1856,5 +2104,22 @@ mod tests {
         // The whole loop removed: nothing left.
         assert!(without(&sub, &[(0.0, 3.0)]).expect("changed").is_empty());
         assert!(without(&sub, &[]).is_none());
+    }
+}
+
+/// `more` added to the end of `path`, as one run when it starts where
+/// `path` ends (the two halves of a segment across a closed outline's
+/// start make one line).
+fn join_runs(path: &mut BezPath, more: &BezPath) {
+    let end = path.elements().last().and_then(|e| match *e {
+        PathEl::MoveTo(p) | PathEl::LineTo(p) => Some(p),
+        PathEl::QuadTo(_, p) | PathEl::CurveTo(_, _, p) => Some(p),
+        PathEl::ClosePath => None,
+    });
+    for (i, el) in more.elements().iter().enumerate() {
+        match (i, el, end) {
+            (0, PathEl::MoveTo(q), Some(e)) if (*q - e).hypot() < 1e-9 => {}
+            _ => path.push(*el),
+        }
     }
 }

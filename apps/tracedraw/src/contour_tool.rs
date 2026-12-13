@@ -282,6 +282,10 @@ impl ContourSettings {
 pub struct ContourDrag {
     pub id: ShapeId,
     pub start: Point,
+    /// The contour the object had when the drag began, as a distance
+    /// from its outline: out positive, in negative (0 with none). A drag
+    /// goes on from it instead of starting the contour again (#4364).
+    pub base: f64,
 }
 
 fn is_contour(e: &Effect) -> bool {
@@ -433,6 +437,77 @@ impl App {
         self.change_contours("Contour", Some(e), true);
     }
 
+    /// Clip Into Contour: each selected object with a contour goes inside
+    /// its outermost contour step, which becomes an object of its own (a
+    /// clip frame with the step's fill and outline, just behind where the
+    /// object was); the contour effect is taken off. A picture gets its
+    /// contour as a frame round it in one step (#5147). One undo step.
+    pub fn clip_into_contour(&mut self) {
+        let mut cmds = Vec::new();
+        let mut frames = Vec::new();
+        for s in self.selected_shapes() {
+            if !s.effects.iter().any(is_contour) {
+                continue;
+            }
+            let Ok((layer, _)) = self.doc().shape(s.id) else {
+                continue;
+            };
+            let layer = layer.id;
+            let ev = tracedraw_core::live::evaluate(&s);
+            let area = |x: &tracedraw_core::Shape| {
+                let b = x.bounds();
+                if b.width().is_finite() && b.height().is_finite() {
+                    b.area()
+                } else {
+                    0.0
+                }
+            };
+            let Some(step) = ev
+                .below
+                .iter()
+                .chain(ev.above.iter())
+                .filter(|x| !matches!(x.kind, ShapeKind::Bitmap { .. } | ShapeKind::Group { .. }))
+                .max_by(|a, b| area(a).total_cmp(&area(b)))
+            else {
+                continue;
+            };
+            let mut frame = step.clone();
+            frame.id = self.engine.new_shape_id();
+            frame.effects.clear();
+            // The steps are worked out in the object's parent's space.
+            if let Some(parent) = self.doc().parent_transform(s.id) {
+                frame.transform = parent * frame.transform;
+            }
+            let id = frame.id;
+            cmds.push(Command::SetEffects {
+                shape: s.id,
+                effects: with_contour(&s.effects, None),
+            });
+            cmds.push(Command::AddShape {
+                layer,
+                shape: frame,
+            });
+            cmds.push(Command::OrderRelative {
+                shapes: vec![id],
+                reference: s.id,
+                in_front: false,
+            });
+            cmds.push(Command::PlaceInside {
+                contents: vec![s.id],
+                frame: id,
+            });
+            frames.push(id);
+        }
+        if cmds.is_empty() {
+            return;
+        }
+        if let Err(e) = self.engine.run_batch("Clip Into Contour", &cmds) {
+            self.status = e.to_string();
+            return;
+        }
+        self.select(frames);
+    }
+
     /// Clear Contour.
     pub fn clear_contour(&mut self) {
         self.change_contours("Clear Contour", None, false);
@@ -448,7 +523,21 @@ impl App {
         }
         self.select(vec![id]);
         self.sync_contour_settings();
-        self.contour_drag = Some(ContourDrag { id, start: at });
+        let base = self
+            .doc()
+            .find_shape(id)
+            .and_then(|s| s.effects.iter().find(|e| is_contour(e)).cloned())
+            .map_or(0.0, |e| {
+                let mut st = self.contour;
+                st.take(&e);
+                let d = st.offset * f64::from(st.steps.max(1));
+                if st.direction == ContourDirection::Inside {
+                    -d
+                } else {
+                    d
+                }
+            });
+        self.contour_drag = Some(ContourDrag { id, start: at, base });
         true
     }
 
@@ -482,7 +571,13 @@ impl App {
                     if !placed.bounds().inflate(tol, tol).contains(p) {
                         return;
                     }
-                    if let Some((q, d)) = crate::canvas::nearest_on_path(&placed.page_path(), p) {
+                    // Only parts inside the pick radius, and nearer than
+                    // the best found on earlier objects, are looked at
+                    // (#4931); an equal distance keeps the earlier one.
+                    let limit = best.map_or(tol, |(_, bd)| bd);
+                    if let Some((q, d)) =
+                        crate::canvas::nearest_on_path_within(&placed.page_path(), p, limit)
+                    {
                         if best.is_none_or(|(_, bd)| d < bd) {
                             *best = Some((q, d));
                         }
@@ -502,6 +597,13 @@ impl App {
 
     /// The pointer moved to `p` during a drag.
     pub fn drag_contour(&mut self, p: Point) {
+        self.drag_contour_with(p, false);
+    }
+
+    /// The pointer moved to `p` during a drag; `fine` (Shift held) moves
+    /// the contour a tenth as far as the pointer, for an exact distance
+    /// (#4364).
+    pub fn drag_contour_with(&mut self, p: Point, fine: bool) {
         let Some(dd) = self.contour_drag else {
             return;
         };
@@ -511,16 +613,24 @@ impl App {
         };
         let b = s.bounds();
         let c = b.center();
-        // Away from the middle: outside; toward it: inside.
-        let away = (p - c).hypot() > (dd.start - c).hypot();
+        // The distance the pointer went away from the middle (toward it,
+        // negative), added to the contour there was: a second drag moves
+        // the contour on from where the first left it (#4364).
+        let moved = (p - c).hypot() - (dd.start - c).hypot();
+        let mut signed = dd.base + moved * if fine { 0.1 } else { 1.0 };
         // Near the edge of another object the contour reaches exactly to
         // it, as far from the object's outline as that edge lies (#4084:
         // it ran past a neighbour's edge, so two pieces could not be made
         // to meet).
-        let d = match self.contour_edge_near(dd.id, p) {
-            Some(q) => crate::canvas::distance_to_path(&s.page_path(), q),
-            None => (p - dd.start).hypot(),
-        };
+        if !fine {
+            if let Some(q) = self.contour_edge_near(dd.id, p) {
+                let d = crate::canvas::distance_to_path(&s.page_path(), q);
+                signed = if signed < 0.0 { -d } else { d };
+            }
+        }
+        // Away from the middle: outside; toward it: inside.
+        let away = signed > 0.0;
+        let d = signed.abs();
         if d < 1e-6 {
             return;
         }
@@ -567,7 +677,8 @@ impl App {
                 self.drag_contour_handle(h, p, begun);
                 self.contour_handle_drag = Some((h, true));
             } else if self.contour_drag.is_some() {
-                self.drag_contour(p);
+                let fine = response.ctx.input(|i| i.modifiers.shift);
+                self.drag_contour_with(p, fine);
             }
         }
         if response.drag_stopped() {
@@ -669,9 +780,10 @@ mod tests {
             panic!("an outside contour");
         };
         assert!((offset - 6.0).abs() < 0.05, "reaches the edge 6 mm away: {offset}");
-        // Off any edge: as far as the pointer moved.
-        assert!(app.begin_contour(Point::new(19.5, 10.0)));
-        app.drag_contour(Point::new(19.5, 10.0 - tol * 3.0 - 2.0));
+        // Off any edge: as far as the pointer moved away from the middle.
+        app.clear_contour();
+        assert!(app.begin_contour(Point::new(10.0, 19.5)));
+        app.drag_contour(Point::new(10.0, 19.5 + tol * 3.0 + 2.0));
         app.contour_drag = None;
         let Some(Effect::Contour { offset, .. }) = contour_of(&app, id) else {
             panic!("a contour");
@@ -711,6 +823,26 @@ mod tests {
         assert!(b.x0 > 5.0 && b.x1 < 55.0, "round the opaque square: {b:?}");
         app.clear_contour();
         assert!(app.begin_contour(Point::new(30.0, 30.0)));
+        app.contour_drag = None;
+        // #5147: Clip Into Contour puts the picture inside its contour,
+        // which becomes a clip frame of its own, in one undo step.
+        app.select(vec![id]);
+        app.add_contour();
+        let steps = app.engine.history_labels().0.len();
+        app.clip_into_contour();
+        assert_eq!(app.engine.history_labels().0.len(), steps + 1);
+        let frame = app.selection[0];
+        assert_ne!(frame, id);
+        let f = app.doc().find_shape(frame).expect("frame");
+        let ShapeKind::ClipFrame { contents, .. } = &f.kind else {
+            panic!("a clip frame: {:?}", f.kind);
+        };
+        assert_eq!(contents.len(), 1);
+        assert!(contents[0].effects.iter().all(|e| !is_contour(e)));
+        let fb = f.bounds();
+        assert!(fb.x0 > 5.0 && fb.x1 < 55.0, "the contour's outline: {fb:?}");
+        app.undo();
+        assert!(contour_of(&app, id).is_some());
     }
 
     /// A group takes a contour (#3245): Apply on a selected group puts
@@ -772,15 +904,46 @@ mod tests {
         assert_eq!(n, 3);
         assert!((offset - 2.0).abs() < 1e-9);
         assert_eq!(corners, Some(Join::Miter));
-        // Toward the middle: inside.
+        // Toward the middle, past where the contour was: inside.
         assert!(app.begin_contour(Point::new(19.0, 10.0)));
-        app.drag_contour(Point::new(13.0, 10.0));
+        app.drag_contour(Point::new(10.5, 10.0));
         app.contour_drag = None;
         assert!(matches!(
             contour_of(&app, id),
             Some(Effect::Contour { outside: false, .. })
         ));
         assert!(!app.begin_contour(Point::new(500.0, 500.0)));
+    }
+
+    /// #4364: a second drag moves the contour on from where the first
+    /// left it, and Shift moves it a tenth as far as the pointer.
+    #[test]
+    fn a_second_drag_goes_on_from_the_contour() {
+        let mut app = App::headless();
+        let id = square(&mut app);
+        let total = |app: &App| match contour_of(app, id) {
+            Some(Effect::Contour {
+                offset,
+                steps,
+                outside,
+                ..
+            }) => offset * f64::from(steps) * if outside { 1.0 } else { -1.0 },
+            _ => f64::NAN,
+        };
+        assert!(app.begin_contour(Point::new(19.0, 10.0)));
+        app.drag_contour(Point::new(25.0, 10.0));
+        app.contour_drag = None;
+        assert!((total(&app) - 6.0).abs() < 1e-9, "{}", total(&app));
+        // One more millimetre out, from anywhere on the object.
+        assert!(app.begin_contour(Point::new(15.0, 10.0)));
+        app.drag_contour(Point::new(16.0, 10.0));
+        app.contour_drag = None;
+        assert!((total(&app) - 7.0).abs() < 1e-9, "{}", total(&app));
+        // Back in by 2 mm with Shift: a fifth of a millimetre.
+        assert!(app.begin_contour(Point::new(15.0, 10.0)));
+        app.drag_contour_with(Point::new(13.0, 10.0), true);
+        app.contour_drag = None;
+        assert!((total(&app) - 6.8).abs() < 1e-9, "{}", total(&app));
     }
 
     /// Break Apart (Ctrl+K, the context menu) on a contour: Break Contour
@@ -811,6 +974,30 @@ mod tests {
                 _ => assert_eq!(children, 0, "one ring stays an object"),
             }
             assert_eq!(app.break_apart_label(), "menu.object.break_apart");
+        }
+    }
+
+    /// Break Contour Group Apart keeps the object's place in the stack:
+    /// an object that was above it stays above the object and its rings
+    /// (#4948).
+    #[test]
+    fn break_apart_keeps_the_contour_below_an_object_above_it() {
+        for steps in [1u32, 3] {
+            let mut app = App::headless();
+            let below = square(&mut app);
+            let above = square(&mut app);
+            app.select(vec![below]);
+            app.contour.direction = ContourDirection::Outside;
+            app.contour.steps = steps;
+            app.add_contour();
+            app.break_apart();
+            let (layer, top) = app.doc().locate(above).expect("above");
+            let shapes = &app.doc().layer(layer).expect("layer").shapes;
+            assert_eq!(top, shapes.len() - 1, "the object above stays on top");
+            for id in &app.selection {
+                let (_, i) = app.doc().locate(*id).expect("piece");
+                assert!(i < top, "a piece went above the other object");
+            }
         }
     }
 
@@ -975,5 +1162,63 @@ mod tests {
         assert_eq!(s.direction, ContourDirection::Inside);
         assert_eq!((s.steps, s.offset, s.color_blend), (999, 2.0, 2));
         assert_eq!((s.corners, s.accel_objects), (Join::Round, 1.0));
+    }
+}
+
+#[cfg(test)]
+mod clip_frame_nodes_tests {
+    use super::*;
+    use crate::app::App;
+    use tracedraw_core::geometry::Rect;
+
+    fn frame_path(app: &App, clip: ShapeId) -> tracedraw_core::geometry::BezPath {
+        let f = app.doc().find_shape(clip).expect("clip frame");
+        let ShapeKind::ClipFrame { frame, .. } = &f.kind else {
+            panic!("a clip frame: {:?}", f.kind);
+        };
+        let ShapeKind::Path { path, .. } = &frame.kind else {
+            panic!("a curve: {:?}", frame.kind);
+        };
+        path.clone()
+    }
+
+    /// #5319: the frame Clip Into Contour makes is a curve, and with the
+    /// clip frame selected the Shape tool's curve commands reach it: Add
+    /// Node to Every Segment, Reverse, Select All Nodes and then Delete.
+    /// Before, they looked at the clip frame itself, which has no nodes,
+    /// and the property bar offered Convert to Curves instead.
+    #[test]
+    fn the_frame_of_clip_into_contour_takes_node_commands() {
+        let mut app = App::headless();
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: Rect::new(0.0, 0.0, 20.0, 20.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("square");
+        app.select(vec![id]);
+        app.contour.direction = ContourDirection::Outside;
+        app.add_contour();
+        app.clip_into_contour();
+        let clip = app.selection[0];
+        app.tool = crate::tools::Tool::Shape;
+        let target = app.node_target(clip);
+        assert_ne!(target, clip);
+        assert!(app.can_add_node_every_segment());
+        let before = frame_path(&app, clip).elements().len();
+        app.add_node_every_segment();
+        let more = frame_path(&app, clip);
+        assert!(more.elements().len() > before, "{more:?}");
+        app.reverse_selected_curves();
+        assert_ne!(frame_path(&app, clip), more, "reversed");
+        app.select_all_nodes();
+        let all = app.node_selection.len();
+        assert!(all > 4);
+        assert!(app.node_selection.iter().all(|(s, _)| *s == target));
+        app.node_selection.truncate(2);
+        app.delete_nodes_or_selection();
+        let left = tracedraw_core::nodes::nodes(&frame_path(&app, clip)).len();
+        assert_eq!(left, all - 2);
     }
 }

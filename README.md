@@ -260,7 +260,7 @@ or the moon button at the right of the status bar).
     </td>
     <td width="33%" valign="top">
       <h4>Generators</h4>
-      Shape Generator (24 generators, from dot grids and tilings to waves and iso blocks), Symbol Scatter, Frame Generator, product mockups, 3D Revolve and Inflate, charts from data, formulas, QR codes, barcodes, light flares and page numbers, each an ordinary editable object.
+      Shape Generator (24 generators, from dot grids and tilings to waves and iso blocks), Math Shapes (a Cartesian plane with the curves of your formulas, and figures from their measures), Symbol Scatter, Frame Generator, product mockups, 3D Revolve and Inflate, charts from data, formulas, QR codes, barcodes, light flares and page numbers, each an ordinary editable object.
     </td>
     <td width="33%" valign="top">
       <h4>Print and production</h4>

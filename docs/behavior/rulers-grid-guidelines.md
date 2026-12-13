@@ -99,7 +99,7 @@ scale is the whole drawing's (#3450,
 - Lines across the page like a ruled notebook: the first one "start from
   top" below the page top (12.7 mm), then every 14 pt down to the page
   bottom, in the line colour (light blue by default).
-- View > Snap To > Baseline Grid snaps to them; Text > Align to Baseline
+- View > Snap To > Baseline Grid snaps to them; Text > Baseline > Align to Baseline
   Grid uses the spacing, and the baselines of paragraph text then sit on
   these very lines (measured from the page top and the start offset;
   see `text-wrap.md`).
@@ -235,6 +235,15 @@ scale is the whole drawing's (#3450,
   guideline only follows up and down, a vertical one only sideways, and a
   press that moves none of them adds no step (#781,
   `pick_drag_tests::arrow_keys_nudge_the_selected_guidelines`).
+- With the Pick tool, guidelines selected and no object, the align keys
+  put the ones that are not locked on the middle of the page, as they do
+  for objects (with another tool they stay its shortcuts):
+  <kbd>C</kbd> moves vertical and slanted guidelines to the page's
+  vertical middle line, <kbd>E</kbd> moves horizontal and slanted ones to
+  its horizontal middle line, <kbd>P</kbd> centres each on the page. One
+  undo step "Centre Guidelines" per press; a press that moves none adds no
+  step (#5594,
+  `pick_drag_tests::align_keys_centre_the_selected_guidelines_on_the_page`).
 - Right-click on a guideline: Undo, Delete, Lock or Unlock, Properties
   (opens the Guidelines panel with the guideline's values). A double
   click on a guideline (where no object is) does the same: the panel
@@ -256,7 +265,7 @@ scale is the whole drawing's (#3450,
 
 ### Convert to Guidelines
 
-Object > Convert to Guidelines, also in the objects' right-click menu
+Object > Convert > Convert to Guidelines, also in the objects' right-click menu
 under Convert Outline to Object (#3954): each selected unlocked object
 becomes guidelines and is removed, one undo step ("Convert to
 Guidelines"). Each straight side gives one guideline through it

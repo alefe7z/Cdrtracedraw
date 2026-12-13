@@ -8,6 +8,8 @@ use crate::app::{App, Units};
 use crate::i18n::{tr, trf};
 use crate::settings::{AutoCenter, NodeShape, NodeSize, Startup};
 use crate::theme::Tokens;
+use crate::ui::btn_icons::IconUi as _;
+use crate::ui::tips::RichTip as _;
 use crate::ui::chrome;
 use crate::ui::options_pages::{
     heading, note, off_button, off_check, off_combo, off_radio, sep, slider, tabbed,
@@ -360,6 +362,7 @@ impl OptionsSnapshot {
             }
         }
         crate::i18n::set_language(&self.language);
+        crate::i18n::set_terms(&self.settings.interface_terms);
         app.settings = self.settings;
         // The workspace first: choosing one sets the bars, which the
         // snapshot then puts back as they were.
@@ -1016,6 +1019,113 @@ fn edit_page(app: &mut App, ui: &mut Ui) {
             ui.label(tr("options.decimal_places"));
         });
         ui.end_row();
+        // Trim: the object picked last cuts the ones picked before it
+        // (#3898).
+        ui.label("");
+        ui.checkbox(&mut app.settings.trim_last_cuts, tr("options.trim_last_cuts"))
+            .rich_tip(crate::ui::tips::pair(
+                "options.trim_last_cuts",
+                "options.trim_last_cuts_tip",
+            ));
+        ui.end_row();
+        // Area Fill with Live: each area an object of its own, the lines
+        // left ungrouped (#5064).
+        ui.label("");
+        ui.checkbox(
+            &mut app.settings.live_fills_as_objects,
+            tr("options.live_fills_as_objects"),
+        )
+        .rich_tip(crate::ui::tips::pair(
+            "options.live_fills_as_objects",
+            "options.live_fills_as_objects_tip",
+        ));
+        ui.end_row();
+        // Fit Text to Path groups the text with its path (#4826).
+        ui.label("");
+        ui.checkbox(
+            &mut app.settings.group_text_on_path,
+            tr("options.group_text_on_path"),
+        )
+        .rich_tip(crate::ui::tips::pair(
+            "options.group_text_on_path",
+            "options.group_text_on_path_tip",
+        ));
+        ui.end_row();
+        // The OpenType button beside selected characters (#5127).
+        ui.label("");
+        ui.checkbox(
+            &mut app.settings.opentype_near_selection,
+            tr("options.opentype_near_selection"),
+        )
+        .rich_tip(crate::ui::tips::pair(
+            "options.opentype_near_selection",
+            "options.opentype_near_selection_tip",
+        ));
+        ui.end_row();
+        ui.label("");
+        ui.add_enabled(
+            app.settings.opentype_near_selection,
+            egui::Checkbox::new(
+                &mut app.settings.opentype_previews,
+                tr("options.opentype_previews"),
+            ),
+        )
+        .rich_tip(crate::ui::tips::pair(
+            "options.opentype_previews",
+            "options.opentype_previews_tip",
+        ));
+        ui.end_row();
+        // The target arrow while picking the object to copy from (#5174).
+        ui.label("");
+        ui.checkbox(
+            &mut app.settings.copy_target_pointer,
+            tr("options.copy_target_pointer"),
+        )
+        .rich_tip(crate::ui::tips::pair(
+            "options.copy_target_pointer",
+            "options.copy_target_pointer_tip",
+        ));
+        ui.end_row();
+        // A shorter property bar (#4868).
+        ui.label("");
+        ui.checkbox(
+            &mut app.settings.lean_property_bar,
+            tr("options.lean_property_bar"),
+        )
+        .rich_tip(crate::ui::tips::pair(
+            "options.lean_property_bar",
+            "options.lean_property_bar_tip",
+        ));
+        ui.end_row();
+        // Text fields first on the bar with text picked (#5536).
+        ui.label("");
+        ui.checkbox(
+            &mut app.settings.text_fields_first,
+            tr("options.text_fields_first"),
+        )
+        .rich_tip(crate::ui::tips::pair(
+            "options.text_fields_first",
+            "options.text_fields_first_tip",
+        ));
+        ui.end_row();
+        // Pattern Along Path works as the stretched, scattered and tiled
+        // brushes too (#5233).
+        ui.label("");
+        ui.checkbox(&mut app.settings.pattern_brush, tr("options.pattern_brush"))
+            .rich_tip(crate::ui::tips::pair(
+                "options.pattern_brush",
+                "options.pattern_brush_tip",
+            ));
+        ui.end_row();
+        // Convert to Curves takes a Grid's and a Transform's copies too
+        // (#5373).
+        ui.label("");
+        ui.checkbox(&mut app.settings.curves_with_copies, tr("options.curves_with_copies"))
+            .rich_tip(crate::ui::tips::pair(
+                "options.curves_with_copies",
+                "options.curves_with_copies_tip",
+            ));
+        ui.end_row();
     });
     off_check(ui, true, &tr("opt.double_click_edit_bitmaps"));
     sep(ui);
@@ -1664,7 +1774,13 @@ fn appearance_page(app: &mut App, ui: &mut Ui) {
     // The size takes effect when the slider is let go or the field is
     // left, so the page does not grow under the pointer.
     let pending = ui.id().with("ui_size_pending");
-    let current = crate::ui::interface_size(app.settings.ui_size) * 100.0;
+    // With the sharp interface on, the size shown is the one the window
+    // is drawn at: whole screen pixels per point give only some sizes
+    // (100 % and 200 % on a monitor the system does not scale), and the
+    // field said 150 % while the window was drawn at 100 % (#5551).
+    let native = ui.ctx().native_pixels_per_point();
+    let sharp = app.settings.sharp_ui;
+    let current = shown_ui_size(app.settings.ui_size, sharp, native);
     let mut pct: f32 = ui.data(|d| d.get_temp(pending)).unwrap_or(current);
     let mut reset = false;
     let busy = ui
@@ -1704,7 +1820,7 @@ fn appearance_page(app: &mut App, ui: &mut Ui) {
     } else {
         ui.data_mut(|d| d.remove::<f32>(pending));
         if (pct - current).abs() > 0.5 {
-            app.settings.ui_size = pct.round() / 100.0;
+            app.settings.ui_size = shown_ui_size(pct.round() / 100.0, sharp, native) / 100.0;
         }
     }
     note(ui, &tr("opt.ui_scale_hint"));
@@ -1814,12 +1930,19 @@ pub struct ShortcutEditor {
     /// The list scrolls to the command picked once, next frame (a bar's
     /// button clicked while the Customization pages are open).
     pub scroll_to_selected: bool,
+    /// Keys pressed for a command that another command already has: the
+    /// command, the keys and the names of the commands that have them,
+    /// waiting for Assign Anyway or Cancel (#4974).
+    pub pending: Option<(String, String, String)>,
 }
 
 /// The Commands page's category for the toolbox's tools.
 pub const TOOLBOX: &str = "toolbox";
 /// The commands category of the loaded VBA macros.
 pub const MACROS: &str = "macros";
+
+/// The commands category of the property bar's buttons (#5040).
+pub const PROPERTY_BAR: &str = "property_bar_buttons";
 
 /// The user's shortcut for `id` (a menu key or a tool id).
 fn user_shortcut(app: &App, id: &str) -> Option<String> {
@@ -1882,6 +2005,9 @@ fn command_label(e: &crate::ui::menus::invoke::Entry) -> String {
 }
 
 fn menu_or_tool_name(app: &App, id: &str) -> String {
+    if id.starts_with(crate::ui::propbar::BAR_COMMAND) {
+        return crate::ui::propbar::bar_command_name(id);
+    }
     if let Some(e) = app.shortcut_editor.entries.iter().find(|e| e.key == id) {
         return command_label(e);
     }
@@ -1951,6 +2077,28 @@ fn command_items(app: &App, category: Option<&str>, filter: &str) -> Vec<Command
 const LIST_W: f32 = 240.0;
 const LIST_H: f32 = 330.0;
 const ROW_H: f32 = 24.0;
+
+/// The tool shortcut table that holds with `tool` (#3243 #5343): 1 Node
+/// editing (the Shape tool), 2 Text editing (the Text tool), 3 Effects
+/// (the interactive effect tools), 0 none (the main table alone).
+pub fn shortcut_table_of(tool: crate::tools::Tool) -> u8 {
+    use crate::tools::Tool;
+    match tool {
+        Tool::Shape => 1,
+        Tool::Text => 2,
+        Tool::DropShadow
+        | Tool::InnerShadow
+        | Tool::Contour
+        | Tool::Blend
+        | Tool::Distort
+        | Tool::Envelope
+        | Tool::Extrude
+        | Tool::BlockShadow
+        | Tool::Transparency
+        | Tool::UniformTransparency => 3,
+        _ => 0,
+    }
+}
 
 /// Options > Customization > Commands: a category and a search above the
 /// list of commands (with their pictures); beside it the picked
@@ -2130,6 +2278,13 @@ fn current_keys(app: &App, c: &CommandItem) -> Vec<String> {
 /// Shortcut Keys: the key waiting for a press, the current keys with
 /// Delete, and Reset All.
 fn command_keys(app: &mut App, ui: &mut Ui, c: &CommandItem) {
+    // Plain Space as a shortcut (D#5056, off at first): it then runs
+    // its command instead of switching to the Pick tool.
+    ui.checkbox(&mut app.settings.space_shortcut, tr("options.space_shortcut"))
+        .rich_tip(crate::ui::tips::pair(
+            "options.space_shortcut",
+            "options.space_shortcut_tip",
+        ));
     ui.label(tr("options.new_shortcut"));
     let capturing = app.shortcut_editor.capture.as_deref() == Some(c.id.as_str());
     let text = if capturing {
@@ -2143,6 +2298,7 @@ fn command_keys(app: &mut App, ui: &mut Ui, c: &CommandItem) {
     if button.clicked() {
         app.shortcut_editor.capture = (!capturing).then(|| c.id.clone());
         app.shortcut_editor.note = None;
+        app.shortcut_editor.pending = None;
         // The keys pressed next are the shortcut, not typing or a press
         // of this button.
         ui.ctx().memory_mut(|m| m.stop_text_input());
@@ -2202,6 +2358,33 @@ fn command_keys(app: &mut App, ui: &mut Ui, c: &CommandItem) {
             }
             if ui.button(tr("dialog.cancel")).clicked() {
                 app.shortcut_editor.confirm_reset_all = false;
+            }
+        });
+    }
+    // Keys another command has wait for an answer (#4974).
+    if let Some((id, keys, others)) = app.shortcut_editor.pending.clone() {
+        ui.label(
+            egui::RichText::new(trf(
+                "options.shortcut_in_use",
+                &[("keys", &keys), ("others", &others)],
+            ))
+            .color(Tokens::ACCENT),
+        );
+        ui.horizontal(|ui| {
+            if ui
+                .ibutton("options.assign_anyway")
+                .rich_tip(tr("options.assign_anyway_tip"))
+                .clicked()
+            {
+                app.shortcut_editor.pending = None;
+                set_menu_shortcut(app, &id, &keys);
+            }
+            if ui
+                .button(tr("dialog.cancel"))
+                .rich_tip(crate::ui::tips::keyed("dialog.cancel"))
+                .clicked()
+            {
+                app.shortcut_editor.pending = None;
             }
         });
     }
@@ -2347,6 +2530,11 @@ fn pick_page(app: &mut App, ui: &mut Ui) {
         &mut app.settings.treat_all_filled,
         tr("opt.treat_all_filled"),
     );
+    ui.checkbox(
+        &mut app.settings.text_on_letters,
+        tr("options.text_on_letters"),
+    )
+    .rich_tip(crate::ui::tips::keyed("options.text_on_letters"));
     ui.checkbox(
         &mut app.settings.marquee_touching,
         tr("options.marquee_touching"),
@@ -2730,6 +2918,19 @@ fn curves_page(app: &mut App, ui: &mut Ui) {
             ui.radio_value(&mut c.constrain_key, k, tr(k.i18n_key()));
         }
     });
+    // Shift keeps segments straight, Ctrl steps on a base line (#5774).
+    ui.checkbox(&mut c.shift_straight, tr("options.shift_straight"))
+        .rich_tip(crate::ui::tips::pair("options.shift_straight", "options.shift_straight_tip"));
+}
+
+/// The interface size shown as a percentage (upstream).
+fn shown_ui_size(size: f32, sharp: bool, native: Option<f32>) -> f32 {
+    let size = crate::ui::interface_size(size);
+    let size = match native {
+        Some(native) if sharp => crate::ui::sharp_zoom(size, native),
+        _ => size,
+    };
+    (size * 100.0).round()
 }
 
 fn eraser_page(app: &mut App, ui: &mut Ui) {
@@ -3417,12 +3618,12 @@ mod tests {
             &[Appearance, CommandBars, Commands, ColorPalette]
         );
         let mut app = App::headless();
-        assert!(app.settings.center_dialogs);
+        assert!(!app.settings.center_dialogs);
         // Dialogs follow the setting given for the frame.
         let ctx = egui::Context::default();
-        assert!(crate::ui::chrome::center_dialogs(&ctx));
-        crate::ui::chrome::set_center_dialogs(&ctx, false);
         assert!(!crate::ui::chrome::center_dialogs(&ctx));
+        crate::ui::chrome::set_center_dialogs(&ctx, true);
+        assert!(crate::ui::chrome::center_dialogs(&ctx));
         // Reset brings back the bars of a new installation.
         app.show_toolbox = false;
         app.show_zoom_toolbar = true;
@@ -3572,6 +3773,14 @@ mod tests {
             Some("Ctrl+D")
         );
         assert!(app.shortcut_editor.capture.is_none());
+        let (id, keys, others) = app.shortcut_editor.pending.clone().expect("asked");
+        assert_eq!((id.as_str(), keys.as_str()), ("menu.file.export", "Ctrl+D"));
+        assert!(others.contains(&tr("menu.edit.duplicate")), "{others}");
+        app.shortcut_editor.pending = None;
+        set_menu_shortcut(&mut app, &id, &keys);
+        // The new key joins the built-in one: a command may have several
+        // (#822).
+        assert_eq!(crate::shortcuts::keys_for(&app.settings.shortcuts, "menu.file.export", None), ["Ctrl+E", "Ctrl+D"]);
         let note = app.shortcut_editor.note.clone().unwrap_or_default();
         assert!(note.contains(&tr("menu.edit.duplicate")), "{note}");
         // Every key is a shortcut, Enter and Esc alone too; Esc taken so
@@ -3629,6 +3838,29 @@ mod tests {
         frame(&ctx, &mut app, vec![key(Key::F7, Modifiers::COMMAND)]);
         assert!(app.shortcut_editor.capture.is_none());
         assert!(user_shortcut(&app, "menu.file.export").is_none());
+    }
+
+}
+
+/// Customization > Appearance: the panel and bar layouts offered as
+/// options (#3497 #4531 #4983 #5135 #4477 #4750), all off by default.
+fn layout_choices(app: &mut App, ui: &mut Ui) {
+    let s = &mut app.settings;
+    for (on, key) in [
+        (&mut s.symbols_four_lines, "options.symbols_four_lines"),
+        (&mut s.print_preview_tabs, "options.print_preview_tabs"),
+        (&mut s.effects_one_list, "options.effects_one_list"),
+        (&mut s.properties_text_everyday, "options.properties_text_everyday"),
+        (&mut s.properties_compact, "options.properties_compact"),
+        (&mut s.propbar_names_above, "options.propbar_names_above"),
+        (&mut s.value_bars, "options.value_bars"),
+        (&mut s.graduated_sliders, "options.graduated_sliders"),
+        (&mut s.help_strip, "options.help_strip"),
+        (&mut s.drawing_bar_compact, "options.drawing_bar_compact"),
+        (&mut s.node_bar_one_transparency, "options.node_bar_one_transparency"),
+    ] {
+        ui.checkbox(on, tr(key))
+            .rich_tip(crate::ui::tips::pair(key, &format!("{key}_tip")));
     }
 }
 

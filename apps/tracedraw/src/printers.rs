@@ -123,6 +123,48 @@ pub fn parse_lpstat(output: &str) -> Vec<Printer> {
     by_name(out)
 }
 
+/// [`parse_lpstat`] for an `lpstat` that answers in another language
+/// than English, with the printers' names `names` from `lpstat -e`:
+/// macOS puts the list in the desktop's language whatever `LC_ALL`
+/// says, so "impressora NAME está ociosa." matched no English line and
+/// the list came out empty (#6167). Each name is a printer; a line
+/// that names it as its second word gives its details where they can be
+/// read, and a line ending in ": NAME" (the system's default, in any
+/// language) makes it the default.
+#[cfg_attr(target_os = "windows", allow(dead_code))]
+pub fn parse_lpstat_named(output: &str, names: &str) -> Vec<Printer> {
+    let mut out = parse_lpstat(output);
+    let names: Vec<&str> = names
+        .lines()
+        .map(str::trim)
+        .filter(|n| !n.is_empty() && !n.contains(char::is_whitespace))
+        .collect();
+    for name in &names {
+        if !out.iter().any(|p| p.name == *name) {
+            out.push(Printer {
+                name: (*name).to_string(),
+                ..Default::default()
+            });
+        }
+    }
+    if !out.iter().any(|p| p.default) {
+        let default = output.lines().find_map(|raw| {
+            if raw.starts_with([' ', '\t']) {
+                return None;
+            }
+            let (_, after) = raw.trim().rsplit_once(':')?;
+            let after = after.trim();
+            names.iter().find(|n| **n == after).copied()
+        });
+        if let Some(name) = default {
+            if let Some(p) = out.iter_mut().find(|p| p.name == name) {
+                p.default = true;
+            }
+        }
+    }
+    by_name(out)
+}
+
 /// The PowerShell command that lists Windows' printers, one per line:
 /// name, default (True or False), PrinterStatus, WorkOffline, location
 /// and comment, separated by tabs. `Win32_Printer` holds the printers
@@ -188,11 +230,34 @@ pub fn system_printers() -> Vec<Printer> {
         1024 * 1024,
         std::time::Duration::from_secs(5),
     );
+    let names = || {
+        crate::printer_query::lpstat_names("lpstat", 1024 * 1024, std::time::Duration::from_secs(5))
+            .map(|o| String::from_utf8_lossy(&o).into_owned())
+    };
     match out {
-        Ok(o) => parse_lpstat(&String::from_utf8_lossy(&o)),
+        Ok(o) => {
+            let text = String::from_utf8_lossy(&o);
+            let printers = parse_lpstat(&text);
+            if !printers.is_empty() {
+                return printers;
+            }
+            // Nothing in English: the list in the desktop's language,
+            // read by the printers' names (#6167).
+            let printers = match names() {
+                Ok(n) => parse_lpstat_named(&text, &n),
+                Err(e) => {
+                    log::info!("no printer names: lpstat -e: {e}");
+                    Vec::new()
+                }
+            };
+            if printers.is_empty() && !text.trim().is_empty() {
+                log::warn!("lpstat answered but no printer was read from it: {}", text.trim());
+            }
+            printers
+        }
         Err(e) => {
             log::info!("no printer list: lpstat: {e}");
-            Vec::new()
+            names().map(|n| parse_lpstat_named("", &n)).unwrap_or_default()
         }
     }
 }
@@ -250,36 +315,91 @@ pub fn starting_printer(remembered: Option<&str>, printers: &[Printer]) -> Optio
 /// The program and arguments that open `printer`'s own settings (the
 /// Print dialog's Properties button): on Windows the printer's printing
 /// preferences, on macOS the system's Printers & Scanners settings, on
-/// Linux and other CUPS systems the printer's own settings window (its
-/// driver's options) when the desktop has the printer settings tool,
-/// else the printer's page of the CUPS web interface in the browser.
+/// Linux and other CUPS systems the settings window of the printer's
+/// driver or desktop (see [`DesktopTool`]) when one is installed, else
+/// the printer's page of the CUPS web interface in the browser.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
+#[cfg_attr(target_os = "windows", allow(dead_code))]
 pub fn properties_command(printer: &str) -> (String, Vec<String>) {
-    properties_command_with(printer, settings_tool_installed())
+    let mut driver = std::fs::read(format!("/etc/cups/ppd/{printer}.ppd")).unwrap_or_default();
+    // The PPD files are readable by the print system only on many
+    // distributions (root:lp, 0640), so the driver was never seen and a
+    // TurboPrint printer still opened the CUPS page (#4969): CUPS also
+    // tells the printer's make and model and its device to anyone.
+    if !cfg!(any(target_os = "windows", target_os = "macos")) {
+        if let Ok(out) = std::process::Command::new("lpoptions")
+            .args(["-p", printer])
+            .env("LC_ALL", "C")
+            .output()
+        {
+            driver.push(b'\n');
+            driver.extend_from_slice(&out.stdout);
+        }
+    }
+    properties_command_with(printer, &driver, &on_path)
 }
 
 /// The desktop's printer settings tool, which opens one printer's
 /// properties with the options of its driver.
-#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
+#[cfg_attr(target_os = "windows", allow(dead_code))]
 const SETTINGS_TOOL: &str = "system-config-printer";
 
-/// Whether [`SETTINGS_TOOL`] is on the PATH (never on Windows or macOS).
-#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
-fn settings_tool_installed() -> bool {
+/// A settings window for printers on Linux, tried in this order: the
+/// printer driver's own (TurboPrint printers, #4969), the printer
+/// settings tool, the KDE one and the GNOME one. The browser with the
+/// CUPS page is the last resort: the user wanted the driver's window.
+#[cfg_attr(target_os = "windows", allow(dead_code))]
+struct DesktopTool {
+    program: &'static str,
+    /// Words one of which the printer's PPD file or its CUPS attributes
+    /// hold when the tool is the driver's own (its name, its backend's
+    /// device address); empty for a tool for every printer.
+    driver: &'static [&'static [u8]],
+    /// Whether the printer's name follows the arguments.
+    names_printer: bool,
+    args: &'static [&'static str],
+}
+
+#[cfg_attr(target_os = "windows", allow(dead_code))]
+const DESKTOP_TOOLS: [DesktopTool; 4] = [
+    DesktopTool {
+        program: "turboprint",
+        driver: &[b"TurboPrint", b"turboprint", b"tpu:/"],
+        names_printer: false,
+        args: &[],
+    },
+    DesktopTool {
+        program: SETTINGS_TOOL,
+        driver: &[],
+        names_printer: true,
+        args: &["--configure-printer"],
+    },
+    DesktopTool { program: "configure-printer", driver: &[], names_printer: true, args: &[] },
+    DesktopTool { program: "gnome-control-center", driver: &[], names_printer: false, args: &["printers"] },
+];
+
+/// Whether `program` is on the PATH (never looked for on Windows or
+/// macOS).
+#[cfg_attr(target_os = "windows", allow(dead_code))]
+fn on_path(program: &str) -> bool {
     if cfg!(any(target_os = "windows", target_os = "macos")) {
         return false;
     }
     std::env::var_os("PATH").is_some_and(|paths| {
-        std::env::split_paths(&paths).any(|d| d.join(SETTINGS_TOOL).is_file())
+        std::env::split_paths(&paths).any(|d| d.join(program).is_file())
     })
 }
 
-/// [`properties_command`], told whether the settings tool is installed.
-#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
-fn properties_command_with(printer: &str, settings_tool: bool) -> (String, Vec<String>) {
+/// [`properties_command`], given the printer's PPD file `driver` (empty
+/// when none) and told which programs are installed.
+#[cfg_attr(target_os = "windows", allow(dead_code))]
+fn properties_command_with(
+    printer: &str,
+    driver: &[u8],
+    installed: &dyn Fn(&str) -> bool,
+) -> (String, Vec<String>) {
     if cfg!(target_os = "windows") {
-        (
+        return (
             "rundll32.exe".into(),
             vec![
                 "printui.dll,PrintUIEntry".into(),
@@ -287,58 +407,123 @@ fn properties_command_with(printer: &str, settings_tool: bool) -> (String, Vec<S
                 "/n".into(),
                 printer.into(),
             ],
-        )
-    } else if cfg!(target_os = "macos") {
-        (
+        );
+    }
+    if cfg!(target_os = "macos") {
+        return (
             "open".into(),
             vec!["x-apple.systempreferences:com.apple.Print-Scan-Settings.extension".into()],
-        )
-    } else if settings_tool {
-        (
-            SETTINGS_TOOL.into(),
-            vec!["--configure-printer".into(), printer.into()],
-        )
-    } else {
-        let mut url = String::from("http://localhost:631/printers/");
-        for b in printer.bytes() {
-            if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
-                url.push(b as char);
-            } else {
-                url.push_str(&format!("%{b:02X}"));
-            }
-        }
-        ("xdg-open".into(), vec![url])
+        );
     }
+    let for_printer = |t: &DesktopTool| {
+        t.driver.is_empty()
+            || t.driver
+                .iter()
+                .any(|word| driver.windows(word.len()).any(|w| w == *word))
+    };
+    if let Some(t) = DESKTOP_TOOLS
+        .iter()
+        .find(|t| for_printer(t) && installed(t.program))
+    {
+        let mut args: Vec<String> = t.args.iter().map(|a| a.to_string()).collect();
+        if t.names_printer {
+            args.push(printer.into());
+        }
+        return (t.program.into(), args);
+    }
+    let mut url = String::from("http://localhost:631/printers/");
+    for b in printer.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            url.push(b as char);
+        } else {
+            url.push_str(&format!("%{b:02X}"));
+        }
+    }
+    ("xdg-open".into(), vec![url])
+}
+
+/// The paper chosen in a printer's own settings window (Properties in the
+/// Print dialog), for the dialog and Print Preview to take as the sheet
+/// (#5812: a roll printer's 1067 x 3000 mm form chosen there left the
+/// preview on the sheet it showed before).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChosenPaper {
+    pub printer: String,
+    /// Width and height, mm, upright (the shorter side first is not
+    /// required).
+    pub size: tracedraw_core::geometry::Size,
+    /// The orientation chosen there, when the driver gave one.
+    pub landscape: Option<bool>,
+}
+
+static CHOSEN_PAPER: std::sync::Mutex<Option<ChosenPaper>> = std::sync::Mutex::new(None);
+
+/// Keep `paper` for the Print dialog to take ([`take_chosen_paper`]).
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub fn set_chosen_paper(paper: ChosenPaper) {
+    if let Ok(mut slot) = CHOSEN_PAPER.lock() {
+        *slot = Some(paper);
+    }
+}
+
+/// The paper chosen in a printer's settings window since the last call.
+pub fn take_chosen_paper() -> Option<ChosenPaper> {
+    CHOSEN_PAPER.lock().ok()?.take()
 }
 
 /// Open `printer`'s settings ([`properties_command`]); Err says why not.
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn open_properties(printer: &str) -> Result<(), String> {
+    // On Windows the driver's settings for this drawing's prints, over
+    // TraceDraw's window: the printer's preferences (`properties_command`)
+    // are the defaults of every program, and a change made there for one
+    // print stayed for good (#5892).
+    // The driver's window waits for its answer: on a thread of its own,
+    // as the file dialogs, so the drawing's window keeps painting.
+    #[cfg(target_os = "windows")]
+    {
+        let owner = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+        let printer = printer.to_string();
+        std::thread::Builder::new()
+            .name("printer-settings".into())
+            .spawn(move || {
+                if let Err(e) = crate::win_print::edit_job_settings(&printer, owner) {
+                    log::warn!("printer settings of {printer}: {e}");
+                }
+            })
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "windows"))]
+    open_settings_tool(printer)
+}
+
+/// Start the printer's settings program ([`properties_command`]).
+#[cfg(not(any(target_arch = "wasm32", target_os = "windows")))]
+fn open_settings_tool(printer: &str) -> Result<(), String> {
     let (program, args) = properties_command(printer);
     let mut c = std::process::Command::new(&program);
     c.args(&args);
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt as _;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        c.creation_flags(CREATE_NO_WINDOW);
-    }
     let mut child = c.spawn().map_err(|e| format!("{program}: {e}"))?;
     // The desktop's settings tool that fails or gives up at once (a
     // printer it does not know by that name, a tool that cannot start on
     // this desktop) leaves the printer's page of CUPS in the browser instead
     // of nothing (#3849).
-    if program == SETTINGS_TOOL {
+    if DESKTOP_TOOLS.iter().any(|t| t.program == program) {
         let printer = printer.to_string();
+        let program = program.clone();
         let start = web_time::Instant::now();
         std::thread::spawn(move || {
             let status = child.wait();
             // A window the user looked at stays open for more than a
             // moment; a tool that ends within it showed nothing.
-            let quick = start.elapsed() < std::time::Duration::from_secs(3);
+            // (Only the printer settings tool: the others may hand the
+            // window to one already open and end at once.)
+            let quick = program == SETTINGS_TOOL
+                && start.elapsed() < std::time::Duration::from_secs(3);
             if status.is_ok_and(|status| !status.success()) || quick {
-                let (program, args) = properties_command_with(&printer, false);
+                let (program, args) = properties_command_with(&printer, b"", &|_| false);
                 if let Err(e) = std::process::Command::new(&program).args(&args).spawn() {
                     log::warn!("{program}: {e}");
                 }
@@ -460,8 +645,9 @@ pub struct TileFile {
 /// of its size when it has one (either way round), turns the paper for a
 /// wide sheet, and is drawn at its size from the paper's corner, the
 /// printer's unprintable edge taken off, as a PDF viewer prints a page at
-/// actual size. Tiles drawn at the printer's own resolution go pixel for
-/// pixel; others are smoothed, their edges never blended with the paper,
+/// actual size, placed in the printer's own pixels (#4647) and drawn by
+/// GDI, not GDI+ (#4754). Tiles drawn at the printer's own resolution go
+/// pixel for pixel; others are smoothed, their edges never blended with the paper,
 /// so strips meet with no seam (#1404). Exits with 2 when the printer is
 /// gone.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
@@ -498,6 +684,56 @@ pub fn windows_print_script(
         r#"$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 try {{ Add-Type -Namespace TraceDrawPrint -Name Gdi -MemberDefinition '[DllImport("gdi32.dll")] public static extern int GetDeviceCaps(IntPtr hdc, int index);' }} catch {{ }}
+# The strips go to the printer through GDI in its own pixels (#4754):
+# GDI+ took a picture's source rectangle in its own units, 96 over the
+# resolution the picture file was given (the screen's, 110 dpi at 115%),
+# so only the top left 87% of each strip was spread over its place and a
+# 100 mm square printed 114.5 mm wide and 93.6 mm tall.
+try {{ Add-Type -Namespace TraceDrawPrint -Name Dib -ReferencedAssemblies System.Drawing -MemberDefinition '
+[DllImport("gdi32.dll")] public static extern int SetStretchBltMode(IntPtr hdc, int mode);
+[DllImport("gdi32.dll")] public static extern bool SetBrushOrgEx(IntPtr hdc, int x, int y, IntPtr pt);
+[DllImport("gdi32.dll")] public static extern int StretchDIBits(IntPtr hdc, int xDest, int yDest, int wDest, int hDest, int xSrc, int ySrc, int wSrc, int hSrc, IntPtr bits, byte[] info, uint usage, uint rop);
+public static int Draw(IntPtr hdc, string path, int x, int y, int w, int h, bool smooth, int cw, int ch) {{
+    using (System.Drawing.Bitmap whole = new System.Drawing.Bitmap(path)) {{
+        // Only the part inside the printable area (cw x ch from its
+        // corner, when the driver tells it) goes to the printer: a strip
+        // starting left of or above that corner was squeezed into it by
+        // some drivers, a 100 mm square printing 96 mm (#4647).
+        int x0 = x, y0 = y, x1 = x + w, y1 = y + h;
+        if (cw > 0 && ch > 0) {{
+            x0 = Math.Max(x0, 0); y0 = Math.Max(y0, 0);
+            x1 = Math.Min(x1, cw); y1 = Math.Min(y1, ch);
+        }}
+        if (x1 <= x0 || y1 <= y0 || w <= 0 || h <= 0) {{ return 1; }}
+        int sx0 = (int)Math.Floor((double)(x0 - x) * whole.Width / w);
+        int sy0 = (int)Math.Floor((double)(y0 - y) * whole.Height / h);
+        int sx1 = (int)Math.Ceiling((double)(x1 - x) * whole.Width / w);
+        int sy1 = (int)Math.Ceiling((double)(y1 - y) * whole.Height / h);
+        sx1 = Math.Min(Math.Max(sx1, sx0 + 1), whole.Width); sy1 = Math.Min(Math.Max(sy1, sy0 + 1), whole.Height);
+        System.Drawing.Rectangle part = new System.Drawing.Rectangle(sx0, sy0, sx1 - sx0, sy1 - sy0);
+        // The destination the source part covers, in printer pixels.
+        int dx = x + (int)Math.Round((double)sx0 * w / whole.Width);
+        int dy = y + (int)Math.Round((double)sy0 * h / whole.Height);
+        int dw = x + (int)Math.Round((double)sx1 * w / whole.Width) - dx;
+        int dh = y + (int)Math.Round((double)sy1 * h / whole.Height) - dy;
+        x = dx; y = dy; w = dw; h = dh;
+        using (System.Drawing.Bitmap bmp = whole.Clone(part, System.Drawing.Imaging.PixelFormat.Format24bppRgb)) {{
+        System.Drawing.Rectangle r = new System.Drawing.Rectangle(0, 0, bmp.Width, bmp.Height);
+        System.Drawing.Imaging.BitmapData d = bmp.LockBits(r, System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+        try {{
+            byte[] info = new byte[40];
+            BitConverter.GetBytes(40).CopyTo(info, 0);
+            BitConverter.GetBytes(bmp.Width).CopyTo(info, 4);
+            BitConverter.GetBytes(d.Stride > 0 ? -bmp.Height : bmp.Height).CopyTo(info, 8);
+            BitConverter.GetBytes((short)1).CopyTo(info, 12);
+            BitConverter.GetBytes((short)24).CopyTo(info, 14);
+            SetStretchBltMode(hdc, smooth ? 4 : 3);
+            if (smooth) {{ SetBrushOrgEx(hdc, 0, 0, IntPtr.Zero); }}
+            return StretchDIBits(hdc, x, y, w, h, 0, 0, bmp.Width, bmp.Height, d.Scan0, info, 0, 0x00CC0020);
+        }} finally {{ bmp.UnlockBits(d); }}
+        }}
+    }}
+}}' }} catch {{ }}
 $sheets = New-Object System.Collections.ArrayList
 {list}$doc = New-Object System.Drawing.Printing.PrintDocument
 $doc.PrinterSettings.PrinterName = {printer}
@@ -524,55 +760,95 @@ $doc.add_QueryPageSettings({{
 $doc.add_PrintPage({{
     param($sender, $e)
     $g = $e.Graphics
-    # The page the driver drew on must be the paper asked for: when its
-    # size at the resolution it says differs from the paper by more than
-    # 2% on an axis (a resolution other than the one printed at, or
-    # another paper scaled onto this one), a millimetre drawn is not a
-    # millimetre on paper and a square comes out stretched (#3697), so
-    # the page is scaled back to the paper.
-    $sx = 1.0; $sy = 1.0
+    # Everything is placed in the printer's own pixels, read from the
+    # driver (#4647): GDI+'s millimetres and the resolution it gives a
+    # picture file (the screen's, 110 dpi on a screen at 115%) stretched
+    # the strips on some systems, a 100 mm square printing 114 mm wide
+    # and 93.5 mm tall while the PDF export was right. The page the
+    # driver drew on must be the paper asked for: when its size at the
+    # resolution it says differs from the paper by more than 2% on an
+    # axis (a resolution other than the one printed at, or another paper
+    # scaled onto this one), a millimetre drawn is not a millimetre on
+    # paper and a square comes out stretched (#3697), so the page is
+    # scaled back to the paper.
     $paper = $e.PageSettings.Bounds
+    $lx = $g.DpiX; $ly = $g.DpiY
+    $pw = 0; $ph = 0; $cw = 0; $ch = 0
+    $ox = $e.PageSettings.HardMarginX * $lx / 100.0; $oy = $e.PageSettings.HardMarginY * $ly / 100.0
     try {{
         $hdc = $g.GetHdc()
         try {{
             $pw = [TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, 110)
             $ph = [TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, 111)
-            $lx = [TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, 88)
-            $ly = [TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, 90)
+            $dx = [TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, 88)
+            $dy = [TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, 90)
+            $px = [TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, 112)
+            $py = [TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, 113)
+            # HORZRES and VERTRES: the printable area, from its corner.
+            $cw = [TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, 8)
+            $ch = [TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, 10)
         }} finally {{ $g.ReleaseHdc($hdc) }}
-        $fx = ($pw / $g.DpiX) / ($paper.Width / 100.0)
-        $fy = ($ph / $g.DpiY) / ($paper.Height / 100.0)
-        [Console]::Out.WriteLine('page ' + $pw + ' x ' + $ph + ' px at ' + $g.DpiX + ' x ' + $g.DpiY + ' dpi (device ' + $lx + ' x ' + $ly + '), paper ' + $paper.Width + ' x ' + $paper.Height)
-        if ($fx -gt 0 -and [Math]::Abs($fx - 1) -ge 0.02) {{ $sx = $fx }}
-        if ($fy -gt 0 -and [Math]::Abs($fy - 1) -ge 0.02) {{ $sy = $fy }}
+        if ($dx -gt 0 -and $dy -gt 0) {{ $lx = $dx; $ly = $dy; $ox = $px; $oy = $py }}
     }} catch {{ }}
-    $g.PageUnit = [System.Drawing.GraphicsUnit]::Millimeter
-    if ([Math]::Abs($g.DpiX - {dpi}) -lt 1 -and [Math]::Abs($g.DpiY - {dpi}) -lt 1) {{
-        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
-    }} else {{
-        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $kx = $lx / 25.4; $ky = $ly / 25.4
+    [Console]::Out.WriteLine('page ' + $pw + ' x ' + $ph + ' px at ' + $lx + ' x ' + $ly + ' dpi (graphics ' + $g.DpiX + ' x ' + $g.DpiY + '), paper ' + $paper.Width + ' x ' + $paper.Height + ', offset ' + $ox + ' x ' + $oy + ', printable ' + $cw + ' x ' + $ch)
+    if ($pw -gt 0 -and $paper.Width -gt 0) {{
+        $fx = ($pw / $lx) / ($paper.Width / 100.0)
+        if ([Math]::Abs($fx - 1) -ge 0.02) {{ $kx = $pw / ($paper.Width * 0.254) }}
     }}
-    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
-    $attr = New-Object System.Drawing.Imaging.ImageAttributes
-    $attr.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)
-    if ($sx -ne 1.0 -or $sy -ne 1.0) {{
-        $g.ScaleTransform([single]$sx, [single]$sy)
-        [Console]::Out.WriteLine('page scaled ' + $sx + ' x ' + $sy + ' to the paper')
+    if ($ph -gt 0 -and $paper.Height -gt 0) {{
+        $fy = ($ph / $ly) / ($paper.Height / 100.0)
+        if ([Math]::Abs($fy - 1) -ge 0.02) {{ $ky = $ph / ($paper.Height * 0.254) }}
     }}
-    $hx = $e.PageSettings.HardMarginX * 0.254; $hy = $e.PageSettings.HardMarginY * 0.254
-    $mx = $hx / $sx; $my = $hy / $sy
+    if ([Math]::Abs($kx * 25.4 - $lx) -ge 1 -or [Math]::Abs($ky * 25.4 - $ly) -ge 1) {{
+        [Console]::Out.WriteLine('page scaled ' + ($kx * 25.4 / $lx) + ' x ' + ($ky * 25.4 / $ly) + ' to the paper')
+    }}
+    $smooth = -not ([Math]::Abs($kx * 25.4 - {dpi}) -lt 1 -and [Math]::Abs($ky * 25.4 - {dpi}) -lt 1)
+    # Each strip's place, its edges rounded to whole printer pixels from
+    # the sheet's corner, so strips that meet in the drawing meet on paper.
+    $places = New-Object System.Collections.ArrayList
     foreach ($tile in $sheets[$state.i].tiles) {{
-        $img = [System.Drawing.Image]::FromFile($tile[0])
-        $x = [single]($tile[1] - $mx); $y = [single]($tile[2] - $my)
-        $to = [System.Drawing.PointF[]]@(
-            (New-Object System.Drawing.PointF($x, $y)),
-            (New-Object System.Drawing.PointF([single]($x + $tile[3]), $y)),
-            (New-Object System.Drawing.PointF($x, [single]($y + $tile[4]))))
-        $from = New-Object System.Drawing.RectangleF(0, 0, $img.Width, $img.Height)
-        $g.DrawImage($img, $to, $from, [System.Drawing.GraphicsUnit]::Pixel, $attr)
-        $img.Dispose()
+        $x0 = [int][Math]::Round($tile[1] * $kx - $ox); $y0 = [int][Math]::Round($tile[2] * $ky - $oy)
+        $x1 = [int][Math]::Round(($tile[1] + $tile[3]) * $kx - $ox); $y1 = [int][Math]::Round(($tile[2] + $tile[4]) * $ky - $oy)
+        [void]$places.Add(@($tile[0], $x0, $y0, ($x1 - $x0), ($y1 - $y0)))
     }}
-    $attr.Dispose()
+    $drawn = $false
+    try {{
+        $hdc = $g.GetHdc()
+        try {{
+            $drawn = $true
+            foreach ($p in $places) {{
+                if ([TraceDrawPrint.Dib]::Draw($hdc, $p[0], $p[1], $p[2], $p[3], $p[4], $smooth, $cw, $ch) -eq 0) {{ $drawn = $false; break }}
+            }}
+        }} finally {{ $g.ReleaseHdc($hdc) }}
+    }} catch {{ $drawn = $false }}
+    if ($places.Count -gt 0) {{
+        $p = $places[0]
+        [Console]::Out.WriteLine('strip to ' + $p[3] + ' x ' + $p[4] + ' px at ' + $p[1] + ', ' + $p[2] + $(if ($drawn) {{ ' (GDI)' }} else {{ ' (GDI+)' }}))
+    }}
+    if (-not $drawn) {{
+        # GDI+ when GDI could not: the picture told 96 dpi, the
+        # resolution at which its source rectangle is its own pixels.
+        $g.ResetTransform()
+        $g.PageUnit = [System.Drawing.GraphicsUnit]::Pixel
+        $g.PageScale = 1.0
+        if (-not $smooth) {{
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+        }} else {{
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        }}
+        $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+        $attr = New-Object System.Drawing.Imaging.ImageAttributes
+        $attr.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)
+        foreach ($p in $places) {{
+            $img = New-Object System.Drawing.Bitmap($p[0])
+            $img.SetResolution(96, 96)
+            $to = New-Object System.Drawing.Rectangle($p[1], $p[2], $p[3], $p[4])
+            $g.DrawImage($img, $to, 0, 0, $img.Width, $img.Height, [System.Drawing.GraphicsUnit]::Pixel, $attr)
+            $img.Dispose()
+        }}
+        $attr.Dispose()
+    }}
     $state.i++
     [Console]::Out.WriteLine('sheet ' + $state.i)
     $e.HasMorePages = $state.i -lt $sheets.Count
@@ -661,6 +937,31 @@ pub fn print_sheets_windows(
     title: &str,
     progress: &PrintProgress,
 ) -> Result<String, String> {
+    // Straight through the spooler first (#5469); the script only when
+    // that could not reach the printer.
+    match crate::win_print::print_sheets(printer, sheets, dpi, copies, collate, title, progress) {
+        Ok(said) => {
+            for (_, _, tiles) in sheets {
+                for t in tiles {
+                    let _ = std::fs::remove_file(&t.path);
+                }
+            }
+            log::info!("print on {printer}: {said}");
+            return Ok(String::new());
+        }
+        Err(crate::win_print::PrintError::Failed(e)) => {
+            for (_, _, tiles) in sheets {
+                for t in tiles {
+                    let _ = std::fs::remove_file(&t.path);
+                }
+            }
+            log::warn!("print on {printer} failed: {e}");
+            return Err(e);
+        }
+        Err(crate::win_print::PrintError::NotSent(e)) => {
+            log::warn!("print on {printer} through the spooler did not start ({e}); trying the script");
+        }
+    }
     let script = dir.join("print.ps1");
     // With its byte order mark PowerShell reads the script as UTF-8, so
     // printer and file names in any script survive.
@@ -787,6 +1088,23 @@ Write-Output ([TraceDrawRaw]::Send($p, {file}, {title}))
 /// was sent), Err with what went wrong.
 #[cfg(target_os = "windows")]
 pub fn print_postscript_windows(printer: &str, ps: &[u8], title: &str) -> Result<bool, String> {
+    // Straight through the spooler first (#5469); the script only when
+    // that could not reach the printer.
+    match crate::win_print::send_postscript(printer, ps, title) {
+        Ok(sent) => {
+            if !sent {
+                log::info!("{printer} is not a PostScript printer; sending pictures");
+            }
+            return Ok(sent);
+        }
+        Err(crate::win_print::PrintError::Failed(e)) => {
+            log::warn!("PostScript print on {printer} failed: {e}");
+            return Err(e);
+        }
+        Err(crate::win_print::PrintError::NotSent(e)) => {
+            log::warn!("PostScript print on {printer} through the spooler did not start ({e}); trying the script");
+        }
+    }
     let dir = std::env::temp_dir().join("tracedraw-print");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("print.ps");
@@ -1252,6 +1570,30 @@ fn run_watched(
 mod tests {
     use super::*;
 
+    /// #6167: on a Mac in Brazilian Portuguese `lpstat` answers in
+    /// Portuguese whatever LC_ALL says, and no line matched the English
+    /// ones: the list was empty. With the names from `lpstat -e` every
+    /// printer is listed, and the default is found by its name.
+    #[test]
+    fn a_printer_list_in_another_language_is_read_by_the_names() {
+        let out = "impressora HP_OfficeJet_Pro_7740 est\u{e1} ociosa.  ativada desde Sat Dec 12 17:54:23 2026\n\
+\tDescri\u{e7}\u{e3}o: HP OfficeJet Pro 7740\n\
+impressora Brother est\u{e1} ociosa.  ativada desde Sat Dec 12 17:54:23 2026\n\
+destino padr\u{e3}o do sistema: HP_OfficeJet_Pro_7740\n";
+        assert!(parse_lpstat(out).is_empty(), "no English line");
+        let p = parse_lpstat_named(out, "HP_OfficeJet_Pro_7740\nBrother\n");
+        let names: Vec<&str> = p.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Brother", "HP_OfficeJet_Pro_7740"]);
+        assert!(p[1].default && !p[0].default);
+        // The names alone, when the long list could not be had.
+        let p = parse_lpstat_named("", "HP_OfficeJet_Pro_7740\n");
+        assert_eq!(p.len(), 1);
+        // English output is read as before, the names adding nothing.
+        let p = parse_lpstat_named("printer A is idle.\nsystem default destination: A\n", "A\n");
+        assert_eq!(p.len(), 1);
+        assert!(p[0].default && p[0].state == PrinterState::Ready);
+    }
+
     /// The Printer list comes from `lpstat`: every printer in name order,
     /// the default marked where it stands, with its state, description
     /// and location (#300, #614).
@@ -1411,7 +1753,7 @@ mod tests {
         let s = windows_print_script("P", &sheets, 1200.0, 1, false, "");
         assert!(
             s.contains(
-                "if ([Math]::Abs($g.DpiX - 1200) -lt 1 -and [Math]::Abs($g.DpiY - 1200) -lt 1)"
+                "$smooth = -not ([Math]::Abs($kx * 25.4 - 1200) -lt 1 -and [Math]::Abs($ky * 25.4 - 1200) -lt 1)"
             ),
             "{s}"
         );
@@ -1424,9 +1766,8 @@ mod tests {
         assert!(exact < smooth);
         assert!(s.contains("SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)"));
         assert!(s.contains(
-            "$g.DrawImage($img, $to, $from, [System.Drawing.GraphicsUnit]::Pixel, $attr)"
+            "$g.DrawImage($img, $to, 0, 0, $img.Width, $img.Height, [System.Drawing.GraphicsUnit]::Pixel, $attr)"
         ));
-        assert!(!s.contains("Rectangle]::Round"), "{s}");
         assert!(s.contains("sheet(s) at 1200 dpi"), "{s}");
     }
 
@@ -1453,24 +1794,115 @@ mod tests {
             "{s}"
         );
         assert!(s.contains("$g.ReleaseHdc($hdc)"), "{s}");
-        assert!(
-            s.contains("$fx = ($pw / $g.DpiX) / ($paper.Width / 100.0)"),
-            "{s}"
-        );
-        assert!(
-            s.contains("$fy = ($ph / $g.DpiY) / ($paper.Height / 100.0)"),
-            "{s}"
-        );
+        assert!(s.contains("$fx = ($pw / $lx) / ($paper.Width / 100.0)"), "{s}");
+        assert!(s.contains("$fy = ($ph / $ly) / ($paper.Height / 100.0)"), "{s}");
         assert!(s.contains("[Math]::Abs($fx - 1) -ge 0.02"), "{s}");
-        assert!(
-            s.contains("$g.ScaleTransform([single]$sx, [single]$sy)"),
-            "{s}"
-        );
-        assert!(s.contains("$mx = $hx / $sx; $my = $hy / $sy"), "{s}");
+        assert!(s.contains("$kx = $pw / ($paper.Width * 0.254)"), "{s}");
         // Scaled before any tile is drawn.
-        let scale = s.find("ScaleTransform").expect("scale");
+        let scale = s.find("$kx = $pw /").expect("scale");
         let draw = s.find("$g.DrawImage").expect("draw");
         assert!(scale < draw);
+    }
+
+    /// #4647: the strips are placed in the printer's own pixels (its
+    /// resolution and unprintable edge as the driver says them), never in
+    /// GDI+ millimetres, and each picture is told the resolution it was
+    /// drawn at, so the screen's resolution given to a picture file can't
+    /// stretch it: a 100 mm square printed 114 by 93.5 mm.
+    #[test]
+    fn windows_strips_are_placed_in_printer_pixels() {
+        let sheets = [(210.0, 297.0, vec![tile("a.png", 1.0, 2.0, 3.0, 4.0)])];
+        let s = windows_print_script("P", &sheets, 600.0, 1, false, "");
+        // LOGPIXELSX/Y and PHYSICALOFFSETX/Y.
+        for cap in [88, 90, 112, 113] {
+            assert!(
+                s.contains(&format!("[TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, {cap})")),
+                "{cap}: {s}"
+            );
+        }
+        assert!(
+            s.contains("$g.PageUnit = [System.Drawing.GraphicsUnit]::Pixel"),
+            "{s}"
+        );
+        assert!(!s.contains("GraphicsUnit]::Millimeter"), "{s}");
+        assert!(s.contains("$img.SetResolution(96, 96)"), "{s}");
+        assert!(
+            s.contains("$x0 = [int][Math]::Round($tile[1] * $kx - $ox)"),
+            "{s}"
+        );
+        assert!(
+            s.contains("$y1 = [int][Math]::Round(($tile[2] + $tile[4]) * $ky - $oy)"),
+            "{s}"
+        );
+        let unit = s.find("GraphicsUnit]::Pixel\n").expect("unit");
+        let draw = s.find("$g.DrawImage").expect("draw");
+        assert!(unit < draw);
+    }
+
+    /// #4647: a strip starting in the unprintable margin (left of and
+    /// above the printable corner) was squeezed into the printable area by
+    /// a laser printer's driver: the page went out at its size (4961 x
+    /// 7016 px at 600 dpi, offset 100 px) and a 100 mm square printed
+    /// 96 mm, 4761 / 4961 of it. Only the part of a strip inside the
+    /// printable area (HORZRES x VERTRES) goes to the printer, at its
+    /// place.
+    #[test]
+    fn windows_strips_are_cut_to_the_printable_area() {
+        let sheets = [(210.0, 297.0, vec![tile("a.png", 0.0, 0.0, 210.0, 148.0)])];
+        let s = windows_print_script("P", &sheets, 600.0, 1, false, "");
+        for cap in [8, 10] {
+            assert!(
+                s.contains(&format!("[TraceDrawPrint.Gdi]::GetDeviceCaps($hdc, {cap})")),
+                "{cap}: {s}"
+            );
+        }
+        assert!(
+            s.contains("x0 = Math.Max(x0, 0); y0 = Math.Max(y0, 0);"),
+            "{s}"
+        );
+        assert!(s.contains("x1 = Math.Min(x1, cw); y1 = Math.Min(y1, ch);"), "{s}");
+        assert!(s.contains("whole.Clone(part,"), "{s}");
+        assert!(
+            s.contains("[TraceDrawPrint.Dib]::Draw($hdc, $p[0], $p[1], $p[2], $p[3], $p[4], $smooth, $cw, $ch)"),
+            "{s}"
+        );
+        // The C# source sits in a single-quoted PowerShell string.
+        let start = s.find("-MemberDefinition '\n[DllImport(\"gdi32.dll\")] public static extern int SetStretchBltMode").expect("dib");
+        let body = &s[start + 19..];
+        let end = body.find("' }").expect("end");
+        assert!(!body[..end].contains('\''), "{}", &body[..end]);
+    }
+
+    /// #4754: the strips go to the printer through GDI's StretchDIBits on
+    /// the printer's own device context, in its pixels; GDI+ took a
+    /// picture's source rectangle at 96 over the resolution the file was
+    /// given (the screen's), so only the top left 87% of each strip was
+    /// spread over its place on a screen at 115%. GDI+ draws only when
+    /// GDI could not, its pictures told 96 dpi.
+    #[test]
+    fn windows_strips_are_drawn_by_gdi_in_device_pixels() {
+        let sheets = [(210.0, 297.0, vec![tile("a.png", 1.0, 2.0, 3.0, 4.0)])];
+        let s = windows_print_script("P", &sheets, 600.0, 1, false, "");
+        assert!(s.contains("-Name Dib -ReferencedAssemblies System.Drawing"), "{s}");
+        assert!(s.contains("public static extern int StretchDIBits("), "{s}");
+        // Top-down 24-bit rows, as GDI+ locks them.
+        assert!(s.contains("PixelFormat.Format24bppRgb"), "{s}");
+        assert!(s.contains("d.Stride > 0 ? -bmp.Height : bmp.Height"), "{s}");
+        // SRCCOPY; HALFTONE when smoothed, else COLORONCOLOR.
+        assert!(s.contains("0x00CC0020"), "{s}");
+        assert!(s.contains("SetStretchBltMode(hdc, smooth ? 4 : 3)"), "{s}");
+        // No single quote inside the C# text, which a PowerShell string
+        // in single quotes holds.
+        let start = s.find("-MemberDefinition '\n").expect("member definition") + 20;
+        let body = &s[start..start + s[start..].find("' }").expect("its end")];
+        assert!(body.contains("StretchDIBits(hdc, x, y, w, h"), "{body}");
+        assert!(!body.contains('\''), "{body}");
+        let gdi = s.find("[TraceDrawPrint.Dib]::Draw($hdc").expect("gdi");
+        let gdi_plus = s.find("$g.DrawImage").expect("gdi+");
+        assert!(gdi < gdi_plus);
+        assert!(s.contains("if (-not $drawn)"), "{s}");
+        // PowerShell sees no Rust escapes: braces are single.
+        assert!(!s.contains("{{"), "{s}");
     }
 
     /// The printer's resolution: its current setting, else the finest it
@@ -1573,14 +2005,36 @@ mod tests {
     fn properties_open_the_printers_own_settings() {
         if !cfg!(any(target_os = "windows", target_os = "macos")) {
             assert_eq!(
-                properties_command_with("Office HP/2", true),
+                properties_command_with("Office HP/2", b"", &|p| p == "system-config-printer"),
                 (
                     "system-config-printer".to_string(),
                     vec!["--configure-printer".to_string(), "Office HP/2".to_string()]
                 )
             );
+            // #4969: a TurboPrint printer opens TurboPrint's own window,
+            // and other desktops their own printer settings.
+            let all = |_: &str| true;
+            let ppd = b"*PPD-Adobe: \"4.3\"\n*Manufacturer: \"TurboPrint\"\n";
+            assert_eq!(properties_command_with("Epson", ppd, &all).0, "turboprint");
+            // The PPD file unreadable: what `lpoptions -p` tells of the
+            // printer (its model, its TurboPrint device) is enough.
+            let cups = b"\ndevice-uri=tpu://Epson/USB printer-make-and-model='Epson XP-950 TurboPrint' printer-type=8564756";
+            assert_eq!(properties_command_with("Epson", cups, &all).0, "turboprint");
+            let uri_only = b"\ndevice-uri=tpu://Epson/USB printer-make-and-model='Epson XP-950'";
+            assert_eq!(properties_command_with("Epson", uri_only, &all).0, "turboprint");
+            let other = b"\ndevice-uri=usb://HP/LaserJet printer-make-and-model='HP LaserJet'";
+            assert_eq!(properties_command_with("HP", other, &all).0, "system-config-printer");
+            assert_eq!(properties_command_with("Epson", b"", &all).0, "system-config-printer");
+            assert_eq!(
+                properties_command_with("Epson", b"", &|p| p == "configure-printer"),
+                ("configure-printer".to_string(), vec!["Epson".to_string()])
+            );
+            assert_eq!(
+                properties_command_with("Epson", b"", &|p| p == "gnome-control-center"),
+                ("gnome-control-center".to_string(), vec!["printers".to_string()])
+            );
         }
-        let (program, args) = properties_command_with("Office HP/2", false);
+        let (program, args) = properties_command_with("Office HP/2", b"", &|_| false);
         if cfg!(target_os = "windows") {
             assert_eq!(program, "rundll32.exe");
             assert_eq!(

@@ -1339,6 +1339,138 @@ fn render_sheet(
     ))
 }
 
+
+/// The window asked to close while Print Preview is open: the preview
+/// closes instead, back to the Print dialog when it was opened from
+/// there (#4531). Whether there was a preview to close.
+pub fn close_on_window_close(app: &mut App) -> bool {
+    let Some(pv) = app.print_preview.take() else {
+        return false;
+    };
+    if pv.from_dialog {
+        app.dialog = Dialog::Print(pv.st);
+    }
+    true
+}
+
+/// The zoom (points per millimetre) that fits `sheet` in `area`.
+fn fit_zoom(area: Rect, sheet: tracedraw_core::geometry::Size) -> f64 {
+    let zx = f64::from(area.width()) / sheet.width.max(1e-6);
+    let zy = f64::from(area.height()) / sheet.height.max(1e-6);
+    zx.min(zy).max(1e-6)
+}
+
+/// The Print dialog's own preview beside its settings (#4837): the
+/// sheets as the print makes them, built again when a setting changes,
+/// one at a time.
+#[derive(Default)]
+pub struct InlinePreview {
+    key: String,
+    sheets: Document,
+    pub sheet: usize,
+    /// The picture of a sheet: its index, the pixels per millimetre it
+    /// was drawn at, the texture.
+    texture: Option<(usize, u32, egui::TextureHandle)>,
+}
+
+/// The size of the Print dialog's preview, points.
+pub const INLINE_SIZE: Vec2 = egui::vec2(300.0, 350.0);
+
+/// The Print dialog's preview (#4837): the sheet shown as it prints with
+/// these settings, the page through the sheets under it.
+pub fn inline_preview(app: &mut App, ui: &mut Ui, st: &PrintState) {
+    let mut probe = st.clone();
+    // The tab shown changes no sheet.
+    probe.tab = 0;
+    let key = format!(
+        "{:?} {} {}",
+        app.engine.instance(),
+        app.engine.revision(),
+        settings_key(&probe)
+    );
+    let mut ip = app.print_inline.take().unwrap_or_default();
+    if ip.key != key {
+        ip.sheets = print_sheets(app, st);
+        ip.key = key;
+        ip.texture = None;
+    }
+    let n = ip.sheets.pages.len();
+    ip.sheet = ip.sheet.min(n.saturating_sub(1));
+    ui.vertical(|ui| {
+        let (area, _) = ui.allocate_exact_size(INLINE_SIZE, Sense::hover());
+        let painter = ui.painter_at(area);
+        painter.rect_filled(area, 0.0, Tokens::menu_bar());
+        if let Some(page) = ip.sheets.pages.get(ip.sheet) {
+            let size = page.size;
+            let zoom = fit_zoom(area.shrink(14.0), size);
+            let w = (size.width * zoom) as f32;
+            let h = (size.height * zoom) as f32;
+            let sheet = Rect::from_center_size(area.center(), egui::vec2(w, h));
+            let ppp = ui.ctx().pixels_per_point();
+            let px = (zoom * f64::from(ppp)).max(0.05);
+            let px_key = (px * 1000.0).round() as u32;
+            if ip
+                .texture
+                .as_ref()
+                .is_none_or(|(i, k, _)| *i != ip.sheet || *k != px_key)
+            {
+                let (pw, ph) = (
+                    (size.width * px).ceil().max(1.0) as u32,
+                    (size.height * px).ceil().max(1.0) as u32,
+                );
+                ip.texture = render_sheet(page, pw, ph, px).map(|img| {
+                    let tex = ui.ctx().load_texture(
+                        "print_inline_preview",
+                        img,
+                        egui::TextureOptions::LINEAR,
+                    );
+                    (ip.sheet, px_key, tex)
+                });
+            }
+            painter.rect_filled(sheet, 0.0, Color32::WHITE);
+            if let Some((_, _, tex)) = &ip.texture {
+                painter.image(
+                    tex.id(),
+                    sheet,
+                    Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+            painter.rect_stroke(
+                sheet,
+                0.0,
+                Stroke::new(1.0, Tokens::border()),
+                egui::StrokeKind::Outside,
+            );
+        }
+        ui.horizontal(|ui| {
+            use crate::ui::tips::RichTip as _;
+            if ui
+                .add_enabled(ip.sheet > 0, egui::Button::new("<"))
+                .rich_tip(tr("status.previous_page"))
+                .clicked()
+            {
+                ip.sheet -= 1;
+            }
+            ui.label(trf(
+                "print.sheet_of",
+                &[
+                    ("n", &(ip.sheet + 1).min(n).to_string()),
+                    ("total", &n.to_string()),
+                ],
+            ));
+            if ui
+                .add_enabled(ip.sheet + 1 < n, egui::Button::new(">"))
+                .rich_tip(tr("status.next_page"))
+                .clicked()
+            {
+                ip.sheet += 1;
+            }
+        });
+    });
+    app.print_inline = Some(ip);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

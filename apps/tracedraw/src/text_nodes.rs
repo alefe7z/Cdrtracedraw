@@ -107,8 +107,12 @@ fn path_glyph_frames(s: &Shape) -> Vec<(usize, Point, (Vec2, Vec2))> {
         return Vec::new();
     };
     let mut out: Vec<(usize, Point, (Vec2, Vec2))> = Vec::new();
+    // The characters already given a frame: the first valid glyph of each
+    // keeps it (a search of the list for each glyph grew as its square on
+    // a long text, #5912).
+    let mut seen = std::collections::HashSet::new();
     for g in &layout.glyphs {
-        if g.text.is_empty() || g.text == "\n" || out.iter().any(|(c, _, _)| *c == g.char_idx) {
+        if g.text.is_empty() || g.text == "\n" || seen.contains(&g.char_idx) {
             continue;
         }
         let o = g.transform * Point::ZERO;
@@ -124,6 +128,7 @@ fn path_glyph_frames(s: &Shape) -> Vec<(usize, Point, (Vec2, Vec2))> {
         if up.dot(y) < 0.0 {
             up = -up;
         }
+        seen.insert(g.char_idx);
         out.push((g.char_idx, o, (along, up)));
     }
     out.sort_by_key(|(c, _, _)| *c);
@@ -421,7 +426,14 @@ impl App {
     /// chosen with the Shape tool; `None` means the text's first.
     pub fn shown_char(&self, id: ShapeId) -> Option<usize> {
         if let Some(te) = &self.text_edit {
-            return (te.shape == id).then(|| te.caret.saturating_sub(1));
+            // With characters selected, the first of them, whichever
+            // end the caret stands at (#5606).
+            let at = if te.has_selection() {
+                te.selection().0
+            } else {
+                te.caret.saturating_sub(1)
+            };
+            return (te.shape == id).then_some(at);
         }
         self.chosen_chars(id).into_iter().min()
     }
@@ -509,6 +521,22 @@ impl App {
             return;
         };
         self.record(start.id, kind, "Move Characters", begun);
+    }
+
+    /// The chosen characters of the selected texts moved by the page
+    /// vector `d`, as the arrow keys nudge (#4542); false, doing nothing,
+    /// with no character chosen.
+    pub fn nudge_text_chars(&mut self, d: Vec2) -> bool {
+        if !self.chosen_chars_active() {
+            return false;
+        }
+        for s in self.node_texts() {
+            let chars = self.chosen_chars(s.id);
+            if !chars.is_empty() {
+                self.move_text_chars(&s, &chars, d, false);
+            }
+        }
+        true
     }
 
     /// A spacing arrow dragged by the page vector `d` from where the text
@@ -850,6 +878,26 @@ mod tests {
         assert!(spread > b.width() * 0.6, "bunched: {xs:?} in {b:?}");
     }
 
+    /// The arrow keys move the chosen characters with the Shape tool,
+    /// the rest of the text staying put (#4542).
+    #[test]
+    fn the_arrow_keys_nudge_chosen_characters() {
+        let (mut app, id) = text_app("abc");
+        let s = app.doc().find_shape(id).cloned().expect("text");
+        let before = char_nodes(&s);
+        app.set_tool(crate::tools::Tool::Shape);
+        app.node_selection = vec![(id, 1)];
+        let d = Vec2::new(1.0, 0.5);
+        assert!(app.nudge_text_chars(d));
+        let now = app.doc().find_shape(id).cloned().expect("text");
+        let after = char_nodes(&now);
+        assert_eq!(after[0], before[0]);
+        assert_eq!(after[2], before[2]);
+        assert!((after[1].1 - (before[1].1 + d)).hypot() < 1e-9);
+        app.node_selection.clear();
+        assert!(!app.nudge_text_chars(d));
+    }
+
     #[test]
     fn dragging_chosen_characters_shifts_only_them() {
         let (mut app, id) = text_app("abc");
@@ -1094,6 +1142,7 @@ mod tests {
             goal_x: None,
             step: None,
             created: None,
+            typing: None,
         };
         // The caret between "b" and "c": the space after "b" only.
         app.text_edit = Some(edit(2, 2));
@@ -1124,6 +1173,43 @@ mod tests {
                 LETTER_KERN_STEP
             ]
         );
+    }
+
+    /// #2171: the gap at the caret widens by moving the letters after
+    /// the caret; the letters before it, the one just before the caret
+    /// too, stay where they were.
+    #[test]
+    fn the_spacing_keys_move_only_the_letters_after_the_caret() {
+        use crate::text_editing::TextEdit;
+        if !has_fonts() {
+            return;
+        }
+        let (mut app, id) = text_app("hello world");
+        let xs = |app: &App| -> Vec<f64> {
+            let s = app.doc().find_shape(id).cloned().expect("text");
+            char_nodes(&s).into_iter().map(|(_, p)| p.x).collect()
+        };
+        let before = xs(&app);
+        app.text_edit = Some(TextEdit {
+            shape: id,
+            caret: 3,
+            anchor: 3,
+            goal_x: None,
+            step: None,
+            created: None,
+            typing: None,
+        });
+        assert!(app.step_char_spacing(true));
+        let after = xs(&app);
+        assert_eq!(before.len(), after.len());
+        for i in 0..3 {
+            assert!((after[i] - before[i]).abs() < 1e-6, "letter {i} stays: {before:?} {after:?}");
+        }
+        let shift = after[3] - before[3];
+        assert!(shift > 0.1, "the letters after the caret move right: {before:?} {after:?}");
+        for i in 3..after.len() {
+            assert!((after[i] - before[i] - shift).abs() < 1e-6, "{i}: {before:?} {after:?}");
+        }
     }
 
     #[test]

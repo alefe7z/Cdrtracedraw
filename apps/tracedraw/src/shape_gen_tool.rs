@@ -59,7 +59,9 @@ pub fn tool_settings(panel: &ShapeGenSettings, w: f64, h: f64) -> ShapeGenSettin
             s.ring_amplitude *= k;
         }
     }
-    if s.kind == GenKind::Guilloche {
+    if s.kind == GenKind::Guilloche
+        && s.guil_layout == crate::shape_gen_curves::GuilLayout::Rosette
+    {
         // A rosette's radii are in mm too.
         let reach = s.guil_inner.max(s.guil_outer) + s.guil_amp.abs() + s.guil_amp2.abs();
         if reach > 1e-9 {
@@ -277,5 +279,23 @@ mod tests {
         assert!((made.center() - rect.center()).hypot() < 10.0, "{made:?}");
         // The panel keeps its picked outline and its size.
         assert_eq!(app.shape_gen.source_center, Some([500.0, 500.0]));
+    }
+
+    /// #4901: the panel's Make Pattern Fill makes a pattern the Fill
+    /// lists offer and leaves the default fill alone, so a rectangle
+    /// drawn next is not filled with the pattern.
+    #[test]
+    fn make_pattern_fill_leaves_the_default_fill() {
+        let mut app = App::headless();
+        app.shape_gen.kind = GenKind::Truchet;
+        let before = app.default_fill();
+        assert!(app.shape_gen_create().is_some());
+        assert!(app.make_vector_pattern_from_selection());
+        assert_eq!(app.default_fill(), before, "the default fill stays");
+        assert_eq!(app.pattern_library().vector.len(), 1, "offered in the lists");
+        app.tool = Tool::Rectangle;
+        app.create_box_shape(Point::new(0.0, 0.0), Point::new(30.0, 20.0));
+        let made = app.selected_shapes().pop().expect("a rectangle");
+        assert!(!matches!(made.fill, tracedraw_core::Fill::Pattern(_)), "{:?}", made.fill);
     }
 }

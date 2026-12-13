@@ -177,6 +177,7 @@ only the Welcome Screen is open. The menus can show your own shortcuts; see
 | [[menu.object.align_centers_h]] | [Aligning](../objects/align-distribute.md) |
 | [[menu.object.align_centers_v]] | [Aligning](../objects/align-distribute.md) |
 | [[menu.object.center_to_page]] | [Aligning](../objects/align-distribute.md) |
+| [[menu.object.distribute]] | [Aligning](../objects/align-distribute.md) |
 | [[menu.object.distribute_left]] | [Aligning](../objects/align-distribute.md) |
 | [[menu.object.distribute_centers_h]] | [Aligning](../objects/align-distribute.md) |
 | [[menu.object.distribute_spacing_h]] | [Aligning](../objects/align-distribute.md) |
@@ -345,11 +346,7 @@ only the Welcome Screen is open. The menus can show your own shortcuts; see
 | [[menu.bitmaps.outline_trace]] | [Tracing](../bitmaps/tracing.md) |
 | [[menu.bitmaps.trace_line_art]] | [Tracing](../bitmaps/tracing.md) |
 | [[menu.bitmaps.trace_logo]] | [Tracing](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_detailed_logo]] | [Tracing](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_clipart]] | [Tracing](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_low_quality]] | [Tracing](../bitmaps/tracing.md) |
 | [[menu.bitmaps.trace_high_quality]] | [Tracing](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_optimized]] | [Tracing](../bitmaps/tracing.md) |
 | [[menu.bitmaps.plugins]] | [Bitmaps](../bitmaps/index.md) |
 | [[menu.bitmaps.bitmap_mask]] | [Color mask](../bitmaps/bitmap-mask.md) |
 
@@ -455,7 +452,6 @@ only the Welcome Screen is open. The menus can show your own shortcuts; see
 | [[menu.window.palette_manager]] | [Palettes](../color/palettes.md) |
 | [[menu.window.palette_from_document]] | [Palettes](../color/palettes.md) |
 | [[menu.window.palette_from_selection]] | [Palettes](../color/palettes.md) |
-| [[menu.window.welcome_screen]] | [The workspace](../get-started/workspace.md#arranging) |
 
 ## [[menu.help]] {#help}
 

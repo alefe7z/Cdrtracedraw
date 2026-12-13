@@ -93,6 +93,15 @@ pub fn looks_tabular(text: &str) -> bool {
     rows.len() >= 2 && rows.iter().all(|r| r.len() >= 2)
 }
 
+/// Whether text is cells copied in a spreadsheet, a single row or column
+/// too: it holds a tab, or every line of it ends with a line break as a
+/// spreadsheet writes them (#4422: one column of cells pasted as their
+/// picture).
+pub fn spreadsheet_cells(text: &str) -> bool {
+    let t = text.replace("\r\n", "\n").replace('\r', "\n");
+    !t.trim().is_empty() && (t.contains('\t') || (t.ends_with('\n') && t.trim_end_matches('\n').contains('\n')))
+}
+
 /// Whether text pasted into a table cell goes over several cells: it
 /// holds a tab, or several lines ending with a line break (one column of
 /// a spreadsheet).
@@ -295,10 +304,14 @@ impl App {
     /// Paste `rows` (cells copied in a spreadsheet app) onto the page as a
     /// new table at the page's centre, selected (#4146).
     pub fn paste_rows_as_table(&mut self, rows: &[Vec<String>]) {
+        self.paste_table(crate::spreadsheet_import::table_of(rows, Point::ZERO, 10.0));
+    }
+
+    /// `t` pasted as a table centred on the page, selected.
+    pub fn paste_table(&mut self, mut t: tracedraw_core::document::Table) {
         let Some(layer) = self.active_layer() else {
             return;
         };
-        let mut t = crate::spreadsheet_import::table_of(rows, Point::ZERO, 10.0);
         let c = self.page_rect().center();
         let (w, h) = (t.rect.width(), t.rect.height());
         let dx = c.x - w / 2.0 - t.rect.x0;
@@ -370,6 +383,46 @@ mod tests {
         assert_eq!(html.matches("<td").count(), 4);
     }
 
+    /// #5600: cells copied with their HTML paste with their look; a copy
+    /// whose HTML does not match its cells pastes the plain cells.
+    #[test]
+    fn spreadsheet_cells_paste_with_their_look() {
+        let html = "<style>.h{background:#ffff00;font-weight:bold}</style>\
+            <table><tr><td class=h>Item</td><td class=h>Qty</td></tr>\
+            <tr><td>Pen</td><td style='color:#c00000'>3</td></tr></table>";
+        let mut app = App::headless();
+        app.paste_from(crate::clipboard::ClipboardContent {
+            text: Some("Item\tQty\r\nPen\t3\r\n".into()),
+            image: Some(image::RgbaImage::new(40, 20)),
+            html: Some(html.into()),
+            ..Default::default()
+        });
+        let id = app.lone_selected_table().expect("a table");
+        let ShapeKind::Table(t) = &app.doc().find_shape(id).expect("shape").kind else {
+            panic!("a table")
+        };
+        let head = t.cells.iter().find(|c| (c.row, c.col) == (0, 1)).expect("cell");
+        assert_eq!(head.fill, Some(Fill::Solid(tracedraw_core::Color::rgb8(255, 255, 0))));
+        assert!(head.text[0].bold);
+        let three = t.cells.iter().find(|c| (c.row, c.col) == (1, 1)).expect("cell");
+        assert_eq!(three.text[0].fill, Some(Fill::Solid(tracedraw_core::Color::rgb8(0xc0, 0, 0))));
+        // One undo step takes it away.
+        app.undo();
+        assert!(app.doc().find_shape(id).is_none());
+        // HTML of other cells: the plain cells.
+        let mut app = App::headless();
+        app.paste_from(crate::clipboard::ClipboardContent {
+            text: Some("a\tb\nc\td\ne\tf\n".into()),
+            html: Some(html.into()),
+            ..Default::default()
+        });
+        let id = app.lone_selected_table().expect("a table");
+        let ShapeKind::Table(t) = &app.doc().find_shape(id).expect("shape").kind else {
+            panic!("a table")
+        };
+        assert_eq!(t.rows(), 3);
+    }
+
     /// #4336: cells copied in a spreadsheet come with a picture of them
     /// too; they paste as a table, not as the picture.
     #[test]
@@ -388,6 +441,45 @@ mod tests {
             .filter(|s| matches!(s.kind, ShapeKind::Bitmap { .. }))
             .count();
         assert_eq!(pictures, 0);
+        // One column or one row of cells with their picture (#4422).
+        for text in ["Pen\r\nInk\r\nPaper\r\n", "Item\tQty\tPrice\r\n"] {
+            let mut app = App::headless();
+            app.paste_from(crate::clipboard::ClipboardContent {
+                text: Some(text.into()),
+                image: Some(image::RgbaImage::new(40, 20)),
+                ..Default::default()
+            });
+            assert!(app.lone_selected_table().is_some(), "a table for {text:?}");
+        }
+        // With a drawing of them as well (a metafile or PDF on Windows
+        // and Linux, #4633): still the table, not the drawing.
+        let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>"#;
+        let mut app = App::headless();
+        app.paste_from(crate::clipboard::ClipboardContent {
+            text: Some("Item\tQty\r\nPen\t3\r\n".into()),
+            image: Some(image::RgbaImage::new(40, 20)),
+            vector: Some(svg.to_vec()),
+            ..Default::default()
+        });
+        assert!(app.lone_selected_table().is_some(), "a table, not the drawing");
+        // One column of Cyrillic cells with only the metafile, no picture
+        // (#4555): the cells, in their own letters.
+        let mut app = App::headless();
+        app.paste_from(crate::clipboard::ClipboardContent {
+            text: Some("Привет\r\n\r\nмир\r\n".into()),
+            vector: Some(svg.to_vec()),
+            ..Default::default()
+        });
+        assert!(app.lone_selected_table().is_some(), "a table from one column");
+        // A drawing with plain text is the drawing.
+        let mut app = App::headless();
+        app.paste_from(crate::clipboard::ClipboardContent {
+            text: Some("just words".into()),
+            vector: Some(svg.to_vec()),
+            ..Default::default()
+        });
+        assert!(app.lone_selected_table().is_none());
+        assert!(!app.selection.is_empty(), "the drawing");
         // A picture with plain text still pastes as the picture.
         let mut app = App::headless();
         app.paste_from(crate::clipboard::ClipboardContent {

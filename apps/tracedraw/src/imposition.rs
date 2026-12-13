@@ -39,11 +39,65 @@ impl Layout {
         match self {
             Layout::AsIs => (1, 1),
             Layout::NUp { cols, rows } | Layout::Repeat { cols, rows } => {
-                (cols.clamp(1, 20), rows.clamp(1, 20))
+                (cols.clamp(1, MAX_GRID), rows.clamp(1, MAX_GRID))
             }
             Layout::Booklet => (2, 1),
         }
     }
+}
+
+/// The most columns or rows of an n-up or repeat sheet: 99 x 99, as
+/// the Columns and Rows fields allow, so small pages fill a large sheet
+/// (A8 on A0 is 16 x 16, #4735; 3/4 inch labels on a tabloid sheet are
+/// 14 x 22, more than 108 up, #4806).
+pub const MAX_GRID: u32 = 99;
+
+/// The pages-per-sheet counts the Print dialog offers at once (#4735):
+/// 2 up to 128 up, each twice the one before (#5048: the last was 108).
+pub const UP_PRESETS: [u32; 7] = [2, 4, 8, 16, 32, 64, 128];
+
+/// The grid of `n` cells (columns, rows) that holds pages of `page` size
+/// largest on a sheet of `sheet` (a fitted sheet: the squarest whole),
+/// `gutter` mm between the cells; among grids as good, the one with fewer
+/// columns. `n` is clamped to what [`MAX_GRID`] allows.
+pub fn grid_for_count(n: u32, page: Size, sheet: Option<Size>, gutter: f64) -> (u32, u32) {
+    let n = n.clamp(1, MAX_GRID * MAX_GRID);
+    let gutter = if gutter.is_finite() { gutter.max(0.0) } else { 0.0 };
+    let (pw, ph) = (page.width.max(1e-6), page.height.max(1e-6));
+    let mut best: Option<((u32, u32), f64)> = None;
+    for cols in 1..=MAX_GRID.min(n) {
+        if n % cols != 0 || n / cols > MAX_GRID {
+            continue;
+        }
+        let rows = n / cols;
+        let gw = cols as f64 * pw + (cols - 1) as f64 * gutter;
+        let gh = rows as f64 * ph + (rows - 1) as f64 * gutter;
+        let score = match sheet {
+            // How large the pages come out once the grid fits the sheet.
+            Some(s) => (s.width / gw).min(s.height / gh),
+            // The squarest grid: the shorter side over the longer.
+            None => gw.min(gh) / gw.max(gh),
+        };
+        if best.is_none_or(|(_, b)| score > b + 1e-9) {
+            best = Some(((cols, rows), score));
+        }
+    }
+    best.map_or((n.min(MAX_GRID), n.div_ceil(MAX_GRID).max(1)), |(g, _)| g)
+}
+
+/// The most pages of `page` size that fit a sheet of `sheet` at their
+/// own size (columns, rows), `gutter` mm between them and `bleed` round
+/// each, inside `room` (the sheet less its margins and marks); at least
+/// one of each.
+pub fn most_that_fit(page: Size, room: Size, gutter: f64, bleed: f64) -> (u32, u32) {
+    let ok = |v: f64| if v.is_finite() { v.max(0.0) } else { 0.0 };
+    let (gutter, bleed) = (ok(gutter), ok(bleed));
+    let count = |avail: f64, len: f64| {
+        let step = len.max(1e-6) + 2.0 * bleed + gutter;
+        let n = ((ok(avail) + gutter) / step + 1e-9).floor();
+        (n.max(1.0) as u32).min(MAX_GRID)
+    };
+    (count(room.width, page.width), count(room.height, page.height))
 }
 
 /// The order of the pages in the cells of an n-up sheet (#1658).
@@ -137,9 +191,18 @@ pub struct Booklet {
     /// The space between the two pages of a spread, mm, centred on the
     /// fold.
     pub gap: f64,
-    /// Pages on each side of a sheet: 2 (one fold), 4, 8 or 16 (a large
-    /// sheet folded into a signature of 8, 16 or 32 pages, #3380, #4279).
+    /// Pages on each side of a sheet: 2 (one fold), 4, 8, 16, 32 or 64 (a
+    /// large sheet folded into a signature of 8 to 128 pages, #3380,
+    /// #4279, #4877).
     pub up: u32,
+    /// Bound at the top instead of the side (#4515): the pages of a
+    /// spread one above the other, the fold across the sheet, as a
+    /// landscape booklet or a wall calendar folds.
+    pub top_bound: bool,
+    /// Read right to left (Arabic, Hebrew, Urdu): the spine on the right
+    /// of the cover, so each spread's pages swap sides (8 pages: 1 8,
+    /// 7 2 on the outer sheet, #5592).
+    pub right_to_left: bool,
 }
 
 impl Default for Booklet {
@@ -150,6 +213,8 @@ impl Default for Booklet {
             creep: 0.0,
             gap: 0.0,
             up: 2,
+            top_bound: false,
+            right_to_left: false,
         }
     }
 }
@@ -178,12 +243,14 @@ impl Booklet {
         Self::safe(self.creep, 20.0)
     }
 
-    /// Pages on each side of a sheet: 2, 4, 8 or 16.
+    /// Pages on each side of a sheet: 2, 4, 8, 16, 32 or 64.
     pub fn pages_per_side(&self) -> usize {
         match self.up {
             4 => 4,
             8 => 8,
             16 => 16,
+            32 => 32,
+            64 => 64,
             _ => 2,
         }
     }
@@ -193,6 +260,8 @@ impl Booklet {
     /// across the rows), the last one the spine.
     fn folds(&self) -> &'static [u8] {
         match self.pages_per_side() {
+            64 => b"hvhvhv",
+            32 => b"vhvhv",
             16 => b"hvhv",
             8 => b"vhv",
             _ => b"hv",
@@ -205,6 +274,8 @@ impl Booklet {
             4 => (2, 2),
             8 => (4, 2),
             16 => (4, 4),
+            32 => (8, 4),
+            64 => (8, 8),
             _ => (2, 1),
         }
     }
@@ -476,9 +547,28 @@ pub struct Marks {
     pub page_info: bool,
     /// Each page's number under it.
     pub page_numbers: bool,
+    /// Booklets: at each fold of the sheet, outside the pages, a dashed
+    /// tick on the fold, an arrow across it showing which way the sheet
+    /// folds there and the fold's number in the order they are made
+    /// (#5052). See [`fold_arrows`].
+    pub fold_arrows: bool,
+    /// The fold marks go on the pages themselves, just inside the edge,
+    /// over the artwork (#5245): they take no room round the pages, so
+    /// the pages print at the same size as without them. Off at first.
+    pub fold_arrows_inside: bool,
 }
 
 impl Marks {
+    /// Some mark needs the band round the pages ([`MARK_MARGIN`]): fold
+    /// marks drawn on the pages alone need none (#5245).
+    pub fn need_room(self) -> bool {
+        Marks {
+            fold_arrows: self.fold_arrows && !self.fold_arrows_inside,
+            ..self
+        }
+        .any()
+    }
+
     pub fn any(self) -> bool {
         self.crop
             || self.bleed
@@ -487,6 +577,7 @@ impl Marks {
             || self.densitometer
             || self.page_info
             || self.page_numbers
+            || self.fold_arrows
     }
 }
 
@@ -546,6 +637,10 @@ pub struct Options {
     pub gutter_y: Option<f64>,
     /// The order of the pages of an n-up layout (#1658).
     pub order: PageOrder,
+    /// Several pages per sheet: the pages run again from the first,
+    /// 1 2 3 1 2 3 ..., until every place of the sheet is filled, each
+    /// copy with its own crop marks (#4806).
+    pub repeat_sequence: bool,
     /// Bleed kept around every page, in mm (0 for none).
     pub bleed: f64,
     /// Scale of the pages on a fitted sheet (1 = 100 %).
@@ -607,6 +702,7 @@ impl Default for Options {
             gutter: 0.0,
             gutter_y: None,
             order: PageOrder::Across,
+            repeat_sequence: false,
             bleed: 0.0,
             scale: 1.0,
             back_side: false,
@@ -701,8 +797,80 @@ pub fn swap_places(order: &mut Vec<usize>, a: usize, b: usize) {
     *order = o;
 }
 
-/// Plan the sheets for pages of `sizes`.
+/// Plan the sheets for pages of `sizes`. A booklet bound at the top
+/// (#4515) is the side-bound booklet of its pages turned a quarter turn,
+/// the sheets then turned back: the pages stand upright, a spread's pages
+/// one above the other with the fold between them.
 pub fn plan(sizes: &[Size], o: &Options) -> Vec<SheetPlan> {
+    if o.layout != Layout::Booklet || !o.booklet.top_bound {
+        return plan_side_bound(sizes, o);
+    }
+    let mut turned = o.clone();
+    turned.booklet.top_bound = false;
+    turned.page_rotation = if o.page_rotation.is_finite() {
+        o.page_rotation + 90.0
+    } else {
+        90.0
+    };
+    turned.sheet = o.sheet.map(|s| Size::new(s.height, s.width));
+    // The paper margins (left, right, top, bottom) as they lie on the
+    // sheet before it is turned back clockwise.
+    let [l, r, t, b] = o.paper_margins;
+    turned.paper_margins = [b, t, l, r];
+    plan_side_bound(sizes, &turned)
+        .into_iter()
+        .map(|p| {
+            // A quarter turn clockwise, the sheet's box kept at the origin.
+            let w = p.size.width;
+            let back = Affine::new([0.0, -1.0, 1.0, 0.0, 0.0, w]);
+            SheetPlan {
+                size: Size::new(p.size.height, p.size.width),
+                cells: p
+                    .cells
+                    .into_iter()
+                    .map(|c| Cell {
+                        page: c.page,
+                        transform: back * c.transform,
+                        trim: turned_rect(back, c.trim),
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+/// `cells` (rows of `cols`, across first) with each row read the other
+/// way: a right-to-left booklet's pages, the places staying (#5592).
+fn mirrored_rows(cells: &[Option<usize>], cols: usize) -> Vec<Option<usize>> {
+    if cols < 2 {
+        return cells.to_vec();
+    }
+    cells
+        .chunks(cols)
+        .flat_map(|row| row.iter().rev().copied())
+        .collect()
+}
+
+/// The box round `r` mapped by `m`.
+fn turned_rect(m: Affine, r: Rect) -> Rect {
+    let pts = [
+        m * Point::new(r.x0, r.y0),
+        m * Point::new(r.x1, r.y0),
+        m * Point::new(r.x1, r.y1),
+        m * Point::new(r.x0, r.y1),
+    ];
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for p in pts {
+        x0 = x0.min(p.x);
+        y0 = y0.min(p.y);
+        x1 = x1.max(p.x);
+        y1 = y1.max(p.y);
+    }
+    Rect::new(x0, y0, x1, y1)
+}
+
+/// [`plan`] for every layout but a booklet bound at the top.
+fn plan_side_bound(sizes: &[Size], o: &Options) -> Vec<SheetPlan> {
     if sizes.is_empty() {
         return Vec::new();
     }
@@ -746,18 +914,33 @@ pub fn plan(sizes: &[Size], o: &Options) -> Vec<SheetPlan> {
             let per = c * r;
             let n = sizes.len();
             let count = n.div_ceil(per);
+            // Repeated: the places run on past the last page and take
+            // the pages again from the first (#4806).
+            let filled = if o.repeat_sequence { count * per } else { n };
             (0..count)
                 .map(|sheet| {
                     (0..per)
-                        .map(|cell| o.order.page_at(cell, sheet, c, r, count, n))
+                        .map(|cell| {
+                            o.order
+                                .page_at(cell, sheet, c, r, count, filled)
+                                .map(|i| i % n)
+                        })
                         .collect()
                 })
                 .collect()
         }
         Layout::Booklet if !folded.is_empty() => folded
             .iter()
-            .map(|side| side.iter().map(|(p, _)| *p).collect())
+            .map(|side| {
+                let pages: Vec<Option<usize>> = side.iter().map(|(p, _)| *p).collect();
+                if o.booklet.right_to_left {
+                    mirrored_rows(&pages, cols as usize)
+                } else {
+                    pages
+                }
+            })
             .collect(),
+        Layout::Booklet if o.booklet.right_to_left => sides.iter().map(|s| vec![s.right, s.left]).collect(),
         Layout::Booklet => sides.iter().map(|s| vec![s.left, s.right]).collect(),
         Layout::Repeat { .. } => (0..sizes.len())
             .map(|i| vec![Some(i); (cols * rows) as usize])
@@ -806,7 +989,7 @@ pub fn plan(sizes: &[Size], o: &Options) -> Vec<SheetPlan> {
             }
         })
         .collect();
-    let margin = if o.marks.any() { MARK_MARGIN } else { 0.0 } + o.bleed.max(0.0);
+    let margin = if o.marks.need_room() { MARK_MARGIN } else { 0.0 } + o.bleed.max(0.0);
     let pm = o
         .paper_margins
         .map(|m| if m.is_finite() { m.max(0.0) } else { 0.0 });
@@ -869,19 +1052,26 @@ pub fn plan(sizes: &[Size], o: &Options) -> Vec<SheetPlan> {
                     // inside the marks.
                     let avail_w = (sheet.width - ml - mr - 2.0 * margin).max(1.0);
                     let avail_h = (sheet.height - mt - mb - 2.0 * margin).max(1.0);
-                    let s = if o.keep_size {
-                        (1.0, 1.0)
-                    } else if o.stretch_fit {
-                        (avail_w / grid_w, avail_h / grid_h)
-                    } else if o.fit {
+                    // Fit to page, a scale asked for and Stretch to fill win over Keep page
+                    // size: the pages of a sheet with several on it grow
+                    // to fill the printable room, or take the size typed
+                    // (#5486: both did nothing on a fixed sheet).
+                    let scale = o.scale.is_finite() && o.scale > 0.0 && (o.scale - 1.0).abs() > 1e-9;
+                    let s = if o.fit {
                         let s = (avail_w / grid_w).min(avail_h / grid_h);
                         (s, s)
+                    } else if scale {
+                        (o.scale, o.scale)
+                    } else if o.stretch_fit {
+                        (avail_w / grid_w, avail_h / grid_h)
+                    } else if o.keep_size {
+                        (1.0, 1.0)
                     } else {
                         // Shrunk only for the pages and the marks: the
                         // bleed runs out past the pages' edges (to the
                         // paper's edge if need be), so a wider bleed never
                         // makes the pages smaller (#3919).
-                        let marks = if o.marks.any() { MARK_MARGIN } else { 0.0 };
+                        let marks = if o.marks.need_room() { MARK_MARGIN } else { 0.0 };
                         let room_w = (sheet.width - ml - mr - 2.0 * marks).max(1.0);
                         let room_h = (sheet.height - mt - mb - 2.0 * marks).max(1.0);
                         let pages_w = grid_w - 2.0 * cols as f64 * inner_bleed;
@@ -1023,6 +1213,10 @@ fn rect_shape(r: Rect, color: Color) -> Shape {
     )
 }
 
+/// The shortest crop mark drawn in a gap between pages, mm: a narrower
+/// gap keeps the marks outside the pages alone.
+const MIN_BETWEEN_MARK: f64 = 1.0;
+
 /// Crop marks: at every cut line, short lines in the margin outside the
 /// pages (so they never fall on a neighbouring page).
 #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
@@ -1032,7 +1226,8 @@ pub fn crop_marks(cells: &[Cell], bleed: f64) -> BezPath {
 
 /// Crop marks drawn as `style` says: outside the pages, and with
 /// `between` also at each page's corners in the gaps between the pages,
-/// wherever a mark stays clear of every other page and its bleed.
+/// wherever a mark stays clear of every other page and its bleed (cut
+/// short where the gap is narrower than the mark).
 pub fn crop_marks_styled(cells: &[Cell], bleed: f64, style: CropStyle) -> BezPath {
     let style = style.clamped();
     let mut p = BezPath::new();
@@ -1080,10 +1275,31 @@ pub fn crop_marks_styled(cells: &[Cell], bleed: f64, style: CropStyle) -> BezPat
                     || q.y < all.y0 - 1e-6
                     || q.y > all.y1 + 1e-6
             };
-            if !outside(a) && !outside(b) && clear(a, b, own) {
-                p.move_to(a);
-                p.line_to(b);
+            if outside(a) || outside(b) || !clear(a, a, own) {
+                return;
             }
+            // A gap narrower than the whole mark takes a shorter one, as
+            // long as there is room left before the next page's bleed:
+            // pages repeated a few mm apart showed no marks between them
+            // (#5082).
+            let mut end = b;
+            if !clear(a, b, own) {
+                let (mut lo, mut hi) = (0.0, 1.0);
+                for _ in 0..30 {
+                    let mid = (lo + hi) / 2.0;
+                    if clear(a, a.lerp(b, mid), own) {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                end = a.lerp(b, lo);
+                if (end - a).hypot() < MIN_BETWEEN_MARK - 1e-9 {
+                    return;
+                }
+            }
+            p.move_to(a);
+            p.line_to(end);
         };
         for (i, r) in trims.iter().enumerate() {
             for (x, sx) in [(r.x0, -1.0), (r.x1, 1.0)] {
@@ -1135,6 +1351,134 @@ fn target(p: &mut BezPath, c: Point, r: f64) {
     p.line_to((c.x + r * 1.6, c.y));
     p.move_to((c.x, c.y - r * 1.6));
     p.line_to((c.x, c.y + r * 1.6));
+}
+
+/// The folds of a booklet sheet with `cols` x `rows` places, in the
+/// order they are made: for each, whether it runs across the columns
+/// ('v', between columns `at - 1` and `at`) or across the rows ('h',
+/// between rows `at - 1` and `at`), and the rows (for 'v') or columns
+/// (for 'h') of the part of the sheet still face up. The left (top) half
+/// goes behind the right (bottom) one each time, so that part always
+/// keeps the last row and the last column.
+pub fn fold_steps(b: &Booklet) -> Vec<(u8, usize)> {
+    let (cols, rows) = b.grid();
+    let (cols, rows) = (cols as usize, rows as usize);
+    let folds: &[u8] = if b.pages_per_side() == 2 { b"v" } else { b.folds() };
+    let (mut c0, mut r0) = (0usize, 0usize);
+    let mut out = Vec::new();
+    for &f in folds {
+        if f == b'v' {
+            let mid = c0 + (cols - c0) / 2;
+            if mid == c0 || mid >= cols {
+                break;
+            }
+            out.push((f, mid));
+            c0 = mid;
+        } else {
+            let mid = r0 + (rows - r0) / 2;
+            if mid == r0 || mid >= rows {
+                break;
+            }
+            out.push((f, mid));
+            r0 = mid;
+        }
+    }
+    out
+}
+
+/// The fold instructions of a booklet sheet's front (#5052), in sheet
+/// coordinates: for each fold of [`fold_steps`] a dashed tick on the fold
+/// line just outside the pages (below the last row for a fold across the
+/// columns, right of the last column for one across the rows, where the
+/// part left face up meets the sheet's edge), an arrow across the tick
+/// pointing the way the other part folds over, and the fold's number.
+/// With `inside` they go just inside the pages' edge instead, over the
+/// artwork, in the same order (#5245).
+pub fn fold_arrows(sheet: &SheetPlan, b: &Booklet, bleed: f64, inside: bool) -> Vec<Shape> {
+    let (cols, rows) = b.grid();
+    let (cols, rows) = (cols as usize, rows as usize);
+    let cell = |r: usize, c: usize| sheet.cells.get(r * cols + c).map(|x| x.trim);
+    let (Some(a), Some(b2)) = (cell(0, 0), cell(0, 1)) else {
+        return Vec::new();
+    };
+    // The way the columns run on the sheet and the way the rows run (a
+    // booklet bound at the top is turned a quarter).
+    let right = b2.center() - a.center();
+    let len = right.hypot();
+    if !(len > 1e-9 && len.is_finite()) {
+        return Vec::new();
+    }
+    let right = right / len;
+    let down = tracedraw_core::geometry::Vec2::new(right.y, -right.x);
+    let reach = |r: Rect, along: tracedraw_core::geometry::Vec2| {
+        (along.x.abs() * r.width() + along.y.abs() * r.height()) / 2.0
+    };
+    let stroke = Some(Stroke::new(Color::Registration, 0.15));
+    let mut out = Vec::new();
+    for (k, (f, at)) in fold_steps(b).into_iter().enumerate() {
+        // The two places either side of the fold where it meets the
+        // sheet's edge, the outward way and the way the fold goes over.
+        let (p, q, out_dir, over) = if f == b'v' {
+            (cell(rows - 1, at - 1), cell(rows - 1, at), down, right)
+        } else {
+            (cell(at - 1, cols - 1), cell(at, cols - 1), right, down)
+        };
+        let (Some(p), Some(q)) = (p, q) else { continue };
+        let mid = p.center().midpoint(q.center());
+        let (edge, out_dir) = if inside {
+            (mid + out_dir * reach(p, out_dir), -out_dir)
+        } else {
+            (mid + out_dir * (reach(p, out_dir) + bleed.max(0.0)), out_dir)
+        };
+        let mut tick = BezPath::new();
+        tick.move_to(edge + out_dir * 1.5);
+        tick.line_to(edge + out_dir * 7.5);
+        let mut t = mark_shape(
+            ShapeKind::Path {
+                path: tick,
+                closed: false,
+            },
+            Fill::None,
+            stroke.clone(),
+        );
+        if let Some(st) = &mut t.stroke {
+            st.dash = vec![1.0, 1.0];
+        }
+        out.push(t);
+        // The arrow across the tick, from the part that goes over toward
+        // the part that stays.
+        let c = edge + out_dir * 4.5;
+        let (from, to) = (c - over * 3.0, c + over * 3.0);
+        let side = tracedraw_core::geometry::Vec2::new(-over.y, over.x);
+        let mut arrow = BezPath::new();
+        arrow.move_to(from);
+        arrow.line_to(to);
+        arrow.move_to(to - over * 1.2 + side * 0.8);
+        arrow.line_to(to);
+        arrow.line_to(to - over * 1.2 - side * 0.8);
+        out.push(mark_shape(
+            ShapeKind::Path {
+                path: arrow,
+                closed: false,
+            },
+            Fill::None,
+            stroke.clone(),
+        ));
+        let n = edge + out_dir * 9.5;
+        out.push(mark_shape(
+            ShapeKind::Text {
+                spans: vec![TextSpan::new((k + 1).to_string(), "DejaVu Sans", 6.0)],
+                origin: Point::new(n.x, n.y - 1.0),
+                frame: None,
+                align: tracedraw_core::document::TextAlign::Center,
+                para: Default::default(),
+                on_path: None,
+            },
+            Fill::Solid(Color::Registration),
+            None,
+        ));
+    }
+    out
 }
 
 /// The marks of one sheet, as objects in sheet coordinates.
@@ -1271,6 +1615,10 @@ pub fn marks(
             s.stroke = Some(Stroke::new(Color::cmyk_pct(0.0, 0.0, 0.0, 40.0), 0.05));
             out.push(s);
         }
+    }
+    // Fold instructions on the front of each booklet sheet (#5052).
+    if m.fold_arrows && o.layout == Layout::Booklet && sheet_no.is_multiple_of(2) {
+        out.extend(fold_arrows(sheet, &o.booklet, bleed, m.fold_arrows_inside));
     }
     if m.page_numbers {
         for c in &sheet.cells {
@@ -1544,11 +1892,7 @@ pub fn tile_sheets(doc: &Document, t: &Tiling) -> Document {
     let mut ids = out.ids().clone();
     for (n, sheet) in doc.pages.iter().enumerate() {
         let (nx, ny) = t.count(sheet.size);
-        // The grid's extent over the sheet, centred on it.
-        let gw = nx as f64 * step_x + o;
-        let gh = ny as f64 * step_y + o;
-        let left = (sheet.size.width - gw) / 2.0;
-        let top = sheet.size.height + (gh - sheet.size.height) / 2.0;
+        let (left, top) = tile_origin(t, sheet.size);
         let contents: Vec<Shape> = sheet
             .layers
             .iter()
@@ -1602,6 +1946,38 @@ pub fn tile_sheets(doc: &Document, t: &Tiling) -> Document {
         }
     }
     out.set_ids(ids);
+    out
+}
+
+/// The top left corner of the tiles' grid over a sheet of `size`, the
+/// grid centred on the sheet.
+fn tile_origin(t: &Tiling, size: Size) -> (f64, f64) {
+    let area = t.area();
+    let o = t.overlap_for(area);
+    let (nx, ny) = t.count(size);
+    let gw = nx as f64 * (area.width() - o) + o;
+    let gh = ny as f64 * (area.height() - o) + o;
+    ((size.width - gw) / 2.0, size.height + (gh - size.height) / 2.0)
+}
+
+/// The part of a sheet of `size` each tile prints, with its name, left
+/// to right and top to bottom, as `tile_sheets` cuts them (#4562).
+pub fn tile_parts(t: &Tiling, size: Size) -> Vec<(Rect, String)> {
+    let area = t.area();
+    let o = t.overlap_for(area);
+    let (nx, ny) = t.count(size);
+    let (left, top) = tile_origin(t, size);
+    let mut out = Vec::with_capacity(nx * ny);
+    for row in 0..ny {
+        for col in 0..nx {
+            let x0 = left + col as f64 * (area.width() - o);
+            let y1 = top - row as f64 * (area.height() - o);
+            out.push((
+                Rect::new(x0, y1 - area.height(), x0 + area.width(), y1),
+                tile_name(row, col),
+            ));
+        }
+    }
     out
 }
 
@@ -1930,6 +2306,71 @@ mod tests {
         );
     }
 
+    /// #5486: four flyers on an A4 with Keep page size ticked still grow
+    /// to fill the printable room with Fit to page, keeping their shape,
+    /// and take the scale typed.
+    #[test]
+    fn several_pages_a_sheet_fill_the_room_or_take_the_scale() {
+        let a4 = Size::new(210.0, 297.0);
+        let flyer = Size::new(90.0, 120.0);
+        let o = |fit: bool, scale: f64| {
+            plan(
+                &[flyer; 4],
+                &Options {
+                    layout: Layout::NUp { cols: 2, rows: 2 },
+                    sheet: Some(a4),
+                    keep_size: true,
+                    fit,
+                    scale,
+                    ..Default::default()
+                },
+            )[0]
+            .cells[0]
+                .trim
+        };
+        let kept = o(false, 1.0);
+        assert!((kept.width() - 90.0).abs() < 1e-9, "{kept:?}");
+        let filled = o(true, 1.0);
+        assert!(filled.width() > 100.0, "{filled:?}");
+        assert!((filled.width() / filled.height() - 0.75).abs() < 1e-9);
+        assert!(filled.height() * 2.0 <= 297.0 + 1e-9);
+        let scaled = o(false, 1.1);
+        assert!((scaled.width() - 99.0).abs() < 1e-9, "{scaled:?}");
+    }
+
+    /// #5592: a right-to-left booklet swaps each spread's pages: the
+    /// cover on the right of the outer sheet's front, 1 8 instead of 8 1.
+    #[test]
+    fn a_right_to_left_booklet_swaps_each_spread() {
+        let pages = |rtl: bool, up: u32| -> Vec<Vec<Option<usize>>> {
+            plan(
+                &[A5; 8],
+                &Options {
+                    layout: Layout::Booklet,
+                    booklet: Booklet {
+                        right_to_left: rtl,
+                        up,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                },
+            )
+            .into_iter()
+            .map(|p| {
+                let mut cells = p.cells;
+                cells.sort_by(|a, b| a.trim.x0.total_cmp(&b.trim.x0));
+                cells.into_iter().map(|c| c.page).collect()
+            })
+            .collect()
+        };
+        let ltr = pages(false, 2);
+        let rtl = pages(true, 2);
+        assert_eq!(ltr[0], vec![Some(7), Some(0)]);
+        assert_eq!(rtl[0], vec![Some(0), Some(7)]);
+        assert_eq!(rtl[1], vec![Some(6), Some(1)]);
+        assert_eq!(mirrored_rows(&[Some(1), Some(2), Some(3), Some(4)], 2), vec![Some(2), Some(1), Some(4), Some(3)]);
+    }
+
     const A5: Size = Size {
         width: 148.0,
         height: 210.0,
@@ -2122,6 +2563,8 @@ mod tests {
                 signature_sheets: 0,
                 binding: Binding::PerfectBound,
                 up: 3,
+                top_bound: false,
+                right_to_left: false,
             },
             ..o
         };
@@ -2160,6 +2603,41 @@ mod tests {
             let (a, b) = (f.0.unwrap_or(0), behind.unwrap_or(0));
             assert_eq!(a.min(b) % 2, 0);
             assert_eq!(a.abs_diff(b), 1, "{a} behind {b}");
+        }
+    }
+
+    /// Sheets 32 and 64 pages a side (#4877: A8 pages on an A0 sheet)
+    /// fold into signatures of 64 and 128: every page once, the first and
+    /// last side by side at the spine, each leaf's pages back to back.
+    #[test]
+    fn thirty_two_and_sixty_four_a_side_fold_into_signatures() {
+        for (up, grid) in [(32u32, (8u32, 4u32)), (64, (8, 8))] {
+            let b = Booklet {
+                up,
+                ..Default::default()
+            };
+            assert_eq!(b.pages_per_side(), up as usize);
+            assert_eq!(b.grid(), grid);
+            let per = 2 * up as usize;
+            let sides = folded_sides(per, &b);
+            assert_eq!(sides.len(), 2);
+            let mut all: Vec<usize> = sides.iter().flatten().filter_map(|p| p.0).collect();
+            all.sort_unstable();
+            assert_eq!(all, (0..per).collect::<Vec<_>>(), "up {up}");
+            let cols = grid.0 as usize;
+            let front = &sides[0];
+            let at = |p: usize| front.iter().position(|c| c.0 == Some(p));
+            let (first, last) = (at(0).unwrap_or(999), at(per - 1).unwrap_or(999));
+            assert_eq!(first / cols, last / cols, "up {up}: same row");
+            assert_eq!(first, last + 1, "up {up}: {front:?}");
+            for (f, k) in sides[0].iter().zip(0..) {
+                let behind = sides[1][(k / cols) * cols + cols - 1 - k % cols].0;
+                let (a, b) = (f.0.unwrap_or(0), behind.unwrap_or(0));
+                assert_eq!(a.min(b) % 2, 0, "up {up}");
+                assert_eq!(a.abs_diff(b), 1, "up {up}: {a} behind {b}");
+            }
+            let creep = folded_creep(per, &Booklet { creep: 2.0, ..b });
+            assert_eq!(creep.len(), 2);
         }
     }
 
@@ -2489,6 +2967,27 @@ mod tests {
         // A gap too narrow for them keeps the outer marks alone.
         let narrow = plan(&[card], &o(2.0));
         assert_eq!(seg(&crop_marks_styled(&narrow[0].cells, 0.0, style)), 20);
+        // #5082: a gap with room for part of a mark takes it cut short,
+        // clear of the next page: 5 mm less the 3 mm offset leaves 2 mm.
+        let close = plan(&[card], &o(5.0));
+        let marks = crop_marks_styled(&close[0].cells, 0.0, style);
+        assert_eq!(seg(&marks), 20 + 28);
+        let els = marks.elements();
+        let mut short = 0;
+        for pair in els.chunks(2) {
+            if let [
+                tracedraw_core::geometry::PathEl::MoveTo(a),
+                tracedraw_core::geometry::PathEl::LineTo(b),
+            ] = pair
+            {
+                let l = (*b - *a).hypot();
+                if l < 8.0 - 1e-6 {
+                    assert!((l - 2.0).abs() < 1e-3, "{l}");
+                    short += 1;
+                }
+            }
+        }
+        assert_eq!(short, 28);
         // The sheet's marks take the width; a style out of range is
         // brought back where the marks fit.
         let opts = Options {
@@ -2533,6 +3032,8 @@ mod tests {
                 densitometer: true,
                 page_info: true,
                 page_numbers: true,
+                fold_arrows: false,
+                fold_arrows_inside: false,
             },
             title: "t".into(),
             when: "now".into(),
@@ -3017,5 +3518,253 @@ mod tests {
         )));
         assert_eq!(tile_name(25, 0), "Z1");
         assert_eq!(tile_name(26, 9), "AA10");
+        // The parts shown on the page in the drawing window are the ones
+        // printed (#4562).
+        let parts = tile_parts(&t, Size::new(400.0, 300.0));
+        assert_eq!(parts.len(), 6);
+        assert_eq!((parts[0].0, parts[0].1.as_str()), (a1, "A1"));
+        assert_eq!((parts[1].0, parts[3].0, parts[5].1.as_str()), (a2, b1, "B3"));
+    }
+
+    /// #4515: a booklet bound at the top puts a spread's pages one above
+    /// the other, upright, on a portrait sheet: four landscape A5 pages
+    /// on A4, the last page above the first on the outer side.
+    /// #5052: fold arrows: one fold for a booklet two pages a side, three
+    /// for eight a side, numbered in the order they are made, each a tick,
+    /// an arrow and a number outside the pages; on the front of a sheet
+    /// only, and only when asked for.
+    #[test]
+    fn booklet_sheets_carry_an_arrow_and_number_at_every_fold() {
+        let two = Booklet::default();
+        assert_eq!(fold_steps(&two), vec![(b'v', 1)]);
+        let eight = Booklet {
+            up: 8,
+            ..Default::default()
+        };
+        assert_eq!(fold_steps(&eight), vec![(b'v', 2), (b'h', 1), (b'v', 3)]);
+        let page = Size::new(148.5, 210.0);
+        let mut o = Options {
+            layout: Layout::Booklet,
+            sheet: Some(Size::new(420.0, 297.0)),
+            ..Default::default()
+        };
+        o.marks.fold_arrows = true;
+        let sheets = plan(&[page; 4], &o);
+        let front = marks(&sheets[0], &o, 0, sheets.len(), &[]);
+        assert_eq!(front.len(), 3, "a tick, an arrow and a number");
+        let content = sheets[0].cells.iter().map(|c| c.trim).reduce(|a, b| a.union(b)).unwrap();
+        use tracedraw_core::geometry::Shape as _;
+        for m in &front {
+            let y = match &m.kind {
+                ShapeKind::Text { origin, .. } => origin.y,
+                ShapeKind::Path { path, .. } => path.bounding_box().y1,
+                k => panic!("unexpected mark {k:?}"),
+            };
+            assert!(y <= content.y0 + 1e-6, "below the pages: {y} {content:?}");
+        }
+        let fold_x = (sheets[0].cells[0].trim.x1 + sheets[0].cells[1].trim.x0) / 2.0;
+        let ShapeKind::Path { path: tick, .. } = &front[0].kind else { panic!("tick") };
+        let tick = tick.bounding_box();
+        assert!((tick.center().x - fold_x).abs() < 1e-6, "on the fold");
+        assert!(marks(&sheets[0], &o, 1, sheets.len(), &[]).is_empty(), "not on the back");
+        o.marks.fold_arrows = false;
+        assert!(marks(&sheets[0], &o, 0, sheets.len(), &[]).is_empty());
+        // Eight a side: three folds, each with its three marks.
+        o.booklet = eight;
+        o.sheet = Some(Size::new(700.0, 500.0));
+        let sheets = plan(&[page; 16], &o);
+        assert_eq!(fold_arrows(&sheets[0], &o.booklet, 0.0, false).len(), 9);
+    }
+
+    /// Fold marks on the pages (#5245): just inside the pages' edge, on
+    /// the fold, and the pages keep the size they have without marks.
+    #[test]
+    fn fold_arrows_on_the_pages_keep_their_size() {
+        let page = Size::new(148.5, 210.0);
+        let mut o = Options {
+            layout: Layout::Booklet,
+            sheet: Some(Size::new(297.0, 210.0)),
+            ..Default::default()
+        };
+        let plain = plan(&[page; 4], &o);
+        o.marks.fold_arrows = true;
+        let outside = plan(&[page; 4], &o);
+        o.marks.fold_arrows_inside = true;
+        let inside = plan(&[page; 4], &o);
+        let w = |s: &[SheetPlan]| s[0].cells[0].trim.width();
+        assert!(w(&outside) < w(&plain) - 1.0, "the band shrinks the pages");
+        assert!((w(&inside) - w(&plain)).abs() < 1e-9, "same size as without");
+        let front = marks(&inside[0], &o, 0, inside.len(), &[]);
+        assert_eq!(front.len(), 3, "a tick, an arrow and a number");
+        let content = inside[0].cells.iter().map(|c| c.trim).reduce(|a, b| a.union(b)).unwrap();
+        use tracedraw_core::geometry::Shape as _;
+        for m in &front {
+            let b = match &m.kind {
+                ShapeKind::Text { origin, .. } => Rect::from_points(*origin, *origin),
+                ShapeKind::Path { path, .. } => path.bounding_box(),
+                k => panic!("unexpected mark {k:?}"),
+            };
+            assert!(b.y0 >= content.y0 - 1e-6 && b.y1 <= content.y1, "on the pages: {b:?}");
+        }
+    }
+
+    #[test]
+    fn a_top_bound_booklet_stacks_its_pages() {
+        let page = Size::new(210.0, 148.5);
+        let o = Options {
+            layout: Layout::Booklet,
+            sheet: Some(Size::new(210.0, 297.0)),
+            booklet: Booklet {
+                top_bound: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let sheets = plan(&[page; 4], &o);
+        assert_eq!(sheets.len(), 2);
+        let outer = &sheets[0];
+        assert!((outer.size.width - 210.0).abs() < 1e-9 && (outer.size.height - 297.0).abs() < 1e-9);
+        let trim = |p: usize| outer.cells.iter().find(|c| c.page == Some(p)).expect("placed").trim;
+        let (last, first) = (trim(3), trim(0));
+        for t in [last, first] {
+            assert!((t.width() - 210.0).abs() < 1e-6 && (t.height() - 148.5).abs() < 1e-6, "{t:?}");
+        }
+        assert!(last.y0 >= first.y1 - 1e-6, "the last page above the first: {last:?} {first:?}");
+        // Upright: the page's bottom left corner at the trim's bottom left.
+        let c = outer.cells.iter().find(|c| c.page == Some(0)).unwrap();
+        let p = c.transform * Point::new(0.0, 0.0);
+        assert!((p.x - first.x0).abs() < 1e-6 && (p.y - first.y0).abs() < 1e-6, "{p:?} {first:?}");
+        // Bound at the side, as before: side by side.
+        let side = Options {
+            booklet: Booklet::default(),
+            sheet: Some(Size::new(297.0, 210.0)),
+            ..o.clone()
+        };
+        let s = &plan(&[Size::new(148.5, 210.0); 4], &side)[0];
+        let a = s.cells.iter().find(|c| c.page == Some(3)).unwrap().trim;
+        let b = s.cells.iter().find(|c| c.page == Some(0)).unwrap().trim;
+        assert!(a.x1 <= b.x0 + 1e-6);
+    }
+    /// #4806: Repeat the pages to fill the sheet runs the pages again
+    /// from the first until every place is taken, each copy a page of
+    /// its own (with its own crop marks); the sheets stay as many as the
+    /// pages need.
+    #[test]
+    fn a_page_sequence_repeats_until_the_sheet_is_full() {
+        let sizes = vec![Size::new(60.0, 40.0); 3];
+        let pages = |n: usize, cols: u32, rows: u32, repeat: bool| -> Vec<Vec<Option<usize>>> {
+            let o = Options {
+                layout: Layout::NUp { cols, rows },
+                repeat_sequence: repeat,
+                ..Default::default()
+            };
+            plan(&sizes[..1].repeat(n), &o)
+                .iter()
+                .map(|s| s.cells.iter().map(|c| c.page).collect())
+                .collect()
+        };
+        assert_eq!(
+            pages(3, 2, 3, true),
+            vec![vec![Some(0), Some(1), Some(2), Some(0), Some(1), Some(2)]]
+        );
+        assert_eq!(
+            pages(3, 2, 3, false),
+            vec![vec![Some(0), Some(1), Some(2), None, None, None]]
+        );
+        // Seven pages four a sheet: two sheets, the last place of the
+        // second taking the first page again.
+        assert_eq!(
+            pages(7, 2, 2, true),
+            vec![
+                vec![Some(0), Some(1), Some(2), Some(3)],
+                vec![Some(4), Some(5), Some(6), Some(0)],
+            ]
+        );
+        // Down the columns as well.
+        let o = Options {
+            layout: Layout::NUp { cols: 2, rows: 2 },
+            order: PageOrder::Down,
+            repeat_sequence: true,
+            ..Default::default()
+        };
+        let cells: Vec<Option<usize>> = plan(&sizes, &o)[0].cells.iter().map(|c| c.page).collect();
+        assert_eq!(cells, vec![Some(0), Some(2), Some(1), Some(0)]);
+        // Every copy gets crop marks of its own: a sheet full of three
+        // labels has six cells with a page.
+        let o = Options {
+            layout: Layout::NUp { cols: 3, rows: 2 },
+            repeat_sequence: true,
+            marks: Marks {
+                crop: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let sheet = &plan(&sizes, &o)[0];
+        assert_eq!(sheet.cells.iter().filter(|c| c.page.is_some()).count(), 6);
+    }
+
+    /// #4735: 2 up to 108 pages a sheet, each laid out as the grid that
+    /// prints the pages largest, and Most that fit at the pages' own size
+    /// (A8 on A0: 16 x 16); the grid goes up to 32 x 32.
+    #[test]
+    fn up_to_108_pages_go_on_a_sheet_in_the_grid_that_fits_best() {
+        let a0 = Size::new(841.0, 1189.0);
+        let a7 = Size::new(74.0, 105.0);
+        assert_eq!(grid_for_count(108, a7, Some(a0), 0.0), (12, 9));
+        // The presets double up to 128 (#5048).
+        assert_eq!(UP_PRESETS, [2, 4, 8, 16, 32, 64, 128]);
+        for n in UP_PRESETS {
+            let (c, r) = grid_for_count(n, a7, Some(a0), 0.0);
+            assert_eq!(c * r, n, "{n}");
+        }
+        // Two A4 pages on an A3 landscape sheet sit side by side.
+        assert_eq!(
+            grid_for_count(2, Size::new(210.0, 297.0), Some(Size::new(420.0, 297.0)), 0.0),
+            (2, 1)
+        );
+        // Fitted to the pages: the squarest whole.
+        assert_eq!(grid_for_count(4, Size::new(100.0, 100.0), None, 0.0), (2, 2));
+        let a8 = Size::new(52.0, 74.0);
+        assert_eq!(most_that_fit(a8, a0, 0.0, 0.0), (16, 16));
+        // A gap and a bleed take their room.
+        assert_eq!(most_that_fit(a8, a0, 5.0, 0.0), (14, 15));
+        assert_eq!(most_that_fit(Size::new(500.0, 500.0), a0, 0.0, 0.0), (1, 2));
+        assert_eq!(Layout::NUp { cols: 40, rows: 12 }.grid(), (40, 12));
+        assert_eq!(Layout::NUp { cols: 140, rows: 12 }.grid(), (MAX_GRID, 12));
+        // 108 A7 pages on one A0 sheet, every page there once.
+        let o = Options {
+            layout: Layout::NUp { cols: 12, rows: 9 },
+            sheet: Some(a0),
+            ..Default::default()
+        };
+        let plans = plan(&vec![a7; 108], &o);
+        assert_eq!(plans.len(), 1);
+        assert_eq!(plans[0].cells.len(), 108);
+        assert!(!overflows(&plans));
+    }
+
+    /// #4806: five 3/4 inch labels on a tabloid sheet, Most that fit and
+    /// the pages repeated to fill it: every one of the 308 places (more
+    /// than 108) holds a label, 1 2 3 4 5 1 2 ...
+    #[test]
+    fn small_labels_repeat_over_more_than_108_places() {
+        let tabloid = Size::new(279.4, 431.8);
+        let label = Size::new(19.05, 19.05);
+        let (c, r) = most_that_fit(label, tabloid, 0.0, 0.0);
+        assert_eq!((c, r), (14, 22));
+        let o = Options {
+            layout: Layout::NUp { cols: c, rows: r },
+            sheet: Some(tabloid),
+            repeat_sequence: true,
+            keep_size: true,
+            ..Default::default()
+        };
+        let plans = plan(&vec![label; 5], &o);
+        assert_eq!(plans.len(), 1);
+        let pages: Vec<Option<usize>> = plans[0].cells.iter().map(|c| c.page).collect();
+        assert_eq!(pages.len(), 308);
+        assert!(pages.iter().enumerate().all(|(i, p)| *p == Some(i % 5)));
+        assert!(!overflows(&plans));
     }
 }

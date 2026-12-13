@@ -204,21 +204,30 @@ pub type BaselinesOf<'a> = &'a dyn Fn(&Shape, Affine) -> Vec<(Point, Point)>;
 
 /// Collect the snapping geometry of `s` under `parent`.
 pub fn geometry(s: &Shape, parent: Affine, baselines: BaselinesOf, out: &mut Vec<Geo>) {
-    if !s.visible {
+    geometry_but(s, parent, &|_| false, baselines, out);
+}
+
+/// [`geometry`] without the objects inside `s` that `skip` names.
+fn geometry_but(
+    s: &Shape,
+    parent: Affine,
+    skip: &dyn Fn(tracedraw_core::ShapeId) -> bool,
+    baselines: BaselinesOf,
+    out: &mut Vec<Geo>,
+) {
+    if !s.visible || skip(s.id) {
         return;
     }
     let t = parent * s.transform;
     match &s.kind {
         ShapeKind::Group { children } => {
             for c in children {
-                geometry(c, t, baselines, out);
+                geometry_but(c, t, skip, baselines, out);
             }
         }
-        ShapeKind::ClipFrame { frame, contents } => {
-            geometry(frame, t, baselines, out);
-            for c in contents {
-                geometry(c, t, baselines, out);
-            }
+        ShapeKind::ClipFrame { frame, .. } => {
+            // Edit Contents exposes the contents as separate page objects.
+            geometry_but(frame, t, skip, baselines, out);
         }
         ShapeKind::Text { .. } => {
             for (a, b) in baselines(s, parent) {
@@ -259,7 +268,13 @@ pub fn geometry(s: &Shape, parent: Affine, baselines: BaselinesOf, out: &mut Vec
                 | ShapeKind::Polygon { rect, .. }
                 | ShapeKind::Bitmap { rect, .. } => Some(t * rect.center()),
                 ShapeKind::Table(table) => Some(t * table.rect.center()),
-                ShapeKind::Path { closed: true, .. } => centroid(&path),
+                // The middle of the curve's own box, as for a rectangle:
+                // the area centroid moved toward the side with more area,
+                // so a notched shape's centre was off its middle (#4789).
+                ShapeKind::Path {
+                    path: own,
+                    closed: true,
+                } => Some(t * own.bounding_box().center()),
                 _ => None,
             };
             out.push(Geo::Outline { path, points: true });
@@ -277,38 +292,6 @@ pub fn page_geometry(page: Rect, out: &mut Vec<Geo>) {
         points: true,
     });
     out.push(Geo::Center(page.center()));
-}
-
-/// Area centroid of a closed outline (flattened), if it has an area.
-fn centroid(path: &BezPath) -> Option<Point> {
-    let mut pts: Vec<Point> = Vec::new();
-    let (mut a, mut cx, mut cy) = (0.0, 0.0, 0.0);
-    let mut close = |pts: &mut Vec<Point>| {
-        if pts.len() >= 3 {
-            for i in 0..pts.len() {
-                let p = pts[i];
-                let q = pts[(i + 1) % pts.len()];
-                let cross = p.x * q.y - q.x * p.y;
-                a += cross;
-                cx += (p.x + q.x) * cross;
-                cy += (p.y + q.y) * cross;
-            }
-        }
-        pts.clear();
-    };
-    tracedraw_core::geometry::flatten(path, 0.05, &mut |el| match el {
-        tracedraw_core::geometry::PathEl::MoveTo(p) => {
-            close(&mut pts);
-            pts.push(p);
-        }
-        tracedraw_core::geometry::PathEl::LineTo(p) => pts.push(p),
-        _ => {}
-    });
-    close(&mut pts);
-    if a.abs() < 1e-9 {
-        return None;
-    }
-    Some(Point::new(cx / (3.0 * a), cy / (3.0 * a)))
 }
 
 /// Segments of an outline.
@@ -530,6 +513,25 @@ pub fn axis_stops(
         .map(|(p, m)| (along(p), p, m))
         .collect();
     for g in geo {
+        // A text's baseline running along the line holds it, as a
+        // straight side does: a guideline lands on the baseline (#4967).
+        if let Geo::Baseline(a, b) = *g {
+            let tilt = (along(a) - along(b)).abs();
+            if modes.text_baseline && tilt <= 1e-6 * (a - b).hypot().max(1.0) {
+                let (s0, s1) = (across(a).min(across(b)), across(a).max(across(b)));
+                if s1 >= lo && s0 <= hi {
+                    let mid = ((s0.max(lo) + s1.min(hi)) / 2.0).clamp(s0, s1);
+                    let at = (along(a) + along(b)) / 2.0;
+                    let p = if x_axis {
+                        Point::new(at, mid)
+                    } else {
+                        Point::new(mid, at)
+                    };
+                    out.push((at, p, SnapMode::TextBaseline));
+                }
+            }
+            continue;
+        }
         let Geo::Outline { path, points: true } = g else {
             continue;
         };
@@ -627,11 +629,24 @@ fn turning_params(seg: &PathSeg, x_axis: bool) -> Vec<f64> {
 /// texts, open curves, symbols, clip frames): the Pick tool and every
 /// snapping drag can take any object by its middle (#2004).
 pub fn object_geometry(s: &Shape, baselines: BaselinesOf, out: &mut Vec<Geo>) {
+    object_geometry_but(s, &|_| false, baselines, out);
+}
+
+/// [`object_geometry`] without the objects inside `s` that `skip` names:
+/// a group or a symmetry that holds the curve whose node is being
+/// dragged gives its other objects only, not the dragged node itself
+/// (#5681).
+pub fn object_geometry_but(
+    s: &Shape,
+    skip: &dyn Fn(tracedraw_core::ShapeId) -> bool,
+    baselines: BaselinesOf,
+    out: &mut Vec<Geo>,
+) {
     if !s.visible {
         return;
     }
     let start = out.len();
-    geometry(s, Affine::IDENTITY, baselines, out);
+    geometry_but(s, Affine::IDENTITY, skip, baselines, out);
     let composite = matches!(
         s.kind,
         ShapeKind::Group { .. } | ShapeKind::ClipFrame { .. }
@@ -1124,16 +1139,21 @@ mod tests {
     }
 
     #[test]
-    fn closed_curves_snap_to_their_centroid() {
+    fn closed_curves_snap_to_the_middle_of_their_box() {
         let mut path = BezPath::new();
+        // An L: most of its area lies along the bottom, but its centre is
+        // the middle of its box (#4789).
         path.move_to((0.0, 0.0));
-        path.line_to((30.0, 0.0));
-        path.line_to((0.0, 30.0));
+        path.line_to((40.0, 0.0));
+        path.line_to((40.0, 40.0));
+        path.line_to((30.0, 40.0));
+        path.line_to((30.0, 10.0));
+        path.line_to((0.0, 10.0));
         path.close_path();
         let s = Shape::new(ShapeId(3), ShapeKind::Path { path, closed: true });
-        let t = snap(&[s], Point::new(10.4, 10.3), None).unwrap();
+        let t = snap(&[s], Point::new(20.4, 20.3), None).unwrap();
         assert_eq!(t.mode, SnapMode::Center);
-        assert!((t.point - Point::new(10.0, 10.0)).hypot() < 1e-6, "{t:?}");
+        assert!((t.point - Point::new(20.0, 20.0)).hypot() < 1e-6, "{t:?}");
     }
 
     #[test]

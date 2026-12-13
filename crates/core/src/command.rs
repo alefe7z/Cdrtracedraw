@@ -3,7 +3,7 @@
 //! [`crate::Engine`], which applies them and records history.
 
 use crate::document::{
-    ColorStyle, Guide, Layer, MasterScope, Metadata, ObjectStyle, Page, Shadow, Shape, ShapeKind,
+    ColorStyle, Guide, Layer, MasterPage, MasterScope, Metadata, ObjectStyle, Page, Shadow, Shape, ShapeKind,
     Symbol,
 };
 use crate::geometry::{Affine, BezPath, PathEl, Size};
@@ -31,6 +31,12 @@ pub enum Command {
     /// The drawing's own name and value pairs (#4137).
     SetDocumentData {
         data: Vec<(String, String)>,
+    },
+    /// A layer's own colour, which Wireframe can draw its objects in
+    /// (#5799); `None` takes it away.
+    SetLayerColor {
+        layer: LayerId,
+        color: Option<crate::Color>,
     },
 
     // Pages
@@ -72,6 +78,13 @@ pub enum Command {
         name: String,
         scope: MasterScope,
     },
+    /// The master page's desktop layer (D#4399), for a drawing that lacks
+    /// one (made before it existed, or opened from another format):
+    /// objects on it show and can be picked from every page. Does nothing
+    /// when the drawing has one already.
+    AddDesktopLayer {
+        name: String,
+    },
     /// A master layer constrained to document page positions.
     AddRangeLayer {
         name: String,
@@ -82,6 +95,44 @@ pub enum Command {
         scope: MasterScope,
     },
     /// Limit a master layer to document page positions, or clear its limit.
+    /// A new master page (#4733) with its master layers: one for every
+    /// page it is applied to, or with `facing` one for its left pages and
+    /// one for its right pages. `based_on` copies the objects of that
+    /// master page's layers. It is applied to no page yet.
+    AddMasterPage {
+        prefix: String,
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        facing: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        based_on: Option<String>,
+    },
+    /// Delete master page `prefix` and its master layers; its pages are
+    /// left without a master page.
+    DeleteMasterPage {
+        prefix: String,
+    },
+    /// Give master page `prefix` another prefix and name.
+    RenameMasterPage {
+        prefix: String,
+        new_prefix: String,
+        #[serde(default)]
+        name: String,
+    },
+    /// Apply master page `prefix` to `pages`, taking them from any other
+    /// master page (`None`: no master page).
+    ApplyMasterPage {
+        pages: Vec<PageId>,
+        prefix: Option<String>,
+    },
+    /// Add a master layer to master page `prefix`, on top of its layers.
+    AddMasterPageLayer {
+        prefix: String,
+        name: String,
+        #[serde(default)]
+        scope: MasterScope,
+    },
     SetLayerPageRange {
         layer: LayerId,
         page_range: Option<PageRanges>,
@@ -466,6 +517,9 @@ pub enum Command {
         /// drawing (#3534).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         shapes: Vec<ShapeId>,
+        /// Every use, or only fills or only outlines (#4704).
+        #[serde(default, skip_serializing_if = "crate::color_convert::ColorParts::is_all")]
+        parts: crate::color_convert::ColorParts,
     },
     /// Move `shapes` directly in front of (or behind) `reference` in its layer.
     OrderRelative {
@@ -497,6 +551,11 @@ pub enum Command {
     /// Merge several shapes into one curve (even-odd fill), like Ctrl+L.
     Combine {
         shapes: Vec<ShapeId>,
+        /// The part whose fill, outline and transparency the curve takes
+        /// (the one picked last, as Weld does, #5826); `None` for the
+        /// part on top.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        style: Option<ShapeId>,
     },
     /// Split a curve into one object per subpath, like Ctrl+K.
     BreakApart {
@@ -520,6 +579,14 @@ pub enum Command {
     /// Take the contents out of a clip frame, leaving the frame as a plain object.
     ExtractContents {
         clip: ShapeId,
+    },
+    /// Take only `shapes` (objects of its contents, at any depth) out of
+    /// the clip frame `clip`, onto the page just above the object holding
+    /// the frame, where they show; the frame keeps its other contents
+    /// (#5617).
+    ExtractFromClip {
+        clip: ShapeId,
+        shapes: Vec<ShapeId>,
     },
     RenamePage {
         page: PageId,
@@ -545,6 +612,13 @@ pub enum Command {
     /// within the master layers (z-order).
     ReorderLayer {
         layer: LayerId,
+        index: usize,
+    },
+    /// Move a whole layer between document pages, retaining its identity and
+    /// properties. An emptied source page receives a fresh empty layer.
+    MoveLayerToPage {
+        layer: LayerId,
+        page: PageId,
         index: usize,
     },
     AddGuide {
@@ -595,6 +669,34 @@ fn node_count(kind: &ShapeKind) -> usize {
     }
 }
 
+/// The scope of a master layer for the right pages of facing pages whose
+/// first page sits on `start` (#4733).
+pub fn right_scope(start: crate::spreads::PageSide) -> MasterScope {
+    match start {
+        crate::spreads::PageSide::Right => MasterScope::Odd,
+        crate::spreads::PageSide::Left => MasterScope::Even,
+    }
+}
+
+/// A copied master layer's name under master page `title`: "B-Master
+/// (left)" from "A-Master (left)"; other names are kept.
+fn master_layer_name(title: &str, name: &str) -> String {
+    match name.find(" (") {
+        Some(i) if !name[..i].contains(' ') => format!("{title}{}", &name[i..]),
+        None if !name.contains(' ') && name.contains('-') => title.to_string(),
+        _ => name.to_string(),
+    }
+}
+
+/// Page `new` gets the master page of page `from` (#4733).
+fn inherit_master_page(doc: &mut Document, from: PageId, new: PageId) {
+    for m in doc.metadata.master_pages.iter_mut() {
+        if m.pages.contains(&from) && !m.pages.contains(&new) {
+            m.pages.push(new);
+        }
+    }
+}
+
 /// Serde default for flags that are on when a saved command leaves them out.
 fn yes() -> bool {
     true
@@ -636,6 +738,7 @@ impl Command {
             self,
             Command::SetTitle { .. }
                 | Command::SetDocumentData { .. }
+                | Command::SetLayerColor { .. }
                 | Command::MovePage { .. }
                 | Command::RenamePage { .. }
                 | Command::RenameLayer { .. }
@@ -690,13 +793,20 @@ impl Command {
             Command::SelectSame { .. } => "Select Same",
             Command::SetTitle { .. } => "Rename Document",
             Command::SetDocumentData { .. } => "Document Data",
+            Command::SetLayerColor { .. } => "Layer Color",
             Command::AddPage { .. } | Command::InsertPage { .. } => "Insert Page",
             Command::DeletePage { .. } => "Delete Page",
             Command::ResizePage { .. } => "Resize Page",
             Command::AddLayer { .. } => "New Layer",
             Command::AddMasterLayer { .. } => "New Master Layer",
             Command::AddRangeLayer { .. } => "New Range Layer",
+            Command::AddDesktopLayer { .. } => "New Desktop Layer",
             Command::SetLayerPageRange { .. } => "Layer Page Range",
+            Command::AddMasterPage { .. } => "New Master Page",
+            Command::DeleteMasterPage { .. } => "Delete Master Page",
+            Command::RenameMasterPage { .. } => "Rename Master Page",
+            Command::ApplyMasterPage { .. } => "Apply Master Page",
+            Command::AddMasterPageLayer { .. } => "New Master Layer",
             Command::SetLayerScope { .. } => "Master Layer Scope",
             Command::SetLayerInFront { .. } => "Master Layer Order",
             Command::SetLayerPrintable { .. } => "Layer Printable",
@@ -778,10 +888,12 @@ impl Command {
             Command::BreakApart { .. } | Command::BreakApartKeepHoles { .. } => "Break Apart",
             Command::PlaceInside { .. } => "Place Inside Frame",
             Command::ExtractContents { .. } => "Extract Contents",
+            Command::ExtractFromClip { .. } => "Extract Selected Contents",
             Command::RenamePage { .. } => "Rename Page",
             Command::DuplicatePage { .. } => "Duplicate Page",
             Command::RenameLayer { .. } => "Rename Layer",
             Command::ReorderLayer { .. } => "Reorder Layer",
+            Command::MoveLayerToPage { .. } => "Move Layer to Page",
             Command::SetShadow {
                 shadow: Some(_), ..
             } => "Drop Shadow",
@@ -811,6 +923,13 @@ impl Command {
             }
             Command::SetTitle { title } => doc.title = title.clone(),
             Command::SetDocumentData { data } => doc.data = data.clone(),
+            Command::SetLayerColor { layer, color } => {
+                doc.layer(*layer)?;
+                doc.layer_colors.retain(|(id, _)| id != layer);
+                if let Some(c) = color {
+                    doc.layer_colors.push((*layer, *c));
+                }
+            }
 
             Command::AddPage { name, size, layer } => {
                 let n = doc.pages.len() + 1;
@@ -827,6 +946,9 @@ impl Command {
                     guides: Vec::new(),
                     background: None,
                 });
+                if let Some(prev) = doc.pages.len().checked_sub(2).map(|i| doc.pages[i].id) {
+                    inherit_master_page(doc, prev, page_id);
+                }
             }
             Command::InsertPage {
                 at,
@@ -855,6 +977,10 @@ impl Command {
                         background: None,
                     },
                 );
+                // A page added after another takes its master page (#4733).
+                if let Some(prev) = at.checked_sub(1).map(|i| doc.pages[i].id) {
+                    inherit_master_page(doc, prev, page_id);
+                }
             }
             Command::DeletePage { page } => {
                 if doc.pages.len() <= 1 {
@@ -894,6 +1020,14 @@ impl Command {
                 let id = doc.ids_mut().layer();
                 doc.master.push(Layer::master(id, name.clone(), *scope));
             }
+            Command::AddDesktopLayer { name } => {
+                if !doc.master.iter().any(|l| l.desktop) {
+                    let id = doc.ids_mut().layer();
+                    let mut layer = Layer::master(id, name.clone(), MasterScope::All);
+                    layer.desktop = true;
+                    doc.master.push(layer);
+                }
+            }
             Command::AddRangeLayer { name, page_range } => {
                 if page_range.is_empty() {
                     return Err(Error::InvalidPageRange);
@@ -902,6 +1036,149 @@ impl Command {
                 let mut layer = Layer::master(id, name.clone(), MasterScope::All);
                 layer.page_range = Some(page_range.clone());
                 doc.master.push(layer);
+            }
+            Command::AddMasterPage {
+                prefix,
+                name,
+                facing,
+                based_on,
+            } => {
+                let prefix = prefix.trim().to_string();
+                let pages = &doc.metadata.master_pages;
+                if prefix.is_empty() || pages.iter().any(|m| m.prefix == prefix) {
+                    return Err(Error::MasterPage(prefix));
+                }
+                let source: Option<Vec<Layer>> = match based_on {
+                    Some(b) => {
+                        let m = pages
+                            .iter()
+                            .find(|m| &m.prefix == b)
+                            .ok_or_else(|| Error::MasterPage(b.clone()))?;
+                        Some(
+                            m.layers
+                                .iter()
+                                .filter_map(|id| doc.master.iter().find(|l| l.id == *id))
+                                .cloned()
+                                .collect(),
+                        )
+                    }
+                    None => None,
+                };
+                let title = MasterPage {
+                    prefix: prefix.clone(),
+                    name: name.clone(),
+                    ..MasterPage::default()
+                }
+                .title();
+                let mut layers = Vec::new();
+                match source {
+                    Some(src) => {
+                        for l in src {
+                            let id = doc.ids_mut().layer();
+                            let mut nl = Layer::master(id, master_layer_name(&title, &l.name), l.scope);
+                            nl.in_front = l.in_front;
+                            nl.visible = l.visible;
+                            nl.printable = l.printable;
+                            nl.shapes = l.shapes.iter().map(|s| reid_shape(s, doc)).collect();
+                            layers.push(nl);
+                        }
+                    }
+                    None if *facing => {
+                        let right = right_scope(doc.metadata.facing_start);
+                        let left = if right == MasterScope::Odd {
+                            MasterScope::Even
+                        } else {
+                            MasterScope::Odd
+                        };
+                        for (side, scope) in [("left", left), ("right", right)] {
+                            let id = doc.ids_mut().layer();
+                            layers.push(Layer::master(id, format!("{title} ({side})"), scope));
+                        }
+                    }
+                    None => {
+                        let id = doc.ids_mut().layer();
+                        layers.push(Layer::master(id, title.clone(), MasterScope::All));
+                    }
+                }
+                let ids = layers.iter().map(|l| l.id).collect();
+                doc.master.extend(layers);
+                doc.metadata.master_pages.push(MasterPage {
+                    prefix,
+                    name: name.clone(),
+                    layers: ids,
+                    pages: Vec::new(),
+                });
+            }
+            Command::DeleteMasterPage { prefix } => {
+                let i = doc
+                    .metadata
+                    .master_pages
+                    .iter()
+                    .position(|m| &m.prefix == prefix)
+                    .ok_or_else(|| Error::MasterPage(prefix.clone()))?;
+                let m = doc.metadata.master_pages.remove(i);
+                doc.master.retain(|l| !m.layers.contains(&l.id));
+            }
+            Command::RenameMasterPage {
+                prefix,
+                new_prefix,
+                name,
+            } => {
+                let new_prefix = new_prefix.trim().to_string();
+                let pages = &doc.metadata.master_pages;
+                if new_prefix.is_empty()
+                    || pages.iter().any(|m| m.prefix == new_prefix && &m.prefix != prefix)
+                {
+                    return Err(Error::MasterPage(new_prefix));
+                }
+                let i = pages
+                    .iter()
+                    .position(|m| &m.prefix == prefix)
+                    .ok_or_else(|| Error::MasterPage(prefix.clone()))?;
+                let old_title = pages[i].title();
+                let m = &mut doc.metadata.master_pages[i];
+                m.prefix = new_prefix;
+                m.name = name.clone();
+                let (title, ids) = (m.title(), m.layers.clone());
+                // Layers named after the master page follow its name.
+                for l in doc.master.iter_mut().filter(|l| ids.contains(&l.id)) {
+                    if let Some(rest) = l.name.strip_prefix(&old_title) {
+                        l.name = format!("{title}{rest}");
+                    }
+                }
+            }
+            Command::ApplyMasterPage { pages, prefix } => {
+                if let Some(p) = prefix {
+                    if !doc.metadata.master_pages.iter().any(|m| &m.prefix == p) {
+                        return Err(Error::MasterPage(p.clone()));
+                    }
+                }
+                for page in pages {
+                    if !doc.pages.iter().any(|p| p.id == *page) {
+                        return Err(Error::PageNotFound(*page));
+                    }
+                }
+                for m in doc.metadata.master_pages.iter_mut() {
+                    m.pages.retain(|p| !pages.contains(p));
+                    if prefix.as_ref() == Some(&m.prefix) {
+                        m.pages.extend(pages.iter().copied());
+                    }
+                }
+            }
+            Command::AddMasterPageLayer {
+                prefix,
+                name,
+                scope,
+            } => {
+                let i = doc
+                    .metadata
+                    .master_pages
+                    .iter()
+                    .position(|m| &m.prefix == prefix)
+                    .ok_or_else(|| Error::MasterPage(prefix.clone()))?;
+                let id = doc.ids_mut().layer();
+                doc.master.push(Layer::master(id, name.clone(), *scope));
+                doc.metadata.master_pages[i].layers.push(id);
             }
             Command::SetLayerScope { layer, scope } => {
                 let layer = doc.layer_mut(*layer)?;
@@ -1238,8 +1515,19 @@ impl Command {
                     any(doc, *id)?;
                 }
                 for id in shapes {
-                    // A group passes the fill on to everything in it.
-                    for_group_deep(any_mut(doc, *id)?, &mut |s| s.fill = fill.clone());
+                    // A group passes the fill on to everything in it. A
+                    // text takes it on every character: characters with
+                    // their own colour (from a file, or coloured before)
+                    // kept it and the text looked unchanged while its
+                    // fill said the new colour (#4131).
+                    for_group_deep(any_mut(doc, *id)?, &mut |s| {
+                        s.fill = fill.clone();
+                        if let ShapeKind::Text { spans, .. } = &mut s.kind {
+                            for sp in spans {
+                                sp.fill = None;
+                            }
+                        }
+                    });
                 }
             }
             Command::SetStroke { shapes, stroke } => {
@@ -1247,7 +1535,19 @@ impl Command {
                     any(doc, *id)?;
                 }
                 for id in shapes {
-                    for_group_deep(any_mut(doc, *id)?, &mut |s| s.stroke = stroke.clone());
+                    // A text takes the outline on every character, like a
+                    // fill (#4131): characters with their own outline
+                    // (from a file's character style, or outlined while
+                    // editing) kept it and the text looked unchanged
+                    // (#5463).
+                    for_group_deep(any_mut(doc, *id)?, &mut |s| {
+                        s.stroke = stroke.clone();
+                        if let ShapeKind::Text { spans, .. } = &mut s.kind {
+                            for sp in spans {
+                                sp.outline = None;
+                            }
+                        }
+                    });
                 }
             }
             Command::PatchStroke {
@@ -1264,7 +1564,16 @@ impl Command {
                             s.stroke.as_ref(),
                             stroke,
                             fields,
-                        ))
+                        ));
+                        // Characters with their own outline take the
+                        // changed parts too, and keep the rest (#5463).
+                        if let ShapeKind::Text { spans, .. } = &mut s.kind {
+                            for sp in spans {
+                                if let Some(o) = sp.outline.as_mut() {
+                                    *o = crate::patch::patch_stroke(Some(o), stroke, fields);
+                                }
+                            }
+                        }
                     });
                 }
             }
@@ -1662,15 +1971,11 @@ impl Command {
             Command::ReplaceFontFamily { from, to } => {
                 doc.replace_font_family(from, to);
             }
-            Command::ReplaceColors { pairs, shapes } => {
-                if shapes.is_empty() {
-                    crate::color_convert::replace_colors(doc, pairs);
-                } else {
-                    for id in shapes {
-                        any(doc, *id)?;
-                    }
-                    crate::color_convert::replace_colors_in(doc, shapes, pairs);
+            Command::ReplaceColors { pairs, shapes, parts } => {
+                for id in shapes {
+                    any(doc, *id)?;
                 }
+                crate::color_convert::replace_color_parts(doc, shapes, pairs, *parts);
             }
             Command::OrderRelative {
                 shapes,
@@ -1726,7 +2031,7 @@ impl Command {
                     }
                 }
             }
-            Command::Combine { shapes } => {
+            Command::Combine { shapes, style } => {
                 if shapes.len() < 2 {
                     return Ok(());
                 }
@@ -1735,12 +2040,17 @@ impl Command {
                     .map(|id| doc.locate(*id).map(|(l, i)| (*id, l, i)))
                     .collect::<Result<_>>()?;
                 located.sort_by_key(|(_, _, i)| *i);
-                // Result takes the attributes of the topmost shape.
+                // The result keeps the id of the topmost shape and takes the
+                // attributes of `style` when it is one of the parts (the
+                // last picked, #5826), else of the topmost.
                 let top_id = located
                     .last()
                     .map(|(id, _, _)| *id)
                     .ok_or(Error::ShapeNotFound(shapes[0]))?;
-                let top = doc.shape(top_id)?.1.clone();
+                let look_id = style
+                    .filter(|id| located.iter().any(|(l, _, _)| l == id))
+                    .unwrap_or(top_id);
+                let top = doc.shape(look_id)?.1.clone();
                 let layer_id = located[0].1;
                 let insert_at = located[0].2;
                 // Open curves stay open (#1934): the result is an open
@@ -1905,6 +2215,13 @@ impl Command {
                 // A clip frame inside another one (#4227): the objects
                 // join its contents where it lies, brought into its space.
                 if doc.shape(*frame).is_err() {
+                    let plain = doc
+                        .find_shape(*frame)
+                        .filter(|f| !matches!(f.kind, ShapeKind::ClipFrame { .. } | ShapeKind::Group { .. }))
+                        .is_some();
+                    if plain {
+                        return place_inside_grouped(doc, contents, *frame);
+                    }
                     let nested = doc
                         .find_shape(*frame)
                         .filter(|f| matches!(f.kind, ShapeKind::ClipFrame { .. }))
@@ -1997,7 +2314,35 @@ impl Command {
                 let target = &mut doc.layer_mut(flid)?.shapes;
                 target.insert(fi.min(target.len()), clip);
             }
+            Command::ExtractFromClip { clip, shapes } => {
+                extract_from_clip(doc, *clip, shapes)?;
+            }
             Command::ExtractContents { clip } => {
+                // A clip frame inside a group (a template's): its contents
+                // come out onto the layer above the group, where they show,
+                // and the frame stays in the group, empty, so that Place
+                // Inside puts them back there (#4792: the contents stayed
+                // clipped and the edit misplaced them).
+                if doc.shape(*clip).is_err() {
+                    let nested = doc
+                        .find_shape(*clip)
+                        .filter(|f| matches!(f.kind, ShapeKind::ClipFrame { .. }))
+                        .map(|f| f.transform)
+                        .ok_or(Error::ShapeNotFound(*clip))?;
+                    let space = doc.parent_transform(*clip).unwrap_or(Affine::IDENTITY) * nested;
+                    let top = doc.top_level_of(*clip).ok_or(Error::ShapeNotFound(*clip))?;
+                    let (lid, i) = doc.locate(top)?;
+                    let taken = match doc.find_shape_mut(*clip).map(|f| &mut f.kind) {
+                        Some(ShapeKind::ClipFrame { contents, .. }) => std::mem::take(contents),
+                        _ => Vec::new(),
+                    };
+                    let layer = doc.layer_mut(lid)?;
+                    for (k, mut c) in taken.into_iter().enumerate() {
+                        c.transform_by(space);
+                        layer.shapes.insert(i + 1 + k, c);
+                    }
+                    return Ok(());
+                }
                 let (lid, i) = doc.locate(*clip)?;
                 let s = doc.layer_mut(lid)?.shapes.remove(i);
                 match s.kind {
@@ -2061,6 +2406,7 @@ impl Command {
                 };
                 let at = if *before { idx } else { idx + 1 };
                 doc.pages.insert(at, copy);
+                inherit_master_page(doc, src.id, new_id);
             }
             Command::RenameLayer { layer, name } => doc.layer_mut(*layer)?.name = name.clone(),
             Command::ReorderLayer { layer, index } => {
@@ -2072,6 +2418,44 @@ impl Command {
                 let l = layers.remove(i);
                 let index = (*index).min(layers.len());
                 layers.insert(index, l);
+            }
+            Command::MoveLayerToPage { layer, page, index } => {
+                // Validate both ends before touching the source, including malformed
+                // requests naming a master layer or a missing destination page.
+                doc.page(*page)?;
+                let source = doc
+                    .pages
+                    .iter()
+                    .find(|p| p.layers.iter().any(|l| l.id == *layer))
+                    .map(|p| p.id)
+                    .ok_or(Error::LayerNotFound(*layer))?;
+                if source == *page {
+                    Command::ReorderLayer {
+                        layer: *layer,
+                        index: *index,
+                    }
+                    .apply(doc)?;
+                } else {
+                    let replacement = if doc.page(source)?.layers.len() == 1 {
+                        Some(Layer::new(
+                            doc.ids_mut().layer(),
+                            doc.layer(*layer)?.name.clone(),
+                        ))
+                    } else {
+                        None
+                    };
+                    let layers = &mut doc.page_mut(source)?.layers;
+                    let at = layers
+                        .iter()
+                        .position(|l| l.id == *layer)
+                        .ok_or(Error::LayerNotFound(*layer))?;
+                    let moved = layers.remove(at);
+                    if let Some(empty) = replacement {
+                        layers.push(empty);
+                    }
+                    let layers = &mut doc.page_mut(*page)?.layers;
+                    layers.insert((*index).min(layers.len()), moved);
+                }
             }
             Command::SetShadow { shapes, shadow } => {
                 for id in shapes {
@@ -2171,6 +2555,57 @@ impl Command {
         }
         Ok(())
     }
+}
+
+/// [`Command::PlaceInside`] into `frame`, an object (no group, no clip
+/// frame) inside a group (#5391): it becomes a clip frame where it lies
+/// in the group, keeping its id, and the objects, taken from their
+/// layers in stacking order, go inside it brought into the group's space,
+/// so everything stays where it shows.
+fn place_inside_grouped(doc: &mut Document, contents: &[ShapeId], frame: ShapeId) -> Result<()> {
+    let top = doc.top_level_of(frame).ok_or(Error::ShapeNotFound(frame))?;
+    if contents.contains(&top) || contents.contains(&frame) {
+        return Ok(());
+    }
+    let space = doc.parent_transform(frame).unwrap_or(Affine::IDENTITY);
+    if space.determinant().abs() < 1e-12 {
+        return Ok(());
+    }
+    let back = space.inverse();
+    let mut ordered = Vec::with_capacity(contents.len());
+    for id in contents {
+        if !ordered.iter().any(|(_, o)| o == id) {
+            let (lid, i) = doc.locate(*id)?;
+            let li = doc.all_layers().position(|l| l.id == lid).unwrap_or(0);
+            ordered.push(((li, i), *id));
+        }
+    }
+    ordered.sort_by_key(|(at, _)| *at);
+    let mut inner = Vec::new();
+    for (_, id) in &ordered {
+        let (lid, i) = doc.locate(*id)?;
+        let mut s = doc.layer_mut(lid)?.shapes.remove(i);
+        s.transform_by(back);
+        inner.push(s);
+    }
+    let new_id = doc.ids_mut().shape();
+    let Some(slot) = doc.find_shape_mut(frame) else {
+        return Err(Error::ShapeNotFound(frame));
+    };
+    let mut frame_shape = slot.clone();
+    frame_shape.id = new_id;
+    let mut clip = Shape::new(
+        frame,
+        ShapeKind::ClipFrame {
+            frame: Box::new(frame_shape.clone()),
+            contents: inner,
+        },
+    );
+    clip.name = frame_shape.name.clone();
+    clip.data = frame_shape.data.clone();
+    clip.opacity = frame_shape.opacity;
+    *slot = clip;
+    Ok(())
 }
 
 /// Deep copy of a shape with fresh ids (groups included).
@@ -2379,6 +2814,65 @@ fn drop_empty_groups(shapes: &mut Vec<Shape>) {
 
 /// [`Command::PlaceBeside`] (`in_front` given) and
 /// [`Command::PlaceInGroup`] (`None`: into the group `target`, on top).
+/// Take `id` out of `shapes` or the groups and clip frame contents in
+/// them (not out of a frame's own outline).
+fn take_nested(shapes: &mut Vec<Shape>, id: ShapeId) -> Option<Shape> {
+    if let Some(i) = shapes.iter().position(|s| s.id == id) {
+        return Some(shapes.remove(i));
+    }
+    shapes.iter_mut().find_map(|s| match &mut s.kind {
+        ShapeKind::Group { children } => take_nested(children, id),
+        ShapeKind::ClipFrame { contents, .. } => take_nested(contents, id),
+        _ => None,
+    })
+}
+
+/// [`Command::ExtractFromClip`]: each of `shapes` inside the contents of
+/// `clip` comes out with its place on the page, in drawing order, just
+/// above the top object holding the frame.
+fn extract_from_clip(doc: &mut Document, clip: ShapeId, shapes: &[ShapeId]) -> Result<()> {
+    if !matches!(
+        doc.find_shape(clip).ok_or(Error::ShapeNotFound(clip))?.kind,
+        ShapeKind::ClipFrame { .. }
+    ) {
+        return Err(Error::ShapeNotFound(clip));
+    }
+    let top = doc.top_level_of(clip).ok_or(Error::ShapeNotFound(clip))?;
+    let mut moving: Vec<Shape> = Vec::new();
+    for id in shapes {
+        let inside = doc.ancestors(*id);
+        // Only the contents of this frame, each once, and not one whose
+        // holder also comes out.
+        if !inside.contains(&clip) || inside.iter().any(|a| shapes.contains(a)) {
+            continue;
+        }
+        if moving.iter().any(|m| m.id == *id) {
+            continue;
+        }
+        let space = doc.parent_transform(*id).unwrap_or(Affine::IDENTITY);
+        let taken = match doc.find_shape_mut(clip).map(|f| &mut f.kind) {
+            Some(ShapeKind::ClipFrame { contents, .. }) => take_nested(contents, *id),
+            _ => None,
+        };
+        if let Some(mut s) = taken {
+            s.transform_by(space);
+            moving.push(s);
+        }
+    }
+    if moving.is_empty() {
+        return Ok(());
+    }
+    if let Some(ShapeKind::ClipFrame { contents, .. }) = doc.find_shape_mut(clip).map(|f| &mut f.kind) {
+        drop_empty_groups(contents);
+    }
+    let (lid, i) = doc.locate(top)?;
+    let layer = doc.layer_mut(lid)?;
+    for (k, s) in moving.into_iter().enumerate() {
+        layer.shapes.insert(i + 1 + k, s);
+    }
+    Ok(())
+}
+
 fn place_nested(
     doc: &mut Document,
     shapes: &[ShapeId],
@@ -2777,6 +3271,118 @@ fn take_out(
 
 #[cfg(test)]
 mod tests {
+    /// Master pages (#4733): A for every page with facing left and right
+    /// layers, B based on A; a page shows only its own master page's
+    /// layers and the master layers of no master page; pages added after
+    /// a page take its master page; deleting a master page takes its
+    /// layers away.
+    #[test]
+    fn master_pages_show_only_on_their_pages() {
+        let mut e = crate::Engine::new(Document::new("t", Size::new(100.0, 100.0)));
+        for _ in 0..3 {
+            e.run(&Command::AddPage {
+                name: None,
+                size: Size::new(100.0, 100.0),
+                layer: None,
+            })
+            .unwrap();
+        }
+        e.run(&Command::AddMasterLayer {
+            name: "Everywhere".into(),
+            scope: MasterScope::All,
+        })
+        .unwrap();
+        e.run(&Command::AddMasterPage {
+            prefix: "A".into(),
+            name: "Master".into(),
+            facing: true,
+            based_on: None,
+        })
+        .unwrap();
+        let doc = e.document();
+        let a = doc.metadata.master_pages[0].clone();
+        assert_eq!(a.title(), "A-Master");
+        assert_eq!(a.layers.len(), 2);
+        let names: Vec<&str> = a
+            .layers
+            .iter()
+            .map(|id| doc.master.iter().find(|l| l.id == *id).unwrap().name.as_str())
+            .collect();
+        assert_eq!(names, ["A-Master (left)", "A-Master (right)"]);
+        // Same name taken, or empty: refused.
+        assert!(e
+            .run(&Command::AddMasterPage {
+                prefix: "A".into(),
+                name: String::new(),
+                facing: false,
+                based_on: None,
+            })
+            .is_err());
+        e.run(&Command::AddMasterPage {
+            prefix: "B".into(),
+            name: "Master".into(),
+            facing: false,
+            based_on: Some("A".into()),
+        })
+        .unwrap();
+        let pages: Vec<PageId> = e.document().pages.iter().map(|p| p.id).collect();
+        e.run(&Command::ApplyMasterPage {
+            pages: pages[0..2].to_vec(),
+            prefix: Some("A".into()),
+        })
+        .unwrap();
+        e.run(&Command::ApplyMasterPage {
+            pages: vec![pages[3]],
+            prefix: Some("B".into()),
+        })
+        .unwrap();
+        let names_on = |e: &crate::Engine, i: usize| -> Vec<String> {
+            let doc = e.document();
+            doc.layers_for_page(doc.pages[i].id)
+                .unwrap()
+                .iter()
+                .filter(|l| doc.master.iter().any(|m| m.id == l.id) && !l.desktop)
+                .map(|l| l.name.clone())
+                .collect()
+        };
+        assert_eq!(names_on(&e, 0), ["Everywhere", "A-Master (right)"]);
+        assert_eq!(names_on(&e, 1), ["Everywhere", "A-Master (left)"]);
+        assert_eq!(names_on(&e, 2), ["Everywhere"]);
+        assert_eq!(names_on(&e, 3), ["Everywhere", "B-Master (left)"]);
+        // Moving page 4's master to A takes it from B.
+        e.run(&Command::ApplyMasterPage {
+            pages: vec![pages[3]],
+            prefix: Some("A".into()),
+        })
+        .unwrap();
+        assert!(e.document().metadata.master_pages[1].pages.is_empty());
+        // A page inserted after page 1 takes A.
+        e.run(&Command::InsertPage {
+            at: 1,
+            name: None,
+            size: Size::new(100.0, 100.0),
+            layer: None,
+            shapes: Vec::new(),
+        })
+        .unwrap();
+        let new = e.document().pages[1].id;
+        assert_eq!(e.document().master_page_on(new).unwrap().prefix, "A");
+        // Rename follows into the layer names; delete takes the layers.
+        e.run(&Command::RenameMasterPage {
+            prefix: "A".into(),
+            new_prefix: "C".into(),
+            name: "Body".into(),
+        })
+        .unwrap();
+        assert!(e.document().master.iter().any(|l| l.name == "C-Body (left)"));
+        let before = e.document().master.len();
+        e.run(&Command::DeleteMasterPage { prefix: "C".into() }).unwrap();
+        assert_eq!(e.document().master.len(), before - 2);
+        assert_eq!(names_on(&e, 0), ["Everywhere"]);
+        e.undo().unwrap();
+        assert_eq!(names_on(&e, 0), ["Everywhere", "C-Body (right)"]);
+    }
+
     /// The Objects docker's moves (#2672): objects go next to an object
     /// inside a group, into a group on top, change places inside one and
     /// come out of one, staying where they show on the page; a group
@@ -3626,11 +4232,13 @@ mod tests {
             offset: crate::geometry::Vec2::new(1.0, 1.0),
             color: Color::BLACK,
             gap: 0.0,
+            expand: 0.0,
         };
         let c = Effect::BlockShadow {
             offset: crate::geometry::Vec2::new(2.0, 2.0),
             color: Color::BLACK,
             gap: 0.0,
+            expand: 0.0,
         };
         let stack = vec![(a.clone(), true), (b.clone(), false), (c.clone(), true)];
         let (effects, parked) = Shape::split_stack(stack.clone());
@@ -3955,7 +4563,12 @@ mod tests {
         // Combine of the loose ones, named back to front.
         let mut loose = want_rest.clone();
         loose.reverse();
-        Command::Combine { shapes: loose }.apply(&mut doc).unwrap();
+        Command::Combine {
+            shapes: loose,
+            style: None,
+        }
+        .apply(&mut doc)
+        .unwrap();
         let shapes = &doc.pages[0].layers[0].shapes;
         assert_eq!(shapes.len(), 3, "front, group and the combined curve");
         assert_eq!(shapes[0].id, fid);
@@ -3996,6 +4609,57 @@ mod tests {
         assert_eq!(short, vec![ids[2], ids[30]]);
     }
 
+    /// #5007: a long list of objects nested in groups (turned and moved)
+    /// is found in one walk, the same as one by one, in its order with
+    /// repeated and missing ones, also after a reorder and a delete.
+    #[test]
+    fn many_nested_objects_are_found_as_one_by_one() {
+        let mut doc = Document::default();
+        let layer = doc.pages[0].layers[0].id;
+        let mut ids = Vec::new();
+        for k in 0..500 {
+            let s = rect(&mut doc, (k % 50) as f64 * 20.0);
+            ids.push(s.id);
+            Command::AddShape { layer, shape: s }.apply(&mut doc).unwrap();
+        }
+        let turn = Affine::rotate(0.3).then_translate(kurbo::Vec2::new(5.0, -7.0));
+        let mut groups = Vec::new();
+        for chunk in ids[..400].chunks(10) {
+            Command::Group { shapes: chunk.to_vec() }.apply(&mut doc).unwrap();
+            let g = doc.ancestors(chunk[0])[0];
+            Command::TransformShapes { shapes: vec![g], transform: turn }
+                .apply(&mut doc)
+                .unwrap();
+            groups.push(g);
+        }
+        for pair in groups.chunks(2) {
+            Command::Group { shapes: pair.to_vec() }.apply(&mut doc).unwrap();
+        }
+        let check = |doc: &Document, wanted: &[ShapeId]| {
+            let one: Vec<Option<Shape>> = wanted.iter().map(|id| doc.shape_on_page(*id)).collect();
+            let all = doc.shapes_on_page(wanted);
+            assert_eq!(all.len(), wanted.len());
+            for (a, b) in all.iter().zip(&one) {
+                assert_eq!(a.as_ref().map(|s| (s.id, s.transform)), b.as_ref().map(|s| (s.id, s.transform)));
+            }
+            all
+        };
+        let gone = doc.ids_mut().shape();
+        let mut wanted: Vec<ShapeId> = ids.iter().rev().copied().collect();
+        wanted.insert(3, gone);
+        wanted.push(ids[7]);
+        wanted.push(groups[1]);
+        let all = check(&doc, &wanted);
+        assert!(all[3].is_none(), "missing");
+        assert_eq!(all[wanted.len() - 2].as_ref().map(|s| s.id), Some(ids[7]), "repeated");
+        assert!(all.iter().filter(|s| s.is_some()).count() == wanted.len() - 1);
+        let top = doc.ancestors(ids[0])[0];
+        Command::Reorder { shape: top, layer, index: 0 }.apply(&mut doc).unwrap();
+        Command::DeleteShapes { shapes: vec![ids[11], ids[450]] }.apply(&mut doc).unwrap();
+        let all = check(&doc, &wanted);
+        assert_eq!(all.iter().filter(|s| s.is_none()).count(), 3);
+    }
+
     /// Objects inside a group take page-space transforms, fills and
     /// outlines, and can be deleted; a group left empty goes too.
     #[test]
@@ -4034,6 +4698,104 @@ mod tests {
             assert_eq!(s.fill, red);
             assert!(s.stroke.is_none());
         }
+    }
+
+    /// #4131: a fill given to a whole text reaches every character, also
+    /// the ones that had a colour of their own.
+    #[test]
+    fn a_fill_given_to_a_text_colours_every_character() {
+        let mut doc = Document::default();
+        let layer = doc.pages[0].layers[0].id;
+        let id = doc.ids_mut().shape();
+        use crate::document::TextSpan;
+        use crate::geometry::Point;
+        let mut black = TextSpan::new("6\n13", "Arial", 24.0);
+        black.fill = Some(Fill::Solid(Color::BLACK));
+        let shape = Shape::new(
+            id,
+            ShapeKind::Text {
+                spans: vec![black, TextSpan::new("20", "Arial", 24.0)],
+                origin: Point::new(1.0, 1.0),
+                frame: None,
+                align: Default::default(),
+                para: Default::default(),
+                on_path: None,
+            },
+        );
+        Command::AddShape { layer, shape }.apply(&mut doc).unwrap();
+        let red = Fill::Solid(Color::rgb8(255, 0, 0));
+        Command::SetFill {
+            shapes: vec![id],
+            fill: red.clone(),
+        }
+        .apply(&mut doc)
+        .unwrap();
+        let s = doc.find_shape(id).unwrap();
+        assert_eq!(s.fill, red);
+        let ShapeKind::Text { spans, .. } = &s.kind else {
+            panic!("text")
+        };
+        assert!(spans.iter().all(|sp| sp.fill.is_none()), "{spans:?}");
+    }
+
+    /// #5463: an outline given to a whole text reaches the characters
+    /// that had an outline of their own.
+    #[test]
+    fn an_outline_given_to_a_text_reaches_every_character() {
+        let mut doc = Document::default();
+        let layer = doc.pages[0].layers[0].id;
+        let id = doc.ids_mut().shape();
+        use crate::document::TextSpan;
+        use crate::geometry::Point;
+        let grey = Stroke {
+            color: Color::rgb8(128, 128, 128),
+            width: 0.5,
+            ..Stroke::default()
+        };
+        let mut outlined = TextSpan::new("Grey", "Arial", 24.0);
+        outlined.outline = Some(grey.clone());
+        let shape = Shape::new(
+            id,
+            ShapeKind::Text {
+                spans: vec![outlined],
+                origin: Point::new(1.0, 1.0),
+                frame: None,
+                align: Default::default(),
+                para: Default::default(),
+                on_path: None,
+            },
+        );
+        Command::AddShape { layer, shape }.apply(&mut doc).unwrap();
+        let span_outline = |doc: &Document| {
+            let ShapeKind::Text { spans, .. } = &doc.find_shape(id).unwrap().kind else {
+                panic!("text")
+            };
+            spans[0].outline.clone()
+        };
+        // A colour only: the characters turn black and keep their width.
+        let black = Stroke {
+            color: Color::BLACK,
+            ..Stroke::default()
+        };
+        Command::PatchStroke {
+            shapes: vec![id],
+            stroke: black.clone(),
+            fields: vec![crate::patch::StrokeField::Paint],
+        }
+        .apply(&mut doc)
+        .unwrap();
+        let o = span_outline(&doc).expect("own outline kept");
+        assert_eq!(o.color, Color::BLACK);
+        assert_eq!(o.width, 0.5);
+        // A whole outline (or none) replaces the characters' own.
+        Command::SetStroke {
+            shapes: vec![id],
+            stroke: None,
+        }
+        .apply(&mut doc)
+        .unwrap();
+        assert!(span_outline(&doc).is_none());
+        assert!(doc.find_shape(id).unwrap().stroke.is_none());
     }
 
     #[test]
@@ -4520,6 +5282,7 @@ mod tests {
             .unwrap();
         Command::Combine {
             shapes: vec![ia, ib],
+            style: None,
         }
         .apply(&mut doc)
         .unwrap();
@@ -4562,7 +5325,12 @@ mod tests {
             for shape in [under, top] {
                 Command::AddShape { layer, shape }.apply(&mut doc).unwrap();
             }
-            Command::Combine { shapes: ids }.apply(&mut doc).unwrap();
+            Command::Combine {
+                shapes: ids,
+                style: None,
+            }
+            .apply(&mut doc)
+            .unwrap();
             doc.layer(layer).unwrap().shapes[0].fill.clone()
         };
         // A part inside the mesh's square: the mesh, on the page.
@@ -4729,6 +5497,7 @@ mod tests {
         }
         Command::Combine {
             shapes: vec![ia, ib],
+            style: None,
         }
         .apply(&mut doc)
         .unwrap();
@@ -4746,6 +5515,7 @@ mod tests {
         assert!(!path.elements().contains(&PathEl::ClosePath));
         Command::Combine {
             shapes: vec![ib, ic],
+            style: None,
         }
         .apply(&mut doc)
         .unwrap();
@@ -4936,6 +5706,45 @@ mod tests {
         assert_eq!(cmd, Command::duplicate_page(page));
     }
 
+    /// #5391: objects placed inside an object that lies in a group: it
+    /// becomes a clip frame where it lies in the group, keeping its id,
+    /// the objects inside it where they showed, even with the group
+    /// moved; one undo puts everything back.
+    #[test]
+    fn place_inside_an_object_in_a_group() {
+        let mut doc = Document::default();
+        let layer = doc.pages[0].layers[0].id;
+        let a = rect(&mut doc, 0.0);
+        let b = rect(&mut doc, 20.0);
+        let c = rect(&mut doc, 3.0);
+        let (ia, ib, ic) = (a.id, b.id, c.id);
+        let mut e = crate::Engine::new(doc);
+        for s in [a, b, c] {
+            e.run(&Command::AddShape { layer, shape: s }).unwrap();
+        }
+        e.run(&Command::Group { shapes: vec![ia, ib] }).unwrap();
+        let group = e.document().top_level_of(ia).unwrap();
+        e.run(&Command::TransformShapes { shapes: vec![group], transform: Affine::translate((7.0, 0.0)) })
+            .unwrap();
+        let shown = e.document().shape_on_page(ic).unwrap().bounds();
+        e.run(&Command::PlaceInside { contents: vec![ic], frame: ia }).unwrap();
+        let d = e.document();
+        assert!(d.shape(ic).is_err(), "off the layer");
+        let clip = d.find_shape(ia).expect("clip frame keeps the id");
+        assert!(matches!(&clip.kind, ShapeKind::ClipFrame { contents, .. } if contents.len() == 1));
+        assert_eq!(d.top_level_of(ia), Some(group), "still in the group");
+        let now = d.shape_on_page(ic).unwrap().bounds();
+        assert!((now.x0 - shown.x0).abs() < 1e-9 && (now.y0 - shown.y0).abs() < 1e-9, "{now:?} {shown:?}");
+        e.undo().unwrap();
+        assert!(e.document().shape(ic).is_ok());
+        assert!(matches!(e.document().find_shape(ia).map(|s| &s.kind), Some(ShapeKind::Rect { .. })));
+        // The group itself can't go inside one of its own objects.
+        let mut d = e.document().clone();
+        Command::PlaceInside { contents: vec![group], frame: ib }.apply(&mut d).unwrap();
+        assert!(matches!(d.find_shape(ib).map(|s| &s.kind), Some(ShapeKind::Rect { .. })));
+        assert!(d.shape(group).is_ok());
+    }
+
     #[test]
     fn clip_frame_place_and_extract() {
         let mut doc = Document::default();
@@ -4965,6 +5774,63 @@ mod tests {
             .unwrap();
         assert_eq!(doc.layer(layer).unwrap().shapes.len(), 2);
         assert!(doc.shape(ia).is_ok());
+    }
+
+    /// #5617: only the chosen contents come out of a clip frame, where
+    /// they showed; the frame keeps the rest.
+    #[test]
+    fn extract_from_clip_takes_only_the_chosen_contents() {
+        let mut doc = Document::default();
+        let layer = doc.pages[0].layers[0].id;
+        let a = rect(&mut doc, 0.0);
+        let c = rect(&mut doc, 2.0);
+        let b = rect(&mut doc, 5.0);
+        let (ia, ic, ib) = (a.id, c.id, b.id);
+        for shape in [a, c, b] {
+            Command::AddShape { layer, shape }.apply(&mut doc).unwrap();
+        }
+        Command::PlaceInside {
+            contents: vec![ia, ic],
+            frame: ib,
+        }
+        .apply(&mut doc)
+        .unwrap();
+        // The clip frame moved after the contents went in.
+        Command::TransformShapes {
+            shapes: vec![ib],
+            transform: Affine::translate((10.0, 0.0)),
+        }
+        .apply(&mut doc)
+        .unwrap();
+        let before = doc.shape_on_page(ia).unwrap().bounds();
+        Command::ExtractFromClip {
+            clip: ib,
+            shapes: vec![ia],
+        }
+        .apply(&mut doc)
+        .unwrap();
+        let shapes = &doc.layer(layer).unwrap().shapes;
+        assert_eq!(shapes.len(), 2);
+        assert_eq!(shapes[1].id, ia, "just above the frame");
+        assert!(doc.shape(ia).is_ok());
+        match &doc.shape(ib).unwrap().1.kind {
+            ShapeKind::ClipFrame { contents, .. } => {
+                assert_eq!(contents.len(), 1);
+                assert_eq!(contents[0].id, ic);
+            }
+            _ => panic!("still a clip frame"),
+        }
+        let after = doc.shape_on_page(ia).unwrap().bounds();
+        assert!((before.x0 - after.x0).abs() < 1e-9 && (before.y1 - after.y1).abs() < 1e-9);
+        // An object that is not in the frame is left alone.
+        let mut d = doc.clone();
+        Command::ExtractFromClip {
+            clip: ib,
+            shapes: vec![ia],
+        }
+        .apply(&mut d)
+        .unwrap();
+        assert_eq!(d.layer(layer).unwrap().shapes.len(), 2);
     }
 
     /// Objects placed inside a frame keep their stacking order, the
@@ -5129,6 +5995,7 @@ mod tests {
         }
         Command::Combine {
             shapes: vec![ia, ib],
+            style: None,
         }
         .apply(&mut doc)
         .unwrap();

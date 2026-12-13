@@ -7,6 +7,7 @@ use crate::app::{App, Units};
 use crate::guides::GuidePreset;
 use crate::i18n::tr;
 use crate::theme::Tokens;
+use crate::ui::tips::RichTip as _;
 use egui::Ui;
 use tracedraw_core::{
     document::{GridDisplay, Guide, GuideLine, GuideStyle, Metadata},
@@ -810,14 +811,32 @@ fn guide_list(app: &mut App, ui: &mut Ui, kind: Option<GuideKind>, height: f32) 
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                for (i, g) in guides.iter().enumerate() {
-                    if kind.is_some_and(|k| k != GuideKind::of(&g.line)) {
-                        continue;
+                // Options > Display > "Guidelines listed by type" (#5838):
+                // every guideline, under a heading for its type, instead
+                // of those of the type chosen alone.
+                let grouped = kind.is_some() && app.settings.guides_grouped;
+                let kind = if grouped { None } else { kind };
+                let mut order: Vec<usize> = (0..guides.len()).collect();
+                if grouped {
+                    order.sort_by_key(|&i| GuideKind::ALL.iter().position(|k| *k == GuideKind::of(&guides[i].line)));
+                }
+                let shown: Vec<usize> = order
+                    .iter()
+                    .copied()
+                    .filter(|&i| kind.is_none_or(|k| k == GuideKind::of(&guides[i].line)))
+                    .collect();
+                let mut heading: Option<GuideKind> = None;
+                for &i in &shown {
+                    let g = &guides[i];
+                    let gk = GuideKind::of(&g.line);
+                    if grouped && heading != Some(gk) {
+                        heading = Some(gk);
+                        ui.label(egui::RichText::new(tr(gk.key())).strong().color(Tokens::ACCENT));
                     }
                     let selected = app.selected_guides.contains(&i);
                     let mut text = guide_text(app, g);
-                    if kind.is_none() {
-                        text = format!("{}  {}", tr(GuideKind::of(&g.line).key()), text);
+                    if kind.is_none() && !grouped {
+                        text = format!("{}  {}", tr(gk.key()), text);
                     }
                     if g.locked {
                         text.push_str(&format!("  ({})", tr("guides.locked")));
@@ -844,9 +863,66 @@ fn guide_list(app: &mut App, ui: &mut Ui, kind: Option<GuideKind>, height: f32) 
     });
 }
 
+/// The guidelines a Shift+click on `clicked` selects in a list showing
+/// `shown` (#2883): those listed from the anchor (the one selected last)
+/// to it, added to `selected` with Ctrl; the anchor stays last, for the
+/// next Shift+click. `None` without an anchor in the list.
+fn shift_range(shown: &[usize], selected: &[usize], clicked: usize, ctrl: bool) -> Option<Vec<usize>> {
+    let a = selected.last().and_then(|a| shown.iter().position(|j| j == a))?;
+    let h = shown.iter().position(|j| *j == clicked)?;
+    let (lo, hi) = (a.min(h), a.max(h));
+    let anchor = shown[a];
+    let mut sel: Vec<usize> = if ctrl { selected.to_vec() } else { Vec::new() };
+    for j in &shown[lo..=hi] {
+        if !sel.contains(j) {
+            sel.push(*j);
+        }
+    }
+    sel.retain(|j| *j != anchor);
+    sel.push(anchor);
+    Some(sel)
+}
+
+/// The frame the Guidelines panel was last drawn in.
+fn guides_panel_id() -> egui::Id {
+    egui::Id::new("guides_panel_frame")
+}
+
+/// The Guidelines panel was drawn in the last frame or this one: its
+/// Alt+A and Alt+M then add and modify instead of opening a menu (#4418).
+pub fn guides_panel_shown(ctx: &egui::Context) -> bool {
+    let now = ctx.cumulative_frame_nr();
+    ctx.data(|d| d.get_temp::<u64>(guides_panel_id()))
+        .is_some_and(|f| now.saturating_sub(f) <= 1)
+}
+
 /// Window > Panels > Guidelines: show and snap toggles, the guideline type, position fields,
 /// Add and Modify, the list, delete and lock, colour and style.
 pub fn guidelines_docker(app: &mut App, ui: &mut Ui) {
+    let now = ui.ctx().cumulative_frame_nr();
+    ui.ctx().data_mut(|d| d.insert_temp(guides_panel_id(), now));
+    // Alt+A adds and Alt+M modifies from the keyboard, the hands kept off
+    // the mouse (#2883). They are taken before the fields are drawn: the
+    // field being typed in lets go of the focus, so the value typed is
+    // applied first and its letter is not typed into it (#4418).
+    let (alt_add, alt_modify) = ui.input_mut(|i| {
+        let add = i.consume_key(egui::Modifiers::ALT, egui::Key::A);
+        let modify = i.consume_key(egui::Modifiers::ALT, egui::Key::M);
+        if add || modify {
+            i.events.retain(|e| {
+                !matches!(e, egui::Event::Text(t)
+                    if t.eq_ignore_ascii_case("a") || t.eq_ignore_ascii_case("m"))
+            });
+        }
+        (add, modify)
+    });
+    if alt_add || alt_modify {
+        ui.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+    }
     ui.horizontal(|ui| {
         ui.toggle_value(&mut app.show_guides, tr("guides.show"))
             .on_hover_text(tr("guides.show_tip"));
@@ -862,7 +938,15 @@ pub fn guidelines_docker(app: &mut App, ui: &mut Ui) {
     let mut moved = false;
     ui.horizontal(|ui| {
         ui.label(tr("guides.type"));
-        egui::ComboBox::from_id_salt("guide_type")
+        // Listed by type (#5838): the types side by side, not in a list.
+        if app.settings.guides_grouped {
+            for k in GuideKind::ALL {
+                ui.selectable_value(&mut form.kind, k, tr(k.key()))
+                    .rich_tip(crate::ui::tips::pair("guides.type", "guides.type_desc"));
+            }
+            return;
+        }
+        crate::ui::keynav::ComboBox::from_id_salt("guide_type")
             .selected_text(tr(form.kind.key()))
             .width(140.0)
             .show_ui(ui, |ui| {
@@ -910,12 +994,21 @@ pub fn guidelines_docker(app: &mut App, ui: &mut Ui) {
             }
         });
     app.guide_form = form;
-    if moved {
+    let mut add = alt_add;
+    if moved && !(alt_add || alt_modify) {
         let line = form.line(app);
         app.set_selected_guide_line(line);
     }
+    // After Alt+A or Alt+M the position field takes the focus again, its
+    // value selected, so the next value can be typed and added at once.
+    if alt_add || alt_modify {
+        app.guide_focus_field = true;
+    }
     ui.horizontal(|ui| {
         if ui.button(tr("guides.add")).clicked() {
+            add = true;
+        }
+        if add {
             let line = form.line(app);
             app.add_guide(Guide::from(line));
             app.selected_guides = vec![app.page_guides().len().saturating_sub(1)];
@@ -927,6 +1020,7 @@ pub fn guidelines_docker(app: &mut App, ui: &mut Ui) {
         if ui
             .add_enabled(single.is_some(), egui::Button::new(tr("guides.modify")))
             .clicked()
+            || (alt_modify && single.is_some())
         {
             if let Some(i) = single {
                 if let Some(g) = app.page_guides().get(i).cloned() {
@@ -948,7 +1042,7 @@ pub fn guidelines_docker(app: &mut App, ui: &mut Ui) {
         if ui
             .add_enabled(any, egui::Button::new(tr("guides.delete")))
             .clicked()
-            && !app.delete_selected_guides()
+            && !app.delete_selected_guides_then_next(form.kind)
         {
             app.status = tr("status.guideline_locked");
         }
@@ -1023,6 +1117,18 @@ pub fn guidelines_docker(app: &mut App, ui: &mut Ui) {
             });
             ui.end_row();
         });
+    ui.add_space(4.0);
+    // Several guidelines at once: margins, columns and a grid, from the
+    // presets or by measures (#4939).
+    egui::CollapsingHeader::new(tr("options.guide_presets"))
+        .id_salt("guides_docker_presets")
+        .default_open(false)
+        .show(ui, |ui| presets_tab(app, ui))
+        .header_response
+        .rich_tip(crate::ui::tips::pair(
+            "options.guide_presets",
+            "guides.presets_tip",
+        ));
 }
 
 fn style_key(s: GuideStyle) -> &'static str {
@@ -1266,6 +1372,20 @@ mod tests {
         back.load(&app, &GuideLine::Vertical { x: 13.0 });
         assert_eq!(back.kind, GuideKind::Vertical);
         assert!((back.x - 3.0).abs() < 1e-9);
+    }
+
+    /// Shift+click in the guideline list (#2883).
+    #[test]
+    fn shift_click_selects_the_guidelines_listed_between() {
+        // The list shows guidelines 1, 3, 4, 6 (the others of another type).
+        let shown = [1, 3, 4, 6];
+        assert_eq!(shift_range(&shown, &[3], 6, false), Some(vec![4, 6, 3]));
+        assert_eq!(shift_range(&shown, &[6], 1, false), Some(vec![1, 3, 4, 6]));
+        // Ctrl keeps the others selected.
+        assert_eq!(shift_range(&shown, &[0, 4], 6, true), Some(vec![0, 6, 4]));
+        // No anchor in the list: nothing to range from.
+        assert_eq!(shift_range(&shown, &[], 4, false), None);
+        assert_eq!(shift_range(&shown, &[2], 4, false), None);
     }
 
     #[test]

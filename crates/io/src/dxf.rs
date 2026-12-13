@@ -981,9 +981,12 @@ fn parse_at_most(text: &str, ids: &mut IdSource, max_objects: usize) -> Result<I
     // Header: units and extents.
     let mut unit = 1.0;
     let mut ext: Option<(Point, Point)> = None;
+    let mut limits: Option<(Point, Point)> = None;
     if let Some(h) = section("HEADER") {
         let mut var = String::new();
         let (mut min, mut max) = (Point::ZERO, Point::ZERO);
+        let (mut lmin, mut lmax) = (Point::ZERO, Point::ZERO);
+        let (mut have_lmin, mut have_lmax) = (false, false);
         let (mut have_min, mut have_max) = (false, false);
         for p in h {
             if p.code == 9 {
@@ -1017,7 +1020,24 @@ fn parse_at_most(text: &str, ids: &mut IdSource, max_objects: usize) -> Result<I
                 } else if p.code == 20 {
                     max.y = p.value.trim().parse().unwrap_or(0.0);
                 }
+            } else if var == "$LIMMIN" {
+                if p.code == 10 {
+                    lmin.x = p.value.trim().parse().unwrap_or(0.0);
+                    have_lmin = true;
+                } else if p.code == 20 {
+                    lmin.y = p.value.trim().parse().unwrap_or(0.0);
+                }
+            } else if var == "$LIMMAX" {
+                if p.code == 10 {
+                    lmax.x = p.value.trim().parse().unwrap_or(0.0);
+                    have_lmax = true;
+                } else if p.code == 20 {
+                    lmax.y = p.value.trim().parse().unwrap_or(0.0);
+                }
             }
+        }
+        if have_lmin && have_lmax && lmax.x > lmin.x && lmax.y > lmin.y && lmax.x - lmin.x < 1e7 {
+            limits = Some((lmin, lmax));
         }
         if have_min && have_max && max.x > min.x && max.y > min.y && max.x - min.x < 1e7 {
             ext = Some((min, max));
@@ -1096,14 +1116,26 @@ fn parse_at_most(text: &str, ids: &mut IdSource, max_objects: usize) -> Result<I
             Point::new(bounds.x1, bounds.y1),
         ),
     };
-    let margin = 5.0;
+    // Limits the same as the extents (a page written out whole, as
+    // TraceDraw writes one) are the page itself: no margin around it, so
+    // a drawing exported and opened again keeps its page and its place
+    // on it; it came back 10 mm larger with everything 5 mm in.
+    let close = |a: f64, b: f64| (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0);
+    let page_itself = match (ext, limits) {
+        (Some((a, b)), Some((c, d))) => {
+            close(a.x, c.x) && close(a.y, c.y) && close(b.x, d.x) && close(b.y, d.y)
+        }
+        _ => false,
+    };
+    let margin = if page_itself { 0.0 } else { 5.0 };
     let shift = Affine::translate((-min.x + margin, -min.y + margin));
     for s in shapes.iter_mut() {
         s.transform = shift * s.transform;
     }
+    let least = if page_itself { 0.0 } else { 10.0 };
     let size = Size::new(
-        (max.x - min.x + 2.0 * margin).max(10.0),
-        (max.y - min.y + 2.0 * margin).max(10.0),
+        (max.x - min.x + 2.0 * margin).max(least),
+        (max.y - min.y + 2.0 * margin).max(least),
     );
     Ok(Imported {
         shapes,
@@ -1219,6 +1251,8 @@ struct Writer<'a> {
     unit: f64,
     /// How outlines' curves are written (#4012).
     curves: DxfCurves,
+    /// Text written as its letters' curves (#4807).
+    text_as_curves: bool,
 }
 
 impl Writer<'_> {
@@ -1523,12 +1557,13 @@ impl Writer<'_> {
                 }
                 return;
             }
+            // As curves: the letters' outlines, as any other shape (#4807).
             ShapeKind::Text {
                 spans,
                 origin,
                 align,
                 ..
-            } => {
+            } if !self.text_as_curves => {
                 let text: String = spans.iter().map(|s| s.text.as_str()).collect();
                 let size_pt = spans.first().map(|s| s.size_pt).unwrap_or(12.0);
                 let color = match &shape.fill {
@@ -2118,6 +2153,9 @@ pub struct DxfOptions {
     pub units: DxfUnits,
     /// How curves are written (#4012).
     pub curves: DxfCurves,
+    /// Text as the curves of its letters, for cutters and machines that
+    /// read no TEXT entities (#4807); otherwise TEXT entities.
+    pub text_as_curves: bool,
 }
 
 /// Write one page as an ASCII DXF of the AutoCAD 2000 dialect (AC1015),
@@ -2150,6 +2188,7 @@ pub fn page_to_dxf_with(doc: &Document, page_index: usize, opts: &DxfOptions) ->
         layer: "0".into(),
         unit,
         curves: opts.curves,
+        text_as_curves: opts.text_as_curves,
     };
     // The page in drawing units.
     let size = tracedraw_core::geometry::Size::new(page.size.width / unit, page.size.height / unit);
@@ -2664,6 +2703,54 @@ mod tests {
             ShapeKind::Text { spans, .. } => assert_eq!(spans[0].text, "Hi there"),
             other => panic!("{other:?}"),
         }
+        // The page and the places on it come back as they were: the
+        // limits written are the page, with no margin added around it.
+        assert_eq!(back.size, Size::new(100.0, 50.0));
+        assert!((hb.x0 - 10.0).abs() < 1e-3 && (hb.y0 - 10.0).abs() < 1e-3, "{hb:?}");
+    }
+
+    /// #4807: with Text as curves the letters go out as filled curves, no
+    /// TEXT entity, for machines that read none.
+    #[test]
+    fn text_as_curves_writes_the_letters_outlines() {
+        let mut doc = Document::new("t", Size::new(100.0, 50.0));
+        let mut ids = doc.ids().clone();
+        let mut t = Shape::new(
+            ids.shape(),
+            ShapeKind::Text {
+                spans: vec![TextSpan::new("Hi", "Liberation Sans", 24.0)],
+                origin: Point::new(20.0, 30.0),
+                frame: None,
+                align: TextAlign::Left,
+                para: ParagraphStyle::default(),
+                on_path: None,
+            },
+        );
+        t.fill = Fill::Solid(Color::BLACK);
+        doc.pages[0].layers[0].shapes = vec![t];
+        doc.set_ids(ids);
+        let entities = |out: &str, kind: &str| {
+            out.lines()
+                .collect::<Vec<_>>()
+                .windows(2)
+                .filter(|w| w[0].trim() == "0" && w[1].trim() == kind)
+                .count()
+        };
+        let plain = page_to_dxf(&doc, 0);
+        assert_eq!(entities(&plain, "TEXT"), 1);
+        let curves = page_to_dxf_with(
+            &doc,
+            0,
+            &DxfOptions {
+                text_as_curves: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(entities(&curves, "TEXT"), 0);
+        assert!(entities(&curves, "HATCH") >= 1, "letters filled");
+        // The letters' outlines (as the font gives them) bound the hatch.
+        let vertices = |out: &str| out.lines().filter(|l| l.trim() == "10").count();
+        assert!(vertices(&curves) > vertices(&plain));
     }
 
     /// #4012: a curved outline goes out as arcs that follow it within a

@@ -12,6 +12,8 @@ use tracedraw_core::{
 
 /// Screen distance (px) within which a click picks a guideline.
 const PICK_PX: f64 = 4.0;
+/// How near a guideline, in screen pixels, a click picks it.
+pub(crate) const GUIDE_PICK_PX: f64 = PICK_PX;
 /// Screen distance from the pivot to each rotation handle of a guideline
 /// in rotate mode (second click on a selected guideline).
 pub const ROTATE_HANDLE_PX: f64 = 70.0;
@@ -549,6 +551,41 @@ impl App {
         true
     }
 
+    /// The Guidelines panel's Delete: the selected guidelines go, and the
+    /// next one listed (of `kind`, the type the panel shows) becomes the
+    /// selection with its value ready to be typed over, so a second click
+    /// on Delete takes it too (#4420). The one before when the last went.
+    pub fn delete_selected_guides_then_next(
+        &mut self,
+        kind: crate::ui::layout_options::GuideKind,
+    ) -> bool {
+        use crate::ui::layout_options::GuideKind;
+        let before = self.page_guides();
+        let gone: Vec<usize> = (0..before.len())
+            .filter(|i| self.selected_guides.contains(i) && !before[*i].locked)
+            .collect();
+        let Some(&first) = gone.first() else {
+            return false;
+        };
+        if !self.delete_selected_guides() {
+            return false;
+        }
+        // The indices that stay, in the new numbering.
+        let listed: Vec<usize> = (0..before.len())
+            .filter(|i| !gone.contains(i) && GuideKind::of(&before[*i].line) == kind)
+            .collect();
+        let new_index = |old: usize| old - gone.iter().filter(|g| **g < old).count();
+        let next = listed
+            .iter()
+            .find(|i| **i > first)
+            .or_else(|| listed.iter().rev().find(|i| **i < first))
+            .map(|i| new_index(*i));
+        if let Some(i) = next {
+            self.open_guide_properties(i);
+        }
+        true
+    }
+
     /// Move guidelines from one set to another (#3599): from the master
     /// page's (`from` `None`) or a page's own to the master page's (`to`
     /// `None`) or a page's own, at the same places, in one undo step.
@@ -626,6 +663,8 @@ impl App {
             symbols: Vec::new(),
             system: Default::default(),
             guides: copied,
+            page_center: None,
+            from: None,
         });
         self.mark_system_clipboard(None);
         self.status = crate::i18n::trf("status.guides_copied", &[("n", &n.to_string())]);
@@ -767,6 +806,52 @@ impl App {
         let total = guides.len();
         self.set_guides(guides, label);
         self.selected_guides = (total - k..total).collect();
+        true
+    }
+
+    /// Put the selected guidelines that are not locked on the middle of
+    /// the page, as the align keys do for objects (#5594): `CenterV` moves
+    /// them across to the page's vertical middle line (the `x` of a
+    /// vertical or slanted one), `CenterH` along to its horizontal middle
+    /// line (the `y` of a horizontal or slanted one), `CenterPage` both.
+    /// A guideline already there, and the other sides, stay. One undo step
+    /// "Centre Guidelines"; false when none moved.
+    pub fn center_selected_guides(&mut self, how: crate::ops::Align) -> bool {
+        use crate::ops::Align;
+        let (to_x, to_y) = match how {
+            Align::CenterV => (true, false),
+            Align::CenterH => (false, true),
+            Align::CenterPage => (true, true),
+            _ => return false,
+        };
+        let mid = self.page_rect().center();
+        let mut guides = self.page_guides();
+        let before = guides.clone();
+        for &i in &self.selected_guides {
+            let Some(g) = guides.get_mut(i).filter(|g| !g.locked) else {
+                continue;
+            };
+            g.line = match g.line {
+                GuideLine::Horizontal { y } => GuideLine::Horizontal {
+                    y: if to_y { mid.y } else { y },
+                },
+                GuideLine::Vertical { x } => GuideLine::Vertical {
+                    x: if to_x { mid.x } else { x },
+                },
+                GuideLine::Angled { x, y, angle } => GuideLine::Angled {
+                    x: if to_x { mid.x } else { x },
+                    y: if to_y { mid.y } else { y },
+                    angle,
+                },
+            };
+        }
+        if guides == before {
+            if self.selected_guides.iter().any(|&i| before.get(i).is_some_and(|g| g.locked)) {
+                self.status = crate::i18n::tr("status.guideline_locked");
+            }
+            return false;
+        }
+        self.set_guides(guides, "Centre Guidelines");
         true
     }
 
@@ -985,6 +1070,21 @@ impl App {
         true
     }
 
+    /// Document Setup > Delete All (D#3916): every guideline shown (the
+    /// page's own, or the master page's when those are edited) goes, but
+    /// the locked ones; one undo step.
+    pub fn delete_all_page_guides(&mut self) {
+        let all = self.page_guides();
+        let kept: Vec<Guide> = all.iter().filter(|g| g.locked).cloned().collect();
+        if kept.len() != all.len() {
+            self.set_guides(kept, "Delete All Guidelines");
+            self.selected_guides.clear();
+            self.guide_rotate = None;
+        } else if !all.is_empty() {
+            self.status = crate::i18n::tr("status.guideline_locked");
+        }
+    }
+
     /// Delete every guideline of one kind on the page (the Guidelines
     /// docker's Clear): horizontal, vertical or angled. Locked ones stay
     /// (#1385); with only locked ones of the kind the status bar says so.
@@ -1062,7 +1162,18 @@ impl App {
                         (GuideLine::Vertical { x: nx }, Vec2::new(nx - x, d.y))
                     }
                     GuideLine::Angled { x, y, angle } => {
-                        let q = self.snap_point_without_guides(Point::new(x + d.x, y + d.y));
+                        let moved = Point::new(x + d.x, y + d.y);
+                        // Onto the objects it comes near across its
+                        // length, as an upright or level one (#4967);
+                        // else its point snaps as before.
+                        let (_, dir) = start.line.point_and_direction();
+                        let q = match self.slanted_guide_stop(moved, dir, p) {
+                            Some((shift, t)) => {
+                                self.snap_mark.set(Some(t));
+                                moved + shift
+                            }
+                            None => self.snap_point_without_guides(moved),
+                        };
                         (
                             GuideLine::Angled {
                                 x: q.x,
@@ -1143,6 +1254,21 @@ impl App {
         out
     }
 
+    /// Space while guidelines are dragged: copies of them stay where the
+    /// drag has them now, one undo step; the drag goes on (#4421).
+    pub fn stamp_guide_copies(&mut self) {
+        let Drag::MoveGuide { start, guide, .. } = &self.drag else {
+            return;
+        };
+        if start == guide {
+            return;
+        }
+        let moves = self.guide_drag_moves();
+        let mut guides = self.page_guides();
+        guides.extend(moves.into_iter().map(|(_, g)| g));
+        self.set_guides(guides, "Copy Guidelines");
+    }
+
     /// Release after dragging guidelines: commit the move or rotation as
     /// one undo step; after a right click during the drag, copies take the
     /// move and the guidelines stay; dropped outside the drawing window,
@@ -1208,6 +1334,7 @@ impl App {
     pub fn finish_guide_drag(&mut self) {
         if let Drag::NewGuide { horizontal, pos } = self.drag.clone() {
             if self.canvas_rect.contains(self.view.to_screen(pos)) {
+                let pos = self.facing_guide_page(pos);
                 let guide = if horizontal {
                     Guide::horizontal(pos.y)
                 } else {
@@ -1218,6 +1345,42 @@ impl App {
             }
             self.drag = Drag::None;
         }
+    }
+
+    /// With facing pages, a guideline dragged out of a ruler belongs to
+    /// the page of the spread it is released over, as that page's own
+    /// (#5848): the master page's guidelines show on every page, so one
+    /// placed on the left page came back at the same place on the right
+    /// page, and one released over the facing page went to the current
+    /// page. That page becomes current and its own guidelines are
+    /// edited; `pos` (current page's coordinates) comes back in that
+    /// page's coordinates. Without facing pages nothing changes.
+    fn facing_guide_page(&mut self, pos: Point) -> Point {
+        if self.doc().facing().is_none() || !self.shows_other_pages() {
+            return pos;
+        }
+        let shown = self.shown_pages();
+        let Some(target) = crate::multipage::page_at(&shown, pos) else {
+            return pos;
+        };
+        let mut local = pos;
+        if target != self.page {
+            let here = shown
+                .iter()
+                .find(|(id, _)| *id == self.page)
+                .map(|(_, r)| *r);
+            let there = shown.iter().find(|(id, _)| *id == target).map(|(_, r)| *r);
+            let (Some(here), Some(there)) = (here, there) else {
+                return pos;
+            };
+            self.multipage_activate(target);
+            if self.page != target {
+                return pos;
+            }
+            local = Point::new(pos.x - (there.x0 - here.x0), pos.y - (there.y0 - here.y0));
+        }
+        self.choose_master_guides(false);
+        local
     }
 
     /// Screen positions of the rotation handles of the guideline in rotate
@@ -1448,6 +1611,18 @@ impl App {
     /// for a curved one) and is removed, one undo step. Guidelines already
     /// on the page are not added twice.
     pub fn convert_to_guides(&mut self) {
+        self.guides_from_selection(false);
+    }
+
+    /// Add Guidelines (#4459): the guidelines Convert to Guidelines makes
+    /// along each selected object's sides, the objects kept as they are.
+    pub fn add_guides_from_selection(&mut self) {
+        self.guides_from_selection(true);
+    }
+
+    /// Guidelines along the selected objects' sides, one undo step; the
+    /// objects are removed unless `keep`.
+    fn guides_from_selection(&mut self, keep: bool) {
         let shapes: Vec<_> = self
             .selected_shapes()
             .into_iter()
@@ -1482,12 +1657,21 @@ impl App {
                 guide: Guide::from(line),
             }));
         }
-        cmds.push(Command::DeleteShapes { shapes: ids });
-        if let Err(e) = self.engine.run_batch("Convert to Guidelines", &cmds) {
+        if keep {
+            if cmds.is_empty() {
+                return;
+            }
+        } else {
+            cmds.push(Command::DeleteShapes { shapes: ids });
+        }
+        let name = if keep { "Add Guidelines" } else { "Convert to Guidelines" };
+        if let Err(e) = self.engine.run_batch(name, &cmds) {
             self.status = e.to_string();
             return;
         }
-        self.select(Vec::new());
+        if !keep {
+            self.select(Vec::new());
+        }
     }
 }
 
@@ -1698,6 +1882,57 @@ mod tests {
         assert!(app.show_guides && app.doc().guides_shown(None));
     }
 
+    /// #5848: with facing pages, a guideline dragged out of a ruler goes
+    /// to the page of the spread it is released over, as that page's
+    /// own, so the facing page does not show it too.
+    #[test]
+    fn a_ruler_guideline_on_a_spread_belongs_to_the_page_it_lands_on() {
+        let mut app = app();
+        app.add_page();
+        app.add_page();
+        app.set_facing_pages(true, tracedraw_core::spreads::PageSide::Right);
+        let pages: Vec<_> = app.doc().pages.iter().map(|p| p.id).collect();
+        app.goto_page(1);
+        let spread = app.fit_rect();
+        let window = app.canvas_rect;
+        app.view.fit(spread, window);
+        assert!(app.edit_master_guides, "new drawings edit the master's");
+        let shown = app.shown_pages();
+        assert_eq!(shown.len(), 2, "the spread of pages 2 and 3");
+        let right = shown.iter().find(|(id, _)| *id == pages[2]).unwrap().1;
+        let left = shown.iter().find(|(id, _)| *id == pages[1]).unwrap().1;
+        // On the left page.
+        app.drag = Drag::NewGuide {
+            horizontal: false,
+            pos: Point::new(left.x0 + 30.0, left.y0 + 50.0),
+        };
+        app.finish_guide_drag();
+        assert!(app.doc().master_guides.is_empty());
+        assert_eq!(app.page, pages[1]);
+        assert_eq!(
+            app.doc().page(pages[1]).unwrap().guides[0].line,
+            GuideLine::Vertical { x: 30.0 }
+        );
+        assert!(app.doc().page(pages[2]).unwrap().guides.is_empty());
+        assert!(
+            app.other_page_guides().is_empty(),
+            "the right page shows none"
+        );
+        // On the right page: it goes there, in that page's own place.
+        app.drag = Drag::NewGuide {
+            horizontal: false,
+            pos: Point::new(right.x0 + 40.0, right.y0 + 50.0),
+        };
+        app.finish_guide_drag();
+        assert_eq!(app.page, pages[2]);
+        assert_eq!(app.doc().page(pages[1]).unwrap().guides.len(), 1);
+        assert_eq!(
+            app.doc().page(pages[2]).unwrap().guides[0].line,
+            GuideLine::Vertical { x: 40.0 }
+        );
+        assert_eq!(app.selected_guides, vec![0]);
+    }
+
     /// #1928: with the master page's guidelines chosen (the Objects
     /// docker's "Guides (all pages)" row), a new guideline goes there
     /// once and every page shows it and snaps to it; it is picked,
@@ -1800,6 +2035,63 @@ mod tests {
         out.textures_delta.clear();
     }
 
+    /// Delete in the Guidelines panel selects the next guideline of the
+    /// type shown, its value ready to be typed over (#4420).
+    #[test]
+    fn deleting_a_guide_in_the_panel_selects_the_next_one() {
+        use crate::ui::layout_options::GuideKind;
+        let mut app = app();
+        app.add_guide(Guide::vertical(10.0));
+        app.add_guide(Guide::horizontal(50.0));
+        app.add_guide(Guide::vertical(20.0));
+        app.add_guide(Guide::vertical(30.0));
+        app.open_guide_properties(0);
+        app.guide_focus_field = false;
+        assert!(app.delete_selected_guides_then_next(GuideKind::Vertical));
+        let g = app.page_guides();
+        assert_eq!(g.len(), 3);
+        // The next vertical (x 20) is selected, skipping the horizontal.
+        assert_eq!(app.selected_guides.len(), 1);
+        assert_eq!(g[app.selected_guides[0]].line, GuideLine::Vertical { x: 20.0 });
+        assert!(app.guide_focus_field);
+        // The last one listed goes: the one before it is selected.
+        let last = g
+            .iter()
+            .position(|g| g.line == GuideLine::Vertical { x: 30.0 })
+            .unwrap();
+        app.open_guide_properties(last);
+        assert!(app.delete_selected_guides_then_next(GuideKind::Vertical));
+        let g = app.page_guides();
+        assert_eq!(g[app.selected_guides[0]].line, GuideLine::Vertical { x: 20.0 });
+    }
+
+    /// Space while a guideline is dragged leaves a copy there each time,
+    /// as it does for objects (#4421).
+    #[test]
+    fn space_during_a_guide_drag_leaves_copies() {
+        let mut app = app();
+        // Not drawn to the copies it leaves (#5051): steps of 10 mm are
+        // within the snapping radius at this zoom.
+        app.snap.guides = false;
+        app.add_guide(Guide::horizontal(50.0));
+        assert!(app.press_guide(Point::new(5.0, 50.0), false));
+        app.drag_guide_to(Point::new(5.0, 60.0));
+        app.stamp_guide_copies();
+        app.drag_guide_to(Point::new(5.0, 70.0));
+        app.stamp_guide_copies();
+        app.drag_guide_to(Point::new(5.0, 80.0));
+        app.finish_guide_move(egui::pos2(100.0, 100.0));
+        let ys: Vec<GuideLine> = app.page_guides().iter().map(|g| g.line).collect();
+        assert_eq!(
+            ys,
+            vec![
+                GuideLine::Horizontal { y: 80.0 },
+                GuideLine::Horizontal { y: 60.0 },
+                GuideLine::Horizontal { y: 70.0 },
+            ]
+        );
+    }
+
     #[test]
     fn dragging_a_guide_is_one_undo_step_and_leaves_other_guides_alone() {
         let mut app = app();
@@ -1887,6 +2179,7 @@ mod tests {
     #[test]
     fn a_click_on_a_guideline_over_an_object_selects_the_guideline() {
         let mut app = app();
+        app.settings.treat_all_filled = true;
         let id = app
             .new_shape(tracedraw_core::ShapeKind::Rect {
                 rect: tracedraw_core::geometry::Rect::new(10.0, 10.0, 90.0, 90.0),
@@ -1909,6 +2202,35 @@ mod tests {
         assert!(app.click_guide(p, false));
         assert_eq!(app.selected_guides, vec![0]);
         assert!(app.selection.is_empty());
+    }
+
+    /// #4651: a line drawn on a guideline is picked by a click on it; the
+    /// guideline is still taken along the rest of its length.
+    #[test]
+    fn a_line_on_a_guideline_takes_the_click() {
+        let mut app = app();
+        let mut path = tracedraw_core::geometry::BezPath::new();
+        path.move_to((10.0, 50.0));
+        path.line_to((40.0, 50.0));
+        let id = app
+            .new_shape(tracedraw_core::ShapeKind::Path { path, closed: false })
+            .expect("a line");
+        app.add_guide(Guide::horizontal(50.0));
+        let on_line = Point::new(25.0, 50.0);
+        assert_eq!(app.hit_test(on_line), Some(id));
+        assert!(!app.guide_wins_press(on_line));
+        assert!(app.guide_wins_press(Point::new(70.0, 50.0)));
+        // Just beside the line, where the guideline is still picked, the
+        // line wins too.
+        let tol = GUIDE_PICK_PX / app.view.zoom().max(1e-6) as f64;
+        assert!(!app.guide_wins_press(Point::new(25.0, 50.0 + tol * 0.9)));
+        // With the guideline in rotate mode, the line still takes a click
+        // away from the handles and centre.
+        app.select(Vec::new());
+        assert!(app.click_guide(Point::new(70.0, 50.0), false));
+        assert!(app.click_guide(Point::new(70.0, 50.0), false));
+        assert!(app.guide_rotate.is_some());
+        assert!(!app.guide_wins_press(on_line));
     }
 
     /// keeping its distance from it (#1850).

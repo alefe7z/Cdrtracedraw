@@ -15,6 +15,8 @@ kurbo.workspace = true
 thiserror.workspace = true
 base64 = "0.22"
 flate2 = "1"
+# Fax-compressed (CCITT) pictures in PDF files (#4644).
+fax = "0.2"
 tiny-skia.workspace = true
 usvg = { version = "0.48", default-features = false }
 lopdf = { version = "0.46", default-features = false }
@@ -35,7 +37,8 @@ cfb = "0.15"
 # the text layout uses.
 unicode-bidi = "0.3"
 encoding_rs.workspace = true
-image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+# GIF and WebP: pictures of those kinds in SVG files (#5651).
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 # The raw inks of a CMYK JPEG in a PDF, which the image decoder above
 # turns into RGB as if they were stored inverted (#2322).
 zune-jpeg = "0.5"

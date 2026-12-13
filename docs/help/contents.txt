@@ -54,8 +54,10 @@ objects/index
   objects/formulas
   objects/charts
   objects/light-flare
+  objects/serial-numbers
   objects/tracecut
   objects/shape-generator
+  objects/math-shapes
 color/index
   color/color-docker
   color/palettes
@@ -64,6 +66,7 @@ color/index
   color/eyedroppers
   color/color-styles
   color/color-harmonies
+  color/palette-generator
   color/transparency
   color/spot-colors
   color/color-management
@@ -75,6 +78,7 @@ effects/index
   effects/distort
   effects/envelope
   effects/bend-with-pins
+  effects/pattern-along-path
   effects/mockup
   effects/extrude
   effects/block-shadow

@@ -111,6 +111,74 @@ fn schedule_native_dialog(
     }
 }
 
+/// Whether a file dialog of the system is open (asked for and not yet
+/// answered): a second one is not opened over it (#5539).
+pub fn native_dialog_open() -> bool {
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    {
+        NATIVE_DIALOGS.with(|s| !s.borrow().pending.is_empty())
+    }
+    #[cfg(any(target_arch = "wasm32", target_os = "android"))]
+    {
+        false
+    }
+}
+
+/// The main window, owner of the file dialogs of the system on Windows:
+/// a dialog with no owner went behind the main window at a click on it,
+/// as if it had closed, and the window took more shortcuts meanwhile
+/// (#5539). Owned, the dialog stays in front and the window waits.
+#[cfg(windows)]
+#[derive(Clone, Copy)]
+struct DialogParent(
+    raw_window_handle::RawWindowHandle,
+    raw_window_handle::RawDisplayHandle,
+);
+
+#[cfg(windows)]
+impl raw_window_handle::HasWindowHandle for DialogParent {
+    fn window_handle(
+        &self,
+    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+        // SAFETY: the main window lives as long as the program, and the
+        // handle is read again from it every frame.
+        Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(self.0) })
+    }
+}
+
+#[cfg(windows)]
+impl raw_window_handle::HasDisplayHandle for DialogParent {
+    fn display_handle(
+        &self,
+    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+        // SAFETY: as above.
+        Ok(unsafe { raw_window_handle::DisplayHandle::borrow_raw(self.1) })
+    }
+}
+
+#[cfg(windows)]
+thread_local! {
+    static DIALOG_PARENT: std::cell::Cell<Option<DialogParent>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Read the main window of `frame` as the owner of the file dialogs
+/// opened from now on (Windows; nothing elsewhere).
+pub fn set_dialog_parent(frame: &eframe::Frame) {
+    #[cfg(windows)]
+    {
+        use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+        let parent = frame
+            .window_handle()
+            .ok()
+            .zip(frame.display_handle().ok())
+            .map(|(w, d)| DialogParent(w.as_raw(), d.as_raw()));
+        DIALOG_PARENT.with(|p| p.set(parent));
+    }
+    #[cfg(not(windows))]
+    let _ = frame;
+}
+
 /// True in the browser build: no file system, downloads instead of saves.
 pub const WEB: bool = cfg!(target_arch = "wasm32");
 
@@ -406,6 +474,24 @@ pub fn read(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
     std::fs::read(path)
 }
 
+/// The first `n` bytes of a file (fewer when it is shorter; empty when
+/// it cannot be read), to tell what it holds without reading it all.
+pub fn head(path: impl AsRef<Path>, n: usize) -> Vec<u8> {
+    let path = path.as_ref();
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    if !WEB {
+        use std::io::Read;
+        let mut out = Vec::new();
+        if let Ok(f) = std::fs::File::open(path) {
+            let _ = f.take(n as u64).read_to_end(&mut out);
+        }
+        return out;
+    }
+    let mut out = read(path).unwrap_or_default();
+    out.truncate(n);
+    out
+}
+
 /// Read a whole file as UTF-8 text.
 pub fn read_to_string(path: impl AsRef<Path>) -> std::io::Result<String> {
     let bytes = read(path)?;
@@ -433,6 +519,51 @@ pub fn write(path: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> std::io::Result
         return crate::android::documents::write(&uri, bytes.as_ref());
     }
     replace_with(path, |w| std::io::Write::write_all(w, bytes.as_ref()))
+}
+
+/// Create a new file, appending ` (2)`, ` (3)` and so on to the stem when
+/// its name is already taken. Return the path that was written.
+pub(crate) fn write_unique(path: &Path, bytes: Vec<u8>) -> std::io::Result<PathBuf> {
+    use std::io::{ErrorKind, Write as _};
+
+    let memory = in_memory(path);
+    if (WEB && !memory) || is_document_path(path) {
+        return write(path, bytes).map(|()| path.to_path_buf());
+    }
+    let stem = path.file_stem().unwrap_or_default();
+    let extension = path.extension();
+    let mut target = path.to_path_buf();
+    let mut number = 2;
+    loop {
+        if memory {
+            // The browser's store is local to this thread.
+            if !STORE.with(|s| s.borrow().contains_key(&target)) {
+                store(&target, bytes);
+                return Ok(target);
+            }
+        } else {
+            match std::fs::File::create_new(&target) {
+                Ok(mut file) => {
+                    let result = file.write_all(&bytes).and_then(|()| file.sync_all());
+                    drop(file);
+                    if result.is_err() {
+                        let _ = std::fs::remove_file(&target);
+                    }
+                    return result.map(|()| target);
+                }
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e),
+            }
+        }
+        let mut name = stem.to_os_string();
+        name.push(format!(" ({number})"));
+        if let Some(extension) = extension {
+            name.push(".");
+            name.push(extension);
+        }
+        target.set_file_name(name);
+        number += 1;
+    }
 }
 
 /// Write a file as `fill` makes it, without holding the whole file in
@@ -714,11 +845,14 @@ pub enum FolderUse {
     SaveDrawing,
     /// The bitmap pattern picker's folder of pictures (#3323).
     PatternFolder,
+    /// File > Import as Contact Sheet, From a folder: its pictures and
+    /// drawings are read (#5063).
+    ContactSheet,
 }
 
 impl FolderUse {
     #[cfg(test)]
-    pub const ALL: [FolderUse; 10] = [
+    pub const ALL: [FolderUse; 11] = [
         FolderUse::ExportAssets,
         FolderUse::Package,
         FolderUse::FontFolder,
@@ -729,6 +863,7 @@ impl FolderUse {
         FolderUse::AutoBackupFolder,
         FolderUse::SaveDrawing,
         FolderUse::PatternFolder,
+        FolderUse::ContactSheet,
     ];
 
     /// What the folder button does in this build.
@@ -778,7 +913,9 @@ pub fn folder_action(place: FolderUse, platform: Platform) -> FolderAction {
         // File > Package is greyed in a browser (#1416).
         (Platform::Web, Package) => Unavailable("package.desktop_only"),
         (_, ExportAssets | Package) => SaveZip,
-        (_, FontFolder | MergePictures | MosaicLibrary | DictionaryFolder) => OpenFiles,
+        (_, FontFolder | MergePictures | MosaicLibrary | DictionaryFolder | ContactSheet) => {
+            OpenFiles
+        }
         (Platform::Web, BackupFolder | AutoBackupFolder) => Unavailable("folder.backup_web"),
         (Platform::Android, BackupFolder | AutoBackupFolder) => {
             Unavailable("folder.backup_android")
@@ -820,6 +957,50 @@ pub fn pick_folder_into(token: FolderToken, start: Option<&Path>, key: &str) {
     let _ = (token, start, key);
 }
 
+/// Show an existing output folder in the desktop file manager.
+pub(crate) fn open_folder(_token: FolderToken, path: &Path) -> Result<(), String> {
+    if !is_dir(path) {
+        return Err(crate::i18n::tr("dialog.no_such_folder"));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use std::ptr::null;
+        use windows_sys::Win32::System::Com::{
+            CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+        };
+        use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+
+        let folder: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        // SAFETY: The verb and folder are null-terminated, and the folder
+        // stays alive for the call. A successful COM init is balanced here.
+        let result = unsafe {
+            let initialized = CoInitializeEx(
+                null(),
+                (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+            );
+            let result = ShellExecuteW(
+                0,
+                windows_sys::w!("open"),
+                folder.as_ptr(),
+                null(),
+                null(),
+                SW_SHOWNORMAL,
+            );
+            if initialized >= 0 {
+                CoUninitialize();
+            }
+            result
+        };
+        if result <= 32 {
+            return Err(crate::i18n::tr("status.could_not_open_viewer"));
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    crate::export::open_with_system(path)
+}
+
 /// Choose a folder and resume an action on the UI thread after a selection.
 pub fn pick_folder_with(
     token: FolderToken,
@@ -840,6 +1021,12 @@ pub fn pick_folder_with(
 fn native_folder_dialog(token: FolderToken, start: Option<&Path>) -> rfd::AsyncFileDialog {
     let _ = token;
     let mut dialog = rfd::AsyncFileDialog::new();
+    // The main window owns it, as it owns the Open and Save dialogs
+    // (#5539, #5715): a click on the window does not send it behind.
+    #[cfg(windows)]
+    if let Some(parent) = DIALOG_PARENT.with(|p| p.get()) {
+        dialog = dialog.set_parent(&parent);
+    }
     if let Some(start) = start.filter(|s| s.is_dir()) {
         dialog = dialog.set_directory(start);
     }
@@ -1161,11 +1348,11 @@ pub fn places() -> Vec<(Place, PathBuf)> {
         }
     }
     if cfg!(windows) {
-        for letter in b'C'..=b'Z' {
-            let root = PathBuf::from(format!("{}:\\", letter as char));
-            if root.is_dir() {
-                out.push((Place::Root, root));
-            }
+        // The drive letters Windows has, without touching the drives: a
+        // mapped network drive that is offline or a card reader with no
+        // card can keep the dialog from opening for minutes (#4706).
+        for root in windows_drive_roots() {
+            out.push((Place::Root, root));
         }
     } else {
         out.push((Place::Root, PathBuf::from("/")));
@@ -1176,6 +1363,28 @@ pub fn places() -> Vec<(Place, PathBuf)> {
         }
     }
     out
+}
+
+/// The drive roots (`C:\\` to `Z:\\`) Windows lists as present, read from
+/// its drive table rather than from the drives themselves (#4706).
+#[cfg(windows)]
+fn windows_drive_roots() -> Vec<PathBuf> {
+    // SAFETY: GetLogicalDrives takes no arguments and only reads a mask.
+    let mask = unsafe { windows_sys::Win32::Storage::FileSystem::GetLogicalDrives() };
+    drive_roots_in(mask)
+}
+
+#[cfg(not(windows))]
+fn windows_drive_roots() -> Vec<PathBuf> {
+    Vec::new()
+}
+
+/// The roots of the drives `mask` has (bit 0 for `A:`), from `C:` on.
+pub(crate) fn drive_roots_in(mask: u32) -> Vec<PathBuf> {
+    (b'C'..=b'Z')
+        .filter(|l| mask & (1 << (l - b'A')) != 0)
+        .map(|l| PathBuf::from(format!("{}:\\", l as char)))
+        .collect()
 }
 
 /// The cloud storage folders the desktop programs of OneDrive, Dropbox,
@@ -1515,6 +1724,60 @@ pub fn picture_decode_limit() -> u64 {
     }
 }
 
+/// The pixels of a decoded picture as 8-bit RGBA, or why there is not
+/// memory for them. The image library's own conversion takes the room
+/// for the new pixels with a check that stops the program when it is
+/// refused: a 32-bit copy reading a 4961 x 7016 pixel photo asked for
+/// 139 MB more beside the decoded one and closed (#4524). Here the room
+/// is asked for first and a refusal is an answer, so the picture is not
+/// read and the program goes on. RGBA pictures are taken as they are,
+/// RGB and grey ones are widened here; the others go to the library
+/// once their room is known to be there.
+pub fn rgba8_of(img: image::DynamicImage) -> Result<image::RgbaImage, String> {
+    use image::DynamicImage as D;
+    let (w, h) = (img.width(), img.height());
+    if let D::ImageRgba8(rgba) = img {
+        return Ok(rgba);
+    }
+    let len = (w as usize)
+        .checked_mul(h as usize)
+        .and_then(|n| n.checked_mul(4))
+        .ok_or_else(|| no_memory_for(w, h))?;
+    let mut out: Vec<u8> = Vec::new();
+    out.try_reserve_exact(len).map_err(|_| no_memory_for(w, h))?;
+    match &img {
+        D::ImageRgb8(rgb) => {
+            for p in rgb.as_raw().chunks_exact(3) {
+                out.extend_from_slice(&[p[0], p[1], p[2], 255]);
+            }
+        }
+        D::ImageLuma8(grey) => {
+            for &g in grey.as_raw() {
+                out.extend_from_slice(&[g, g, g, 255]);
+            }
+        }
+        D::ImageLumaA8(grey) => {
+            for p in grey.as_raw().chunks_exact(2) {
+                out.extend_from_slice(&[p[0], p[0], p[0], p[1]]);
+            }
+        }
+        _ => {
+            // The room is there; give it back to the library's own copy.
+            drop(out);
+            return Ok(img.into_rgba8());
+        }
+    }
+    image::RgbaImage::from_raw(w, h, out).ok_or_else(|| no_memory_for(w, h))
+}
+
+/// The answer of [`rgba8_of`] when the memory is refused.
+fn no_memory_for(w: u32, h: u32) -> String {
+    crate::i18n::trf(
+        "status.picture_no_memory",
+        &[("w", &w.to_string()), ("h", &h.to_string())],
+    )
+}
+
 /// Decode a picture file (any format the image crate was built with)
 /// within [`picture_decode_limit`].
 pub fn decode_picture(bytes: &[u8]) -> image::ImageResult<image::DynamicImage> {
@@ -1529,6 +1792,10 @@ pub fn decode_picture_within(bytes: &[u8], limit: u64) -> image::ImageResult<ima
     if is_jxl(bytes) {
         return decode_jxl(bytes, limit);
     }
+    // A PNG with a wrong chunk checksum, which browsers and viewers
+    // draw, is read with the checksum written again; it would not open.
+    let repaired = tracedraw_core::png_repair::with_sound_checksums(bytes);
+    let bytes = repaired.as_deref().unwrap_or(bytes);
     let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format()?;
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(limit);
@@ -1590,7 +1857,7 @@ pub fn picture_header(bytes: &[u8]) -> Option<(image::metadata::Orientation, u32
     Some((decoder.orientation().ok()?, w, h))
 }
 
-fn picture_orientation(bytes: &[u8]) -> Option<image::metadata::Orientation> {
+pub(crate) fn picture_orientation(bytes: &[u8]) -> Option<image::metadata::Orientation> {
     picture_header(bytes).map(|(o, _, _)| o)
 }
 
@@ -2180,6 +2447,10 @@ impl Dialog {
     #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     fn native_dialog(&self) -> rfd::AsyncFileDialog {
         let mut d = rfd::AsyncFileDialog::new();
+        #[cfg(windows)]
+        if let Some(parent) = DIALOG_PARENT.with(|p| p.get()) {
+            d = d.set_parent(&parent);
+        }
         for (name, exts) in &self.filters {
             d = d.add_filter(name, exts);
         }
@@ -2796,6 +3067,39 @@ mod tests {
         // Not a picture: an error, no panic.
         assert!(decode_picture(b"not a picture").is_err());
         assert!(decode_picture(&png[..png.len() / 2]).is_err());
+        // A wrong checksum on the image data, which browsers pass over:
+        // the picture opens (it would not).
+        let mut bad = png.clone();
+        let idat = bad.windows(4).position(|w| w == b"IDAT").expect("data chunk");
+        let len = u32::from_be_bytes(bad[idat - 4..idat].try_into().unwrap()) as usize;
+        bad[idat + 4 + len] ^= 0xff;
+        let back = decode_picture(&bad).expect("decodes");
+        assert_eq!((back.width(), back.height()), (60, 40));
+    }
+
+    /// #4524: pictures are widened to RGBA without the image library's
+    /// conversion, which stopped the program when memory was refused;
+    /// the pixels come out as the library makes them.
+    #[test]
+    fn pictures_widen_to_rgba_as_the_library_does() {
+        let rgb = image::RgbImage::from_fn(5, 3, |x, y| image::Rgb([x as u8 * 40, y as u8 * 70, 9]));
+        let grey = image::GrayImage::from_fn(4, 2, |x, y| image::Luma([(x * 50 + y) as u8]));
+        let grey_alpha =
+            image::GrayAlphaImage::from_fn(3, 3, |x, y| image::LumaA([x as u8 * 80, y as u8 * 100]));
+        let rgba = image::RgbaImage::from_fn(2, 2, |x, y| image::Rgba([1, 2, x as u8, y as u8]));
+        let wide = image::DynamicImage::ImageRgb16(image::ImageBuffer::from_fn(2, 2, |x, _| {
+            image::Rgb([x as u16 * 30000, 65535, 0])
+        }));
+        for img in [
+            image::DynamicImage::ImageRgb8(rgb),
+            image::DynamicImage::ImageLuma8(grey),
+            image::DynamicImage::ImageLumaA8(grey_alpha),
+            image::DynamicImage::ImageRgba8(rgba),
+            wide,
+        ] {
+            let want = img.to_rgba8();
+            assert_eq!(rgba8_of(img).expect("room"), want);
+        }
     }
 
     /// iPhones and iPads (also iPadOS, which calls itself a Mac with a
@@ -3013,6 +3317,7 @@ mod tests {
                 Unavailable("folder.backup_web"),
                 Unavailable("folder.save_desktop"),
                 Unavailable("folder.pattern_desktop"),
+                OpenFiles,
             ]
         );
         assert_eq!(
@@ -3028,6 +3333,7 @@ mod tests {
                 Unavailable("folder.backup_android"),
                 Unavailable("folder.save_desktop"),
                 Unavailable("folder.pattern_desktop"),
+                OpenFiles,
             ]
         );
         assert_eq!(
@@ -3218,6 +3524,18 @@ mod tests {
         assert_eq!(read(&p).unwrap(), vec![1, 2, 3]);
         assert!(read(dir.join("missing")).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Save As lists the drive letters from the drive table (#4706).
+    #[test]
+    fn drive_letters_come_from_the_drive_table_without_reading_the_drives() {
+        // A, B, C, E and Z present: the floppy letters stay out.
+        let mask = 0b11 | (1 << 2) | (1 << 4) | (1 << 25);
+        let roots: Vec<String> = drive_roots_in(mask)
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect();
+        assert_eq!(roots, ["C:\\", "E:\\", "Z:\\"]);
     }
 
     /// The Save Drawing dialog lists the mounted drives (#1391): those

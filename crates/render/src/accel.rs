@@ -14,7 +14,7 @@ use std::sync::{Arc, RwLock};
 pub trait BlurAccelerator: Send + Sync {
     /// Box blur premultiplied RGBA `data` (`w` x `h` pixels, 4 bytes each)
     /// in place: `passes` times a horizontal then a vertical pass of
-    /// `radius`, each pixel the average (rounded down) of the
+    /// `radius`, each pixel the average (rounded to the nearest level) of the
     /// `2 * radius + 1` pixels about it with the edge pixels repeated, as
     /// [`crate::box_blur_passes`] does. False when it was not done; `data`
     /// is then unchanged.
@@ -59,6 +59,12 @@ impl Drop for OnScreen {
 /// when `on_screen`.
 pub(crate) fn on_screen(on_screen: bool) -> OnScreen {
     OnScreen(ON_SCREEN.with(|c| c.replace(on_screen)))
+}
+
+/// Whether the shadows drawn on this thread now go to the screen (not
+/// to an export, a print or Convert to Bitmap).
+pub(crate) fn drawing_on_screen() -> bool {
+    ON_SCREEN.with(|c| c.get())
 }
 
 /// Box blur `pm` with `passes` passes of `radius`: on the graphics card

@@ -1,7 +1,7 @@
 # Export
 
-File > Export (Ctrl+E) and File > Export Presets > Web or Documents open the
-Export dialog. File > Export starts with the choices of Options > Global
+File > Export > Export (Ctrl+E) and File > Export > Export Presets > Web or Documents open the
+Export dialog. File > Export > Export starts with the choices of Options > Global
 > File Formats, which can also keep those of the last export; the Web and
 Office presets start with their own (see `options.md`).
 
@@ -22,7 +22,7 @@ state, rather than applying static-output exclusion.
 
 ## Order: the file, then the options
 
-On the desktop, File > Export (the menu, Ctrl+E, the toolbar button)
+On the desktop, File > Export > Export (the menu, Ctrl+E, the toolbar button)
 first shows the system's Save dialog (`dialogs::choose_export_file`):
 
 - Every export format is offered, the format of the last export (else
@@ -50,22 +50,22 @@ The browser build has no Save dialog (a file is a download named in the
 page), and Android's picker makes the document as soon as it is chosen:
 there the Export dialog comes first and OK asks for the file (a
 download in the browser), as before (`dialogs::EXPORT_FILE_FIRST`).
-File > Export Presets > Web and Documents keep that order everywhere:
+File > Export > Export Presets > Web and Documents keep that order everywhere:
 their dialog shows the preset's own choices first, and OK asks for the
 file.
 
 ## Skipping the options
 
 "Do not show this dialog again", a check box at the bottom of the
-Export dialog of File > Export (not of the Web and Documents presets),
+Export dialog of File > Export > Export (not of the Web and Documents presets),
 shows the setting of Options > Global > File Formats, "Export without
 showing the options (use the last ones)" (`skip_export_dialog`, off).
-The dialog's tick becomes the setting on OK only. On, File > Export
+The dialog's tick becomes the setting on OK only. On, File > Export > Export
 shows the Save dialog and writes the file right after it with the
 options of the last export; the status bar then says "Exported with
 the last options (hold Shift while choosing Export to see them)", and
 a click on that note opens Options > Global > File Formats. Shift held
-while choosing File > Export or clicking the toolbar button, File >
+while choosing File > Export > Export or clicking the toolbar button, File >
 Export with Options (Ctrl+Shift+E) show the options
 whatever the setting, with the check box ticked so it can be taken off
 (`pick_drag_tests::with_the_options_set_not_to_show_export_writes_at_once`).
@@ -89,7 +89,7 @@ with the last options, as before.
 
 Until 0.42.1 the check box ("Do not show filter dialog") was the
 setting itself: a tick stayed when the dialog was then cancelled or
-closed, File > Export went straight to the Save dialog and wrote the
+closed, File > Export > Export went straight to the Save dialog and wrote the
 file with no options from then on, and Options > Global > File Formats
 did not show the setting, although the check box's tip said it did.
 Preferences saved before are brought back to off once (upgrade 7,
@@ -135,7 +135,7 @@ Preferences saved before are brought back to off once (upgrade 7,
 | TIFF | resolution, colour mode |
 | BMP, PSD | resolution |
 | JPEG XL | resolution, transparent background; always lossless, so it takes no quality (#3063) |
-| PDF | Export all text as curves (off at first: every text becomes filled outlines, so the file needs no fonts and cannot be searched; #1382, `export::tests::export_pdf_text_as_curves_holds_no_font`), standard (PDF 1.4, PDF/X-1a, PDF/X-3, PDF/X-4), bleed, output condition for PDF/X; the author, subject and keywords come from the drawing's properties (File > Export as PDF has bookmarks and protection, see `publish-to-pdf.md`) |
+| PDF | Export all text as curves (off at first: every text becomes filled outlines, so the file needs no fonts and cannot be searched; #1382, `export::tests::export_pdf_text_as_curves_holds_no_font`), standard (PDF 1.4, PDF/X-1a, PDF/X-3, PDF/X-4), bleed, output condition for PDF/X; the author, subject and keywords come from the drawing's properties (File > Export > Export as PDF has bookmarks and protection, see `publish-to-pdf.md`) |
 | AI | Compatibility: PDF-compatible (the default) or Classic AI (EPS); see "AI files" below (#1728) |
 | PLT | Scale (100 %), Plotter origin (bottom left of page or centre of page), Plotter units per inch (1016), Curve resolution (0.02 mm), HPGL/2 pen colours and widths (on), One pen for every outline (off); see `plt.md`, "Export choices" (#2652) |
 | SVG, EPS, DXF, HTML, EMF, WMF | none |
@@ -191,6 +191,13 @@ Preferences saved before are brought back to off once (upgrade 7,
   that draws the same curve in PDF, AI, EPS, PostScript and EMF, and
   stay quadratic in SVG; only DXF, WMF and PLT, which have no curves of
   that kind, approximate them with short lines.
+- Transparency in EPS and PostScript: the format has none. A fully
+  transparent object is left out, a partly transparent one is written in
+  the colour it shows on white, and a picture's transparent parts stay
+  clear (a masked picture; soft edges become hard ones, on white).
+- A fountain fill placed by its Interactive Fill nodes keeps its place in
+  SVG, PDF, EPS and PostScript, and comes back there when the file is
+  opened (`crates/io/tests/placed_fills_round_trip.rs`).
 - The preview and estimate are worked out again only when the drawing,
   the page, the selection or a setting changes.
 - OK asks where to save; the file name is the drawing's with the format's
@@ -302,9 +309,21 @@ lossless, and below 100 the colours are first rounded to fewer levels
 A picture larger than WebP allows (16383 pixels a side) is written the
 lossless way in the browser.
 
+## TIFF
+
+TIFF (`.tif`) has a Compression list: None, LZW (at first) and ZIP
+(Deflate). The file records the export resolution in dots per inch, so
+another program opens it at the same size. Transparent background is
+offered for TIFF too: on, the picture is written RGBA with the empty
+parts see-through; off, or when every pixel is opaque, it is RGB.
+Grayscale is written with one channel and CMYK with four, the colour
+profile kept; the choice is remembered with the other export settings
+and in presets (#4802,
+`export::tests::tiff_exports_compress_record_dpi_and_keep_transparency`).
+
 ## Starting choices
 
-File > Export starts with the choices of the last export of the session
+File > Export > Export starts with the choices of the last export of the session
 (Selected only off again, the file's title and tags empty), else those
 of Options > Global > File Formats, which keep the last
 export's choices for the next session while Remember the settings of the
@@ -319,6 +338,10 @@ with Remember the settings of the last export on, from earlier ones
 (`formats.export_by_format`). A format not exported yet keeps the
 dialog's choices, and Export for Web and Office keep their own (#617,
 `prefs::tests::each_export_format_comes_back_as_it_was_last_exported`).
+
+The PDF compression (Compress pictures, Target file size and their page
+size) is for one file: it is never kept, so each export starts with it
+off until it is ticked again (#4617).
 
 ## Checks
 
@@ -397,7 +420,7 @@ and in presets:
 ## PDF settings
 
 With PDF chosen, a PDF Settings... button under the PDF choices (#2197)
-closes the Export dialog and opens File > Export as PDF's PDF Settings
+closes the Export dialog and opens File > Export > Export as PDF's PDF Settings
 dialog (see `publish-to-pdf.md`) for the same file, carrying text as
 curves, the standard, the output condition and the bleed: picture
 resolution and compression, all printers' marks (crop, bleed and

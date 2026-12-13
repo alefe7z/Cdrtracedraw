@@ -351,6 +351,75 @@ fn channel_color(ch: &str) -> Color32 {
     }
 }
 
+/// The Tone Curve's curve where there is no dialog round it (the image
+/// editor's Effects panel and a Tone Curve adjustment layer, #4451): the
+/// channel list, the curve with its nodes (click to add, drag to move,
+/// drag off to remove) over `hist`, and Reset Active Channel. True when
+/// the curve changed.
+pub(crate) fn tone_curve_compact(
+    ui: &mut Ui,
+    salt: &str,
+    params: &mut std::collections::BTreeMap<String, f64>,
+    hist: Option<&[u32; 256]>,
+) -> bool {
+    use crate::fx::adjust::{curve_from, curve_into, curve_style, set_curve_style};
+    let ch_id = egui::Id::new(("tone_curve_compact_channel", salt));
+    let mut idx = ui.data(|d| d.get_temp::<usize>(ch_id)).unwrap_or(0).min(3);
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.label(tr("fxp.channel"));
+        crate::ui::keynav::ComboBox::from_id_salt(("tone_curve_compact", salt))
+            .selected_text(tr(CURVE_CHANNELS[idx].1))
+            .width(110.0)
+            .show_ui(ui, |ui| {
+                for (i, (_, key)) in CURVE_CHANNELS.iter().enumerate() {
+                    ui.selectable_value(&mut idx, i, tr(key));
+                }
+            })
+            .response
+            .rich_tip(crate::ui::tips::pair(
+                "fxp.channel",
+                "dialog.curve_channel_desc",
+            ));
+    });
+    ui.data_mut(|d| d.insert_temp(ch_id, idx));
+    let (ch, _) = CURVE_CHANNELS[idx];
+    // Freehand and gamma curves are edited in the full dialog; here the
+    // curve's nodes (a smooth curve, or straight lines kept as they are).
+    let style = curve_style(params, ch).min(1);
+    let others: Vec<(crate::bitmap_modes::ToneCurve, Color32)> = CURVE_CHANNELS
+        .iter()
+        .filter(|(c, _)| *c != ch)
+        .map(|(c, _)| (curve_from(params, c), channel_color(c).gamma_multiply(0.4)))
+        .collect();
+    let others_ref: Vec<(&crate::bitmap_modes::ToneCurve, Color32)> =
+        others.iter().map(|(c, col)| (c, *col)).collect();
+    let mut c = curve_from(params, ch);
+    let size = ui.available_width().clamp(120.0, 220.0);
+    if crate::ui::curve_edit::curve_editor(
+        ui,
+        egui::Id::new(("tone_curve_compact_curve", salt, ch)),
+        &mut c,
+        size,
+        channel_color(ch),
+        &others_ref,
+        hist,
+    ) {
+        curve_into(params, ch, &c);
+        set_curve_style(params, ch, style);
+        changed = true;
+    }
+    if ui
+        .ibutton("dialog.reset_active_channel")
+        .rich_tip(crate::ui::tips::keyed("dialog.reset_active_channel"))
+        .clicked()
+    {
+        params.retain(|k, _| !(k.starts_with(ch) && channel_key_of(k, ch)));
+        changed = true;
+    }
+    changed
+}
+
 /// The Tone Curve dialog's controls: channel and style lists, the curve
 /// (drawn as its style edits), the eyedropper that adds nodes, Smooth,
 /// Invert, Reset Active Channel, Reset, Auto Balance Tone and Display
@@ -920,7 +989,8 @@ pub fn effect_dialog(app: &mut App, ctx: &Context, st: &mut EffectState, close: 
     // Gaussian Blur has one value: its settings alone in a compact
     // window, the blur seen on the drawing, with no large preview panes
     // covering it (#4091).
-    let compact = compact_effect(spec.id);
+    // Its Values only box unticked brings the panes back (#4484).
+    let compact = compact_effect(spec.id) && !app.settings.fx_blur_previews;
     if app.settings.fx_settings_only || compact {
         // The settings alone in a small window: the effect is seen on the
         // drawing (#2799), which the wheel zooms meanwhile.
@@ -942,10 +1012,22 @@ pub fn effect_dialog(app: &mut App, ctx: &Context, st: &mut EffectState, close: 
                         .max_rect(r)
                         .layout(egui::Layout::top_down(egui::Align::Min)),
                 );
+                let panel = before_after::panel_spare_id("fx_params_scroll");
+                ctx.data_mut(|d| d.remove::<f32>(panel));
                 effect_settings(&mut col, app, st, spec, None);
+                // The room under the settings: below them in the column,
+                // and inside their panel, which takes the room it is given.
+                let inside = ctx.data(|d| d.get_temp::<f32>(panel)).unwrap_or(0.0);
+                let used = col.min_rect().height() - inside;
                 ui.allocate_rect(r, Sense::hover());
                 ok = super::dialogs::ok_cancel(ui, close);
+                if !compact {
+                    fit_settings_only(ctx, spec.id, r.height() - used);
+                }
             });
+        if ok || *close {
+            ctx.data_mut(|d| d.remove::<String>(egui::Id::new(FITTED)));
+        }
         finish(app, ctx, st, ok, *close);
         return;
     }
@@ -1009,7 +1091,35 @@ pub fn effect_dialog(app: &mut App, ctx: &Context, st: &mut EffectState, close: 
 
 /// The settings-only window's first size and its smallest.
 pub const SETTINGS_ONLY_SIZE: Vec2 = Vec2::new(380.0, 600.0);
-pub const SETTINGS_ONLY_MIN: Vec2 = Vec2::new(320.0, 380.0);
+pub const SETTINGS_ONLY_MIN: Vec2 = Vec2::new(320.0, 220.0);
+
+/// The effect whose settings-only window was fitted to its settings.
+const FITTED: &str = "fx_settings_only_fitted";
+
+/// Values only: the window is fitted once to the settings of the effect
+/// `id` when it opens (or Values only is ticked), `spare` being the room
+/// under them this frame (#5859). It kept the size made for the largest
+/// effects, a tall empty space under the few values of most, where
+/// Gaussian Blur's own small window fitted. The user sizes it after.
+fn fit_settings_only(ctx: &Context, id: &str, spare: f32) {
+    let key = egui::Id::new(FITTED);
+    if ctx.data(|d| d.get_temp::<String>(key)).as_deref() == Some(id) {
+        return;
+    }
+    let Some(rect) = crate::ui::chrome::Window::salted_rect(ctx, "fx_settings_only") else {
+        return;
+    };
+    ctx.data_mut(|d| d.insert_temp(key, id.to_string()));
+    let room = ctx.content_rect().height() - 8.0;
+    let height = (rect.height() - spare + 8.0)
+        .max(SETTINGS_ONLY_MIN.y)
+        .min(room.max(SETTINGS_ONLY_MIN.y));
+    if spare.is_finite() && (height - rect.height()).abs() > 4.0 {
+        let fitted = Rect::from_min_size(rect.min, Vec2::new(rect.width(), height));
+        crate::ui::chrome::Window::set_salted_rect(ctx, "fx_settings_only", fitted);
+        ctx.request_repaint();
+    }
+}
 
 /// The compact window of an effect with a single value (#4091): its first
 /// size and its smallest.
@@ -1220,7 +1330,12 @@ fn original_row(ui: &mut Ui, app: &mut App, st: &mut EffectState) {
                 "dialog.fx_show_original_desc",
             ));
         st.show_original = st.preview && held.is_pointer_button_down_on();
-        let mut only = app.settings.fx_settings_only;
+        // Gaussian Blur's small window counts as Values only, and its box
+        // turns the small window on and off for it alone (#4484): ticked
+        // while the window was small, unticking it did nothing.
+        let blur = compact_effect(&st.effect.id);
+        let mut only =
+            app.settings.fx_settings_only || (blur && !app.settings.fx_blur_previews);
         if ui
             .checkbox(&mut only, tr("dialog.fx_settings_only"))
             .rich_tip(crate::ui::tips::pair(
@@ -1229,7 +1344,14 @@ fn original_row(ui: &mut Ui, app: &mut App, st: &mut EffectState) {
             ))
             .changed()
         {
-            app.settings.fx_settings_only = only;
+            if blur {
+                app.settings.fx_blur_previews = !only;
+                if !only {
+                    app.settings.fx_settings_only = false;
+                }
+            } else {
+                app.settings.fx_settings_only = only;
+            }
             // The drawing is where the effect is seen now.
             if only {
                 st.preview = true;
@@ -1301,6 +1423,20 @@ pub fn choose_effect(app: &mut App, id: &str) {
 
 /// The Properties docker's FX section for a bitmap: its effects with
 /// show/hide, edit, move up and down and delete, and Add effect.
+/// The buttons of a picture effect's row in the Effects section, in the
+/// order they read from the left.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum FxRowButton {
+    Edit,
+    Up,
+    Down,
+    Remove,
+}
+
+impl FxRowButton {
+    const ALL: [FxRowButton; 4] = [Self::Edit, Self::Up, Self::Down, Self::Remove];
+}
+
 pub fn fx_section(app: &mut App, ui: &mut Ui, id: ShapeId) {
     let effects = app.bitmap_effects(id);
     // Live effects listed above it count as effects too (#4231).
@@ -1316,6 +1452,7 @@ pub fn fx_section(app: &mut App, ui: &mut Ui, id: ShapeId) {
         );
     }
     let n = effects.len();
+    let alike = app.settings.effect_rows_alike;
     for (i, e) in effects.iter().enumerate() {
         ui.horizontal(|ui| {
             // An eye, as the stack's effects above and the objects in
@@ -1332,47 +1469,72 @@ pub fn fx_section(app: &mut App, ui: &mut Ui, id: ShapeId) {
                 });
             }
             ui.label(tr(&format!("fx.{}", e.id)));
-            if ui
-                .small_button("\u{270F}")
-                .rich_tip(tr("docker.edit_effect"))
-                .clicked()
-            {
-                app.dialog = crate::ui::dialogs::Dialog::Effect(EffectState {
-                    effect: e.clone(),
-                    edit: Some((id, i)),
-                    channel: 0,
-                    lab: Default::default(),
-                    pick: None,
-                    preview: PREVIEW_AT_START,
-                    all_pages: false,
-                    show_original: false,
-                    preset_name: String::new(),
-                });
-            }
-            if ui
-                .add_enabled(i > 0, egui::Button::new("\u{23F6}").small())
-                .rich_tip(tr("docker.move_up"))
-                .clicked()
-            {
-                app.edit_bitmap_effects(id, "Reorder Effects", move |l| l.swap(i, i - 1));
-            }
-            if ui
-                .add_enabled(i + 1 < n, egui::Button::new("\u{23F7}").small())
-                .rich_tip(tr("docker.move_down"))
-                .clicked()
-            {
-                app.edit_bitmap_effects(id, "Reorder Effects", move |l| l.swap(i, i + 1));
-            }
-            if ui
-                .small_button("\u{00D7}")
-                .rich_tip(tr("docker.delete_effect"))
-                .clicked()
-            {
-                app.edit_bitmap_effects(id, "Delete Effect", move |l| {
-                    if i < l.len() {
-                        l.remove(i);
+            // Edit, up, down and remove, after the name, or with "Effect
+            // rows alike" at the right edge as the stack's rows above,
+            // remove last, clear of the scroll bar (#5223).
+            let mut row = |ui: &mut Ui, b: FxRowButton| match b {
+                FxRowButton::Edit => {
+                    if ui
+                        .small_button("\u{270F}")
+                        .rich_tip(tr("docker.edit_effect"))
+                        .clicked()
+                    {
+                        app.dialog = crate::ui::dialogs::Dialog::Effect(EffectState {
+                            effect: e.clone(),
+                            edit: Some((id, i)),
+                            channel: 0,
+                            lab: Default::default(),
+                            pick: None,
+                            preview: PREVIEW_AT_START,
+                            all_pages: false,
+                            show_original: false,
+                            preset_name: String::new(),
+                        });
+                    }
+                }
+                FxRowButton::Up => {
+                    if ui
+                        .add_enabled(i > 0, egui::Button::new("\u{23F6}").small())
+                        .rich_tip(tr("docker.move_up"))
+                        .clicked()
+                    {
+                        app.edit_bitmap_effects(id, "Reorder Effects", move |l| l.swap(i, i - 1));
+                    }
+                }
+                FxRowButton::Down => {
+                    if ui
+                        .add_enabled(i + 1 < n, egui::Button::new("\u{23F7}").small())
+                        .rich_tip(tr("docker.move_down"))
+                        .clicked()
+                    {
+                        app.edit_bitmap_effects(id, "Reorder Effects", move |l| l.swap(i, i + 1));
+                    }
+                }
+                FxRowButton::Remove => {
+                    if ui
+                        .small_button("\u{00D7}")
+                        .rich_tip(tr("docker.delete_effect"))
+                        .clicked()
+                    {
+                        app.edit_bitmap_effects(id, "Delete Effect", move |l| {
+                            if i < l.len() {
+                                l.remove(i);
+                            }
+                        });
+                    }
+                }
+            };
+            if alike {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    crate::ui::effects_docker::clear_of_scroll_bar(ui);
+                    for b in FxRowButton::ALL.into_iter().rev() {
+                        row(ui, b);
                     }
                 });
+            } else {
+                for b in FxRowButton::ALL {
+                    row(ui, b);
+                }
             }
         });
     }

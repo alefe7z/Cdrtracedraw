@@ -148,10 +148,13 @@ fn menu_row_at(
     label_x: f32,
 ) -> (egui::Response, egui::layers::ShapeIdx) {
     // Fixed width like a native menu; longer translations widen their row.
+    // Arabic labels: their words from right to left (#5151).
+    let seen = tracedraw_text::seen_word_order(label);
+    let shown = seen.as_deref().unwrap_or(label);
     let needed = ui.fonts_mut(|f| {
         let l = f
             .layout_no_wrap(
-                label.to_string(),
+                shown.to_string(),
                 egui::FontId::proportional(FONT),
                 crate::theme::Tokens::text(),
             )
@@ -209,7 +212,7 @@ fn menu_row_at(
     } else {
         crate::theme::Tokens::menu_text_off()
     };
-    if let Some((at, _)) = access {
+    if let Some((at, _)) = access.filter(|_| seen.is_none()) {
         access::underline(
             painter,
             egui::pos2(rect.left() + label_x, rect.center().y),
@@ -241,7 +244,7 @@ fn menu_row_at(
     painter.text(
         egui::pos2(rect.left() + label_x, rect.center().y),
         egui::Align2::LEFT_CENTER,
-        label,
+        shown,
         egui::FontId::proportional(FONT),
         color,
     );
@@ -337,6 +340,13 @@ pub(crate) fn item_tip(
     item_text_tip(ui, &tr(key), shortcut, enabled, menu_icon(key), key, tip)
 }
 
+/// A menu item that says what it is for in a hover tip, greyed or not:
+/// the description kept under `key_desc`.
+pub(crate) fn item_described(ui: &mut Ui, key: &str, shortcut: &str, enabled: bool) -> bool {
+    let tip = tr(&format!("{key}_desc"));
+    item_row(ui, &tr(key), shortcut, enabled, menu_icon(key), key, Some(&tip), true)
+}
+
 /// A menu item with a ready label (a style name, a file).
 pub(crate) fn item_label(ui: &mut Ui, label: &str, shortcut: &str, enabled: bool) -> bool {
     item_text(ui, label, shortcut, enabled, None, label)
@@ -407,6 +417,7 @@ pub const NEW_IN_THIS_VERSION: &[&str] = &[
     "menu.text.sort_z_a",
     "menu.text.sort_numbers_up",
     "menu.text.sort_numbers_down",
+    "menu.text.number_texts",
     // Table: Edit in a spreadsheet program.
     "menu.table",
     "menu.table.edit_in_spreadsheet",
@@ -419,7 +430,112 @@ thread_local! {
     /// Whether Help > Mark New Features is on (set from the app each
     /// frame the menus draw).
     static HIGHLIGHT_NEW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Whether Help > Mark TraceDraw-Only Features is on (#4680).
+    static HIGHLIGHT_OWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
+
+/// The menu rows of commands TraceDraw has of its own, which people used
+/// to other drawing programs will not know from them. Help > Mark
+/// TraceDraw-Only Features underlines them with a dashed line in the
+/// TraceDraw colour (#4680).
+pub const TRACEDRAW_ONLY: &[&str] = &[
+    "menu.file.github",
+    "menu.file.github_open",
+    "menu.file.github_save",
+    "menu.file.github_history",
+    "menu.file.combine_files",
+    "menu.file.save_pages_as_files",
+    "menu.edit.copy_visible_area",
+    "menu.edit.repeat_on_similar",
+    "menu.edit.repeat_similar_fill",
+    "menu.edit.repeat_similar_outline",
+    "menu.edit.repeat_similar_text_format",
+    "menu.edit.repeat_similar_kind",
+    "menu.edit.repeat_similar_size",
+    "menu.edit.repeat_similar_look",
+    "menu.object.ai_generate",
+    "menu.object.ai_create_image",
+    "menu.object.ai_remix_image",
+    "menu.object.ai_create_vector",
+    "menu.object.ai_draw_words",
+    "menu.object.add_common_shape",
+    "menu.object.shape_generator",
+    "menu.object.math_shapes",
+    "menu.object.insert_formula",
+    "menu.object.insert_flare",
+    "menu.object.insert_calendar",
+    "menu.object.insert_impact",
+    "menu.object.insert_serials",
+    "menu.object.insert_chart",
+    "menu.object.insert_table_shapes",
+    "menu.object.add_dimensions",
+    "menu.object.add_dimensions_each",
+    "menu.object.symbol_from_copies",
+    "menu.object.symbol_stretch_zones",
+    "menu.object.rotate_by_lines",
+    "menu.object.transform_each",
+    "menu.object.envelope_from_top",
+    "menu.object.arrange_in_grid",
+    "menu.object.fill_with_copies",
+    "menu.object.weave",
+    "menu.object.group_as_one",
+    "menu.object.group_knockout",
+    "menu.object.break_pieces",
+    "menu.object.merge_colors",
+    "menu.object.cut_to_top",
+    "menu.object.piece_outlines",
+    "menu.object.cut_below",
+    "menu.object.cut_grid",
+    "menu.object.cut_sectors",
+    "menu.object.remove_strays",
+    "menu.object.convert_to_ellipse",
+    "menu.object.node_add_every",
+    "menu.text.text_statistics",
+    "menu.text.font_sampler",
+    "menu.text.font_size_box",
+    "menu.text.text_height",
+    "menu.text.sort_lines",
+    "menu.text.sort_a_z",
+    "menu.text.sort_z_a",
+    "menu.text.sort_numbers_up",
+    "menu.text.sort_numbers_down",
+    "menu.text.link_content",
+    "menu.text.unlink_content",
+    "menu.text.frame_inside_shape",
+    "menu.text.join_lines",
+    "menu.table.edit_in_spreadsheet",
+    "menu.bitmaps.captions",
+    "menu.bitmaps.scale_known",
+    "menu.bitmaps.ai_vectorize",
+    "menu.bitmaps.ai_turn",
+    "menu.bitmaps.ai_remove_object",
+    "menu.bitmaps.ai_depth_map",
+    "menu.bitmaps.ai_sketch",
+    "menu.bitmaps.ai_art_styles",
+    "menu.effects.all_pages",
+    "menu.effects.merge_shapes",
+    "menu.effects.bend_pins",
+    "menu.effects.layer_effects",
+    "menu.effects.symbol_scatter",
+    "menu.effects.frame_generator",
+    "menu.effects.mockup",
+    "menu.effects.shape3d",
+    "menu.effects.picker",
+    "menu.layout.gather_pages",
+    "menu.tools.ai_generate",
+    "menu.tools.options_ai",
+    "menu.tools.workflow",
+    "menu.tools.sizes_areas",
+    "menu.tools.tracecut",
+    "menu.tools.time_tracker",
+    "menu.tools.plugins",
+    "menu.tools.plugin_manager",
+    "menu.tools.plugin_new",
+    "menu.tools.plugin_install",
+    "menu.window.simple_interface",
+    "menu.help.search_commands",
+    "menu.help.benchmark",
+];
 
 /// The Centerline presets, as Image > Trace and a bitmap's right-click
 /// menu list them.
@@ -434,26 +550,15 @@ pub const CENTERLINE_TRACES: [(&str, crate::trace::Preset); 2] = [
     ),
 ];
 
-/// The Outline presets.
-pub const OUTLINE_TRACES: [(&str, crate::trace::Preset); 7] = [
+/// The Outline presets the menus list: one for each kind of picture
+/// (black and white, flat colours, a photo). The Trace Bitmap dialog
+/// lists the others too, and Quick Trace picks by itself.
+pub const OUTLINE_TRACES: [(&str, crate::trace::Preset); 3] = [
     ("menu.bitmaps.trace_line_art", crate::trace::Preset::LineArt),
     ("menu.bitmaps.trace_logo", crate::trace::Preset::Logo),
     (
-        "menu.bitmaps.trace_detailed_logo",
-        crate::trace::Preset::DetailedLogo,
-    ),
-    ("menu.bitmaps.trace_clipart", crate::trace::Preset::Clipart),
-    (
-        "menu.bitmaps.trace_low_quality",
-        crate::trace::Preset::LowQualityImage,
-    ),
-    (
         "menu.bitmaps.trace_high_quality",
         crate::trace::Preset::HighQualityImage,
-    ),
-    (
-        "menu.bitmaps.trace_optimized",
-        crate::trace::Preset::Optimized,
     ),
 ];
 
@@ -552,6 +657,49 @@ pub fn marked_new(key: &str) -> bool {
     HIGHLIGHT_NEW.with(|h| h.get()) && NEW_IN_THIS_VERSION.contains(&key)
 }
 
+pub fn set_highlight_own(on: bool) {
+    HIGHLIGHT_OWN.with(|h| h.set(on));
+}
+
+/// Whether the row `key` is marked as a TraceDraw-only command now
+/// (#4680).
+pub fn marked_own(key: &str) -> bool {
+    HIGHLIGHT_OWN.with(|h| h.get()) && TRACEDRAW_ONLY.contains(&key)
+}
+
+/// The mark of a TraceDraw-only row: a dashed line in the TraceDraw
+/// colour under its label, which starts `label_x` from the row's left
+/// edge (in the highlight's ink while the row is lit, to stay readable).
+fn paint_own_mark(ui: &Ui, row: &egui::Response, label_x: f32, label: &str) {
+    let width = ui.fonts_mut(|f| {
+        f.layout_no_wrap(
+            label.to_string(),
+            egui::FontId::proportional(FONT),
+            Tokens::ACCENT,
+        )
+        .size()
+        .x
+    });
+    let lit = row.sense.senses_click()
+        && (row.has_focus() || row.hovered() && !crate::ui::keynav::keyboard_mode(ui.ctx()));
+    let color = if lit {
+        crate::theme::on_highlight()
+    } else {
+        Tokens::ACCENT
+    };
+    let y = (row.rect.center().y + FONT * 0.5 + 3.5).min(row.rect.bottom() - 1.0);
+    let (x0, x1) = (row.rect.left() + label_x, row.rect.left() + label_x + width);
+    let mut x = x0;
+    while x < x1 {
+        let end = (x + 4.0).min(x1);
+        ui.painter().line_segment(
+            [egui::pos2(x, y), egui::pos2(end, y)],
+            egui::Stroke::new(1.5, color),
+        );
+        x += 7.0;
+    }
+}
+
 /// The mark of a new row: a small accent disc at the row's right end.
 fn paint_new_mark(ui: &Ui, row: egui::Rect) {
     let c = egui::pos2(row.right() - 8.0, row.center().y);
@@ -579,6 +727,21 @@ fn item_text_tip(
     id: &str,
     tip: Option<&str>,
 ) -> bool {
+    item_row(ui, label, shortcut, enabled, icon, id, tip, false)
+}
+
+/// A menu row; its `tip` shows while it is greyed, or `always`.
+#[allow(clippy::too_many_arguments)]
+fn item_row(
+    ui: &mut Ui,
+    label: &str,
+    shortcut: &str,
+    enabled: bool,
+    icon: Option<crate::ui::icons::Action>,
+    id: &str,
+    tip: Option<&str>,
+    always: bool,
+) -> bool {
     if invoke::active() {
         return invoke::hit(id, shortcut, enabled);
     }
@@ -589,11 +752,15 @@ fn item_text_tip(
     let (r, _) = menu_row(ui, label, &shortcut, enabled, Mark::None);
     row_properties(ui, &r, id, enabled);
     let r = match tip {
+        Some(t) if always => r.rich_tip_always(t),
         Some(t) if !enabled => r.rich_tip(t),
         _ => r,
     };
     if marked_new(id) {
         paint_new_mark(ui, r.rect);
+    }
+    if marked_own(id) {
+        paint_own_mark(ui, &r, LABEL_X, label);
     }
     #[cfg(test)]
     if replay::hit_with_label(id, label, enabled) {
@@ -832,6 +999,9 @@ fn menu_pic(key: &str) -> Option<crate::ui::propbar::Pic> {
         "menu.object.group_group" => Pic::Group,
         "menu.object.group_ungroup" => Pic::Ungroup,
         "menu.object.group_ungroup_all" => Pic::UngroupAll,
+        "menu.object.add_to_group" => Pic::Group,
+        "menu.object.extract_from_group" => Pic::Ungroup,
+        "menu.text.highlight" | "menu.text.remove_highlight" => Pic::ChangeCase,
         "menu.object.combine" => Pic::Combine,
         "menu.object.break_apart"
         | "menu.object.break_apart_keep_holes"
@@ -847,6 +1017,7 @@ fn menu_pic(key: &str) -> Option<crate::ui::propbar::Pic> {
         "menu.object.front_minus_back" => Pic::FrontMinusBack,
         "menu.object.back_minus_front" => Pic::BackMinusFront,
         "menu.object.boundary" => Pic::Boundary,
+        "menu.object.white_underbase" => Pic::Boundary,
         "menu.object.to_front_of_page" => Pic::ToFront,
         "menu.object.to_front_of_layer" => Pic::ToFront,
         "menu.object.to_back_of_page" => Pic::ToBack,
@@ -891,13 +1062,24 @@ fn menu_pic(key: &str) -> Option<crate::ui::propbar::Pic> {
         "menu.text.encode" => Pic::Encode,
         "menu.bitmaps.convert_to_bitmap" => Pic::ConvertToBitmap,
         "menu.bitmaps.straighten_image" => Pic::StraightenImage,
-        "menu.bitmaps.edit_bitmap" | "menu.bitmaps.edit_bitmap_with" => Pic::EditBitmap,
+        "menu.bitmaps.edit_bitmap" | "menu.bitmaps.edit_bitmap_with" | "menu.tools.image_editor" => {
+            Pic::EditBitmap
+        }
         "menu.bitmaps.crop_bitmap" => Pic::CropBitmap,
         "menu.bitmaps.crop_to_frame" => Pic::CropBitmap,
         "menu.bitmaps.resample" => Pic::Resample,
         "menu.bitmaps.break_link" => Pic::BreakLink,
         "menu.bitmaps.update_from_link" => Pic::UpdateLink,
-        "menu.bitmaps.quick_trace" => Pic::QuickTrace,
+        // Each trace shows the kind of result it gives (#5085).
+        "menu.bitmaps.quick_trace" | "menu.bitmaps.trace_optimized" => Pic::QuickTrace,
+        "menu.bitmaps.quick_silhouette_trace" => Pic::TraceSilhouette,
+        "menu.bitmaps.trace_line_art" => Pic::TraceLineArt,
+        "menu.bitmaps.trace_logo"
+        | "menu.bitmaps.trace_detailed_logo"
+        | "menu.bitmaps.trace_clipart" => Pic::TraceLogo,
+        "menu.bitmaps.trace_low_quality" | "menu.bitmaps.trace_high_quality" => Pic::TracePhoto,
+        "menu.bitmaps.trace_technical" => Pic::TraceTechnical,
+        "menu.bitmaps.trace_line_drawing" => Pic::TraceSketch,
         "menu.window.new_window" => Pic::NewWindow,
         "menu.window.refresh_window" => Pic::RefreshWindow,
         "menu.window.close_window" => Pic::CloseWindow,
@@ -978,6 +1160,9 @@ pub(crate) fn check_pic(
     if marked_new(key) {
         paint_new_mark(ui, r.rect);
     }
+    if marked_own(key) {
+        paint_own_mark(ui, &r, LABEL_X + PIC_SLOT, &tr(key));
+    }
     #[cfg(test)]
     record_row(&r, key);
     #[cfg(test)]
@@ -1031,6 +1216,9 @@ fn mark_item_if(ui: &mut Ui, key: &str, shortcut: &str, mark: Mark, enabled: boo
     if marked_new(key) {
         paint_new_mark(ui, r.rect);
     }
+    if marked_own(key) {
+        paint_own_mark(ui, &r, LABEL_X, &tr(key));
+    }
     #[cfg(test)]
     record_row(&r, key);
     #[cfg(test)]
@@ -1082,6 +1270,9 @@ pub(crate) fn sub_if<R>(ui: &mut Ui, key: &str, enabled: bool, add: impl FnOnce(
         && crate::ui::context_menu_filter::show_item(ui, key)
     {
         let (r, _) = menu_row(ui, &tr(key), "", false, Mark::Submenu);
+        if marked_own(key) {
+            paint_own_mark(ui, &r, LABEL_X, &tr(key));
+        }
         #[cfg(test)]
         record_row(&r, key);
         row_picture(ui, r.rect, key, false);
@@ -1144,6 +1335,9 @@ fn sub_row_dynamic<R>(
     if marked_new(key) {
         // Left of the submenu arrow.
         paint_new_mark(ui, resp.rect.translate(egui::vec2(-14.0, 0.0)));
+    }
+    if marked_own(key) {
+        paint_own_mark(ui, &resp, LABEL_X, &tr(key));
     }
     let open = egui::containers::menu::MenuState::from_ui(ui, |state, _| {
         state.open_item == Some(egui::containers::menu::SubMenu::id_from_widget_id(resp.id))
@@ -1223,12 +1417,44 @@ pub(crate) mod access {
         });
     }
 
+    thread_local! {
+        /// The letter the next row drawn takes, kept for it (#5090).
+        static NEXT: std::cell::Cell<Option<char>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// The next row drawn takes `c` as its access key when its label has
+    /// that letter, a word's first letter before any other: the keys
+    /// people type from habit (Alt+E, N for Clone) stay where they were,
+    /// whatever rows are added above (#5090). Keep the letter from the
+    /// rows above with [`reserve`] first.
+    pub fn next_row_key(c: char) {
+        NEXT.with(|n| n.set(Some(c.to_ascii_lowercase())));
+    }
+
+    /// The char index of `c` in `label`: at a word's start if it is
+    /// there, else anywhere.
+    fn index_of(label: &str, c: char) -> Option<usize> {
+        let chars: Vec<char> = label.chars().collect();
+        let is = |i: usize| chars[i].to_lowercase().next() == Some(c);
+        let word_start = |i: usize| i == 0 || !chars[i - 1].is_alphanumeric();
+        (0..chars.len())
+            .find(|&i| word_start(i) && is(i))
+            .or_else(|| (0..chars.len()).find(|&i| is(i)))
+    }
+
     /// The access key of a row of the menu body being drawn (none outside
     /// a body).
     pub fn pick(label: &str) -> Option<(usize, char)> {
+        let wanted = NEXT.with(|n| n.take());
         TAKEN.with(|t| {
             let mut t = t.borrow_mut();
             let taken = t.last_mut()?;
+            if let Some(c) = wanted {
+                if let Some(i) = index_of(label, c) {
+                    taken.push(c);
+                    return Some((i, c));
+                }
+            }
             let picked = choose(label, taken)?;
             taken.push(picked.1);
             Some(picked)
@@ -1290,21 +1516,36 @@ pub(crate) mod access {
         color: egui::Color32,
     ) -> egui::WidgetText {
         let mut job = egui::text::LayoutJob::default();
-        for (i, ch) in label.chars().enumerate() {
-            job.append(
-                &ch.to_string(),
-                0.0,
-                egui::TextFormat {
-                    font_id: egui::FontId::proportional(size),
-                    color,
-                    underline: if Some(i) == at {
-                        egui::Stroke::new(1.0, color)
-                    } else {
-                        egui::Stroke::NONE
-                    },
-                    ..Default::default()
-                },
-            );
+        let format = |underline: bool| egui::TextFormat {
+            font_id: egui::FontId::proportional(size),
+            color,
+            underline: if underline {
+                egui::Stroke::new(1.0, color)
+            } else {
+                egui::Stroke::NONE
+            },
+            ..Default::default()
+        };
+        // An Arabic title: its words from right to left and its letters
+        // in one piece, so that they join (#5151); a letter laid out on
+        // its own stood apart from the next.
+        if let Some(seen) = tracedraw_text::seen_word_order(label) {
+            job.append(&seen, 0.0, format(false));
+            return job.into();
+        }
+        let chars: Vec<char> = label.chars().collect();
+        let at = at.filter(|&i| i < chars.len());
+        let (before, rest) = chars.split_at(at.unwrap_or(chars.len()));
+        let before: String = before.iter().collect();
+        if !before.is_empty() {
+            job.append(&before, 0.0, format(false));
+        }
+        if let Some((key, after)) = rest.split_first() {
+            job.append(&key.to_string(), 0.0, format(true));
+            let after: String = after.iter().collect();
+            if !after.is_empty() {
+                job.append(&after, 0.0, format(false));
+            }
         }
         job.into()
     }
@@ -1607,10 +1848,13 @@ pub(crate) mod replay {
 
     /// Items that would block on a native file chooser, start another
     /// program (an editor or the web browser) or close the window.
-    const SKIP: [&str; 22] = [
+    const SKIP: [&str; 26] = [
         "menu.tools.plugin_install",
         "menu.object.insert_object_add",
         "menu.object.insert_object_file",
+        "menu.object.insert_object_embed",
+        "menu.object.embedded_open",
+        "menu.object.embedded_save_as",
         "menu.file.send_to_mail",
         "menu.tools.macros_load",
         "menu.help.updates",
@@ -1628,6 +1872,7 @@ pub(crate) mod replay {
         "menu.bitmaps.edit_bitmap_with",
         "menu.tools.scripts_run",
         "menu.window.palette_open",
+        "menu.window.palette_import_library",
         "menu.window.workspace_export",
         "menu.window.workspace_import",
     ];
@@ -1731,6 +1976,26 @@ mod tests {
         super::PICK_ROWS.with(|c| c.set(false));
     }
 
+    /// #4847: a toolbar the user made is listed once in the toolbars'
+    /// menu (the bars' right-click menu and Window > Toolbars); it came
+    /// after each of the ten built-in bars.
+    #[test]
+    fn a_custom_toolbar_is_listed_once_in_the_toolbars_menu() {
+        let ctx = crate::theme::ui_context();
+        let mut app = crate::app::App::headless();
+        let bar = app.settings.bars.add_custom("Mine").expect("a slot");
+        let id = format!("menu.window.toolbar_{}", bar.id());
+        for _ in 0..2 {
+            super::ROWS.with(|r| r.borrow_mut().clear());
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                super::toolbars_list(&mut app, ui);
+            });
+            out.textures_delta.clear();
+            let n = super::ROWS.with(|r| r.borrow().iter().filter(|(k, _)| *k == id).count());
+            assert_eq!(n, 1, "listed once a frame");
+        }
+    }
+
     /// Window > Panels shows each panel's picture beside its name, as
     /// the panel bar's "..." list does (#3221).
     #[test]
@@ -1791,9 +2056,98 @@ mod tests {
     }
 
     use super::*;
+
+    /// Every trace entry of the menus and of the dialog's list has a
+    /// description for its tip, and the entries of the menus each have a
+    /// picture of their own (#5085).
+    #[test]
+    fn every_trace_entry_has_its_own_picture_and_a_description() {
+        let mut keys = vec![
+            "menu.bitmaps.quick_trace",
+            "menu.bitmaps.quick_silhouette_trace",
+        ];
+        keys.extend(OUTLINE_TRACES.iter().map(|(k, _)| *k));
+        keys.extend(CENTERLINE_TRACES.iter().map(|(k, _)| *k));
+        let mut seen = Vec::new();
+        for key in &keys {
+            let pic = menu_pic(key).unwrap_or_else(|| panic!("{key} has no picture"));
+            assert!(!seen.contains(&pic), "{key} shares its picture");
+            seen.push(pic);
+        }
+        for preset in crate::trace::Preset::ALL {
+            keys.push(preset.key());
+        }
+        for key in keys {
+            assert!(menu_pic(key).is_some(), "{key} has no picture");
+            let desc = format!("{key}_desc");
+            assert_ne!(tr(&desc), desc, "{key} has no description");
+        }
+        // One preset for each kind of picture; the dialog lists the rest.
+        assert_eq!(OUTLINE_TRACES.len() + CENTERLINE_TRACES.len(), 5);
+        for (_, preset) in OUTLINE_TRACES {
+            assert!(!preset.settings().centerline);
+        }
+        for (_, preset) in CENTERLINE_TRACES {
+            assert!(preset.settings().centerline);
+        }
+    }
+
+    /// Text > Convert says what the selected text turns into (#4570), in
+    /// every language, and the two names differ.
+    #[test]
+    fn convert_text_names_what_the_text_becomes() {
+        assert_eq!(convert_text_label(true), "menu.text.convert_to_artistic");
+        assert_eq!(convert_text_label(false), "menu.text.convert_to_paragraph");
+        let to_artistic = crate::i18n::tr("menu.text.convert_to_artistic");
+        let to_paragraph = crate::i18n::tr("menu.text.convert_to_paragraph");
+        assert_ne!(to_artistic, "menu.text.convert_to_artistic");
+        assert_ne!(to_paragraph, "menu.text.convert_to_paragraph");
+        assert_ne!(to_artistic, to_paragraph);
+    }
     use egui::Context;
     use tracedraw_core::geometry::{Point, Rect};
     use tracedraw_core::ShapeKind;
+
+    /// Edit > Repeat is named after what it repeats, as Undo is, and Text
+    /// > Bullets On/Off says Add Bullets or Remove Bullets for the
+    /// paragraphs picked (#4570).
+    #[test]
+    fn repeat_and_bullets_name_what_they_do() {
+        crate::i18n::set_language("en");
+        let mut app = App::headless();
+        app.settings.autocorrect.enabled = false;
+        let r = app
+            .new_shape(ShapeKind::Rect {
+                rect: Rect::new(10.0, 10.0, 60.0, 40.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("rect");
+        assert_eq!(app.repeat_label(), None, "nothing to repeat yet");
+        app.select(vec![r]);
+        app.apply_outline_color(Some(tracedraw_core::Color::rgb8(255, 0, 0)));
+        let label = app.repeat_label().expect("the outline colour repeats");
+        assert_eq!(Some(label.as_str()), app.engine.undo_label());
+        assert_eq!(app.bullets_shown(), None, "no paragraph text picked");
+        app.start_text(Point::new(20.0, 80.0), Some(tracedraw_core::Size::new(60.0, 30.0)));
+        app.text_insert("Bullets");
+        app.finish_text();
+        let para = app
+            .doc()
+            .all_layers()
+            .flat_map(|l| l.shapes.iter())
+            .find(|s| matches!(s.kind, ShapeKind::Text { frame: Some(_), .. }))
+            .map(|s| s.id)
+            .expect("paragraph text");
+        app.select(vec![para]);
+        assert_eq!(app.bullets_shown(), Some(false));
+        app.toggle_bullets();
+        assert_eq!(app.bullets_shown(), Some(true));
+        assert_ne!(
+            crate::i18n::tr("menu.text.bullets_add"),
+            crate::i18n::tr("menu.text.bullets_remove")
+        );
+    }
 
     /// A document with one of the object kinds the menus act on.
     fn mixed_app() -> App {
@@ -1942,6 +2296,54 @@ mod tests {
         }
     }
 
+    /// #4571: Align and Distribute keeps its align rows and puts the eight
+    /// distribute rows in a submenu of their own; the Welcome Screen is
+    /// only under Help, and Insert Object does not repeat Edit > Paste and
+    /// Paste Special.
+    #[test]
+    fn shorter_menus_list_each_command_once() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        let mut entries = Vec::new();
+        run_frame(&ctx, |ui| entries = commands(&mut app, ui.ctx()));
+        let path = |key: &str| {
+            entries
+                .iter()
+                .find(|e| e.key == key)
+                .map(|e| e.path.clone())
+                .unwrap_or_else(|| panic!("{key} listed"))
+        };
+        let align = ["menu.object", "menu.object.align_distribute"];
+        assert_eq!(path("menu.object.align_left"), align);
+        assert_eq!(path("menu.object.center_to_page"), align);
+        assert_eq!(path("menu.object.arrange_in_grid"), align);
+        for key in [
+            "menu.object.distribute_left",
+            "menu.object.distribute_spacing_h",
+            "menu.object.distribute_bottom",
+        ] {
+            assert_eq!(
+                path(key),
+                [
+                    "menu.object",
+                    "menu.object.align_distribute",
+                    "menu.object.distribute"
+                ]
+            );
+        }
+        let rows_in = |sub: &str| entries.iter().filter(|e| e.path.last().map(|p| p.as_str()) == Some(sub)).count();
+        assert!(rows_in("menu.object.align_distribute") <= 13);
+        assert_eq!(path("menu.help.welcome_screen"), ["menu.help"]);
+        for gone in [
+            "menu.window.welcome_screen",
+            "menu.object.insert_object_paste",
+            "menu.object.insert_object_paste_special",
+        ] {
+            assert!(entries.iter().all(|e| e.key != gone), "{gone}");
+        }
+        assert_eq!(path("menu.edit.paste_special"), ["menu.edit"]);
+    }
+
     /// #4132 #3752 #3954: No Frame, Center to Page Horizontally and
     /// Vertically and Convert to Guidelines are commands of the Object
     /// menu (so each can take a shortcut) and run by their keys.
@@ -2001,6 +2403,16 @@ mod tests {
             app.doc().shape_on_page(id).expect("rect again").kind,
             ShapeKind::Rect { .. }
         ));
+        // Add Guidelines keeps the rectangle and adds its four (#4459).
+        app.select(vec![id]);
+        let start = app.page_guides().len();
+        assert!(run(&mut app, "menu.object.add_guidelines"));
+        assert!(app.doc().shape_on_page(id).is_some(), "the object stays");
+        assert_eq!(app.page_guides().len(), start + 4);
+        assert!(run(&mut app, "menu.object.add_guidelines"));
+        assert_eq!(app.page_guides().len(), start + 4, "not added twice");
+        app.undo();
+        assert_eq!(app.page_guides().len(), start);
         // The rectangle becomes four guidelines along its sides.
         app.select(vec![id]);
         let b = app.doc().shape_on_page(id).expect("rect").bounds();
@@ -2088,6 +2500,25 @@ mod tests {
         }
     }
 
+    /// Layout > Edit Across Layers switches the Objects panel's setting,
+    /// as a command a shortcut can run (#4873).
+    #[test]
+    fn layout_edit_across_layers_switches_the_objects_panel_setting() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        let on = app.settings.edit_across_layers;
+        let mut ran = false;
+        run_frame(&ctx, |ui| {
+            ran = run_command(&mut app, ui.ctx(), "menu.layout.edit_across_layers")
+        });
+        assert!(ran, "a command a shortcut can run (#4873)");
+        assert_eq!(app.settings.edit_across_layers, !on);
+        run_frame(&ctx, |ui| {
+            run_command(&mut app, ui.ctx(), "menu.layout.edit_across_layers");
+        });
+        assert_eq!(app.settings.edit_across_layers, on);
+    }
+
     /// Page > Facing Pages and its Start On submenu (#1972): run by key,
     /// each one undo step; choosing a side turns facing pages on.
     #[test]
@@ -2134,7 +2565,7 @@ mod tests {
         let find = |key: &str| entries.iter().find(|e| e.key == key).cloned();
         let export = find("menu.file.export").expect("export listed");
         assert_eq!(export.shortcut, "Ctrl+E");
-        assert_eq!(export.path, ["menu.file"]);
+        assert_eq!(export.path, ["menu.file", "menu.file.export_group"]);
         let all = find("menu.edit.select_all_objects").expect("submenu items listed");
         assert_eq!(all.path, ["menu.edit", "menu.edit.select_all"]);
         assert_eq!(all.shortcut, "Ctrl+A");
@@ -2158,6 +2589,27 @@ mod tests {
         assert!(marked_new("menu.text.text_height"));
         assert!(!marked_new("menu.file.export"));
         set_highlight_new(false);
+        // Every row Mark TraceDraw-Only Features underlines is in the
+        // menus too, and only those rows are marked, only while it is on
+        // (#4680). The AI rows show once AI is turned on.
+        for key in TRACEDRAW_ONLY {
+            assert!(
+                key.contains(".ai_")
+                    || *key == "menu.tools.options_ai"
+                    || find(key).is_some()
+                    || entries.iter().any(|e| e.path.iter().any(|p| p == key)),
+                "{key} is not in the menus"
+            );
+        }
+        let mut seen = std::collections::HashSet::new();
+        for key in TRACEDRAW_ONLY {
+            assert!(seen.insert(key), "{key} is listed twice");
+        }
+        assert!(!marked_own("menu.tools.tracecut"));
+        set_highlight_own(true);
+        assert!(marked_own("menu.tools.tracecut"));
+        assert!(!marked_own("menu.file.export"));
+        set_highlight_own(false);
         assert!(
             find("menu.edit.select_all").is_none(),
             "submenus are not commands"
@@ -2261,6 +2713,62 @@ mod tests {
         );
     }
 
+    /// The long menus keep their rarely used rows one step in (#4565):
+    /// the bitmap effect groups, what an object converts into, the
+    /// overprint switches, the export commands and the view qualities
+    /// each sit in one submenu, and every command is still there.
+    #[test]
+    fn long_menus_group_their_rows_into_submenus() {
+        let ctx = crate::theme::ui_context();
+        let mut app = mixed_app();
+        let mut entries = Vec::new();
+        run_frame(&ctx, |ui| entries = commands(&mut app, ui.ctx()));
+        let path = |key: &str| {
+            entries
+                .iter()
+                .find(|e| e.key == key)
+                .unwrap_or_else(|| panic!("{key} is a command"))
+                .path
+                .clone()
+        };
+        for (key, want) in [
+            ("menu.object.convert_to_curves", ["menu.object", "menu.object.convert"]),
+            ("menu.object.add_guidelines", ["menu.object", "menu.object.convert"]),
+            ("menu.object.clear_effect", ["menu.object", "menu.object.effect_group"]),
+            (
+                "menu.object.transparency_remove",
+                ["menu.object", "menu.object.transparency_group"],
+            ),
+            ("menu.object.outline_pen", ["menu.object", "menu.object.fill_outline"]),
+            ("menu.object.overprint_fill", ["menu.object", "menu.object.overprint"]),
+            ("menu.text.bullets", ["menu.text", "menu.text.lists"]),
+            ("menu.text.straighten_text", ["menu.text", "menu.text.baseline"]),
+            ("menu.text.custom_hyphens", ["menu.text", "menu.text.hyphenation"]),
+            ("menu.file.export", ["menu.file", "menu.file.export_group"]),
+            ("menu.file.publish_to_pdf", ["menu.file", "menu.file.export_group"]),
+            ("menu.view.wireframe", ["menu.view", "menu.view.quality"]),
+        ] {
+            assert_eq!(path(key), want, "{key}");
+        }
+        // The shortcuts go with the commands.
+        let keys = |key: &str| {
+            entries
+                .iter()
+                .find(|e| e.key == key)
+                .map(|e| e.shortcut.clone())
+                .unwrap_or_default()
+        };
+        assert_eq!(keys("menu.object.convert_to_curves"), "Ctrl+Q");
+        assert_eq!(keys("menu.file.export"), "Ctrl+E");
+        // Mask Outside Page stays on the View menu itself.
+        assert_eq!(path("menu.view.mask_outside_page"), ["menu.view"]);
+        // The commands left on each menu itself (its submenus aside).
+        for (menu, most) in [("menu.effects", 20), ("menu.object", 12), ("menu.file", 20)] {
+            let n = entries.iter().filter(|e| e.path == [menu]).count();
+            assert!(n <= most, "{menu}: {n} commands on the menu itself");
+        }
+    }
+
     /// The Effects menu: Flatten Effects, the bitmap groups, then the
     /// effect panels, checked while open; Object > Create holds Arrowhead
     /// and Pattern Fill, which asks for the pattern's type.
@@ -2293,7 +2801,8 @@ mod tests {
                 "menu.object.create_arrowhead",
                 "menu.object.create_pattern",
                 "menu.object.add_common_shape",
-                "menu.object.shape_generator"
+                "menu.object.shape_generator",
+                "menu.object.math_shapes"
             ]
         );
         assert!(find("menu.table.create_new_table").is_some());
@@ -2412,6 +2921,62 @@ mod tests {
         });
         assert!(ran);
         assert!((coeffs(&app)[0] - c0[0]).abs() < 1e-9);
+    }
+
+    /// The property bar's buttons take shortcuts too (#5040): a key of
+    /// the user's for Delete Node runs the Shape tool's button as a click
+    /// would, the button is listed with its name, and a key for a button
+    /// the bar does not show says the command cannot run now.
+    #[test]
+    fn property_bar_buttons_take_a_shortcut() {
+        use egui::{Key, Modifiers};
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        app.show_welcome = false;
+        let id = app
+            .new_shape(ShapeKind::Path {
+                path: tracedraw_core::geometry::BezPath::from_vec(vec![
+                    tracedraw_core::geometry::PathEl::MoveTo((0.0, 0.0).into()),
+                    tracedraw_core::geometry::PathEl::LineTo((50.0, 0.0).into()),
+                    tracedraw_core::geometry::PathEl::LineTo((50.0, 50.0).into()),
+                    tracedraw_core::geometry::PathEl::LineTo((0.0, 50.0).into()),
+                ]),
+                closed: false,
+            })
+            .expect("path");
+        app.select(vec![id]);
+        app.tool = crate::tools::Tool::Shape;
+        let nodes = |app: &App| match &app.doc().shape_on_page(id).expect("path").kind {
+            ShapeKind::Path { path, .. } => path.elements().len(),
+            _ => 0,
+        };
+        let before = nodes(&app);
+        root_frame(&ctx, &mut app, vec![]);
+        let delete = crate::ui::propbar::pic_command(crate::ui::propbar::Pic::DeleteNode);
+        assert!(
+            crate::ui::propbar::seen_bar_commands()
+                .iter()
+                .any(|(k, name)| *k == delete && !name.is_empty()),
+            "the bar's buttons are known by their names"
+        );
+        app.settings.shortcuts.push((delete.clone(), "Alt+Shift+D".into()));
+        app.node_selection = vec![(id, 1)];
+        root_frame(&ctx, &mut app, vec![key(Key::D, Modifiers::ALT | Modifiers::SHIFT)]);
+        root_frame(&ctx, &mut app, vec![]);
+        assert_eq!(nodes(&app), before - 1, "{}", app.status);
+        // A button of another tool's bar: nothing runs, and the status
+        // says so.
+        let fit = crate::ui::propbar::pic_command(crate::ui::propbar::Pic::FitPage);
+        app.settings.shortcuts.push((fit, "Alt+Shift+F".into()));
+        app.status.clear();
+        root_frame(&ctx, &mut app, vec![key(Key::F, Modifiers::ALT | Modifiers::SHIFT)]);
+        for _ in 0..3 {
+            root_frame(&ctx, &mut app, vec![]);
+        }
+        assert!(!app.status.is_empty());
+        assert_eq!(nodes(&app), before - 1);
+        assert!(!crate::ui::propbar::bar_command_name("bar.FitPage").is_empty());
+        assert_eq!(crate::ui::propbar::bar_command_name("bar.SomeNewThing"), "Some New Thing");
     }
 
     /// A plugin's commands are commands like the menus' own: listed for
@@ -2790,10 +3355,10 @@ pub(crate) const MENU_MORE_KEYS: &str = "menu_bar_more_keys";
 
 /// Room kept at the end of a menu bar too short for every title, for the
 /// "More" title (»).
-const MORE_W: f32 = 28.0;
+pub(crate) const MORE_W: f32 = 28.0;
 
 /// A menu title's width on the bar before it was drawn once.
-fn title_width(ui: &Ui, label: &str) -> f32 {
+pub(crate) fn title_width(ui: &Ui, label: &str) -> f32 {
     let text = ui.fonts_mut(|f| {
         f.layout_no_wrap(
             label.to_string(),
@@ -2828,7 +3393,10 @@ pub(crate) fn menu_bar_style(style: &mut egui::Style) {
 }
 
 pub fn menu_bar(app: &mut App, ui: &mut Ui) {
+    // The Simple interface leaves the specialist rows out (#4569).
+    let _simple = crate::ui::simple::menu_scope(app);
     set_highlight_new(app.highlight_whats_new);
+    set_highlight_own(app.settings.mark_own_features);
     open_requested_properties(app);
     PICK_ROWS.with(|c| c.set(crate::ui::bar_items::customization_open(app)));
     // Alt and a letter the user gave a command keeps running that command
@@ -2862,9 +3430,13 @@ pub fn menu_bar(app: &mut App, ui: &mut Ui) {
     // A dialog keeps Alt and its letters: Alt+O in Text > Edit Text
     // opened the Object menu behind it (#3370).
     let dialog_open = !matches!(app.dialog, crate::ui::dialogs::Dialog::None);
+    // The Guidelines panel keeps Alt+A (Add) and Alt+M (Modify) while it
+    // is shown (#4418).
+    let guides_keys = crate::ui::layout_options::guides_panel_shown(ui.ctx());
     let blocked = move |c: char| {
         capturing
             || dialog_open
+            || (guides_keys && (c == 'a' || c == 'm'))
             || (symmetry_e && c == 'e')
             || access::key_of(c).is_some_and(|k| user_alt_keys.contains(&k))
     };
@@ -2992,6 +3564,9 @@ pub fn menu_bar(app: &mut App, ui: &mut Ui) {
                 more_title = Some(r.clone());
                 titles.push(r);
             }
+            // The Find Functions field at the bar's right end, when the
+            // titles leave room for it (#4574).
+            crate::ui::command_search::bar_field(app, ui);
             // Where the titles went and how many are under More, for the
             // layout checks.
             let shown: Vec<egui::Rect> = titles.iter().map(|r| r.rect).collect();
@@ -3122,6 +3697,15 @@ fn file_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.file.open", "Ctrl+O", true) {
         app.open_dialog();
     }
+    // A picture of its own, in the image editor.
+    sub(ui, "menu.file.image_editor", |ui| {
+        if item(ui, "menu.file.new_bitmap", "", true) {
+            crate::ui::pixel_lotc::open_new_bitmap(app);
+        }
+        if item(ui, "menu.file.open_image_editor", "", true) {
+            app.open_image_in_editor_dialog();
+        }
+    });
     let recent = app.settings.recent_files.clone();
     sub(ui, "menu.file.open_recent", |ui| {
         if recent.is_empty() {
@@ -3175,12 +3759,18 @@ fn file_menu(app: &mut App, ui: &mut Ui) {
         "",
         app.revert_path().is_some() && app.engine.is_dirty(),
     ) {
-        app.revert();
+        // It drops every change since the save, which Undo cannot
+        // bring back: asked first (#5442).
+        app.dialog = crate::ui::dialogs::Dialog::ConfirmRevert;
     }
     sep(ui);
     todo_sub(ui, "menu.file.acquire_image");
     if item(ui, "menu.file.import", "Ctrl+I", doc) {
         app.import();
+    }
+    // Many files at once in a grid on the page, with their names (#4977).
+    if item(ui, "menu.file.import_contact_sheet", "", doc) {
+        app.open_contact_sheet_dialog();
     }
     // The pages of other drawings added, and each page saved as a
     // drawing of its own (#3358).
@@ -3221,6 +3811,36 @@ fn file_menu(app: &mut App, ui: &mut Ui) {
             if item_tip(ui, key, "", doc && why.is_none(), why.as_deref()) {
                 app.send_to(t);
             }
+        }
+        if item(ui, "menu.file.export_with_options", "Ctrl+Shift+E", doc) {
+            app.export_with_options();
+        }
+        sub(ui, "menu.file.export_for", |ui| {
+            if item(ui, "menu.file.export_for_web", "", doc) {
+                let st = crate::ui::dialogs::ExportState::web_for(app.units, app.document_dpi());
+                app.dialog = Dialog::Export(st);
+            }
+            if item(ui, "menu.file.export_for_office", "", doc) {
+                app.dialog = Dialog::Export(crate::ui::dialogs::ExportState::office());
+            }
+        });
+        sub(ui, "menu.file.send_to", |ui| {
+            use crate::export::SendTarget;
+            for (key, t) in [
+                ("menu.file.send_to_desktop", SendTarget::Desktop),
+                ("menu.file.send_to_documents", SendTarget::Documents),
+                ("menu.file.send_to_mail", SendTarget::Mail),
+            ] {
+                // Greyed with the reason where the platform has no such place
+                // (Android has no desktop folder, #1398).
+                let why = t.why_not().map(tr);
+                if item_tip(ui, key, "", doc && why.is_none(), why.as_deref()) {
+                    app.send_to(t);
+                }
+            }
+        });
+        if item(ui, "menu.file.publish_to_pdf", "", doc) {
+            app.publish_pdf();
         }
     });
     // Folders are a desktop thing (#852); greyed with the reason in the
@@ -3290,6 +3910,8 @@ fn file_menu(app: &mut App, ui: &mut Ui) {
 pub const CLIP_EDIT_KEY: &str = "Ctrl+Shift+F3";
 
 fn edit_menu(app: &mut App, ui: &mut Ui) {
+    // N stays Clone's key, as it always was (#5090): no row above takes it.
+    access::reserve(&['n']);
     let has = !app.selection.is_empty();
     // A selection command (#2002) or the drawing's last step.
     let undo_label = app.undo_label();
@@ -3322,11 +3944,18 @@ fn edit_menu(app: &mut App, ui: &mut Ui) {
     ) {
         app.redo();
     }
-    if item(
+    // Named after what it repeats, as Undo is (#4570).
+    let repeat = app
+        .repeat_label()
+        .map(|l| format!("{} {l}", tr("menu.edit.repeat")))
+        .unwrap_or_else(|| tr("menu.edit.repeat"));
+    if item_text(
         ui,
-        "menu.edit.repeat",
+        &repeat,
         "Ctrl+R",
         app.last_repeatable().is_some(),
+        menu_icon("menu.edit.repeat"),
+        "menu.edit.repeat",
     ) {
         app.repeat_last();
     }
@@ -3360,6 +3989,11 @@ fn edit_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.edit.copy_properties_from", "Ctrl+Shift+A", has) {
         app.open_copy_properties();
     }
+    // Copy Fill From (#4492): as the Interactive Fill bar's button, and a
+    // menu command can take a shortcut of the user's.
+    if item(ui, "menu.edit.copy_fill_from", "", has) {
+        app.start_copy_fill();
+    }
     if item(ui, "menu.edit.copy_visible_area", "", app.drawing_shown()) {
         app.copy_visible_area();
     }
@@ -3370,6 +4004,11 @@ fn edit_menu(app: &mut App, ui: &mut Ui) {
     // the system clipboard is not read every frame to tell.
     if item(ui, "menu.edit.paste_in_view", "Ctrl+Shift+V", true) {
         app.paste_in_view();
+    }
+    // Centred where the pointer last was over the drawing, so a shortcut
+    // can be given to it in Options > Shortcuts (#4717).
+    if item(ui, "menu.edit.paste_at_pointer", "", true) {
+        app.paste_at_last_pointer();
     }
     // Pasted just in front of the topmost selected object (#3673).
     if item(ui, "menu.edit.paste_above_selection", "", true) {
@@ -3394,11 +4033,15 @@ fn edit_menu(app: &mut App, ui: &mut Ui) {
         // object they belong to (#1982).
         app.delete_nodes_or_selection();
     }
+    if item(ui, "menu.edit.delete_unselected", "Ctrl+Delete", has && !app.editing_text()) {
+        app.delete_unselected();
+    }
     sep(ui);
     // Guidelines selected (no objects) duplicate too.
     if item(ui, "menu.edit.duplicate", "Ctrl+D", has || guides_picked) {
         app.duplicate();
     }
+    access::next_row_key('n');
     if item(ui, "menu.edit.clone", "", app.can_clone()) {
         app.clone_selection();
     }
@@ -3408,7 +4051,7 @@ fn edit_menu(app: &mut App, ui: &mut Ui) {
             app.select_all();
         }
         if item(ui, "menu.edit.select_all_text", "", true) {
-            app.select_all_of(|s| matches!(s.kind, ShapeKind::Text { .. }));
+            app.select_all_text(false);
         }
         if item(ui, "menu.edit.select_all_guidelines", "", true) {
             app.select_all_guides();
@@ -3450,25 +4093,28 @@ fn edit_menu(app: &mut App, ui: &mut Ui) {
 }
 
 fn view_menu(app: &mut App, ui: &mut Ui) {
-    for (key, mode) in [
-        ("menu.view.wireframe", crate::app::ViewMode::Wireframe),
-        ("menu.view.normal", crate::app::ViewMode::Normal),
-        ("menu.view.enhanced", crate::app::ViewMode::Enhanced),
-        ("menu.view.pixels", crate::app::ViewMode::Pixels),
-    ] {
-        if radio(ui, key, "", app.view_mode == mode) {
-            app.view_mode = mode;
-            app.wireframe = mode == crate::app::ViewMode::Wireframe;
+    // How the drawing is shown, in one submenu (#4565).
+    sub(ui, "menu.view.quality", |ui| {
+        for (key, mode) in [
+            ("menu.view.wireframe", crate::app::ViewMode::Wireframe),
+            ("menu.view.normal", crate::app::ViewMode::Normal),
+            ("menu.view.enhanced", crate::app::ViewMode::Enhanced),
+            ("menu.view.pixels", crate::app::ViewMode::Pixels),
+        ] {
+            if radio(ui, key, "", app.view_mode == mode) {
+                app.view_mode = mode;
+                app.wireframe = mode == crate::app::ViewMode::Wireframe;
+            }
         }
-    }
+        // Wireframe and Smooth back and forth with one key of one's own
+        // (#4077).
+        if item(ui, "menu.view.toggle_wireframe", "", true) {
+            app.toggle_wireframe_view();
+        }
+    });
     // Right after the view modes, where the report asks for it (#615).
     if check(ui, "menu.view.mask_outside_page", "", app.mask_outside_page) {
         app.mask_outside_page = !app.mask_outside_page;
-    }
-    // Wireframe and Smooth back and forth with one key of one's own
-    // (#4077).
-    if item(ui, "menu.view.toggle_wireframe", "", true) {
-        app.toggle_wireframe_view();
     }
     sep(ui);
     if item(ui, "menu.view.fullscreen_preview", "F9", true) {
@@ -3503,6 +4149,23 @@ fn view_menu(app: &mut App, ui: &mut Ui) {
     // in Options > Customization > Commands (#3103).
     if item(ui, "menu.view.zoom_1to1", "", true) {
         app.set_zoom_percent(100.0);
+    }
+    // The Zoom bar's buttons as commands, listed for Options >
+    // Customization > Commands so each can take a key (#4727); the menu
+    // itself does not show them.
+    if invoke::active() {
+        if item(ui, "menu.view.zoom_to_selected", "", true) {
+            app.zoom_to_selection();
+        }
+        if item(ui, "menu.view.zoom_to_page", "", true) {
+            app.zoom_to_page();
+        }
+        if item(ui, "menu.view.zoom_to_page_width", "", true) {
+            app.zoom_to_page_width();
+        }
+        if item(ui, "menu.view.zoom_to_page_height", "", true) {
+            app.zoom_to_page_height();
+        }
     }
     // The key held shows the Navigator while it is down (`view_navigator`);
     // the menu row opens it until a click.
@@ -3565,11 +4228,18 @@ fn view_menu(app: &mut App, ui: &mut Ui) {
         if check(ui, "menu.view.page_border", "", app.show_page_border) {
             app.show_page_border = !app.show_page_border;
         }
+        // Over the drawing instead of under it (#4527).
+        if check(ui, "menu.view.page_border_above", "", app.settings.page_border_above) {
+            app.settings.page_border_above = !app.settings.page_border_above;
+        }
         if check(ui, "menu.view.page_shadow", "", app.show_page_shadow) {
             app.show_page_shadow = !app.show_page_shadow;
         }
         if check(ui, "menu.view.bleed", "", app.show_bleed) {
             app.show_bleed = !app.show_bleed;
+        }
+        if check(ui, "menu.view.bleed_above", "", app.settings.bleed_above) {
+            app.settings.bleed_above = !app.settings.bleed_above;
         }
         if check(ui, "menu.view.printable_area", "", app.show_printable_area) {
             app.show_printable_area = !app.show_printable_area;
@@ -3687,6 +4357,27 @@ pub(crate) fn layout_menu(app: &mut App, ui: &mut Ui) {
             page: app.page_index() + 1,
         };
     }
+    // Master pages, at the top of the Pages panel (#4733).
+    if item(ui, "menu.layout.master_pages", "", true) {
+        app.open_docker(DockerTab::Pages);
+    }
+    // Pages chosen together, then turned, flipped, sized or deleted
+    // from the Pages panel (#4739).
+    if check(ui, "menu.layout.select_pages", "", app.page_batch.picking) {
+        let on = !app.page_batch.picking;
+        app.set_page_picking(on);
+        app.open_docker(DockerTab::Pages);
+    }
+    if item(ui, "menu.layout.select_all_pages", "", true) {
+        app.choose_all_pages();
+        app.open_docker(DockerTab::Pages);
+    }
+    // The Objects panel's Edit Across Layers, here too so it can take a
+    // shortcut of the user's (#4873).
+    if check(ui, "menu.layout.edit_across_layers", "", app.settings.edit_across_layers) {
+        let on = !app.settings.edit_across_layers;
+        crate::ui::objects_docker::set_edit_across_layers(app, on);
+    }
     sep(ui);
     sub(ui, "menu.layout.insert_page_number", |ui| {
         for (key, where_) in [
@@ -3727,6 +4418,11 @@ pub(crate) fn layout_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.layout.document_options", "", true) {
         app.dialog = Dialog::Options;
         app.options_page = crate::ui::dialogs::OptionsPage::DocumentGeneral;
+    }
+    // A field for the nudge distance, focused at once, so a shortcut of
+    // the user's, a number and Enter set it (#4659).
+    if item(ui, "menu.layout.nudge_distance", "", true) {
+        app.open_nudge_distance();
     }
     if item(ui, "menu.layout.page_size", "", true) {
         app.dialog = crate::ui::dialogs::page_size_dialog(app);
@@ -3882,6 +4578,16 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
         ) {
             app.open_docker(DockerTab::ShapeGenerator);
         }
+        // A Cartesian plane with the curves of formulas, or figures
+        // from their measures.
+        if check(
+            ui,
+            "menu.object.math_shapes",
+            "",
+            effect_docker_open(app, DockerTab::MathShapes),
+        ) {
+            app.open_docker(DockerTab::MathShapes);
+        }
     });
     sub(ui, "menu.object.insert", |ui| {
         if item(ui, "menu.object.insert_barcode", "", true) {
@@ -3893,6 +4599,18 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
         }
         if item(ui, "menu.object.insert_flare", "", true) {
             app.open_flare_dialog();
+        }
+        // A year or a month of days as tables (#4662).
+        if item(ui, "menu.object.insert_calendar", "", true) {
+            app.open_calendar_dialog();
+        }
+        // Burst or speed lines as one curve (#4850).
+        if item(ui, "menu.object.insert_impact", "", true) {
+            app.open_impact_dialog();
+        }
+        // Numbered or random codes on optional shapes (#4445).
+        if item(ui, "menu.object.insert_serials", "", true) {
+            app.open_serials_dialog();
         }
         // A chart from a table typed or pasted; with one selected, the
         // same item edits it.
@@ -3929,14 +4647,24 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
                     sep(ui);
                 }
             }
-            if item(ui, "menu.object.insert_object_paste", "", true) {
-                app.paste_any();
-            }
-            if item(ui, "menu.object.insert_object_paste_special", "", true) {
-                app.dialog = Dialog::PasteSpecial(Default::default());
-            }
             if item(ui, "menu.object.insert_object_file", "", true) {
                 app.import();
+            }
+            if crate::insert_object::OFFERED {
+                if item(ui, "menu.object.insert_object_embed", "", true) {
+                    app.embed_file();
+                }
+                let embedded = app.selected_embedded();
+                if item(ui, "menu.object.embedded_open", "", embedded.is_some()) {
+                    if let Some(id) = embedded {
+                        app.open_embedded(id);
+                    }
+                }
+                if item(ui, "menu.object.embedded_save_as", "", embedded.is_some()) {
+                    if let Some(id) = embedded {
+                        app.save_embedded_as(id);
+                    }
+                }
             }
             if crate::insert_object::OFFERED {
                 sep(ui);
@@ -3984,10 +4712,23 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
         if item(ui, "menu.object.clip_frame_extract", "", is_clip) {
             app.extract_clip_contents();
         }
+        // Only the selected objects of the contents (#5617).
+        if item(
+            ui,
+            "menu.object.clip_frame_extract_selected",
+            "",
+            app.can_extract_selected_from_clip(),
+        ) {
+            app.extract_selected_from_clip();
+        }
         // The contents of another clip frame copied into the selected
         // objects (D#4221).
         if item(ui, "menu.object.clip_frame_copy_from", "", has) {
             app.start_copy_clip_contents();
+        }
+        // Pictures in a grid of clip frames cut to a shape (#4903).
+        if item(ui, "menu.object.photo_collage", "", app.can_collage()) {
+            app.open_collage_dialog();
         }
         // The right-click menu's Frame Type > No Frame, here so it can
         // take a shortcut (#4132): empty clip frames become their objects.
@@ -3998,6 +4739,16 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
             !app.empty_clip_frames().is_empty(),
         ) {
             app.frames_to_objects();
+        }
+        // And Frame Type > Empty Clip Frame, so the menu turns the
+        // selected objects into frames too (#4859).
+        if item(
+            ui,
+            "context.frame_empty_clip_frame",
+            "",
+            !app.framable().is_empty(),
+        ) {
+            app.objects_to_clip_frames();
         }
         // Walked for the list of commands (Options > Customization >
         // Commands) both rows count, so each can take a shortcut (#1148).
@@ -4100,7 +4851,7 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
             .iter()
             .any(|s| matches!(s.kind, ShapeKind::SymbolInstance { .. }));
         if item(ui, "menu.object.symbol_new", "", has) {
-            app.create_symbol_from_selection();
+            app.create_symbol_and_name();
         }
         // The selected object and its copies all over the drawing become
         // instances of one symbol: edit one, they all change.
@@ -4199,66 +4950,72 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
         app.clear_transformations();
     }
     sep(ui);
-    sub(ui, "menu.object.copy_effect", |ui| {
-        use crate::copy_effect::CopyKind;
-        for kind in [CopyKind::Shadow, CopyKind::Transparency] {
-            if item(ui, kind.key(), "", has) {
-                app.pending_copy_effect = Some(kind);
+    // Copying, cloning and clearing effects, in one submenu (#4565).
+    sub(ui, "menu.object.effect_group", |ui| {
+        sub(ui, "menu.object.copy_effect", |ui| {
+            use crate::copy_effect::CopyKind;
+            for kind in [CopyKind::Shadow, CopyKind::Transparency] {
+                if item(ui, kind.key(), "", has) {
+                    app.pending_copy_effect = Some(kind);
+                    app.status = tr("status.click_source_object");
+                }
+            }
+            if item(ui, "menu.object.copy_envelope_from", "", has) {
+                app.start_copy_envelope();
+            }
+            // The top object's outline as the others' envelope.
+            if item(
+                ui,
+                "menu.object.envelope_from_top",
+                "",
+                app.selection.len() >= 2,
+            ) {
+                app.envelope_from_top_object();
+            }
+            for kind in CopyKind::LIVE {
+                if item(ui, kind.key(), "", has) {
+                    app.pending_copy_effect = Some(kind);
+                    app.status = tr("status.click_source_object");
+                }
+            }
+        });
+        sub(ui, "menu.object.clone_effect", |ui| {
+            if item(ui, "menu.object.clone_shadow_from", "", has) {
+                app.pending_clone_effect = Some(crate::app::EffectKind::Shadow);
                 app.status = tr("status.click_source_object");
             }
+            if item(ui, "menu.object.clone_transparency_from", "", has) {
+                app.pending_clone_effect = Some(crate::app::EffectKind::Transparency);
+                app.status = tr("status.click_source_object");
+            }
+        });
+        if item(ui, "menu.object.clear_effect", "", has) {
+            app.clear_effects();
         }
-        if item(ui, "menu.object.copy_envelope_from", "", has) {
-            app.start_copy_envelope();
+    });
+    // The transparency commands, in one submenu (#4565).
+    sub(ui, "menu.object.transparency_group", |ui| {
+        // Commands a shortcut can be given to (#3622).
+        if item(ui, "menu.object.transparency_apply", "", has) {
+            app.apply_uniform_transparency();
         }
-        // The top object's outline as the others' envelope.
         if item(
             ui,
-            "menu.object.envelope_from_top",
+            "menu.object.transparency_remove",
             "",
-            app.selection.len() >= 2,
+            app.can_clear_transparency(),
         ) {
-            app.envelope_from_top_object();
+            app.clear_transparency();
         }
-        for kind in CopyKind::LIVE {
-            if item(ui, kind.key(), "", has) {
-                app.pending_copy_effect = Some(kind);
-                app.status = tr("status.click_source_object");
-            }
-        }
-    });
-    sub(ui, "menu.object.clone_effect", |ui| {
-        if item(ui, "menu.object.clone_shadow_from", "", has) {
-            app.pending_clone_effect = Some(crate::app::EffectKind::Shadow);
-            app.status = tr("status.click_source_object");
-        }
-        if item(ui, "menu.object.clone_transparency_from", "", has) {
-            app.pending_clone_effect = Some(crate::app::EffectKind::Transparency);
-            app.status = tr("status.click_source_object");
+        if item(
+            ui,
+            "menu.object.flatten_transparency",
+            "",
+            app.can_clear_transparency(),
+        ) {
+            app.flatten_transparency();
         }
     });
-    if item(ui, "menu.object.clear_effect", "", has) {
-        app.clear_effects();
-    }
-    // Commands a shortcut can be given to (#3622).
-    if item(ui, "menu.object.transparency_apply", "", has) {
-        app.apply_uniform_transparency();
-    }
-    if item(
-        ui,
-        "menu.object.transparency_remove",
-        "",
-        app.can_clear_transparency(),
-    ) {
-        app.clear_transparency();
-    }
-    if item(
-        ui,
-        "menu.object.flatten_transparency",
-        "",
-        app.can_clear_transparency(),
-    ) {
-        app.flatten_transparency();
-    }
     sep(ui);
     sub(ui, "menu.object.align_distribute", |ui| {
         use crate::ops::{Align, Distribute};
@@ -4286,41 +5043,45 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
             }
         }
         sep(ui);
-        let three = app.selection.len() >= 3;
-        for (key, shortcut, d) in [
-            ("menu.object.distribute_left", "Shift+L", Distribute::Left),
-            (
-                "menu.object.distribute_centers_h",
-                "Shift+E",
-                Distribute::CentersH,
-            ),
-            (
-                "menu.object.distribute_spacing_h",
-                "Shift+P",
-                Distribute::SpacingH,
-            ),
-            ("menu.object.distribute_right", "Shift+R", Distribute::Right),
-            ("menu.object.distribute_top", "Shift+T", Distribute::Top),
-            (
-                "menu.object.distribute_centers_v",
-                "Shift+C",
-                Distribute::CentersV,
-            ),
-            (
-                "menu.object.distribute_spacing_v",
-                "Shift+A",
-                Distribute::SpacingV,
-            ),
-            (
-                "menu.object.distribute_bottom",
-                "Shift+B",
-                Distribute::Bottom,
-            ),
-        ] {
-            if item(ui, key, shortcut, three) {
-                app.distribute(d);
+        // The eight Distribute rows wait in a submenu of their own, so
+        // the align rows people use most are not lost among them (#4571).
+        sub(ui, "menu.object.distribute", |ui| {
+            let three = app.selection.len() >= 3;
+            for (key, shortcut, d) in [
+                ("menu.object.distribute_left", "Shift+L", Distribute::Left),
+                (
+                    "menu.object.distribute_centers_h",
+                    "Shift+E",
+                    Distribute::CentersH,
+                ),
+                (
+                    "menu.object.distribute_spacing_h",
+                    "Shift+P",
+                    Distribute::SpacingH,
+                ),
+                ("menu.object.distribute_right", "Shift+R", Distribute::Right),
+                ("menu.object.distribute_top", "Shift+T", Distribute::Top),
+                (
+                    "menu.object.distribute_centers_v",
+                    "Shift+C",
+                    Distribute::CentersV,
+                ),
+                (
+                    "menu.object.distribute_spacing_v",
+                    "Shift+A",
+                    Distribute::SpacingV,
+                ),
+                (
+                    "menu.object.distribute_bottom",
+                    "Shift+B",
+                    Distribute::Bottom,
+                ),
+            ] {
+                if item(ui, key, shortcut, three) {
+                    app.distribute(d);
+                }
             }
-        }
+        });
         if item(ui, "menu.object.arrange_in_grid", "", app.selection.len() >= 2) {
             let n = app.selection.len();
             app.dialog = Dialog::ArrangeGrid {
@@ -4339,6 +5100,8 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
             app.dialog = Dialog::FillWithCopies {
                 gap_x: app.units.from_mm(2.0),
                 gap_y: app.units.from_mm(2.0),
+                stagger: false,
+                margin: 0.0,
             };
         }
         sep(ui);
@@ -4394,6 +5157,13 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
         }
         if item(ui, "menu.object.group_ungroup_all", "", has) {
             app.ungroup_all();
+        }
+        // Objects into a group, or out of one, without ungrouping (#5718).
+        if item(ui, "menu.object.add_to_group", "", app.can_add_to_group()) {
+            app.add_to_group();
+        }
+        if item(ui, "menu.object.extract_from_group", "", app.can_extract_from_group()) {
+            app.extract_from_group();
         }
         // How the selected groups put their members together.
         let looks: Vec<_> = app
@@ -4457,6 +5227,11 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
                 app.shaping(op);
             }
         }
+        // A white ink object under the selection, for dark garments
+        // and film (#5584).
+        if item(ui, "menu.object.white_underbase", "", has) && app.white_underbase(crate::underbase::CHOKE_MM) {
+            app.status = crate::i18n::tr("menu.object.white_underbase_done");
+        }
         sep(ui);
         // Pieces of overlapping objects, and the live combine.
         for op in crate::pieces::Pieces::ALL {
@@ -4487,6 +5262,9 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
         }
         if item(ui, "menu.object.cut_grid", "", app.grid_cut_ready()) {
             app.grid_cut.open = true;
+        }
+        if item(ui, "menu.object.cut_sectors", "", app.sector_cut_ready()) {
+            app.sector_cut.open = true;
         }
         if item(ui, "menu.object.remove_strays", "", true) {
             app.remove_strays();
@@ -4525,109 +5303,127 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
         }
     });
     sep(ui);
-    if item(
-        ui,
-        "menu.object.convert_to_curves",
-        "Ctrl+Q",
-        app.can_convert_to_curves(),
-    ) {
-        app.convert_to_curves();
-    }
-    // A curve that runs round an ellipse becomes one again (#4214).
-    if item(
-        ui,
-        "menu.object.convert_to_ellipse",
-        "",
-        app.can_convert_to_ellipse(),
-    ) {
-        app.convert_to_ellipse();
-    }
-    if item(ui, "menu.object.convert_to_bitmap", "", has) {
-        app.dialog = Dialog::ConvertToBitmap(Default::default());
-    }
-    if item(
-        ui,
-        "menu.object.convert_outline_to_object",
-        "Ctrl+Shift+Q",
-        has,
-    ) {
-        app.convert_outline_to_object();
-    }
-    // The selected objects become guidelines along their sides (#3954).
-    if item(
-        ui,
-        "menu.object.convert_to_guidelines",
-        "",
-        app.can_convert_to_guides(),
-    ) {
-        app.convert_to_guides();
-    }
-    // A new outline at a typed distance outside or inside the selected
-    // objects (#2622).
-    if item(ui, "menu.object.outline_offset", "", has) {
-        app.dialog = Dialog::OutlineOffset {
-            distance: app.units.from_mm(app.outline_offset_mm),
-            outside: true,
-            join: app.outline_offset_join,
-            steps: app.outline_offset_steps.max(1),
-        };
-    }
-    // The outline one step wider or narrower, for a key of one's own
-    // (#2905).
-    if item(ui, "menu.object.outline_thicker", "", has) {
-        app.step_outline_width(true);
-    }
-    if item(ui, "menu.object.outline_thinner", "", has) {
-        app.step_outline_width(false);
-    }
-    // The fill and outline windows, so a key of one's own opens them on
-    // the selection's colour (#4089).
-    if item(ui, "menu.object.edit_fill", "", true) {
-        app.open_edit_fill();
-    }
-    if item(ui, "menu.object.outline_pen", "", true) {
-        app.open_outline_pen();
-    }
+    // What the selection can be turned into, in one submenu (#4565).
+    sub(ui, "menu.object.convert", |ui| {
+        if item(
+            ui,
+            "menu.object.convert_to_curves",
+            "Ctrl+Q",
+            app.can_convert_to_curves(),
+        ) {
+            app.convert_to_curves();
+        }
+        // A curve that runs round an ellipse becomes one again (#4214).
+        if item(
+            ui,
+            "menu.object.convert_to_ellipse",
+            "",
+            app.can_convert_to_ellipse(),
+        ) {
+            app.convert_to_ellipse();
+        }
+        if item(ui, "menu.object.convert_to_bitmap", "", has) {
+            app.dialog = Dialog::ConvertToBitmap(Default::default());
+        }
+        if item(
+            ui,
+            "menu.object.convert_outline_to_object",
+            "Ctrl+Shift+Q",
+            has,
+        ) {
+            app.convert_outline_to_object();
+        }
+        // The selected objects become guidelines along their sides (#3954).
+        if item(
+            ui,
+            "menu.object.convert_to_guidelines",
+            "",
+            app.can_convert_to_guides(),
+        ) {
+            app.convert_to_guides();
+        }
+        // The same guidelines, the objects kept (#4459).
+        if item(
+            ui,
+            "menu.object.add_guidelines",
+            "",
+            app.can_convert_to_guides(),
+        ) {
+            app.add_guides_from_selection();
+        }
+    });
+    // The fill and outline commands, in one submenu (#4565).
+    sub(ui, "menu.object.fill_outline", |ui| {
+        // A new outline at a typed distance outside or inside the selected
+        // objects (#2622).
+        if item(ui, "menu.object.outline_offset", "", has) {
+            app.dialog = Dialog::OutlineOffset {
+                distance: app.units.from_mm(app.outline_offset_mm),
+                outside: true,
+                join: app.outline_offset_join,
+                steps: app.outline_offset_steps.max(1),
+            };
+        }
+        // The outline one step wider or narrower, for a key of one's own
+        // (#2905).
+        if item(ui, "menu.object.outline_thicker", "", has) {
+            app.step_outline_width(true);
+        }
+        if item(ui, "menu.object.outline_thinner", "", has) {
+            app.step_outline_width(false);
+        }
+        // The fill and outline windows, so a key of one's own opens them on
+        // the selection's colour (#4089).
+        if item(ui, "menu.object.edit_fill", "", true) {
+            app.open_edit_fill();
+        }
+        if item(ui, "menu.object.outline_pen", "", true) {
+            app.open_outline_pen();
+        }
+    });
     if item(ui, "menu.object.join_curves", "", true) {
         app.show_dockers = true;
         app.docker_tab = crate::app::DockerTab::JoinCurves;
     }
     sub(ui, "menu.object.nodes", |ui| node_items(app, ui));
     sep(ui);
-    let has_fill = app
-        .selected_shapes()
-        .iter()
-        .any(|s| !matches!(s.fill, tracedraw_core::Fill::None));
-    if check(
-        ui,
-        "menu.object.overprint_fill",
-        "",
-        app.selected_shapes().iter().any(|s| s.overprint_fill),
-    ) {
-        app.toggle_overprint(true);
-    }
-    if check(
-        ui,
-        "menu.object.overprint_outline",
-        "",
-        app.selected_shapes().iter().any(|s| s.overprint_outline),
-    ) {
-        app.toggle_overprint(false);
-    }
-    let _ = has_fill;
-    let has_bitmap = app
-        .selected_shapes()
-        .iter()
-        .any(|s| matches!(s.kind, ShapeKind::Bitmap { .. }));
-    if check(
-        ui,
-        "menu.object.overprint_bitmap",
-        "",
-        has_bitmap && app.selected_shapes().iter().any(|s| s.overprint_fill),
-    ) && has_bitmap
-    {
-        app.toggle_overprint(true);
-    }
+    // The overprint switches, in one submenu (#4565).
+    sub(ui, "menu.object.overprint", |ui| {
+        let has_fill = app
+            .selected_shapes()
+            .iter()
+            .any(|s| !matches!(s.fill, tracedraw_core::Fill::None));
+        if check(
+            ui,
+            "menu.object.overprint_fill",
+            "",
+            app.selected_shapes().iter().any(|s| s.overprint_fill),
+        ) {
+            app.toggle_overprint(true);
+        }
+        if check(
+            ui,
+            "menu.object.overprint_outline",
+            "",
+            app.selected_shapes().iter().any(|s| s.overprint_outline),
+        ) {
+            app.toggle_overprint(false);
+        }
+        let _ = has_fill;
+        let has_bitmap = app
+            .selected_shapes()
+            .iter()
+            .any(|s| matches!(s.kind, ShapeKind::Bitmap { .. }));
+        if check(
+            ui,
+            "menu.object.overprint_bitmap",
+            "",
+            has_bitmap && app.selected_shapes().iter().any(|s| s.overprint_fill),
+        ) && has_bitmap
+        {
+            app.toggle_overprint(true);
+        }
+    });
     let hinted = has && app.selection.iter().all(|id| app.object_hinted(*id));
     if check(ui, "menu.object.object_hinting", "", hinted) && has {
         app.toggle_object_hinting();
@@ -4687,43 +5483,60 @@ fn effects_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.effects.merge_shapes", "", can_merge) {
         app.merge_shapes();
     }
-    // Pins stuck in the selection and dragged bend it.
-    if item(ui, "menu.effects.bend_pins", "", has && !has_bitmap) {
+    // A pattern laid along a path and bent with it, live (#4586).
+    if item(
+        ui,
+        "menu.effects.path_pattern",
+        "",
+        app.selected_path_pattern().is_some() || app.path_pattern_roles().is_some(),
+    ) {
+        if app.selected_path_pattern().is_some() {
+            app.open_docker(crate::app::DockerTab::PathPattern);
+        } else {
+            app.apply_path_pattern();
+        }
+    }
+    // Pins stuck in the selection and dragged bend it, pictures too
+    // (#4804).
+    if item(ui, "menu.effects.bend_pins", "", has) {
         app.open_pins_dialog();
     }
     sep(ui);
-    // Bitmap effect groups.
-    for (key, group) in crate::fx::groups() {
-        sub(ui, key, |ui| {
-            for fx in group.iter() {
-                let shortcut = match fx.id {
-                    "brightness_contrast_intensity" => "Ctrl+B",
-                    "color_balance" => "Ctrl+Shift+B",
-                    "hue_saturation_lightness" => "Ctrl+Shift+U",
-                    _ => "",
-                };
-                // Effects with settings open a dialog, marked "...".
-                let dots = if fx.params.is_empty() && fx.id != "tone_curve" {
-                    ""
-                } else {
-                    "..."
-                };
-                let label = format!("{}{dots}", tr(&format!("fx.{}", fx.id)));
-                // The row's picture is the effect itself, on a small
-                // landscape (made once, when the menu first shows it).
-                let picture = if invoke::active() {
-                    None
-                } else {
-                    crate::ui::fx_icons::texture(ui.ctx(), fx.id)
-                };
-                // Bitmaps and vector objects alike (a vector object is
-                // drawn as the picture its effects make of it).
-                if item_picture(ui, &label, shortcut, has_bitmap || has, picture) {
-                    crate::ui::effect_dialog::choose_effect(app, fx.id);
+    // Bitmap effect groups, one submenu for all of them so the menu
+    // stays short (#4565).
+    sub(ui, "menu.effects.bitmap_effects", |ui| {
+        for (key, group) in crate::fx::groups() {
+            sub(ui, key, |ui| {
+                for fx in group.iter() {
+                    let shortcut = match fx.id {
+                        "brightness_contrast_intensity" => "Ctrl+B",
+                        "color_balance" => "Ctrl+Shift+B",
+                        "hue_saturation_lightness" => "Ctrl+Shift+U",
+                        _ => "",
+                    };
+                    // Effects with settings open a dialog, marked "...".
+                    let dots = if fx.params.is_empty() && fx.id != "tone_curve" {
+                        ""
+                    } else {
+                        "..."
+                    };
+                    let label = format!("{}{dots}", tr(&format!("fx.{}", fx.id)));
+                    // The row's picture is the effect itself, on a small
+                    // landscape (made once, when the menu first shows it).
+                    let picture = if invoke::active() {
+                        None
+                    } else {
+                        crate::ui::fx_icons::texture(ui.ctx(), fx.id)
+                    };
+                    // Bitmaps and vector objects alike (a vector object is
+                    // drawn as the picture its effects make of it).
+                    if item_picture(ui, &label, shortcut, has_bitmap || has, picture) {
+                        crate::ui::effect_dialog::choose_effect(app, fx.id);
+                    }
                 }
-            }
-        });
-    }
+            });
+        }
+    });
     sep(ui);
     // The effect panels: each opens its docker, checked while its tab is
     // in the docker column.
@@ -4812,6 +5625,18 @@ fn bitmaps_menu(app: &mut App, ui: &mut Ui) {
             app.edit_bitmap_inside(id);
         }
     }
+    // A crop in perspective (#5439): the picture opens in place with the
+    // Crop tool, its corners free to go anywhere.
+    if item(
+        ui,
+        "menu.bitmaps.perspective_crop",
+        "",
+        app.selected_bitmap().is_some() && app.pixel_edit.is_none(),
+    ) {
+        if let Some(id) = app.selected_bitmap() {
+            app.perspective_crop(id);
+        }
+    }
     // Another picture in its place (#2598).
     if item(
         ui,
@@ -4842,6 +5667,19 @@ fn bitmaps_menu(app: &mut App, ui: &mut Ui) {
     }
     if item(ui, "menu.bitmaps.resample", "", has_bitmap) {
         app.open_resample();
+    }
+    // Enlarged on this computer, without AI (#5562, an option).
+    if app.settings.upscale_simple {
+        let free = has_bitmap && app.upscale_job.is_none() && app.upscale_source_bitmap().is_some();
+        sub(ui, "menu.bitmaps.upscale_simple", |ui| {
+            for f in crate::upscale_simple::FACTORS {
+                let label = crate::i18n::trf("menu.bitmaps.upscale_times", &[("n", &f.to_string())]);
+                if ui.add_enabled(free, egui::Button::new(label)).clicked() {
+                    app.upscale_simple(f);
+                    ui.close();
+                }
+            }
+        });
     }
     sep(ui);
     // Black and white, duotone and paletted open their dialogs; the
@@ -4949,8 +5787,13 @@ fn bitmaps_menu(app: &mut App, ui: &mut Ui) {
     // Image > Trace: the automatic trace, the last trace again or its
     // settings, and the Centerline and Outline presets.
     sub_if(ui, "menu.bitmaps.trace", has_bitmap, |ui| {
-        if item(ui, "menu.bitmaps.quick_trace", "", has_bitmap) {
+        if item_described(ui, "menu.bitmaps.quick_trace", "", has_bitmap) {
             app.quick_trace();
+        }
+        // The black shape of what a picture with transparency shows
+        // (#4720).
+        if item_described(ui, "menu.bitmaps.quick_silhouette_trace", "", has_bitmap) {
+            app.quick_silhouette_trace();
         }
         let last = app.last_trace.is_some();
         if item(ui, "menu.bitmaps.repeat_last_trace", "", has_bitmap && last) {
@@ -4967,14 +5810,14 @@ fn bitmaps_menu(app: &mut App, ui: &mut Ui) {
         sep(ui);
         sub_if(ui, "menu.bitmaps.centerline_trace", has_bitmap, |ui| {
             for (key, preset) in CENTERLINE_TRACES {
-                if item(ui, key, "", has_bitmap) {
+                if item_described(ui, key, "", has_bitmap) {
                     app.open_trace(preset);
                 }
             }
         });
         sub_if(ui, "menu.bitmaps.outline_trace", has_bitmap, |ui| {
             for (key, preset) in OUTLINE_TRACES {
-                if item(ui, key, "", has_bitmap) {
+                if item_described(ui, key, "", has_bitmap) {
                     app.open_trace(preset);
                 }
             }
@@ -4986,6 +5829,16 @@ fn bitmaps_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.bitmaps.bitmap_mask", "", true) {
         app.show_dockers = true;
         app.docker_tab = DockerTab::BitmapMask;
+    }
+}
+
+/// The name Text > Convert shows (#4570): what the selected text turns
+/// into.
+pub(crate) fn convert_text_label(is_paragraph: bool) -> &'static str {
+    if is_paragraph {
+        "menu.text.convert_to_artistic"
+    } else {
+        "menu.text.convert_to_paragraph"
     }
 }
 
@@ -5004,25 +5857,49 @@ fn text_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.text.columns", "", true) {
         app.dialog = Dialog::TextColumns;
     }
-    if item(ui, "menu.text.bullets", "", true) {
-        app.dialog = Dialog::TextBullets;
-    }
-    // Bullets on or off without the dialog (#3593).
-    if item(ui, "menu.text.toggle_bullets", "Ctrl+Shift+L", is_para) {
-        app.toggle_bullets();
-    }
-    // List levels (#3685).
-    if item(ui, "menu.text.list_level_down", "", is_para) {
-        app.change_list_level(true);
-    }
-    if item(ui, "menu.text.list_level_up", "", is_para) {
-        app.change_list_level(false);
-    }
+    // Bullets and list levels, in one submenu (#4565).
+    sub(ui, "menu.text.lists", |ui| {
+        if item(ui, "menu.text.bullets", "", true) {
+            app.dialog = Dialog::TextBullets;
+        }
+        // Bullets on or off without the dialog (#3593).
+        // Named after what it does to the paragraphs picked (#4570).
+        let bullets = match app.bullets_shown() {
+            Some(true) => tr("menu.text.bullets_remove"),
+            Some(false) => tr("menu.text.bullets_add"),
+            None => tr("menu.text.toggle_bullets"),
+        };
+        if item_text(
+            ui,
+            &bullets,
+            "Ctrl+Shift+L",
+            is_para,
+            menu_icon("menu.text.toggle_bullets"),
+            "menu.text.toggle_bullets",
+        ) {
+            app.toggle_bullets();
+        }
+        // List levels (#3685).
+        if item(ui, "menu.text.list_level_down", "", is_para) {
+            app.change_list_level(true);
+        }
+        if item(ui, "menu.text.list_level_up", "", is_para) {
+            app.change_list_level(false);
+        }
+    });
     if item(ui, "menu.text.drop_cap", "", true) {
         app.dialog = Dialog::TextDropCap;
     }
     if item(ui, "menu.text.text_statistics", "", true) {
         app.dialog = Dialog::TextStatistics;
+    }
+    // A colour behind the characters, and off again (#5619).
+    let lit = app.can_highlight();
+    if item(ui, "menu.text.highlight", "", lit) {
+        app.highlight_text();
+    }
+    if item(ui, "menu.text.remove_highlight", "", lit) {
+        app.remove_highlight();
     }
     sep(ui);
     // Vertical text, offered with a CJK interface language or for text
@@ -5066,6 +5943,8 @@ fn text_menu(app: &mut App, ui: &mut Ui) {
             ("menu.text.code_em_dash", "\u{2014}"),
             ("menu.text.code_en_dash", "\u{2013}"),
             ("menu.text.code_optional_hyphen", "\u{00AD}"),
+            // Keeps two letters of a Persian word apart (#5249).
+            ("menu.text.code_zwnj", "\u{200C}"),
             ("menu.text.code_column_break", "\u{000C}"),
             ("menu.text.code_line_break", "\u{2028}"),
         ] {
@@ -5075,12 +5954,25 @@ fn text_menu(app: &mut App, ui: &mut Ui) {
         }
     });
     sep(ui);
-    if item(ui, "menu.text.convert", "", is_text) {
+    // Says what the text turns into (#4570): paragraph text becomes
+    // artistic text, artistic text becomes paragraph text.
+    if item_text(
+        ui,
+        &tr(convert_text_label(is_para)),
+        "",
+        is_text,
+        menu_icon("menu.text.convert"),
+        "menu.text.convert",
+    ) {
         app.toggle_text_kind();
     }
     let joinable = !app.joinable_text_lines().is_empty();
     if item(ui, "menu.text.join_lines", "", joinable) {
         app.join_text_lines();
+    }
+    // Lettering drawn as curves read back as text in its font (#4712).
+    if item(ui, "menu.text.curves_to_text", "", app.curves_to_text_ready()) {
+        app.curves_to_text();
     }
     if check(ui, "menu.text.show_non_printing", "", app.show_non_printing) {
         app.show_non_printing = !app.show_non_printing;
@@ -5127,28 +6019,43 @@ fn text_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.text.fit_text_to_path", "", app.has_document()) {
         app.begin_fit_text_to_path();
     }
-    // Shifted and rotated characters go back (the selected characters
-    // while editing, the chosen character nodes with the Shape tool, else
-    // all); Straighten Text also takes text off its path.
-    if item(ui, "menu.text.straighten_text", "", is_text) {
-        app.straighten_chars();
-    }
-    if item(ui, "menu.text.align_to_baseline", "Alt+F12", is_text) {
-        app.align_chars_to_baseline();
-    }
-    let on_grid = app
-        .text_shapes()
-        .iter()
-        .any(|s| matches!(&s.kind, ShapeKind::Text { para, .. } if para.baseline_grid_mm > 0.0));
-    if mark_item_if(
-        ui,
-        "menu.text.align_to_baseline_grid",
-        "",
-        Mark::Check(on_grid),
-        is_para,
-    ) {
-        app.toggle_baseline_grid();
-    }
+    // Putting characters back on their line, in one submenu (#4565).
+    sub(ui, "menu.text.baseline", |ui| {
+        // Shifted and rotated characters go back (the selected characters
+        // while editing, the chosen character nodes with the Shape tool, else
+        // all); Straighten Text also takes text off its path.
+        if item(ui, "menu.text.straighten_text", "", is_text) {
+            app.straighten_chars();
+        }
+        if item(ui, "menu.text.align_to_baseline", "Alt+F12", is_text) {
+            app.align_chars_to_baseline();
+        }
+        let on_grid = app
+            .text_shapes()
+            .iter()
+            .any(|s| matches!(&s.kind, ShapeKind::Text { para, .. } if para.baseline_grid_mm > 0.0));
+        if mark_item_if(
+            ui,
+            "menu.text.align_to_baseline_grid",
+            "",
+            Mark::Check(on_grid),
+            is_para,
+        ) {
+            app.toggle_baseline_grid();
+        }
+        // Texts lined up by their first baselines or the tops of their
+        // first lines, whatever letters they hold; the last selected one
+        // stays put (#5192).
+        let two = app.selection.len() >= 2;
+        for (key, top) in [
+            ("menu.text.align_text_baselines", false),
+            ("menu.text.align_text_tops", true),
+        ] {
+            if item(ui, key, "", two) {
+                app.align_text_lines(top);
+            }
+        }
+    });
     sep(ui);
     if check(ui, "menu.text.use_hyphenation", "", app.uses_hyphenation()) {
         app.toggle_use_hyphenation();
@@ -5193,6 +6100,10 @@ fn text_menu(app: &mut App, ui: &mut Ui) {
     // The size as the height of the capitals (#4094).
     if item(ui, "menu.text.text_height", "", is_text) {
         app.open_text_height();
+    }
+    // The selected texts numbered in a run, as they lie (D#4344).
+    if item(ui, "menu.text.number_texts", "", !app.selection.is_empty()) {
+        app.open_number_texts();
     }
     // The lines of the text in order, each command with a key of its own
     // (#4078).
@@ -5387,6 +6298,46 @@ fn table_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.table.split_into_columns", "", in_table) {
         app.open_table_count(crate::ui::table_bar::TableCountKind::SplitCols);
     }
+    // A table in parts that move on their own, and a long table carried
+    // on over the next pages (#4691).
+    sep(ui);
+    let split = in_table && app.table_split_row().is_some();
+    if item(ui, "menu.table.split_table", "", split) {
+        app.table_split_here();
+    }
+    if item(ui, "menu.table.attach_parts", "", in_table && app.table_is_part()) {
+        app.table_attach_parts();
+    }
+    // Pictures and drawings in cells (#4919).
+    if item(ui, "menu.table.put_into_cell", "", app.can_put_into_cell()) {
+        app.table_put_into_cell();
+    }
+    let graphics = app.table_has_graphics();
+    sub(ui, "menu.table.graphic_fit", |ui| {
+        for (key, fit) in [
+            ("menu.table.graphic_fit_fit", tracedraw_core::table::CellFit::Fit),
+            ("menu.table.graphic_fit_stretch", tracedraw_core::table::CellFit::Stretch),
+            ("menu.table.graphic_fit_original", tracedraw_core::table::CellFit::Original),
+        ] {
+            if item(ui, key, "", graphics) {
+                app.table_set_graphic_fit(fit);
+            }
+        }
+    });
+    if item(ui, "menu.table.take_graphics_out", "", graphics) {
+        app.table_take_graphics_out();
+    }
+    if item(ui, "menu.table.flow_pages", "", in_table) {
+        app.table_flow_to_pages();
+    }
+    let many = app.many_tables().is_some();
+    sub(ui, "menu.table.templates", |ui| {
+        for t in crate::table_templates::TEMPLATES {
+            if item(ui, t.key, "", in_table || many) {
+                app.table_apply_template(t);
+            }
+        }
+    });
 }
 
 /// Tools > Macros: the Macro Manager, Run Macro, the editor, loading a
@@ -5493,6 +6444,13 @@ fn tools_menu(app: &mut App, ui: &mut Ui) {
     }
     if crate::ui::tracecut::shown(app) && item(ui, "menu.tools.tracecut", "", true) {
         app.open_tracecut();
+    }
+    // The image editor on the selected picture (as a double click on it).
+    let picture = app.selected_bitmap();
+    if item(ui, "menu.tools.image_editor", "", picture.is_some()) {
+        if let Some(id) = picture {
+            app.edit_bitmap_inside(id);
+        }
     }
     sep(ui);
     let doc = app.has_document() && !app.show_welcome;
@@ -5608,7 +6566,15 @@ pub(crate) fn toolbar_item(app: &mut App, ui: &mut Ui, key: &str) {
     if check(ui, key, "", *visible) {
         *visible = !*visible;
     }
-    // The toolbars the user made, by their names (#3264).
+    // The toolbars the user made, by their names (#3264), once per menu:
+    // after the first bar listed in it, not after each of them (they
+    // came ten times, #4847).
+    let mark = egui::Id::new("custom_bars_listed").with(ui.layer_id());
+    let pass = ui.ctx().cumulative_pass_nr();
+    if ui.data(|d| d.get_temp::<u64>(mark)) == Some(pass) {
+        return;
+    }
+    ui.data_mut(|d| d.insert_temp(mark, pass));
     let slots: Vec<u8> = app.settings.bars.custom.iter().map(|c| c.slot).collect();
     for slot in slots {
         let bar = crate::ui::bars::Bar::Custom(slot);
@@ -5702,6 +6668,14 @@ fn window_menu(app: &mut App, ui: &mut Ui) {
         }
     }
     sep(ui);
+    // The Objects panel folded to the selection's layers, or to its
+    // layers alone, with keys of one's own (#5800).
+    if item(ui, "menu.window.collapse_layer", "", !app.selection.is_empty()) {
+        app.collapse_selection_layers();
+    }
+    if check(ui, "menu.window.layers_only", "", app.settings.objects_layers_only) {
+        app.settings.objects_layers_only = !app.settings.objects_layers_only;
+    }
     sub(ui, "menu.window.color_palettes", |ui| {
         let entries: Vec<(usize, String, String, bool)> = app
             .palettes
@@ -5712,7 +6686,7 @@ fn window_menu(app: &mut App, ui: &mut Ui) {
                     i,
                     p.name_key().to_string(),
                     app.palette_name(i),
-                    app.visible_palettes.contains(&i),
+                    app.palette_on_screen(i),
                 )
             })
             .collect();
@@ -5750,6 +6724,9 @@ fn window_menu(app: &mut App, ui: &mut Ui) {
         }
         if item(ui, "menu.window.palette_open", "", true) {
             app.open_palette_file();
+        }
+        if item(ui, "menu.window.palette_import_library", "", true) {
+            app.import_palette_library();
         }
         if item(ui, "menu.window.palette_editor", "", true) {
             app.dialog = Dialog::PaletteEditor(Default::default());
@@ -5815,9 +6792,8 @@ fn window_menu(app: &mut App, ui: &mut Ui) {
         app.raster.borrow_mut().invalidate();
     }
     sep(ui);
-    if radio(ui, "menu.window.welcome_screen", "", app.show_welcome) {
-        app.show_welcome = true;
-    }
+    // Help > Welcome Screen brings the Welcome Screen back; it is not
+    // listed here a second time (#4571).
     // One entry per open drawing; a dot marks the one in front.
     for i in 0..app.docs.len() {
         let title = app.document_tab_title(i);
@@ -5916,6 +6892,16 @@ fn help_menu(app: &mut App, ui: &mut Ui) {
         app.highlight_whats_new = !app.highlight_whats_new;
         // Kept for the next starts and across updates (#4325).
         app.settings.mark_new_features = app.highlight_whats_new;
+        app.settings.save();
+    }
+    // The commands TraceDraw has of its own, underlined (#4680).
+    if check(
+        ui,
+        "menu.help.mark_own_features",
+        "",
+        app.settings.mark_own_features,
+    ) {
+        app.settings.mark_own_features = !app.settings.mark_own_features;
         app.settings.save();
     }
     sep(ui);

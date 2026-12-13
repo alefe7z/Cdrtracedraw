@@ -880,6 +880,70 @@ pub fn bold(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name(BOLD.into()))
 }
 
+/// The faces of a text's fonts the Edit Text box draws its text in
+/// (#4553): (family, bold, italic) to the egui family holding that face
+/// and whether the face is italic itself (egui then adds no slant).
+pub type DocumentFonts =
+    std::collections::HashMap<(String, bool, bool), (egui::FontFamily, bool)>;
+
+/// The egui family that draws `family` (its bold and italic face) in
+/// the Edit Text box, so the text there shows in its own font, as on the
+/// page (#4553), and whether that face is italic itself. `None` until the
+/// face is installed in the interface's fonts (it is asked for here and
+/// comes in the next frame) or when the font is not on this computer: the
+/// box then uses the interface font, as before. Characters the face lacks
+/// come from the interface font.
+pub fn document_font(
+    ctx: &egui::Context,
+    family: &str,
+    bold: bool,
+    italic: bool,
+) -> Option<(egui::FontFamily, bool)> {
+    let key = format!("doc:{family}:{}{}", u8::from(bold), u8::from(italic));
+    let fam = egui::FontFamily::Name(key.clone().into());
+    let own_italic_id = egui::Id::new(("document_font_italic", &key));
+    if ctx.fonts(|f| f.families().contains(&fam)) {
+        let own_italic = ctx
+            .data(|d| d.get_temp::<bool>(own_italic_id))
+            .unwrap_or(false);
+        return Some((fam, own_italic));
+    }
+    // Asked once; asked again only when the fonts were set anew since
+    // (a family asked for comes in within a frame or two).
+    let asked_id = egui::Id::new(("document_font_asked", &key));
+    let pass = ctx.cumulative_pass_nr();
+    let asked = ctx.data(|d| d.get_temp::<u64>(asked_id));
+    if asked.is_some_and(|at| pass < at + 3) {
+        return None;
+    }
+    ctx.data_mut(|d| d.insert_temp(asked_id, pass));
+    let fonts = tracedraw_text::fonts();
+    let data = fonts.face_file(family, bold, italic)?;
+    let own_italic = italic
+        && fonts
+            .face_file(family, bold, false)
+            .is_none_or(|upright| upright.as_slice() != data.as_slice());
+    ctx.data_mut(|d| d.insert_temp(own_italic_id, own_italic));
+    use egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
+    ctx.add_font(FontInsert::new(
+        &key,
+        egui::FontData::from_owned(data.to_vec()),
+        vec![InsertFontFamily {
+            family: fam.clone(),
+            priority: FontPriority::Highest,
+        }],
+    ));
+    ctx.add_font(FontInsert::new(
+        &format!("{key}:fallback"),
+        egui::FontData::from_static(UI_REGULAR),
+        vec![InsertFontFamily {
+            family: fam,
+            priority: FontPriority::Lowest,
+        }],
+    ));
+    None
+}
+
 /// Install the bundled interface fonts only (headless drawing).
 #[cfg(test)]
 pub fn install_fonts_bundled(ctx: &egui::Context) {
@@ -1067,7 +1131,7 @@ fn system_font_dir() -> Option<std::path::PathBuf> {
 pub fn needs_system_font(code: &str) -> bool {
     matches!(
         code,
-        "zh-CN" | "zh-TW" | "ja" | "ar" | "hi" | "bn" | "lo" | "vi" | "eo"
+        "zh-CN" | "zh-TW" | "ja" | "ko" | "ar" | "hi" | "bn" | "lo" | "vi" | "eo"
     )
 }
 
@@ -1079,6 +1143,7 @@ pub fn ui_script_family(code: &str) -> Option<&'static str> {
         "zh-CN" => Some("Noto Sans SC"),
         "zh-TW" => Some("Noto Sans TC"),
         "ja" => Some("Noto Sans JP"),
+        "ko" => Some("Noto Sans KR"),
         "lo" => Some("Noto Sans Lao"),
         // The bundled font lacks the Vietnamese letters with two marks
         // and the Esperanto ones with a circumflex or a breve.
@@ -1161,6 +1226,16 @@ const UI_SCRIPT_FONTS: &[&[&str]] = &[
         "Yu Gothic UI",
         "Hiragino Sans",
         "Source Han Sans",
+    ],
+    // Korean (Hangul and the Han characters in their Korean shapes).
+    &[
+        "Noto Sans CJK KR",
+        "Noto Sans KR",
+        "Malgun Gothic",
+        "Apple SD Gothic Neo",
+        "Source Han Sans K",
+        "NanumGothic",
+        "UnDotum",
     ],
     // Lao.
     &[
@@ -1255,6 +1330,7 @@ fn cjk_lead(code: &str) -> Option<&'static str> {
     match code {
         "ja" => Some("Noto Sans CJK JP"),
         "zh-TW" => Some("Noto Sans CJK TC"),
+        "ko" => Some("Noto Sans CJK KR"),
         _ => None,
     }
 }
@@ -1561,10 +1637,11 @@ mod theme_tests {
         };
         assert_eq!(lead("ja"), Some("Noto Sans CJK JP"));
         assert_eq!(lead("zh-TW"), Some("Noto Sans CJK TC"));
+        assert_eq!(lead("ko"), Some("Noto Sans CJK KR"));
         assert_eq!(lead("zh-CN"), Some("Noto Sans CJK SC"));
         assert_eq!(lead("en"), Some("Noto Sans CJK SC"));
         assert_eq!(script_groups_for("en"), UI_SCRIPT_FONTS.to_vec());
-        for code in ["ja", "zh-TW"] {
+        for code in ["ja", "zh-TW", "ko"] {
             let mut a = script_groups_for(code);
             let mut b = UI_SCRIPT_FONTS.to_vec();
             a.sort();
@@ -1583,7 +1660,7 @@ mod theme_tests {
     /// bundled font covers (#561), Lao among them.
     #[test]
     fn cjk_interface_languages_have_a_font_to_fetch() {
-        for code in ["zh-CN", "zh-TW", "ja", "lo", "vi"] {
+        for code in ["zh-CN", "zh-TW", "ja", "ko", "lo", "vi"] {
             assert!(needs_system_font(code));
             assert!(ui_script_family(code).is_some(), "{code}");
         }
@@ -1748,6 +1825,14 @@ mod glyph_tests {
             ("printers.rs", '\u{2019}'),
             ("printers.rs", '\u{201A}'),
             ("printers.rs", '\u{201B}'),
+            // Symbols a formula typed or pasted may hold (dot operator,
+            // cube root), read by the Math Shapes parser, never shown.
+            ("math_expr.rs", '\u{22C5}'),
+            ("math_expr.rs", '\u{221B}'),
+            // The marks around names in font collection files (#4959),
+            // written to and read from the file, never shown.
+            ("ui/font_manager.rs", '\u{2402}'),
+            ("ui/font_manager.rs", '\u{2403}'),
         ];
         // Each family's faces, read from their character maps (egui's own
         // `has_glyph` calls every character of the face holding its
