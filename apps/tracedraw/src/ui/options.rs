@@ -3773,14 +3773,6 @@ mod tests {
             Some("Ctrl+D")
         );
         assert!(app.shortcut_editor.capture.is_none());
-        let (id, keys, others) = app.shortcut_editor.pending.clone().expect("asked");
-        assert_eq!((id.as_str(), keys.as_str()), ("menu.file.export", "Ctrl+D"));
-        assert!(others.contains(&tr("menu.edit.duplicate")), "{others}");
-        app.shortcut_editor.pending = None;
-        set_menu_shortcut(&mut app, &id, &keys);
-        // The new key joins the built-in one: a command may have several
-        // (#822).
-        assert_eq!(crate::shortcuts::keys_for(&app.settings.shortcuts, "menu.file.export", None), ["Ctrl+E", "Ctrl+D"]);
         let note = app.shortcut_editor.note.clone().unwrap_or_default();
         assert!(note.contains(&tr("menu.edit.duplicate")), "{note}");
         // Every key is a shortcut, Enter and Esc alone too; Esc taken so

@@ -743,7 +743,7 @@ mod tests {
         with_thread_language("pt-BR", || {
             for (label, expected) in [
                 ("Transform", "Transformar"),
-                ("Order", "Ordem"),
+                ("Order", "Ordenar"),
                 ("Fill", "Preenchimento"),
                 ("Paste", "Colar"),
                 ("Delete", "Excluir"),

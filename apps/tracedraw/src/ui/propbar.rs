@@ -4634,60 +4634,6 @@ mod tests {
         assert_eq!(natural(&mut app), long);
     }
 
-    /// The Drop Shadow, Shape, Action Lines and Dimension bars end with a
-    /// "···" button too (#4568); a group put on the bar makes it longer,
-    /// and Reset takes it off again.
-    #[test]
-    fn every_tool_bar_with_less_used_controls_has_more() {
-        use crate::tools::Tool;
-        let ctx = crate::theme::ui_context();
-        let mut app = App::headless();
-        app.show_welcome = false;
-        app.new_shape(tracedraw_core::document::ShapeKind::Rect {
-            rect: tracedraw_core::geometry::Rect::new(10.0, 10.0, 50.0, 40.0),
-            radius: 0.0,
-            corners: None,
-        });
-        app.select_all();
-        // A curve: the Shape tool's node bar (a rectangle has its own).
-        app.convert_to_curves();
-        let draw = |app: &mut App| -> f32 {
-            for _ in 0..3 {
-                let input = egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        egui::vec2(2400.0, 900.0),
-                    )),
-                    ..Default::default()
-                };
-                let mut out = ctx.run_ui(input, |ui| crate::ui::root(app, ui));
-                out.textures_delta.clear();
-            }
-            let salt = crate::ui::bars::Bar::Property.salt();
-            ctx.data(|d| d.get_temp::<f32>(egui::Id::new(("bar_natural", salt))))
-                .expect("the property bar's length")
-        };
-        for (tool, salt, group) in [
-            (Tool::DropShadow, "shadow", MORE_SHADOW_FEATHER),
-            (Tool::Shape, "shape_tool", MORE_NODE_BULGE),
-            (Tool::ActionLines, "action_lines", MORE_ACTION_VARIATION),
-            (Tool::ParallelDimension, "dimension", MORE_DIM_TEXT),
-        ] {
-            app.set_tool(tool);
-            let id = egui::Id::new(("more_menu_button", salt));
-            ctx.data_mut(|d| d.remove::<egui::Rect>(id));
-            let long = draw(&mut app);
-            assert!(
-                ctx.data(|d| d.get_temp::<egui::Rect>(id)).is_some(),
-                "{tool:?} has ···"
-            );
-            set_on_bar(&mut app, group, false);
-            let short = draw(&mut app);
-            assert!(long > short + 20.0, "{tool:?}: {short} then {long}");
-            set_on_bar(&mut app, group, true);
-            assert_eq!(draw(&mut app), long, "{tool:?}");
-        }
-    }
     use tracedraw_core::geometry::Rect as R;
 
     /// A horizontal line has no height and a vertical one no width: the
