@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `32dd462c0 Menus keep 0.60.2's behaviour inside CD Draw's layout; replaced-screen tests skipped with a reason`
-- Commits on the branch: 2848
+- Last commit before this one: `30ae775d3 Thumbnailer: skip the Preview Pane and property handler setup tests, as the thumbnail one`
+- Commits on the branch: 2849
 
 ## Last 20 commits
 
+- `30ae775d3` 2026-12-13 22:31 Claude: Thumbnailer: skip the Preview Pane and property handler setup tests, as the thumbnail one
 - `32dd462c0` 2026-12-13 22:10 Claude: Menus keep 0.60.2's behaviour inside CD Draw's layout; replaced-screen tests skipped with a reason
 - `b71482e02` 2026-12-13 21:44 Claude: Keep CD Draw's menus and add upstream's new commands to them; fix tests and languages after the 0.60.2 merge
 - `8a6e1d3af` 2026-12-13 21:08 Claude: Merge upstream v0.60.2: tool and feature updates, CD Draw look kept, offline
@@ -28,23 +29,23 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `68102f4d2` 2026-12-12 22:49 Jeel: .cdr: CMYK pictures follow Colour Management's rendering intent (#5450) (#5485)
 - `c8c4737f1` 2026-12-12 22:49 Sofia Alves Figueredo: fix(guides): keep C, E and P as tool shortcuts outside the Pick tool (#5594) (#5917)
 - `ab60aee66` 2026-12-12 22:49 Davi Fontes: Keep clip contents out of page snapping (#6054)
-- `06c53ffa1` 2026-12-12 22:49 Davi Fontes: Fix Linux touchpad pinch zoom and short scroll gestures (#6177)
 
 ## Files changed in the last 10 commits
 
 - `apps/tracedraw/src/ui/toolbar.rs` (3)
 - `CHANGELOG.md` (3)
-- `crates/render/src/lib.rs` (2)
 - `apps/tracedraw/src/ui/propbar.rs` (2)
 - `apps/tracedraw/src/ui/options.rs` (2)
 - `apps/tracedraw/src/ui/menus.rs` (2)
 - `apps/tracedraw/src/ui/dialogs.rs` (2)
 - `apps/tracedraw/src/pick_drag_tests.rs` (2)
 - `apps/tracedraw/src/app.rs` (2)
+- `apps/tracedraw-thumbnailer/src/lib.rs` (2)
 - `docs/help/zh-CN/customize/options-app.md` (1)
 - `docs/behavior/zoom-and-pan.md` (1)
 - `docs/agents/CONTEXT.md` (1)
 - `crates/text/src/lib.rs` (1)
+- `crates/render/src/lib.rs` (1)
 - `crates/core/src/style.rs` (1)
 - `crates/core/src/document.rs` (1)
 - `apps/tracedraw/src/window_buttons.rs` (1)
@@ -61,15 +62,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/ai_generate_docker.rs` (1)
 - `apps/tracedraw/src/ui/ai_bar.rs` (1)
 - `apps/tracedraw/src/tools2.rs` (1)
-- `apps/tracedraw/src/shape_tool.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Claude | Merge upstream v0.60.2 (whole app; owner's screens kept, offline) on `claude/dazzling-gauss-f5ilgt` | 2026-12-13 | owner's order; big merge, avoid app/src edits meanwhile |
+None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw-thumbnailer/src/lib.rs
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp

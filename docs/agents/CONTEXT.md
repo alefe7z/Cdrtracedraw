@@ -99,7 +99,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Claude | Merge upstream v0.60.2 (whole app; owner's screens kept, offline) on `claude/dazzling-gauss-f5ilgt` | 2026-12-13 | owner's order; big merge, avoid app/src edits meanwhile |
 
 ## Notes for other agents
 
@@ -200,6 +199,19 @@ Requests or warnings for whoever holds a claim, or for the next one.
 ## Log
 
 Newest first, one line per finished task: date, agent, what, commit.
+
+- 2026-12-13, Claude: upstream v0.60.2 merged and published on
+  `claude/rebrand-cd-draw` (fast-forward). New tools and features of
+  0.54 to 0.60.2 kept; the owner's screens kept (Options, Print Preview,
+  Print dialog, Blend, Corners, colour editor, tabs, bottom bar). The
+  menus are CD Draw's layout with 0.60.2's new commands put in it
+  (upstream's regroupings into submenus left out). Left out as network
+  or AI: AI and Magnific, online font gallery, GitHub stars, updates,
+  MCP, instance hand-over; upscale is the local one only. Korean added
+  (CD Draw's keys in English until translated). Workspace tests: all
+  pass; tests of the 0.60 screens CD Draw replaced are ignored with the
+  reason. Remaining: dead-code warnings for 0.60 helpers whose screens
+  stayed CD Draw's.
 
 - 2026-12-01, Claude: v0.53.0 merge published on `claude/rebrand-cd-draw`
   (fast-forward). Workspace tests: 6,201 pass, 0 fail, 89 skipped (the
