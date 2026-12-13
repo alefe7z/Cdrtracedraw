@@ -10790,6 +10790,158 @@ fn selected_name_field(ui: &mut egui::Ui, name: &mut String) -> egui::Response {
 #[cfg(test)]
 pub(crate) mod tests {
 
+    /// #4837: the Print dialog's Preview pane button shows the sheets as
+    /// they print beside the settings, a sheet at a time, built again
+    /// when the drawing changes; turned off, the pane and its sheets go.
+    #[test]
+    #[ignore = "0.60's print dialog preview pane; CD Draw keeps its own Print dialog"]
+    fn the_print_dialog_shows_the_sheets_beside_its_settings() {
+        fn texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<(String, egui::Rect)> {
+            fn walk(s: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+                match s {
+                    egui::Shape::Text(t) => {
+                        out.push((t.galley.text().to_string(), t.visual_bounding_rect()))
+                    }
+                    egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                    _ => {}
+                }
+            }
+            let mut out = Vec::new();
+            for c in shapes {
+                walk(&c.shape, &mut out);
+            }
+            out
+        }
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        app.add_page();
+        app.add_page();
+        app.dialog = Dialog::Print(PrintState::default());
+        let run = |app: &mut App, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1600.0, 1000.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| crate::ui::root(app, ui));
+            out.textures_delta.clear();
+            out.shapes
+        };
+        let click = |app: &mut App, text: &str| {
+            let mut at = None;
+            for _ in 0..4 {
+                let shapes = run(app, Vec::new());
+                at = texts(&shapes).into_iter().find(|(t, _)| t == text);
+                if at.is_some() {
+                    break;
+                }
+            }
+            let at = at.unwrap_or_else(|| panic!("{text:?} is drawn")).1.center();
+            let button = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            run(app, vec![egui::Event::PointerMoved(at)]);
+            run(app, vec![button(true)]);
+            run(app, vec![button(false)]);
+        };
+        let sheet = |n: usize| {
+            crate::i18n::trf(
+                "print.sheet_of",
+                &[("n", &n.to_string()), ("total", "3")],
+            )
+        };
+        assert!(!app.settings.printing.inline_preview);
+        run(&mut app, Vec::new());
+        assert!(app.print_inline.is_none(), "off: no pane");
+        click(&mut app, &tr("print.inline_preview"));
+        assert!(app.settings.printing.inline_preview, "the button turns it on");
+        let shapes = run(&mut app, Vec::new());
+        assert!(
+            texts(&shapes).iter().any(|(t, _)| *t == sheet(1)),
+            "a sheet per page, the first shown"
+        );
+        assert!(matches!(app.dialog, Dialog::Print(_)), "the dialog stays");
+        click(&mut app, ">");
+        assert_eq!(app.print_inline.as_ref().map(|p| p.sheet), Some(1));
+        let shapes = run(&mut app, Vec::new());
+        assert!(texts(&shapes).iter().any(|(t, _)| *t == sheet(2)));
+        // A page more: the sheets are built again.
+        app.add_page();
+        let shapes = run(&mut app, Vec::new());
+        let four = crate::i18n::trf("print.sheet_of", &[("n", "2"), ("total", "4")]);
+        assert!(texts(&shapes).iter().any(|(t, _)| *t == four), "rebuilt");
+        click(&mut app, &tr("print.inline_preview"));
+        assert!(!app.settings.printing.inline_preview);
+        run(&mut app, Vec::new());
+        assert!(app.print_inline.is_none(), "off again: the sheets go");
+    }
+
+    /// #4562: the Print dialog's tiles of a poster can show on the page
+    /// in the drawing window, named, and stay there after the dialog
+    /// closes until turned off in it.
+    #[test]
+    #[ignore = "0.60's print dialog preview pane; CD Draw keeps its own Print dialog"]
+    fn the_poster_tiles_show_on_the_page() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        let run = |app: &mut App| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1600.0, 1000.0),
+                )),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| crate::ui::root(app, ui));
+            out.textures_delta.clear();
+            let mut texts = Vec::new();
+            fn walk(s: &egui::Shape, out: &mut Vec<String>) {
+                match s {
+                    egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                    egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                    _ => {}
+                }
+            }
+            for c in &out.shapes {
+                walk(&c.shape, &mut texts);
+            }
+            texts
+        };
+        let mut st = PrintState::default();
+        st.tile = true;
+        st.fit_to_page = false;
+        st.scale = 300.0;
+        app.dialog = Dialog::Print(st.clone());
+        run(&mut app);
+        assert!(app.print_tiles.is_none(), "off unless asked");
+        st.show_tiles = true;
+        app.dialog = Dialog::Print(st.clone());
+        run(&mut app);
+        let (t, k) = app.print_tiles.expect("the tiles to show");
+        assert_eq!((t, k), (st.tiling(), 3.0));
+        app.dialog = Dialog::None;
+        let texts = run(&mut app);
+        assert!(texts.iter().any(|t| t == "A1") && texts.iter().any(|t| t == "B2"));
+        // Opened again, the box is still ticked; unticked, they go.
+        app.print();
+        let Dialog::Print(st) = &mut app.dialog else {
+            panic!("print dialog");
+        };
+        assert!(st.show_tiles);
+        st.show_tiles = false;
+        run(&mut app);
+        assert!(app.print_tiles.is_none());
+        app.dialog = Dialog::None;
+        let texts = run(&mut app);
+        assert!(!texts.iter().any(|t| t == "A1"));
+    }
+
     /// #3183: the Data Merge dialog's button that opens the docker reads
     /// Continue, as the merge is still to be made there.
     #[test]

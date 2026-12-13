@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `8a6e1d3af Merge upstream v0.60.2: tool and feature updates, CD Draw look kept, offline`
-- Commits on the branch: 2846
+- Last commit before this one: `b71482e02 Keep CD Draw's menus and add upstream's new commands to them; fix tests and languages after the 0.60.2 merge`
+- Commits on the branch: 2847
 
 ## Last 20 commits
 
+- `b71482e02` 2026-12-13 21:44 Claude: Keep CD Draw's menus and add upstream's new commands to them; fix tests and languages after the 0.60.2 merge
 - `8a6e1d3af` 2026-12-13 21:08 Claude: Merge upstream v0.60.2: tool and feature updates, CD Draw look kept, offline
 - `d7eea2d62` 2026-12-13 20:32 Claude: CONTEXT: claim the upstream v0.60.2 merge
 - `eecd122c8` 2026-12-12 23:18 TraceDraw Maintainers: Preview Pane: the drawing is read and drawn off the window's thread (#5735)
@@ -28,12 +29,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `ab60aee66` 2026-12-12 22:49 Davi Fontes: Keep clip contents out of page snapping (#6054)
 - `06c53ffa1` 2026-12-12 22:49 Davi Fontes: Fix Linux touchpad pinch zoom and short scroll gestures (#6177)
 - `a035ce0e2` 2026-12-13 00:54 TraceDraw Maintainers: Release 0.60.2
-- `89fd2697b` 2026-12-12 22:38 TraceDraw Maintainers: Start: the 1,000 stars thank-you plays only from Help > About
 
 ## Files changed in the last 10 commits
 
-- `crates/render/src/lib.rs` (4)
+- `crates/render/src/lib.rs` (3)
 - `CHANGELOG.md` (3)
+- `apps/tracedraw/src/ui/toolbar.rs` (2)
+- `apps/tracedraw/src/ui/options.rs` (2)
+- `apps/tracedraw/src/app.rs` (2)
+- `docs/help/zh-CN/customize/options-app.md` (1)
 - `docs/behavior/zoom-and-pan.md` (1)
 - `docs/agents/CONTEXT.md` (1)
 - `crates/text/src/lib.rs` (1)
@@ -41,12 +45,14 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `crates/core/src/document.rs` (1)
 - `apps/tracedraw/src/ui/writing_tools.rs` (1)
 - `apps/tracedraw/src/ui/transparency_docker.rs` (1)
-- `apps/tracedraw/src/ui/toolbar.rs` (1)
+- `apps/tracedraw/src/ui/propbar.rs` (1)
 - `apps/tracedraw/src/ui/pattern_pick.rs` (1)
-- `apps/tracedraw/src/ui/options.rs` (1)
 - `apps/tracedraw/src/ui/mod.rs` (1)
+- `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/ui/edit_fill.rs` (1)
 - `apps/tracedraw/src/ui/dockers.rs` (1)
+- `apps/tracedraw/src/ui/docker_catalog.rs` (1)
+- `apps/tracedraw/src/ui/dialogs.rs` (1)
 - `apps/tracedraw/src/ui/color_docker.rs` (1)
 - `apps/tracedraw/src/ui/chrome.rs` (1)
 - `apps/tracedraw/src/ui/ai_ui.rs` (1)
@@ -56,12 +62,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/shape_tool.rs` (1)
 - `apps/tracedraw/src/settings.rs` (1)
 - `apps/tracedraw/src/raster/pan_texture.rs` (1)
-- `apps/tracedraw/src/raster.rs` (1)
-- `apps/tracedraw/src/prefs.rs` (1)
-- `apps/tracedraw/src/pick_drag_tests.rs` (1)
-- `apps/tracedraw/src/ops2.rs` (1)
-- `apps/tracedraw/src/multipage.rs` (1)
-- `apps/tracedraw/src/guides.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -71,34 +71,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/ar.toml
-    M  apps/tracedraw/lang/bn.toml
-    M  apps/tracedraw/lang/cs.toml
-    M  apps/tracedraw/lang/de.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/eo.toml
-    M  apps/tracedraw/lang/fr.toml
-    M  apps/tracedraw/lang/hi.toml
-    M  apps/tracedraw/lang/id.toml
-    M  apps/tracedraw/lang/it.toml
-    M  apps/tracedraw/lang/ja.toml
-    M  apps/tracedraw/lang/ko.toml
-    M  apps/tracedraw/lang/lo.toml
-    M  apps/tracedraw/lang/nl.toml
-    M  apps/tracedraw/lang/pl.toml
-    M  apps/tracedraw/lang/ru.toml
-    M  apps/tracedraw/lang/tr.toml
-    M  apps/tracedraw/lang/uk.toml
-    M  apps/tracedraw/lang/vi.toml
-    M  apps/tracedraw/lang/zh-CN.toml
-    M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/app.rs
-    M  apps/tracedraw/src/i18n.rs
+    M  apps/tracedraw/src/pick_drag_tests.rs
     M  apps/tracedraw/src/ui/dialogs.rs
-    M  apps/tracedraw/src/ui/docker_catalog.rs
     M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/options.rs
     M  apps/tracedraw/src/ui/propbar.rs
     M  apps/tracedraw/src/ui/toolbar.rs
-    M  docs/help/zh-CN/customize/options-app.md
+    M  apps/tracedraw/src/window_buttons.rs
     ?? docs/agents/STATUS.md.tmp

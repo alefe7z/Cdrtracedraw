@@ -907,6 +907,20 @@ fn menu_pic(key: &str) -> Option<crate::ui::propbar::Pic> {
         "menu.window.tile_vertically" => Pic::TileVertically,
         "menu.window.combine_windows" => Pic::CombineWindows,
         "menu.window.dock_window" => Pic::DockWindow,
+        "menu.object.add_to_group" => Pic::Group,
+        "menu.object.extract_from_group" => Pic::Ungroup,
+        "menu.text.highlight" | "menu.text.remove_highlight" => Pic::ChangeCase,
+        "menu.object.white_underbase" => Pic::Boundary,
+        "menu.tools.image_editor" => Pic::EditBitmap,
+        "menu.bitmaps.trace_optimized" => Pic::QuickTrace,
+        "menu.bitmaps.quick_silhouette_trace" => Pic::TraceSilhouette,
+        "menu.bitmaps.trace_line_art" => Pic::TraceLineArt,
+        "menu.bitmaps.trace_logo"
+        | "menu.bitmaps.trace_detailed_logo"
+        | "menu.bitmaps.trace_clipart" => Pic::TraceLogo,
+        "menu.bitmaps.trace_low_quality" | "menu.bitmaps.trace_high_quality" => Pic::TracePhoto,
+        "menu.bitmaps.trace_technical" => Pic::TraceTechnical,
+        "menu.bitmaps.trace_line_drawing" => Pic::TraceSketch,
         _ => return None,
     })
 }
@@ -3184,7 +3198,9 @@ fn file_menu(app: &mut App, ui: &mut Ui) {
         "",
         app.revert_path().is_some() && app.engine.is_dirty(),
     ) {
-        app.revert();
+        // It drops every change since the save, which Undo cannot
+        // bring back: asked first (#5442).
+        app.dialog = crate::ui::dialogs::Dialog::ConfirmRevert;
     }
     sep(ui);
     todo_sub(ui, "menu.file.acquire_image");
@@ -3290,7 +3306,7 @@ fn file_menu(app: &mut App, ui: &mut Ui) {
     sep(ui);
     sub(ui, "menu.file.export_for", |ui| {
         if item(ui, "menu.file.export_for_web", "", doc) {
-            app.dialog = Dialog::Export(crate::ui::dialogs::ExportState::web());
+            app.dialog = Dialog::Export(crate::ui::dialogs::ExportState::web_for(app.units, app.document_dpi()));
         }
         if item(ui, "menu.file.export_for_office", "", doc) {
             app.dialog = Dialog::Export(crate::ui::dialogs::ExportState::office());
@@ -3434,7 +3450,7 @@ fn edit_menu(app: &mut App, ui: &mut Ui) {
             app.select_all();
         }
         if item(ui, "menu.edit.select_all_text", "", true) {
-            app.select_all_of(|s| matches!(s.kind, ShapeKind::Text { .. }));
+            app.select_all_text(false);
         }
         if item(ui, "menu.edit.select_all_guidelines", "", true) {
             app.select_all_guides();
@@ -4203,7 +4219,7 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
             .iter()
             .any(|s| matches!(s.kind, ShapeKind::SymbolInstance { .. }));
         if item(ui, "menu.object.symbol_new", "", has) {
-            app.create_symbol_from_selection();
+            app.create_symbol_and_name();
         }
         // The selected object and its copies all over the drawing become
         // instances of one symbol: edit one, they all change.
@@ -4808,7 +4824,7 @@ fn effects_menu(app: &mut App, ui: &mut Ui) {
         app.merge_shapes();
     }
     // Pins stuck in the selection and dragged bend it.
-    if item(ui, "menu.effects.bend_pins", "", has && !has_bitmap) {
+    if item(ui, "menu.effects.bend_pins", "", has) {
         app.open_pins_dialog();
     }
     sep(ui);
@@ -5082,7 +5098,7 @@ fn bitmaps_menu(app: &mut App, ui: &mut Ui) {
     // Image > Trace: the automatic trace, the last trace again or its
     // settings, and the Centerline and Outline presets.
     sub_if(ui, "menu.bitmaps.trace", has_bitmap, |ui| {
-        if item(ui, "menu.bitmaps.quick_trace", "", has_bitmap) {
+        if item_described(ui, "menu.bitmaps.quick_trace", "", has_bitmap) {
             app.quick_trace();
         }
         // The black shape of what a picture with transparency shows

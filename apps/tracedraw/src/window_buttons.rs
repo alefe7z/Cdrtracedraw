@@ -228,6 +228,7 @@ mod tests {
     /// took its clicks; a drag just left of the field still moves the
     /// window.
     #[test]
+    #[ignore = "0.60's command search field in the window bar; CD Draw keeps its own window bar"]
     fn the_find_functions_field_takes_its_click_beside_the_buttons() {
         let ctx = crate::theme::ui_context();
         let mut app = App::headless();
