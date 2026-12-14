@@ -15006,3 +15006,5 @@ options.fill_outline_keys = "Dolgu ve dış çizgi için X, Shift+X ve D" # mt
 options.fill_outline_keys_tip = "X, Renk Damlalığının Shift+tıklamasının dolguyu mu dış çizgiyi mi boyayacağını seçer (durum çubuğu altını çizer), Shift+X seçimin dolgu ve dış çizgi renklerini değiştirir, D seçime varsayılan dolgu ve dış çizgiyi verir. Açıkken bu tuşlar artık Silgi ve Milimetrik Kağıt araçlarını seçmez." # mt
 status.color_target_fill = "Damlalık Shift+tıklaması dolguyu boyar" # mt
 status.color_target_outline = "Damlalık Shift+tıklaması dış çizgiyi boyar" # mt
+docker_catalog.search = "Panel ara" # mt
+docker_catalog.no_match = "Bu adda panel yok" # mt

@@ -15006,3 +15006,5 @@ options.fill_outline_keys = "ফিল ও আউটলাইনের জন্
 options.fill_outline_keys_tip = "X বেছে নেয় রঙ আইড্রপারের Shift+ক্লিক ফিল রাঙাবে না আউটলাইন (স্ট্যাটাস বার নিচে দাগ দেয়), Shift+X নির্বাচনের ফিল ও আউটলাইন রঙ অদলবদল করে, আর D নির্বাচনকে ডিফল্ট ফিল ও আউটলাইন দেয়। চালু থাকলে এই কীগুলি আর ইরেজার ও গ্রাফ পেপার টুল বাছে না।" # mt
 status.color_target_fill = "আইড্রপার Shift+ক্লিক ফিল রাঙায়" # mt
 status.color_target_outline = "আইড্রপার Shift+ক্লিক আউটলাইন রাঙায়" # mt
+docker_catalog.search = "প্যানেল খুঁজুন" # mt
+docker_catalog.no_match = "এই নামে কোনো প্যানেল নেই" # mt

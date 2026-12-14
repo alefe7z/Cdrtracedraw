@@ -15006,3 +15006,5 @@ options.fill_outline_keys = "塗りと輪郭に X、Shift+X、D" # mt
 options.fill_outline_keys_tip = "X はカラースポイトの Shift+クリックが塗りと輪郭のどちらを着色するかを選びます（ステータスバーに下線）。Shift+X は選択範囲の塗りと輪郭の色を入れ替え、D は選択範囲に既定の塗りと輪郭を適用します。オンの間、これらのキーは消しゴムと方眼紙ツールを選びません。" # mt
 status.color_target_fill = "スポイトの Shift+クリックは塗りを着色" # mt
 status.color_target_outline = "スポイトの Shift+クリックは輪郭を着色" # mt
+docker_catalog.search = "パネルを検索" # mt
+docker_catalog.no_match = "その名前のパネルはありません" # mt

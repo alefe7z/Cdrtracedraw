@@ -15098,3 +15098,5 @@ options.fill_outline_keys = "X, Shift+X và D cho phần tô và đường viề
 options.fill_outline_keys_tip = "X chọn Shift+bấm của Ống hút màu tô phần tô hay đường viền (thanh trạng thái gạch dưới), Shift+X hoán đổi màu tô và màu viền của vùng chọn, và D cho vùng chọn phần tô và đường viền mặc định. Khi bật, các phím này không còn chọn công cụ Tẩy và Giấy kẻ ô." # mt
 status.color_target_fill = "Shift+bấm ống hút tô phần tô" # mt
 status.color_target_outline = "Shift+bấm ống hút tô đường viền" # mt
+docker_catalog.search = "Tìm bảng" # mt
+docker_catalog.no_match = "Không có bảng nào tên như vậy" # mt

@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `96cc8e79d Toolbox flyout is wide enough for each tool's name and shortcut`
-- Commits on the branch: 2854
+- Last commit before this one: `8ff3f9115 Document palette row with names leads with the No Color well`
+- Commits on the branch: 2855
 
 ## Last 20 commits
 
+- `8ff3f9115` 2026-12-14 15:15 Claude: Document palette row with names leads with the No Color well
 - `96cc8e79d` 2026-12-14 15:06 Claude: Toolbox flyout is wide enough for each tool's name and shortcut
 - `4ad29e949` 2026-12-14 13:57 Claude: Print dialog Ctrl+T picks Current page; Shift+Z shows Wireframe, Z brings the view back
 - `5e13f4648` 2026-12-14 12:34 Claude: Request installers [exe]
@@ -28,12 +29,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `5b6eb3919` 2026-12-12 22:51 ratmanz0000: Cull offscreen flat shadows with blur and grain (#5691)
 - `d6e47e064` 2026-12-13 01:02 ratmanz0000: Skip decoding bitmaps beyond the render target (#5690)
 - `8c01ffadf` 2026-12-12 22:50 ratmanz0000: Reuse outline keys across text rendering bands (#5628)
-- `6c71f0353` 2026-12-12 22:49 ratmanz0000: Reuse contour paths on prepared render pages (#5630)
 
 ## Files changed in the last 10 commits
 
 - `apps/tracedraw/src/ui/menus.rs` (3)
-- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/toolbar.rs` (2)
 - `apps/tracedraw/src/ui/propbar.rs` (2)
 - `apps/tracedraw/src/ui/options.rs` (2)
@@ -61,6 +60,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/bn.toml` (2)
 - `apps/tracedraw/lang/ar.toml` (2)
 - `docs/help/zh-CN/customize/options-app.md` (1)
+- `docs/agents/CONTEXT.md` (1)
 - `apps/tracedraw/src/window_buttons.rs` (1)
 
 ## Open claims (from CONTEXT.md)
@@ -69,5 +69,28 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/ui/palette.rs
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/ui/docker_catalog.rs
     ?? docs/agents/STATUS.md.tmp

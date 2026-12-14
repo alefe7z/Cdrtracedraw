@@ -15006,3 +15006,5 @@ options.fill_outline_keys = "X, Umschalt+X und D für Füllung und Umriss" # mt
 options.fill_outline_keys_tip = "X wählt, ob Umschalt+Klick der Farbpipette die Füllung oder den Umriss färbt (die Statusleiste unterstreicht es), Umschalt+X tauscht Füllungs- und Umrissfarbe der Auswahl und D gibt der Auswahl die Standardfüllung und den Standardumriss. Eingeschaltet wählen diese Tasten nicht mehr die Werkzeuge Radiergummi und Millimeterpapier." # mt
 status.color_target_fill = "Umschalt+Klick der Pipette färbt die Füllung" # mt
 status.color_target_outline = "Umschalt+Klick der Pipette färbt den Umriss" # mt
+docker_catalog.search = "Andockfenster suchen" # mt
+docker_catalog.no_match = "Kein Andockfenster mit diesem Namen" # mt

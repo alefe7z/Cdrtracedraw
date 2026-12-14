@@ -15006,3 +15006,5 @@ options.fill_outline_keys = "X, Shift+X i D dla wypełnienia i konturu" # mt
 options.fill_outline_keys_tip = "X wybiera, czy Shift+kliknięcie Pipetą koloru barwi wypełnienie czy kontur (pasek stanu to podkreśla), Shift+X zamienia kolory wypełnienia i konturu zaznaczenia, a D nadaje zaznaczeniu domyślne wypełnienie i kontur. Gdy włączone, te klawisze nie wybierają już narzędzi Gumka i Papier milimetrowy." # mt
 status.color_target_fill = "Shift+kliknięcie pipetą barwi wypełnienie" # mt
 status.color_target_outline = "Shift+kliknięcie pipetą barwi kontur" # mt
+docker_catalog.search = "Szukaj paneli" # mt
+docker_catalog.no_match = "Brak panelu o tej nazwie" # mt

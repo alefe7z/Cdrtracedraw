@@ -15005,3 +15005,5 @@ options.fill_outline_keys = "X, Mayús+X y D para relleno y contorno" # mt
 options.fill_outline_keys_tip = "X elige si el Mayús+clic del Cuentagotas de color colorea el relleno o el contorno (la barra de estado lo subraya), Mayús+X intercambia los colores de relleno y contorno de la selección y D da a la selección el relleno y el contorno predeterminados. Activado, estas teclas ya no eligen las herramientas Borrador y Papel cuadriculado." # mt
 status.color_target_fill = "Mayús+clic del cuentagotas colorea el relleno" # mt
 status.color_target_outline = "Mayús+clic del cuentagotas colorea el contorno" # mt
+docker_catalog.search = "Buscar paneles" # mt
+docker_catalog.no_match = "Ningún panel con ese nombre" # mt

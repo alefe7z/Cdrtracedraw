@@ -130,20 +130,117 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, place: DockerPlace) {
         })
         .fold(252.0_f32, f32::max)
         + 48.0;
+    let query = search_field(ui, place, width);
     // The full catalog remains reachable on small screens and at large UI scales.
-    let height = (ui.ctx().content_rect().height() - 32.0).max(80.0);
+    let height = (ui.ctx().content_rect().height() - 58.0).max(80.0);
     egui::ScrollArea::vertical()
         .max_height(height)
         .show(ui, |ui| {
-            for (index, group) in GROUPS.iter().enumerate() {
-                if index > 0 {
+            let mut shown_any = false;
+            for group in GROUPS.iter() {
+                let found: Vec<Entry> = group
+                    .iter()
+                    .copied()
+                    .filter(|P(tab)| matches_query(&label(*tab), &query))
+                    .collect();
+                if found.is_empty() {
+                    continue;
+                }
+                if shown_any {
                     separator(ui, width);
                 }
-                for entry in *group {
-                    row(app, ui, *entry, place, width);
+                shown_any = true;
+                for entry in found {
+                    row(app, ui, entry, place, width);
                 }
             }
+            if !shown_any {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 22.0), Sense::hover());
+                ui.painter().text(
+                    egui::pos2(rect.left() + 10.0, rect.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    tr("docker_catalog.no_match"),
+                    FontId::proportional(12.0),
+                    Tokens::text_dim(),
+                );
+            }
         });
+}
+
+/// The search field at the top of the catalog, a magnifier at its left:
+/// what is typed there narrows the list to the panels whose names hold
+/// it. It takes the keys as the list opens, and starts empty each time.
+fn search_field(ui: &mut Ui, place: DockerPlace, width: f32) -> String {
+    let id = egui::Id::new(("docker_catalog_search", format!("{place:?}")));
+    let frame_id = id.with("frame");
+    let now = ui.ctx().cumulative_frame_nr();
+    // Not drawn the frame before: the list has just opened.
+    let opened = ui
+        .ctx()
+        .data(|d| d.get_temp::<u64>(frame_id))
+        .is_none_or(|last| last + 1 < now);
+    ui.ctx().data_mut(|d| d.insert_temp(frame_id, now));
+    let mut query: String = if opened {
+        String::new()
+    } else {
+        ui.ctx().data(|d| d.get_temp(id)).unwrap_or_default()
+    };
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 26.0), Sense::hover());
+    let field = rect.shrink2(egui::vec2(3.0, 2.0));
+    ui.painter().rect_filled(field, 2.0, Tokens::field());
+    ui.painter().rect_stroke(
+        field,
+        2.0,
+        Stroke::new(1.0, Tokens::control_border()),
+        egui::StrokeKind::Inside,
+    );
+    // The magnifier: a ring and its handle.
+    let c = egui::pos2(field.left() + 12.0, field.center().y - 1.0);
+    let ink = Stroke::new(1.4, Tokens::text_dim());
+    ui.painter().circle_stroke(c, 4.5, ink);
+    ui.painter()
+        .line_segment([c + egui::vec2(3.3, 3.3), c + egui::vec2(7.0, 7.0)], ink);
+    let edit_rect = Rect::from_min_max(
+        egui::pos2(field.left() + 24.0, field.top() + 1.0),
+        egui::pos2(field.right() - 4.0, field.bottom() - 1.0),
+    );
+    let resp = ui.put(
+        edit_rect,
+        egui::TextEdit::singleline(&mut query)
+            .id(id.with("edit"))
+            .frame(egui::Frame::NONE)
+            .hint_text(tr("docker_catalog.search"))
+            .font(FontId::proportional(12.0))
+            .vertical_align(egui::Align::Center),
+    );
+    if opened {
+        resp.request_focus();
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(id, query.clone()));
+    query
+}
+
+/// Whether the panel name `name` holds `query`, ignoring case and accents
+/// (busca finds Buscar, area finds Área).
+fn matches_query(name: &str, query: &str) -> bool {
+    let q = plain(query.trim());
+    q.is_empty() || plain(name).contains(&q)
+}
+
+fn plain(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            c => c,
+        })
+        .collect()
 }
 
 fn separator(ui: &mut Ui, width: f32) {
@@ -226,6 +323,14 @@ pub(super) fn draw_icon(painter: &egui::Painter, rect: Rect, tab: DockerTab) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_search_ignores_case_and_accents() {
+        assert!(matches_query("Preenchimento de área", "AREA"));
+        assert!(matches_query("Localizar e substituir", "subst"));
+        assert!(matches_query("Alinhar e distribuir", ""));
+        assert!(!matches_query("Grade", "contorno"));
+    }
 
     #[test]
     fn catalog_covers_each_panel_once_including_extra_panels() {

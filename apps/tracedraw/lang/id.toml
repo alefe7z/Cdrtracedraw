@@ -15006,3 +15006,5 @@ options.fill_outline_keys = "X, Shift+X dan D untuk isian dan garis tepi" # mt
 options.fill_outline_keys_tip = "X memilih apakah Shift+klik Pipet Warna mewarnai isian atau garis tepi (bilah status menggarisbawahinya), Shift+X menukar warna isian dan garis tepi seleksi, dan D memberi seleksi isian dan garis tepi bawaan. Saat aktif, tombol ini tidak lagi memilih alat Penghapus dan Kertas Grafik." # mt
 status.color_target_fill = "Shift+klik pipet mewarnai isian" # mt
 status.color_target_outline = "Shift+klik pipet mewarnai garis tepi" # mt
+docker_catalog.search = "Cari panel" # mt
+docker_catalog.no_match = "Tidak ada panel dengan nama itu" # mt

@@ -15096,3 +15096,5 @@ options.fill_outline_keys = "X, Majuskla+X kaj D por plenigo kaj konturo" # mt
 options.fill_outline_keys_tip = "X elektas, ĉu Majuskla+klako de la Kolora pipeto kolorigas la plenigon aŭ la konturon (la statobreto substrekas ĝin), Majuskla+X interŝanĝas la plenigan kaj konturan kolorojn de la elekto, kaj D donas al la elekto la defaŭltan plenigon kaj konturon. Ŝaltite, ĉi tiuj klavoj ne plu elektas la ilojn Skrapgumo kaj Milimetra papero." # mt
 status.color_target_fill = "Majuskla+klako de la pipeto kolorigas la plenigon" # mt
 status.color_target_outline = "Majuskla+klako de la pipeto kolorigas la konturon" # mt
+docker_catalog.search = "Serĉi panelon" # mt
+docker_catalog.no_match = "Neniu panelo kun tiu nomo" # mt

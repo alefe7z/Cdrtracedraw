@@ -15006,3 +15006,5 @@ options.fill_outline_keys = "填色和外框的 X、Shift+X 和 D" # mt
 options.fill_outline_keys_tip = "X 選擇顏色滴管的 Shift+按一下為填色還是外框著色（狀態列加底線），Shift+X 交換選取物件的填色和外框色，D 套用預設填色和外框到選取物件。開啟時這些鍵不再選擇橡皮擦和方格紙工具。" # mt
 status.color_target_fill = "滴管 Shift+按一下為填色著色" # mt
 status.color_target_outline = "滴管 Shift+按一下為外框著色" # mt
+docker_catalog.search = "搜尋泊塢視窗" # mt
+docker_catalog.no_match = "沒有這個名稱的泊塢視窗" # mt

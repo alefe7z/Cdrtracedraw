@@ -15006,3 +15006,5 @@ options.fill_outline_keys = "भराव और आउटलाइन के �
 options.fill_outline_keys_tip = "X चुनता है कि रंग आईड्रॉपर का Shift+क्लिक भराव रंगे या आउटलाइन (स्थिति पट्टी उसे रेखांकित करती है), Shift+X चयन के भराव और आउटलाइन रंगों को अदल-बदल करता है, और D चयन को डिफ़ॉल्ट भराव और आउटलाइन देता है। चालू होने पर ये कुंजियाँ इरेज़र और ग्राफ़ पेपर उपकरण नहीं चुनतीं।" # mt
 status.color_target_fill = "आईड्रॉपर Shift+क्लिक भराव रंगता है" # mt
 status.color_target_outline = "आईड्रॉपर Shift+क्लिक आउटलाइन रंगता है" # mt
+docker_catalog.search = "पैनल खोजें" # mt
+docker_catalog.no_match = "इस नाम का कोई पैनल नहीं" # mt

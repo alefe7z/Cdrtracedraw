@@ -15102,3 +15102,5 @@ options.fill_outline_keys = "X, Shift+X ແລະ D ສຳລັບສີພື�
 options.fill_outline_keys_tip = "X ເລືອກວ່າ Shift+ຄລິກຂອງຫຼອດດູດສີຈະທາສີພື້ນ ຫຼື ເສັ້ນຂອບ (ແຖບສະຖານະຂີດກ້ອງ), Shift+X ສະຫຼັບສີພື້ນ ແລະ ສີເສັ້ນຂອບຂອງສິ່ງທີ່ເລືອກ, ແລະ D ໃຫ້ສີພື້ນ ແລະ ເສັ້ນຂອບມາດຕະຖານ. ເມື່ອເປີດ, ປຸ່ມເຫຼົ່ານີ້ບໍ່ເລືອກເຄື່ອງມືຢາງລົບ ແລະ ເຈ້ຍກຣາຟອີກ." # mt
 status.color_target_fill = "Shift+ຄລິກຫຼອດດູດທາສີພື້ນ" # mt
 status.color_target_outline = "Shift+ຄລິກຫຼອດດູດທາເສັ້ນຂອບ" # mt
+docker_catalog.search = "ຊອກຫາແຜງ" # mt
+docker_catalog.no_match = "ບໍ່ມີແຜງຊື່ນີ້" # mt

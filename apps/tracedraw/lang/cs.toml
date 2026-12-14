@@ -15006,3 +15006,5 @@ options.fill_outline_keys = "X, Shift+X a D pro výplň a obrys" # mt
 options.fill_outline_keys_tip = "X volí, zda Shift+klepnutí Kapátkem barvy barví výplň, nebo obrys (stavový řádek to podtrhne), Shift+X prohodí barvy výplně a obrysu výběru a D dá výběru výchozí výplň a obrys. Je-li zapnuto, tyto klávesy už nevybírají nástroje Guma a Milimetrový papír." # mt
 status.color_target_fill = "Shift+klepnutí kapátkem barví výplň" # mt
 status.color_target_outline = "Shift+klepnutí kapátkem barví obrys" # mt
+docker_catalog.search = "Hledat panel" # mt
+docker_catalog.no_match = "Žádný panel s tímto názvem" # mt

@@ -15005,3 +15005,5 @@ options.fill_outline_keys = "填充和轮廓的 X、Shift+X 和 D" # mt
 options.fill_outline_keys_tip = "X 选择颜色滴管的 Shift+单击为填充还是轮廓着色（状态栏加下划线），Shift+X 交换所选对象的填充色和轮廓色，D 赋予所选对象默认填充和轮廓。开启时这些键不再选择橡皮擦和图纸工具。" # mt
 status.color_target_fill = "滴管 Shift+单击为填充着色" # mt
 status.color_target_outline = "滴管 Shift+单击为轮廓着色" # mt
+docker_catalog.search = "搜索泊坞窗" # mt
+docker_catalog.no_match = "没有这个名称的泊坞窗" # mt

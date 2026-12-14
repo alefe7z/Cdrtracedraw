@@ -15017,3 +15017,5 @@ options.fill_outline_keys = "X, Maj+X et D pour le fond et le contour" # mt
 options.fill_outline_keys_tip = "X choisit si le Maj+clic de la Pipette de couleur colore le fond ou le contour (la barre d'état le souligne), Maj+X échange les couleurs de fond et de contour de la sélection et D donne à la sélection le fond et le contour par défaut. Activé, ces touches ne choisissent plus les outils Gomme et Papier millimétré." # mt
 status.color_target_fill = "Le Maj+clic de la pipette colore le fond" # mt
 status.color_target_outline = "Le Maj+clic de la pipette colore le contour" # mt
+docker_catalog.search = "Rechercher un menu fixe" # mt
+docker_catalog.no_match = "Aucun menu fixe de ce nom" # mt

@@ -15026,3 +15026,5 @@ options.fill_outline_keys = "X, Shift+X en D voor vulling en omtrek" # mt
 options.fill_outline_keys_tip = "X kiest of Shift+klik van het Kleurpipet de vulling of de omtrek kleurt (de statusbalk onderstreept het), Shift+X verwisselt de vul- en omtrekkleur van de selectie en D geeft de selectie de standaardvulling en -omtrek. Aan kiezen deze toetsen niet meer de gereedschappen Gum en Millimeterpapier." # mt
 status.color_target_fill = "Shift+klik van het pipet kleurt de vulling" # mt
 status.color_target_outline = "Shift+klik van het pipet kleurt de omtrek" # mt
+docker_catalog.search = "Vensters zoeken" # mt
+docker_catalog.no_match = "Geen venster met die naam" # mt

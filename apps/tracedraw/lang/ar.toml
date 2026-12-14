@@ -15006,3 +15006,5 @@ options.fill_outline_keys = "X وShift+X وD للتعبئة والمخطط" # mt
 options.fill_outline_keys_tip = "يختار X ما إذا كان Shift+نقر بقطارة الألوان يلوّن التعبئة أو المخطط (يضع شريط الحالة خطًا تحته)، ويبدّل Shift+X لوني التعبئة والمخطط للتحديد، ويعطي D التحديد التعبئة والمخطط الافتراضيين. عند التشغيل لا تختار هذه المفاتيح أداتي الممحاة وورق الرسم البياني." # mt
 status.color_target_fill = "Shift+نقر القطارة يلوّن التعبئة" # mt
 status.color_target_outline = "Shift+نقر القطارة يلوّن المخطط" # mt
+docker_catalog.search = "بحث عن لوحة" # mt
+docker_catalog.no_match = "لا توجد لوحة بهذا الاسم" # mt
