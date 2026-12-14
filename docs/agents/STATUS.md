@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `30ae775d3 Thumbnailer: skip the Preview Pane and property handler setup tests, as the thumbnail one`
-- Commits on the branch: 2849
+- Last commit before this one: `b56ccdb2e CONTEXT: the v0.60.2 merge is done and published`
+- Commits on the branch: 2850
 
 ## Last 20 commits
 
+- `b56ccdb2e` 2026-12-13 22:39 Claude: CONTEXT: the v0.60.2 merge is done and published
 - `30ae775d3` 2026-12-13 22:31 Claude: Thumbnailer: skip the Preview Pane and property handler setup tests, as the thumbnail one
 - `32dd462c0` 2026-12-13 22:10 Claude: Menus keep 0.60.2's behaviour inside CD Draw's layout; replaced-screen tests skipped with a reason
 - `b71482e02` 2026-12-13 21:44 Claude: Keep CD Draw's menus and add upstream's new commands to them; fix tests and languages after the 0.60.2 merge
@@ -28,12 +29,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `28f30607c` 2026-12-13 01:02 ratmanz0000: Return to a fully resident exact canvas without rendering (#5643)
 - `68102f4d2` 2026-12-12 22:49 Jeel: .cdr: CMYK pictures follow Colour Management's rendering intent (#5450) (#5485)
 - `c8c4737f1` 2026-12-12 22:49 Sofia Alves Figueredo: fix(guides): keep C, E and P as tool shortcuts outside the Pick tool (#5594) (#5917)
-- `ab60aee66` 2026-12-12 22:49 Davi Fontes: Keep clip contents out of page snapping (#6054)
 
 ## Files changed in the last 10 commits
 
 - `apps/tracedraw/src/ui/toolbar.rs` (3)
 - `CHANGELOG.md` (3)
+- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/propbar.rs` (2)
 - `apps/tracedraw/src/ui/options.rs` (2)
 - `apps/tracedraw/src/ui/menus.rs` (2)
@@ -43,11 +44,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw-thumbnailer/src/lib.rs` (2)
 - `docs/help/zh-CN/customize/options-app.md` (1)
 - `docs/behavior/zoom-and-pan.md` (1)
-- `docs/agents/CONTEXT.md` (1)
-- `crates/text/src/lib.rs` (1)
-- `crates/render/src/lib.rs` (1)
 - `crates/core/src/style.rs` (1)
-- `crates/core/src/document.rs` (1)
 - `apps/tracedraw/src/window_buttons.rs` (1)
 - `apps/tracedraw/src/ui/writing_tools.rs` (1)
 - `apps/tracedraw/src/ui/transparency_docker.rs` (1)
@@ -62,6 +59,9 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/ai_generate_docker.rs` (1)
 - `apps/tracedraw/src/ui/ai_bar.rs` (1)
 - `apps/tracedraw/src/tools2.rs` (1)
+- `apps/tracedraw/src/shape_tool.rs` (1)
+- `apps/tracedraw/src/settings.rs` (1)
+- `apps/tracedraw/src/raster/pan_texture.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,5 +69,28 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/ui/options.rs
     ?? docs/agents/STATUS.md.tmp

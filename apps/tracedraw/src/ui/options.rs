@@ -922,13 +922,60 @@ fn display_page(app: &mut App, ui: &mut Ui) {
         );
         app.settings.wheel_zooms = zoom;
         ui.end_row();
-        for key in ["opt.zoom_rate", "opt.alternate_zoom_rate"] {
-            row_label(ui, &tr(key));
-            ui.horizontal(|ui| {
-                off_combo(ui, key, "100%", 70.0);
-                off_button(ui, &tr("options.reset"));
-            });
-            ui.end_row();
+        // The zoom of a wheel notch and of Zoom In / Zoom Out, the same
+        // settings as Tools > Zoom/Pan.
+        row_label(ui, &tr("opt.zoom_rate"));
+        wheel_zoom_rate(app, ui);
+        ui.end_row();
+        row_label(ui, &tr("opt.alternate_zoom_rate"));
+        key_zoom_rate(app, ui);
+        ui.end_row();
+    });
+}
+
+/// How much a wheel notch zooms, typed in percent (1 to 100), with a
+/// button back to the first value.
+fn wheel_zoom_rate(app: &mut App, ui: &mut Ui) {
+    ui.horizontal(|ui| {
+        ui.add_sized(
+            [70.0, 22.0],
+            crate::ui::field::NumField::new(&mut app.settings.wheel_zoom_step)
+                .range(1.0..=100.0)
+                .max_decimals(1)
+                .speed(0.5)
+                .suffix(" %"),
+        )
+        .rich_tip(crate::ui::tips::pair(
+            "options.wheel_zoom_step",
+            "options.wheel_zoom_step_tip",
+        ));
+        if ui.button(tr("options.reset")).clicked() {
+            app.settings.wheel_zoom_step = crate::settings::DEFAULT_WHEEL_ZOOM_STEP;
+        }
+    });
+}
+
+/// Zoom In and Zoom Out (Ctrl++, Ctrl+-) by a fixed percent when ticked,
+/// typed in percent (1 to 100), with a button back to the first value.
+fn key_zoom_rate(app: &mut App, ui: &mut Ui) {
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut app.settings.key_zoom_fixed, "")
+            .rich_tip(crate::ui::tips::pair(
+                "options.key_zoom_fixed",
+                "options.key_zoom_fixed_tip",
+            ));
+        let on = app.settings.key_zoom_fixed;
+        ui.add_enabled(
+            on,
+            crate::ui::field::NumField::new(&mut app.settings.key_zoom_step)
+                .range(1.0..=100.0)
+                .max_decimals(1)
+                .speed(0.5)
+                .suffix(" %")
+                .width(70.0),
+        );
+        if ui.add_enabled(on, egui::Button::new(tr("options.reset"))).clicked() {
+            app.settings.key_zoom_step = crate::settings::DEFAULT_KEY_ZOOM_STEP;
         }
     });
 }
@@ -2564,6 +2611,18 @@ fn zoom_pan_page(app: &mut App, ui: &mut Ui) {
     ui.add_space(4.0);
     off_check(ui, false, &tr("opt.zoom_relative_1_1"));
     off_check(ui, true, &tr("opt.center_mouse_wheel_zoom"));
+    sep(ui);
+    // The zoom rate, typed freely (the same settings as Display >
+    // Navigation).
+    heading(ui, &tr("opt.zoom_rate_title"));
+    grid("zoom_rate").show(ui, |ui| {
+        row_label(ui, &tr("options.wheel_zoom_step"));
+        wheel_zoom_rate(app, ui);
+        ui.end_row();
+        row_label(ui, &tr("options.key_zoom_fixed"));
+        key_zoom_rate(app, ui);
+        ui.end_row();
+    });
     sep(ui);
     heading(ui, &tr("opt.pan_tool"));
     ui.label(tr("opt.right_button_action"));
