@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `a6f1fefd9 Gradient fill along a path: colours follow a curve through the object`
-- Commits on the branch: 2860
+- Last commit before this one: `7cd0f06c7 Commands page: export shortcuts to a file and import them back`
+- Commits on the branch: 2861
 
 ## Last 20 commits
 
+- `7cd0f06c7` 2026-12-14 19:02 Claude: Commands page: export shortcuts to a file and import them back
 - `a6f1fefd9` 2026-12-14 18:28 Claude: Gradient fill along a path: colours follow a curve through the object
 - `fce07a400` 2026-12-14 17:13 Claude: Shape tool corner rings on again, with their boxes in Nodes and Handles
 - `57ea9c2d7` 2026-12-14 16:09 Claude: Commands page: find a shortcut by pressing it
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `eecd122c8` 2026-12-12 23:18 TraceDraw Maintainers: Preview Pane: the drawing is read and drawn off the window's thread (#5735)
 - `302ab9394` 2026-12-13 00:02 TraceDraw Maintainers: Options: settings unlike the usual editing start off
 - `8dc9fb621` 2026-12-13 01:02 Claude: CHANGELOG: outside contributors' fixes for 0.61.0
-- `461236523` 2026-12-13 01:02 ratmanz0000: Upload only exposed strips on same-scale pans (#6086) (#6093)
 
 ## Files changed in the last 10 commits
 
@@ -56,12 +56,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/bn.toml` (5)
 - `apps/tracedraw/lang/ar.toml` (5)
 - `apps/tracedraw/src/ui/options.rs` (4)
+- `docs/features.md` (2)
 - `apps/tracedraw/src/ui/docker_catalog.rs` (2)
+- `apps/tracedraw/src/lib.rs` (2)
 - `apps/tracedraw/src/interaction.rs` (2)
 - `apps/tracedraw/src/app.rs` (2)
-- `docs/features.md` (1)
 - `docs/behavior/gradient-fill.md` (1)
-- `docs/agents/CONTEXT.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,31 +69,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/ar.toml
-    M  apps/tracedraw/lang/bn.toml
-    M  apps/tracedraw/lang/cs.toml
-    M  apps/tracedraw/lang/de.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/eo.toml
-    M  apps/tracedraw/lang/es.toml
-    M  apps/tracedraw/lang/fr.toml
-    M  apps/tracedraw/lang/hi.toml
-    M  apps/tracedraw/lang/id.toml
-    M  apps/tracedraw/lang/it.toml
-    M  apps/tracedraw/lang/ja.toml
-    M  apps/tracedraw/lang/ko.toml
-    M  apps/tracedraw/lang/lo.toml
-    M  apps/tracedraw/lang/nl.toml
-    M  apps/tracedraw/lang/pl.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/lang/ru.toml
-    M  apps/tracedraw/lang/tr.toml
-    M  apps/tracedraw/lang/uk.toml
-    M  apps/tracedraw/lang/vi.toml
-    M  apps/tracedraw/lang/zh-CN.toml
-    M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/lib.rs
-    A  apps/tracedraw/src/shortcuts_file.rs
-    M  apps/tracedraw/src/ui/options.rs
-    M  docs/features.md
     ?? docs/agents/STATUS.md.tmp
