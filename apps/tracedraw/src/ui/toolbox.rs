@@ -1012,18 +1012,31 @@ fn flyout(app: &mut App, ui: &mut Ui, gi: usize, button: Rect, dock: crate::ui::
                 .inner_margin(egui::Margin::symmetric(2, 3))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(0.0, 0.0);
+                    // Wide enough for each row's name and its shortcut
+                    // side by side: a long shortcut (Ctrl+Alt+Space) was
+                    // drawn over the name.
+                    let width_of = |text: String| {
+                        ui.painter()
+                            .layout_no_wrap(
+                                text,
+                                egui::FontId::proportional(12.0),
+                                Tokens::text(),
+                            )
+                            .size()
+                            .x
+                    };
                     let row_w = listed
                         .iter()
                         .map(|t| {
-                            let name = ui.painter().layout_no_wrap(
-                                t.name(),
-                                egui::FontId::proportional(12.0),
-                                Tokens::text(),
-                            );
-                            name.size().x
+                            let keys = tool_keys(app, *t);
+                            let keys_w = if keys.is_empty() {
+                                0.0
+                            } else {
+                                width_of(keys) + 24.0
+                            };
+                            (width_of(t.name()) + 98.0).max(width_of(t.name()) + keys_w + 36.0)
                         })
                         .fold(0.0_f32, f32::max)
-                        + 98.0
                         + fly_icon;
                     for t in listed.iter() {
                         let (r, rr) =

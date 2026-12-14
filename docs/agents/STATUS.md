@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `5e13f4648 Request installers [exe]`
-- Commits on the branch: 2852
+- Last commit before this one: `4ad29e949 Print dialog Ctrl+T picks Current page; Shift+Z shows Wireframe, Z brings the view back`
+- Commits on the branch: 2853
 
 ## Last 20 commits
 
+- `4ad29e949` 2026-12-14 13:57 Claude: Print dialog Ctrl+T picks Current page; Shift+Z shows Wireframe, Z brings the view back
 - `5e13f4648` 2026-12-14 12:34 Claude: Request installers [exe]
 - `c35ae313e` 2026-12-14 12:11 Claude: Options: the zoom rate, typed freely, in Tools > Zoom and in Display > Navigation
 - `b56ccdb2e` 2026-12-13 22:39 Claude: CONTEXT: the v0.60.2 merge is done and published
@@ -28,17 +29,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `8c01ffadf` 2026-12-12 22:50 ratmanz0000: Reuse outline keys across text rendering bands (#5628)
 - `6c71f0353` 2026-12-12 22:49 ratmanz0000: Reuse contour paths on prepared render pages (#5630)
 - `d26f2bcf2` 2026-12-12 22:49 ratmanz0000: Split disconnected damage after object moves (#5635)
-- `28f30607c` 2026-12-13 01:02 ratmanz0000: Return to a fully resident exact canvas without rendering (#5643)
 
 ## Files changed in the last 10 commits
 
-- `apps/tracedraw/src/ui/toolbar.rs` (3)
-- `apps/tracedraw/src/ui/options.rs` (3)
+- `apps/tracedraw/src/ui/menus.rs` (3)
 - `docs/agents/CONTEXT.md` (2)
+- `apps/tracedraw/src/ui/toolbar.rs` (2)
 - `apps/tracedraw/src/ui/propbar.rs` (2)
-- `apps/tracedraw/src/ui/menus.rs` (2)
+- `apps/tracedraw/src/ui/options.rs` (2)
 - `apps/tracedraw/src/ui/dialogs.rs` (2)
-- `apps/tracedraw/src/pick_drag_tests.rs` (2)
 - `apps/tracedraw/src/app.rs` (2)
 - `apps/tracedraw/lang/zh-TW.toml` (2)
 - `apps/tracedraw/lang/zh-CN.toml` (2)
@@ -62,6 +61,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/bn.toml` (2)
 - `apps/tracedraw/lang/ar.toml` (2)
 - `apps/tracedraw-thumbnailer/src/lib.rs` (2)
+- `docs/help/zh-CN/customize/options-app.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,10 +69,5 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/app.rs
-    M  apps/tracedraw/src/interaction.rs
-    M  apps/tracedraw/src/quick_commands.rs
-    M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/mod.rs
-    M  apps/tracedraw/src/ui/print_dialog.rs
+    M  apps/tracedraw/src/ui/toolbox.rs
     ?? docs/agents/STATUS.md.tmp
