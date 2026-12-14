@@ -7192,6 +7192,19 @@ impl App {
                 return;
             }
         }
+        // Shift+Z shows the drawing as Wireframe, its lines alone; Z then
+        // brings back the view it had. Z picks the Zoom tool as before
+        // whenever the drawing is not in Wireframe.
+        if first_pressed(Key::Z, Modifiers::SHIFT) {
+            self.wireframe_view(true);
+            return;
+        }
+        if self.view_mode == crate::app::ViewMode::Wireframe
+            && first_pressed(Key::Z, Modifiers::NONE)
+        {
+            self.wireframe_view(false);
+            return;
+        }
         // Tool shortcuts: user overrides from Options, then the defaults.
         for group in crate::tools::GROUPS {
             for t in group.tools {

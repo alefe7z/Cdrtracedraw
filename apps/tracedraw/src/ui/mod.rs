@@ -3623,6 +3623,29 @@ mod tests {
             .sum()
     }
 
+    /// Shift+Z shows the drawing as Wireframe; Z brings back the view it
+    /// had, and picks the Zoom tool when not in Wireframe.
+    #[test]
+    fn shift_z_shows_wireframe_and_z_brings_the_view_back() {
+        use crate::app::ViewMode;
+        use egui::{Key, Modifiers};
+        let ctx = crate::theme::ui_context();
+        let mut app = mixed_app();
+        app.show_welcome = false;
+        frame(&ctx, &mut app);
+        app.view_mode = ViewMode::Normal;
+        key(&ctx, &mut app, Key::Z, Modifiers::SHIFT);
+        assert_eq!(app.view_mode, ViewMode::Wireframe);
+        assert!(app.wireframe);
+        assert_ne!(app.tool, crate::tools::Tool::Zoom);
+        key(&ctx, &mut app, Key::Z, Modifiers::NONE);
+        assert_eq!(app.view_mode, ViewMode::Normal);
+        assert!(!app.wireframe);
+        assert_ne!(app.tool, crate::tools::Tool::Zoom);
+        key(&ctx, &mut app, Key::Z, Modifiers::NONE);
+        assert_eq!(app.tool, crate::tools::Tool::Zoom);
+    }
+
     /// Shortcuts take the modifiers of each key press: Ctrl+Shift+Z redoes
     /// without also undoing, and a Ctrl+E released within the frame is the
     /// Export shortcut, not the plain E (align centres).

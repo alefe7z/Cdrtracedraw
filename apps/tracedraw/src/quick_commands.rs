@@ -35,6 +35,23 @@ impl App {
         self.wireframe = mode == ViewMode::Wireframe;
     }
 
+    /// Wireframe on (Shift+Z) or off (Z): off brings back the view the
+    /// drawing showed before Wireframe, Enhanced when there was none.
+    pub fn wireframe_view(&mut self, on: bool) {
+        if on {
+            if self.view_mode != ViewMode::Wireframe {
+                self.view_before_wireframe = self.view_mode;
+            }
+            self.view_mode = ViewMode::Wireframe;
+        } else if self.view_mode == ViewMode::Wireframe {
+            self.view_mode = match self.view_before_wireframe {
+                ViewMode::Wireframe => ViewMode::Enhanced,
+                m => m,
+            };
+        }
+        self.wireframe = self.view_mode == ViewMode::Wireframe;
+    }
+
     /// Collapse Layer (#5800): the layers holding the selected objects
     /// fold in the Objects panel, so its layer rows are at hand without
     /// scrolling to them.

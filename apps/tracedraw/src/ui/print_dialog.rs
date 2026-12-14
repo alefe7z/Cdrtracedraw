@@ -263,6 +263,11 @@ pub fn show(
     } else {
         SIZE
     };
+    // Ctrl+T picks Current page, the key people coming from other drawing
+    // programs press for it.
+    if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::T)) {
+        st.range = 1;
+    }
     let mut out = None;
     let x_closed = chrome::dialog(ctx, "print_dialog", &title, size, |ui| {
         let body = ui.max_rect();
@@ -2919,6 +2924,33 @@ mod tests {
         assert_eq!(issues_tab_name(0), "No Issues");
         assert_eq!(issues_tab_name(1), "1 Issue");
         assert_eq!(issues_tab_name(3), "3 Issues");
+    }
+
+    /// Ctrl+T in the Print dialog picks Current page.
+    #[test]
+    fn ctrl_t_picks_the_current_page() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        let mut st = PrintState::default();
+        assert_ne!(st.range, 1);
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1400.0, 900.0))),
+            events: vec![egui::Event::Key {
+                key: egui::Key::T,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::COMMAND,
+            }],
+            ..Default::default()
+        };
+        let mut close = false;
+        let mut out = ctx.run_ui(input, |ui| {
+            show(&mut app, ui.ctx(), &mut st, Kind::Print, &mut close);
+        });
+        out.textures_delta.clear();
+        assert_eq!(st.range, 1);
+        assert!(!close);
     }
 
     /// Every tab draws, in both dialogs, with nothing picked and with

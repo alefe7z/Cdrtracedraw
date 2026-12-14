@@ -3498,9 +3498,18 @@ fn view_menu(app: &mut App, ui: &mut Ui) {
         ("menu.view.enhanced", crate::app::ViewMode::Enhanced),
         ("menu.view.pixels", crate::app::ViewMode::Pixels),
     ] {
-        if radio(ui, key, "", app.view_mode == mode) {
-            app.view_mode = mode;
-            app.wireframe = mode == crate::app::ViewMode::Wireframe;
+        let keys = if mode == crate::app::ViewMode::Wireframe {
+            "Shift+Z"
+        } else {
+            ""
+        };
+        if radio(ui, key, keys, app.view_mode == mode) {
+            if mode == crate::app::ViewMode::Wireframe {
+                app.wireframe_view(true);
+            } else {
+                app.view_mode = mode;
+                app.wireframe = false;
+            }
         }
     }
     // Right after the view modes, where the report asks for it (#615).

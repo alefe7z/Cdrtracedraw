@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `c35ae313e Options: the zoom rate, typed freely, in Tools > Zoom and in Display > Navigation`
-- Commits on the branch: 2851
+- Last commit before this one: `5e13f4648 Request installers [exe]`
+- Commits on the branch: 2852
 
 ## Last 20 commits
 
+- `5e13f4648` 2026-12-14 12:34 Claude: Request installers [exe]
 - `c35ae313e` 2026-12-14 12:11 Claude: Options: the zoom rate, typed freely, in Tools > Zoom and in Display > Navigation
 - `b56ccdb2e` 2026-12-13 22:39 Claude: CONTEXT: the v0.60.2 merge is done and published
 - `30ae775d3` 2026-12-13 22:31 Claude: Thumbnailer: skip the Preview Pane and property handler setup tests, as the thumbnail one
@@ -28,13 +29,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `6c71f0353` 2026-12-12 22:49 ratmanz0000: Reuse contour paths on prepared render pages (#5630)
 - `d26f2bcf2` 2026-12-12 22:49 ratmanz0000: Split disconnected damage after object moves (#5635)
 - `28f30607c` 2026-12-13 01:02 ratmanz0000: Return to a fully resident exact canvas without rendering (#5643)
-- `68102f4d2` 2026-12-12 22:49 Jeel: .cdr: CMYK pictures follow Colour Management's rendering intent (#5450) (#5485)
 
 ## Files changed in the last 10 commits
 
 - `apps/tracedraw/src/ui/toolbar.rs` (3)
 - `apps/tracedraw/src/ui/options.rs` (3)
-- `CHANGELOG.md` (3)
 - `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/propbar.rs` (2)
 - `apps/tracedraw/src/ui/menus.rs` (2)
@@ -62,6 +61,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/cs.toml` (2)
 - `apps/tracedraw/lang/bn.toml` (2)
 - `apps/tracedraw/lang/ar.toml` (2)
+- `apps/tracedraw-thumbnailer/src/lib.rs` (2)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,4 +69,10 @@ None.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/interaction.rs
+    M  apps/tracedraw/src/quick_commands.rs
+    M  apps/tracedraw/src/ui/menus.rs
+    M  apps/tracedraw/src/ui/mod.rs
+    M  apps/tracedraw/src/ui/print_dialog.rs
     ?? docs/agents/STATUS.md.tmp

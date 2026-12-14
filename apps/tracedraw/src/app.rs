@@ -2110,6 +2110,8 @@ pub struct App {
     /// revision, page and page box it was worked out for.
     backdrop_area: std::cell::Cell<Option<(u64, PageId, Rect, Rect)>>,
     pub view_mode: ViewMode,
+    /// The view Z goes back to from Wireframe (Shift+Z).
+    pub view_before_wireframe: ViewMode,
     pub proof_colors: bool,
     pub show_page_border: bool,
     /// View > Page > Page Shadow: the shadow under the page, apart from
@@ -4184,6 +4186,7 @@ impl App {
             text_edit_overlay: Default::default(),
             backdrop_area: Default::default(),
             view_mode: ViewMode::Enhanced,
+            view_before_wireframe: ViewMode::Enhanced,
             proof_colors: false,
             show_page_border: true,
             show_page_shadow: true,
