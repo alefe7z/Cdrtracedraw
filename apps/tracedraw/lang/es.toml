@@ -15007,3 +15007,4 @@ status.color_target_fill = "Mayús+clic del cuentagotas colorea el relleno" # mt
 status.color_target_outline = "Mayús+clic del cuentagotas colorea el contorno" # mt
 docker_catalog.search = "Buscar paneles" # mt
 docker_catalog.no_match = "Ningún panel con ese nombre" # mt
+options.search_none = "Ninguna opción con ese nombre" # mt

@@ -15007,3 +15007,4 @@ status.color_target_fill = "滴管 Shift+单击为填充着色" # mt
 status.color_target_outline = "滴管 Shift+单击为轮廓着色" # mt
 docker_catalog.search = "搜索泊坞窗" # mt
 docker_catalog.no_match = "没有这个名称的泊坞窗" # mt
+options.search_none = "没有这个名称的设置" # mt

@@ -15102,3 +15102,4 @@ status.color_target_fill = "Shift+клацання піпеткою фарбує
 status.color_target_outline = "Shift+клацання піпеткою фарбує обведення" # mt
 docker_catalog.search = "Пошук панелі" # mt
 docker_catalog.no_match = "Немає панелі з такою назвою" # mt
+options.search_none = "Немає параметра з такою назвою" # mt

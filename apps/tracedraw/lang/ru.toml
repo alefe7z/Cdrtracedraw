@@ -15008,3 +15008,4 @@ status.color_target_fill = "Shift+щелчок пипеткой окрашива
 status.color_target_outline = "Shift+щелчок пипеткой окрашивает обводку" # mt
 docker_catalog.search = "Поиск панели" # mt
 docker_catalog.no_match = "Нет панели с таким названием" # mt
+options.search_none = "Нет параметра с таким названием" # mt

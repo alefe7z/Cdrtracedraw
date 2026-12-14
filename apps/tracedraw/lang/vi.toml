@@ -15100,3 +15100,4 @@ status.color_target_fill = "Shift+bấm ống hút tô phần tô" # mt
 status.color_target_outline = "Shift+bấm ống hút tô đường viền" # mt
 docker_catalog.search = "Tìm bảng" # mt
 docker_catalog.no_match = "Không có bảng nào tên như vậy" # mt
+options.search_none = "Không có tùy chọn nào tên như vậy" # mt

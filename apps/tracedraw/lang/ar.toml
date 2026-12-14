@@ -15008,3 +15008,4 @@ status.color_target_fill = "Shift+نقر القطارة يلوّن التعبئ�
 status.color_target_outline = "Shift+نقر القطارة يلوّن المخطط" # mt
 docker_catalog.search = "بحث عن لوحة" # mt
 docker_catalog.no_match = "لا توجد لوحة بهذا الاسم" # mt
+options.search_none = "لا يوجد إعداد بهذا الاسم" # mt

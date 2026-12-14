@@ -15098,3 +15098,4 @@ status.color_target_fill = "Majuskla+klako de la pipeto kolorigas la plenigon" #
 status.color_target_outline = "Majuskla+klako de la pipeto kolorigas la konturon" # mt
 docker_catalog.search = "Serĉi panelon" # mt
 docker_catalog.no_match = "Neniu panelo kun tiu nomo" # mt
+options.search_none = "Neniu agordo kun tiu nomo" # mt

@@ -15008,3 +15008,4 @@ status.color_target_fill = "滴管 Shift+按一下為填色著色" # mt
 status.color_target_outline = "滴管 Shift+按一下為外框著色" # mt
 docker_catalog.search = "搜尋泊塢視窗" # mt
 docker_catalog.no_match = "沒有這個名稱的泊塢視窗" # mt
+options.search_none = "沒有這個名稱的設定" # mt

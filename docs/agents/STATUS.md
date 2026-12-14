@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `8ff3f9115 Document palette row with names leads with the No Color well`
-- Commits on the branch: 2855
+- Last commit before this one: `10dec4cd7 Add Panel list gets a search field with a magnifier`
+- Commits on the branch: 2856
 
 ## Last 20 commits
 
+- `10dec4cd7` 2026-12-14 15:29 Claude: Add Panel list gets a search field with a magnifier
 - `8ff3f9115` 2026-12-14 15:15 Claude: Document palette row with names leads with the No Color well
 - `96cc8e79d` 2026-12-14 15:06 Claude: Toolbox flyout is wide enough for each tool's name and shortcut
 - `4ad29e949` 2026-12-14 13:57 Claude: Print dialog Ctrl+T picks Current page; Shift+Z shows Wireframe, Z brings the view back
@@ -28,40 +29,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `3308284b3` 2026-12-13 01:02 ratmanz0000: Limit the gradient dithering mask and pixel scan (#5729)
 - `5b6eb3919` 2026-12-12 22:51 ratmanz0000: Cull offscreen flat shadows with blur and grain (#5691)
 - `d6e47e064` 2026-12-13 01:02 ratmanz0000: Skip decoding bitmaps beyond the render target (#5690)
-- `8c01ffadf` 2026-12-12 22:50 ratmanz0000: Reuse outline keys across text rendering bands (#5628)
 
 ## Files changed in the last 10 commits
 
 - `apps/tracedraw/src/ui/menus.rs` (3)
+- `apps/tracedraw/lang/zh-TW.toml` (3)
+- `apps/tracedraw/lang/zh-CN.toml` (3)
+- `apps/tracedraw/lang/vi.toml` (3)
+- `apps/tracedraw/lang/uk.toml` (3)
+- `apps/tracedraw/lang/tr.toml` (3)
+- `apps/tracedraw/lang/ru.toml` (3)
+- `apps/tracedraw/lang/pl.toml` (3)
+- `apps/tracedraw/lang/nl.toml` (3)
+- `apps/tracedraw/lang/lo.toml` (3)
+- `apps/tracedraw/lang/ko.toml` (3)
+- `apps/tracedraw/lang/ja.toml` (3)
+- `apps/tracedraw/lang/it.toml` (3)
+- `apps/tracedraw/lang/id.toml` (3)
+- `apps/tracedraw/lang/hi.toml` (3)
+- `apps/tracedraw/lang/fr.toml` (3)
+- `apps/tracedraw/lang/eo.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
+- `apps/tracedraw/lang/de.toml` (3)
+- `apps/tracedraw/lang/cs.toml` (3)
+- `apps/tracedraw/lang/bn.toml` (3)
+- `apps/tracedraw/lang/ar.toml` (3)
 - `apps/tracedraw/src/ui/toolbar.rs` (2)
 - `apps/tracedraw/src/ui/propbar.rs` (2)
 - `apps/tracedraw/src/ui/options.rs` (2)
+- `apps/tracedraw/src/ui/docker_catalog.rs` (2)
 - `apps/tracedraw/src/ui/dialogs.rs` (2)
 - `apps/tracedraw/src/app.rs` (2)
-- `apps/tracedraw/lang/zh-TW.toml` (2)
-- `apps/tracedraw/lang/zh-CN.toml` (2)
-- `apps/tracedraw/lang/vi.toml` (2)
-- `apps/tracedraw/lang/uk.toml` (2)
-- `apps/tracedraw/lang/tr.toml` (2)
-- `apps/tracedraw/lang/ru.toml` (2)
-- `apps/tracedraw/lang/pl.toml` (2)
-- `apps/tracedraw/lang/nl.toml` (2)
-- `apps/tracedraw/lang/lo.toml` (2)
-- `apps/tracedraw/lang/ko.toml` (2)
-- `apps/tracedraw/lang/ja.toml` (2)
-- `apps/tracedraw/lang/it.toml` (2)
-- `apps/tracedraw/lang/id.toml` (2)
-- `apps/tracedraw/lang/hi.toml` (2)
-- `apps/tracedraw/lang/fr.toml` (2)
-- `apps/tracedraw/lang/eo.toml` (2)
-- `apps/tracedraw/lang/en.toml` (2)
-- `apps/tracedraw/lang/de.toml` (2)
-- `apps/tracedraw/lang/cs.toml` (2)
-- `apps/tracedraw/lang/bn.toml` (2)
-- `apps/tracedraw/lang/ar.toml` (2)
-- `docs/help/zh-CN/customize/options-app.md` (1)
-- `docs/agents/CONTEXT.md` (1)
-- `apps/tracedraw/src/window_buttons.rs` (1)
+- `apps/tracedraw/lang/pt-BR.toml` (2)
+- `apps/tracedraw/lang/es.toml` (2)
 
 ## Open claims (from CONTEXT.md)
 
@@ -92,5 +92,7 @@ None.
     M  apps/tracedraw/lang/vi.toml
     M  apps/tracedraw/lang/zh-CN.toml
     M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/i18n.rs
     M  apps/tracedraw/src/ui/docker_catalog.rs
+    M  apps/tracedraw/src/ui/options.rs
     ?? docs/agents/STATUS.md.tmp

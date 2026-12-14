@@ -15028,3 +15028,4 @@ status.color_target_fill = "Shift+klik van het pipet kleurt de vulling" # mt
 status.color_target_outline = "Shift+klik van het pipet kleurt de omtrek" # mt
 docker_catalog.search = "Vensters zoeken" # mt
 docker_catalog.no_match = "Geen venster met die naam" # mt
+options.search_none = "Geen instelling met die naam" # mt

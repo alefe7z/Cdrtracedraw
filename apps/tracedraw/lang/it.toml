@@ -15019,3 +15019,4 @@ status.color_target_fill = "Maiusc+clic del contagocce colora il riempimento" # 
 status.color_target_outline = "Maiusc+clic del contagocce colora il contorno" # mt
 docker_catalog.search = "Cerca pannelli" # mt
 docker_catalog.no_match = "Nessun pannello con questo nome" # mt
+options.search_none = "Nessuna opzione con questo nome" # mt

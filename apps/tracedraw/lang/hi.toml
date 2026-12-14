@@ -15008,3 +15008,4 @@ status.color_target_fill = "आईड्रॉपर Shift+क्लिक भ�
 status.color_target_outline = "आईड्रॉपर Shift+क्लिक आउटलाइन रंगता है" # mt
 docker_catalog.search = "पैनल खोजें" # mt
 docker_catalog.no_match = "इस नाम का कोई पैनल नहीं" # mt
+options.search_none = "इस नाम की कोई सेटिंग नहीं" # mt

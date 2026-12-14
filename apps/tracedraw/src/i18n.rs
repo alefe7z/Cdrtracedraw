@@ -386,6 +386,24 @@ pub fn is_rtl() -> bool {
     state().read().map(|s| s.shown == "ar").unwrap_or(false)
 }
 
+/// `s` lower-cased with its accents taken off, for searches that find
+/// "Área" with "area".
+pub fn fold_for_search(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            c => c,
+        })
+        .collect()
+}
+
 #[cfg(test)]
 thread_local! {
     /// A language for this thread only, so that a test can lay the

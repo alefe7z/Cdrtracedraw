@@ -15008,3 +15008,4 @@ status.color_target_fill = "Shift+kliknięcie pipetą barwi wypełnienie" # mt
 status.color_target_outline = "Shift+kliknięcie pipetą barwi kontur" # mt
 docker_catalog.search = "Szukaj paneli" # mt
 docker_catalog.no_match = "Brak panelu o tej nazwie" # mt
+options.search_none = "Brak ustawienia o tej nazwie" # mt

@@ -223,25 +223,10 @@ fn search_field(ui: &mut Ui, place: DockerPlace, width: f32) -> String {
 /// Whether the panel name `name` holds `query`, ignoring case and accents
 /// (busca finds Buscar, area finds Área).
 fn matches_query(name: &str, query: &str) -> bool {
-    let q = plain(query.trim());
-    q.is_empty() || plain(name).contains(&q)
+    let q = crate::i18n::fold_for_search(query.trim());
+    q.is_empty() || crate::i18n::fold_for_search(name).contains(&q)
 }
 
-fn plain(s: &str) -> String {
-    s.to_lowercase()
-        .chars()
-        .map(|c| match c {
-            'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' => 'a',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'í' | 'ì' | 'î' | 'ï' => 'i',
-            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
-            'ú' | 'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            'ñ' => 'n',
-            c => c,
-        })
-        .collect()
-}
 
 fn separator(ui: &mut Ui, width: f32) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 15.0), Sense::hover());

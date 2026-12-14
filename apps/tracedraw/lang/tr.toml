@@ -15008,3 +15008,4 @@ status.color_target_fill = "Damlalık Shift+tıklaması dolguyu boyar" # mt
 status.color_target_outline = "Damlalık Shift+tıklaması dış çizgiyi boyar" # mt
 docker_catalog.search = "Panel ara" # mt
 docker_catalog.no_match = "Bu adda panel yok" # mt
+options.search_none = "Bu adda ayar yok" # mt

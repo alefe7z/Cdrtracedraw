@@ -15105,3 +15105,4 @@ docker.blend_path_menu = "Path properties"
 docker.blend_path_menu_desc = "A new path for the blend, detaching it, straightening, blending object by object, clearing and breaking apart."
 docker_catalog.search = "패널 검색" # mt
 docker_catalog.no_match = "그 이름의 패널이 없습니다" # mt
+options.search_none = "그 이름의 설정이 없습니다" # mt

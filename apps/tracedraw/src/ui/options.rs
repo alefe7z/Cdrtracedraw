@@ -544,6 +544,15 @@ fn header(app: &mut App, ui: &mut Ui, set: OptionsSet, rect: egui::Rect) {
     );
     let side = 26.0;
     let gap = 6.0;
+    // The search field between the name and the six buttons.
+    let icons_left = rect.right() - 6.0 * (side + gap) + gap;
+    let field = egui::Rect::from_min_max(
+        egui::pos2(rect.left() + 150.0, rect.center().y - 12.0),
+        egui::pos2(icons_left - 16.0, rect.center().y + 12.0),
+    );
+    if field.width() > 120.0 {
+        search_box(app, ui, field);
+    }
     for (i, s) in OptionsSet::ALL.iter().enumerate() {
         let x = rect.right() - (6 - i) as f32 * (side + gap) + gap;
         let r = egui::Rect::from_center_size(
@@ -568,6 +577,187 @@ fn header(app: &mut App, ui: &mut Ui, set: OptionsSet, rect: egui::Rect) {
         if resp.clicked() && !on {
             app.options_page = s.pages()[0];
         }
+    }
+}
+
+/// Options > search: a field with a magnifier; what is typed lists the
+/// settings whose names hold it (any page, any category), each with the
+/// place it is on, and a click opens that page.
+fn search_box(app: &mut App, ui: &mut Ui, field: egui::Rect) {
+    let id = egui::Id::new("options_search");
+    let mut query: String = ui.ctx().data(|d| d.get_temp(id)).unwrap_or_default();
+    ui.painter().rect_filled(field, 2.0, Tokens::field());
+    ui.painter().rect_stroke(
+        field,
+        2.0,
+        egui::Stroke::new(1.0, Tokens::control_border()),
+        egui::StrokeKind::Inside,
+    );
+    let c = egui::pos2(field.left() + 12.0, field.center().y - 1.0);
+    let ink = egui::Stroke::new(1.4, Tokens::text_dim());
+    ui.painter().circle_stroke(c, 4.5, ink);
+    ui.painter()
+        .line_segment([c + egui::vec2(3.3, 3.3), c + egui::vec2(7.0, 7.0)], ink);
+    let edit = egui::Rect::from_min_max(
+        egui::pos2(field.left() + 24.0, field.top() + 1.0),
+        egui::pos2(field.right() - 4.0, field.bottom() - 1.0),
+    );
+    let resp = ui.put(
+        edit,
+        egui::TextEdit::singleline(&mut query)
+            .id(id.with("edit"))
+            .frame(egui::Frame::NONE)
+            .hint_text(tr("options.search_settings"))
+            .font(egui::FontId::proportional(12.0))
+            .vertical_align(egui::Align::Center),
+    );
+    if resp.has_focus() && !query.is_empty() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        query.clear();
+    }
+    let q = crate::i18n::fold_for_search(query.trim());
+    let mut picked = None;
+    if !q.is_empty() {
+        let found = search_settings(app, ui.ctx(), &q);
+        egui::Area::new(id.with("results"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(field.left_bottom() + egui::vec2(0.0, 2.0))
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.set_width(field.width() - 12.0);
+                    if found.is_empty() {
+                        ui.label(
+                            egui::RichText::new(tr("options.search_none")).color(Tokens::text_dim()),
+                        );
+                    }
+                    egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+                        for (page, text) in &found {
+                            let place = format!("{} > {}", page.set().title(), tr(page.key()));
+                            let (r, row) = ui.allocate_exact_size(
+                                egui::vec2(ui.available_width(), 34.0),
+                                egui::Sense::click(),
+                            );
+                            if row.hovered() {
+                                ui.painter().rect_filled(r, 0.0, Tokens::hovered_row());
+                            }
+                            ui.painter().with_clip_rect(r).text(
+                                r.left_top() + egui::vec2(6.0, 3.0),
+                                egui::Align2::LEFT_TOP,
+                                text,
+                                egui::FontId::proportional(12.0),
+                                Tokens::text(),
+                            );
+                            ui.painter().with_clip_rect(r).text(
+                                r.left_top() + egui::vec2(6.0, 18.0),
+                                egui::Align2::LEFT_TOP,
+                                place,
+                                egui::FontId::proportional(11.0),
+                                Tokens::text_dim(),
+                            );
+                            if row.clicked() {
+                                picked = Some(*page);
+                            }
+                        }
+                    });
+                });
+            });
+    }
+    if let Some(page) = picked {
+        app.options_page = page;
+        query.clear();
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(id, query));
+}
+
+/// The settings whose names hold `q` (folded, see
+/// [`crate::i18n::fold_for_search`]): each page's name, then the texts
+/// each page shows, first matches first, at most 40.
+fn search_settings(app: &mut App, ctx: &Context, q: &str) -> Vec<(OptionsPage, String)> {
+    let index = settings_texts(app, ctx);
+    let mut out: Vec<(OptionsPage, String)> = Vec::new();
+    for (page, _) in index.iter() {
+        let title = tr(page.key());
+        if crate::i18n::fold_for_search(&title).contains(q) {
+            out.push((*page, title));
+        }
+    }
+    for (page, texts) in index.iter() {
+        for t in texts {
+            if crate::i18n::fold_for_search(t).contains(q)
+                && !out.iter().any(|(p, s)| p == page && s == t)
+            {
+                out.push((*page, t.clone()));
+            }
+        }
+    }
+    out.truncate(40);
+    out
+}
+
+type SettingsTexts = std::sync::Arc<Vec<(OptionsPage, Vec<String>)>>;
+
+/// Every Options page's texts as it draws them (its headings, labels,
+/// boxes and buttons), read once per language by drawing each page off
+/// the screen, then kept. Commands is left out: its rows are the menu
+/// commands.
+fn settings_texts(app: &mut App, main: &Context) -> SettingsTexts {
+    let id = egui::Id::new(("options_search_index", crate::i18n::language()));
+    if let Some(index) = main.data(|d| d.get_temp::<SettingsTexts>(id)) {
+        return index;
+    }
+    let ctx = Context::default();
+    ctx.set_fonts(main.fonts(|f| f.definitions().clone()));
+    ctx.set_style_of(egui::Theme::Dark, main.style_of(egui::Theme::Dark).as_ref().clone());
+    ctx.set_style_of(egui::Theme::Light, main.style_of(egui::Theme::Light).as_ref().clone());
+    ctx.set_theme(main.theme());
+    let (page_before, capture) = (app.options_page, app.shortcut_editor.capture.clone());
+    let mut index = Vec::new();
+    for set in OptionsSet::ALL {
+        for &page in set.pages() {
+            if page == OptionsPage::Commands {
+                continue;
+            }
+            app.options_page = page;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 20000.0),
+                )),
+                ..Default::default()
+            };
+            let mut texts: Vec<String> = Vec::new();
+            for _ in 0..2 {
+                let mut out = ctx.run_ui(input.clone(), |ui| {
+                    ui.set_max_width(640.0);
+                    draw_page(app, ui);
+                });
+                out.textures_delta.clear();
+                texts.clear();
+                for clipped in &out.shapes {
+                    collect_texts(&clipped.shape, &mut texts);
+                }
+            }
+            let mut seen = std::collections::HashSet::new();
+            texts.retain(|t| t.chars().any(|c| c.is_alphabetic()) && seen.insert(t.clone()));
+            index.push((page, texts));
+        }
+    }
+    app.options_page = page_before;
+    app.shortcut_editor.capture = capture;
+    let index: SettingsTexts = std::sync::Arc::new(index);
+    main.data_mut(|d| d.insert_temp(id, index.clone()));
+    index
+}
+
+fn collect_texts(shape: &egui::Shape, out: &mut Vec<String>) {
+    match shape {
+        egui::Shape::Text(t) => {
+            let text = t.galley.text().trim().trim_end_matches(':').trim();
+            if !text.is_empty() {
+                out.push(text.to_string());
+            }
+        }
+        egui::Shape::Vec(v) => v.iter().for_each(|s| collect_texts(s, out)),
+        _ => {}
     }
 }
 

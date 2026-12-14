@@ -15008,3 +15008,4 @@ status.color_target_fill = "Umschalt+Klick der Pipette färbt die Füllung" # mt
 status.color_target_outline = "Umschalt+Klick der Pipette färbt den Umriss" # mt
 docker_catalog.search = "Andockfenster suchen" # mt
 docker_catalog.no_match = "Kein Andockfenster mit diesem Namen" # mt
+options.search_none = "Keine Einstellung mit diesem Namen" # mt
