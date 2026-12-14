@@ -4246,6 +4246,7 @@ pub fn fountain_kind_key(k: FountainKind) -> &'static str {
         FountainKind::Diamond => "fill.diamond",
         FountainKind::Shaped => "fill.shaped",
         FountainKind::Points => "fill.points",
+        FountainKind::Path => "fill.path",
     }
 }
 

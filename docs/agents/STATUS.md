@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `57ea9c2d7 Commands page: find a shortcut by pressing it`
-- Commits on the branch: 2858
+- Last commit before this one: `fce07a400 Shape tool corner rings on again, with their boxes in Nodes and Handles`
+- Commits on the branch: 2859
 
 ## Last 20 commits
 
+- `fce07a400` 2026-12-14 17:13 Claude: Shape tool corner rings on again, with their boxes in Nodes and Handles
 - `57ea9c2d7` 2026-12-14 16:09 Claude: Commands page: find a shortcut by pressing it
 - `bab6109d4` 2026-12-14 16:04 Claude: Options get a search field: every setting by name, a click opens its page
 - `10dec4cd7` 2026-12-14 15:29 Claude: Add Panel list gets a search field with a magnifier
@@ -28,10 +29,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `8dc9fb621` 2026-12-13 01:02 Claude: CHANGELOG: outside contributors' fixes for 0.61.0
 - `461236523` 2026-12-13 01:02 ratmanz0000: Upload only exposed strips on same-scale pans (#6086) (#6093)
 - `95d5b920d` 2026-12-12 22:51 ratmanz0000: Draw solid text directly from cached glyph outlines (#5731)
-- `3308284b3` 2026-12-13 01:02 ratmanz0000: Limit the gradient dithering mask and pixel scan (#5729)
 
 ## Files changed in the last 10 commits
 
+- `apps/tracedraw/src/ui/options.rs` (4)
 - `apps/tracedraw/lang/zh-TW.toml` (4)
 - `apps/tracedraw/lang/zh-CN.toml` (4)
 - `apps/tracedraw/lang/vi.toml` (4)
@@ -55,7 +56,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/cs.toml` (4)
 - `apps/tracedraw/lang/bn.toml` (4)
 - `apps/tracedraw/lang/ar.toml` (4)
-- `apps/tracedraw/src/ui/options.rs` (3)
 - `apps/tracedraw/src/ui/docker_catalog.rs` (2)
 - `docs/agents/CONTEXT.md` (1)
 - `apps/tracedraw/src/ui/toolbox.rs` (1)
@@ -69,7 +69,44 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/pick_drag_tests.rs
-    M  apps/tracedraw/src/settings.rs
-    M  apps/tracedraw/src/ui/options.rs
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/canvas.rs
+    A  apps/tracedraw/src/fill_path.rs
+    M  apps/tracedraw/src/fill_tool.rs
+    M  apps/tracedraw/src/interaction.rs
+    M  apps/tracedraw/src/interaction2.rs
+    M  apps/tracedraw/src/lib.rs
+    M  apps/tracedraw/src/ui/dockers.rs
+    M  apps/tracedraw/src/ui/toolbar.rs
+    M  apps/tracedraw/src/ui/transparency_docker.rs
+    M  crates/cdr/src/write.rs
+    M  crates/core/src/style.rs
+    M  crates/io/src/svg.rs
+    M  crates/render/src/lib.rs
+    M  docs/agents/CONTEXT.md
+    M  docs/behavior/gradient-fill.md
+    M  docs/features.md
     ?? docs/agents/STATUS.md.tmp

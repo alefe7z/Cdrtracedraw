@@ -15014,3 +15014,6 @@ options.find_shortcut_click = "Klicken, dann Tasten drücken" # mt
 options.find_shortcut_tip = "Tasten drücken, um zu sehen, welche Befehle sie nutzen" # mt
 options.find_shortcut_free = "{keys} ist frei: kein Befehl nutzt es" # mt
 options.find_shortcut_open = "Diesen Befehl und seine Tasten zeigen" # mt
+fill.path = "Entlang Pfad" # mt
+fill.path_fountain = "Verlauf entlang Pfad" # mt
+fill.path_desc = "Die Farben folgen einer Kurve durch das Objekt, so bekommt ein gebogenes Objekt gebogene Bänder. Ziehen Sie mit dem Werkzeug Interaktive Füllung die Punkte der blauen Kurve, um sie zu biegen; Doppelklick auf die Kurve fügt einen Punkt hinzu, auf einen Punkt entfernt ihn; Ziehen über das Objekt legt eine neue Kurve." # mt

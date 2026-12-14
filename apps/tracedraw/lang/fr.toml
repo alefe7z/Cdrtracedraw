@@ -15025,3 +15025,6 @@ options.find_shortcut_click = "Cliquez, puis appuyez sur les touches" # mt
 options.find_shortcut_tip = "Appuyez sur les touches pour voir les commandes qui les utilisent" # mt
 options.find_shortcut_free = "{keys} est libre : aucune commande ne l'utilise" # mt
 options.find_shortcut_open = "Afficher cette commande et ses touches" # mt
+fill.path = "Le long du tracé" # mt
+fill.path_fountain = "Dégradé le long du tracé" # mt
+fill.path_desc = "Les couleurs suivent une courbe qui traverse l'objet : un objet courbé reçoit des bandes courbées. Avec l'outil Remplissage interactif faites glisser les points de la courbe bleue pour la plier, double-cliquez sur la courbe pour ajouter un point et sur un point pour le retirer ; un glissement sur l'objet trace une nouvelle courbe." # mt

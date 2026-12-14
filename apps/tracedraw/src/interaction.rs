@@ -4947,7 +4947,7 @@ impl App {
         // A mesh fill's nodes are picked and dragged here too, as with the
         // Mesh Fill and Shape tools; a palette colour then goes to the
         // chosen nodes, the fill staying a mesh (#2506).
-        if (self.selected_mesh().is_some() || self.has_color_points())
+        if (self.selected_mesh().is_some() || self.has_color_points() || self.has_path_fill())
             && self.effect_node_input(response, p)
         {
             return;

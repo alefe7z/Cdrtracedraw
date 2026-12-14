@@ -1390,6 +1390,13 @@ impl App {
         // Checked before the click, which the second click of a
         // double-click also is.
         if response.double_clicked() {
+            // On a gradient's curve: a point there; on a point: it goes
+            // (the Shape tool's double click on the outline adds a node).
+            let on_line = self.tool == Tool::Shape && self.segment_at(p).is_some();
+            let tol = self.settings.nodes.pick_px() / self.view.zoom().max(1e-6) as f64;
+            if !on_line && self.has_path_fill() && self.double_click_spine(p, tol) {
+                return true;
+            }
             // Double-click on a mesh node: the grid lines through it go,
             // as with Delete; a row or column could
             // not be taken out with the mouse (d#2889).
@@ -1455,6 +1462,7 @@ impl App {
             if !on_line && self.add_color_point(p) {
                 return true;
             }
+
         }
         if response.drag_started_by(PointerButton::Primary) {
             let press = response
@@ -1526,6 +1534,22 @@ impl App {
         let Some(s) = self.doc().find_shape(id).cloned() else {
             return;
         };
+        // A point of a gradient's curve goes where it is dragged, one
+        // undo step.
+        if let Some(i) = crate::fill_path::spine_node_of(index) {
+            let to = self.snap_point(p + self.effect_node_grab);
+            if let Some(cmd) = self.move_spine_point(id, i, to) {
+                if self.effect_node_stepped && self.engine.undo_label() == Some("Edit Effect") {
+                    let _ = self.engine.undo();
+                }
+                self.effect_node_stepped = true;
+                if let Err(e) = self.engine.run_batch("Edit Effect", &[cmd]) {
+                    self.status = e.to_string();
+                }
+            }
+            self.drag = Drag::Node { last: p };
+            return;
+        }
         // A colour point's spread handle: the spread follows the
         // pointer's distance from the point, one undo step (#3947).
         if let Some(i) = crate::color_points::spread_handle_of(index) {
@@ -1720,6 +1744,8 @@ pub fn effect_nodes(s: &Shape) -> Vec<(usize, Point)> {
     }
     // A colour points gradient's points, numbered as mesh nodes are.
     out.extend(crate::color_points::point_nodes(s));
+    // A gradient along a path: the points of its curve.
+    out.extend(crate::fill_path::spine_nodes(s));
     out
 }
 
@@ -1763,6 +1789,12 @@ pub fn mesh_handle_points(s: &Shape, i: usize) -> Vec<(usize, Point)> {
 pub fn effect_point(s: &Shape, index: usize) -> Option<Point> {
     if let Some(i) = crate::color_points::spread_handle_of(index) {
         return crate::color_points::spread_ring(s, i).map(|(_, _, h)| h);
+    }
+    if crate::fill_path::spine_node_of(index).is_some() {
+        return crate::fill_path::spine_nodes(s)
+            .into_iter()
+            .find(|(k, _)| *k == index)
+            .map(|(_, q)| q);
     }
     if let Some((i, h)) = crate::mesh_tool::mesh_handle_of(index) {
         let Fill::Mesh(m) = &s.fill else {

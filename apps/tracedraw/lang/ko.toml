@@ -15111,3 +15111,6 @@ options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt
 options.find_shortcut_free = "{keys} is free: no command uses it" # mt
 options.find_shortcut_open = "Show this command and its keys" # mt
+fill.path = "Along path" # mt
+fill.path_fountain = "Gradient along a path" # mt
+fill.path_desc = "The colors run along a curve through the object, so a bent object gets bent bands. With the Interactive Fill tool drag the points of the blue curve to bend it, double-click the curve to add a point and a point to remove it; a drag across the object lays a new curve." # mt

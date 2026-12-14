@@ -1135,6 +1135,26 @@ fn paint_value(
                     );
                     let _ = writeln!(defs, "    <linearGradient id=\"{id}\" gradientUnits=\"userSpaceOnUse\" x1=\"{x1}\" y1=\"{y1}\" x2=\"{x2}\" y2=\"{y2}\">\n{stop_xml}    </linearGradient>");
                 }
+                tracedraw_core::FountainKind::Path => {
+                    // SVG has no gradient along a curve: a linear one from
+                    // the curve's start to its end.
+                    let (a, z) = match (f.spine.first(), f.spine.last()) {
+                        (Some(a), Some(z)) if f.spine.len() >= 2 => (*a, *z),
+                        _ => (
+                            tracedraw_core::geometry::Point::new(-1.0, 0.0),
+                            tracedraw_core::geometry::Point::new(1.0, 0.0),
+                        ),
+                    };
+                    let c = bounds.center();
+                    let at = |r: tracedraw_core::geometry::Point| {
+                        (
+                            c.x + r.x * bounds.width() / 2.0,
+                            c.y - r.y * bounds.height() / 2.0,
+                        )
+                    };
+                    let ((x1, y1), (x2, y2)) = (at(a), at(z));
+                    let _ = writeln!(defs, "    <linearGradient id=\"{id}\" gradientUnits=\"userSpaceOnUse\" x1=\"{x1}\" y1=\"{y1}\" x2=\"{x2}\" y2=\"{y2}\">\n{stop_xml}    </linearGradient>");
+                }
                 tracedraw_core::FountainKind::Radial | tracedraw_core::FountainKind::Points => {
                     // Colour points have no SVG gradient: a radial one
                     // with the same colours.

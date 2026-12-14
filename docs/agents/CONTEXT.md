@@ -200,6 +200,11 @@ Requests or warnings for whoever holds a claim, or for the next one.
 
 Newest first, one line per finished task: date, agent, what, commit.
 
+- 2026-12-14, Claude: new gradient type Along path (`FountainKind::Path`,
+  `apps/tracedraw/src/fill_path.rs`): colours run along a curve through
+  the object, its points dragged, added and removed on the canvas;
+  session branch `claude/dazzling-gauss-f5ilgt`.
+
 - 2026-12-13, Claude: upstream v0.60.2 merged and published on
   `claude/rebrand-cd-draw` (fast-forward). New tools and features of
   0.54 to 0.60.2 kept; the owner's screens kept (Options, Print Preview,

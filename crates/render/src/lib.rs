@@ -917,6 +917,7 @@ pub fn page_has_draft_fills(doc: &Document, page: PageId) -> bool {
                     | tracedraw_core::FountainKind::Square
                     | tracedraw_core::FountainKind::Diamond
                     | tracedraw_core::FountainKind::Points
+                    | tracedraw_core::FountainKind::Path
             ),
             _ => false,
         }
@@ -5820,6 +5821,20 @@ impl Renderer<'_> {
                 match f.kind {
                     tracedraw_core::FountainKind::Shaped => {
                         self.fill_shaped(f, sk, sk, rule);
+                    }
+                    tracedraw_core::FountainKind::Path => {
+                        // The curve once; per pixel the nearest point on
+                        // it, its band and a bisection in the stops.
+                        let places = f.spine_places(page_path);
+                        let spine = tracedraw_core::style::Spine::new(&places, b);
+                        let f2 = f.clone();
+                        let base = f.blended_stops();
+                        let key = format!("{f:?}|{places:?}");
+                        self.fill_procedural(page_path, sk, rule, &key, move |u, v| {
+                            let p = Point::new(b.x0 + u * b.width(), b.y0 + v * b.height());
+                            let s = f2.sample_blended(&base, spine.param(p));
+                            (s.color, s.opacity)
+                        });
                     }
                     tracedraw_core::FountainKind::Points => {
                         let f2 = f.clone();

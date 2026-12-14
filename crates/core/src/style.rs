@@ -22,11 +22,16 @@ pub enum FountainKind {
     Points,
     /// A diamond round the centre: `t = |u| + |v|` (#5584).
     Diamond,
+    /// Along a path: the colours run along a curve through the object
+    /// (its spine, [`Fountain::spine`]), first colour at its start and the
+    /// last at its end; each spot takes the colour of the nearest point
+    /// on the curve, so a bent object gets bent bands.
+    Path,
 }
 
 impl FountainKind {
     /// Every kind, in the order the fill editor lists them.
-    pub const ALL: [FountainKind; 7] = [
+    pub const ALL: [FountainKind; 8] = [
         FountainKind::Linear,
         FountainKind::Radial,
         FountainKind::Conical,
@@ -34,6 +39,7 @@ impl FountainKind {
         FountainKind::Diamond,
         FountainKind::Shaped,
         FountainKind::Points,
+        FountainKind::Path,
     ];
 }
 
@@ -222,6 +228,12 @@ pub struct Fountain {
     /// a stop without one has 1 (see [`Fountain::point_spread`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub spreads: Vec<f64>,
+    /// The Path kind: the points its curve passes through, in order from
+    /// the first colour to the last, box-relative as [`FountainHandles`]
+    /// are. Fewer than two: a curve through the middle of the object (see
+    /// [`auto_spine`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spine: Vec<Point>,
 }
 
 /// The nodes of a fountain fill placed freely (see [`Fountain::handles`]),
@@ -312,6 +324,7 @@ impl Fountain {
             dither: false,
             points: Vec::new(),
             spreads: Vec::new(),
+            spine: Vec::new(),
         }
     }
 
@@ -475,6 +488,17 @@ impl Fountain {
         Point::new(c.x + r.x * b.width() / 2.0, c.y + r.y * b.height() / 2.0)
     }
 
+    /// The points the curve of a Path fill passes through, box-relative:
+    /// its own when it has two or more, else [`auto_spine`] of `outline`
+    /// (the object's outline on the page).
+    pub fn spine_places(&self, outline: &BezPath) -> Vec<Point> {
+        if self.spine.len() >= 2 {
+            self.spine.clone()
+        } else {
+            auto_spine(outline)
+        }
+    }
+
     /// A page point as a box-relative one for `b` (0 on a flat side).
     pub fn page_to_rel(b: Rect, p: Point) -> Point {
         let c = b.center();
@@ -496,7 +520,10 @@ impl Fountain {
     /// nodes when they are placed freely, else `None` (the angle and the
     /// offset place the fill). A frame that is flat counts as none.
     pub fn frame(&self, b: Rect) -> Option<Affine> {
-        if matches!(self.kind, FountainKind::Shaped | FountainKind::Points) {
+        if matches!(
+            self.kind,
+            FountainKind::Shaped | FountainKind::Points | FountainKind::Path
+        ) {
             return None;
         }
         let h = self.handles?;
@@ -529,7 +556,7 @@ impl Fountain {
             }
             FountainKind::Square => u.abs().max(v.abs()),
             FountainKind::Diamond => u.abs() + v.abs(),
-            FountainKind::Shaped | FountainKind::Points => return None,
+            FountainKind::Shaped | FountainKind::Points | FountainKind::Path => return None,
         })
     }
 
@@ -542,7 +569,10 @@ impl Fountain {
         let c = b.center();
         let rel = |p: Point| Self::page_to_rel(b, p);
         match self.kind {
-            FountainKind::Linear | FountainKind::Shaped | FountainKind::Points => {
+            FountainKind::Linear
+            | FountainKind::Shaped
+            | FountainKind::Points
+            | FountainKind::Path => {
                 let half = (b.width() * ca.abs() + b.height() * sa.abs()) / 2.0;
                 let d = Vec2::new(ca, sa) * half;
                 let s = c - d;
@@ -619,8 +649,15 @@ impl Fountain {
         if flat(before) || flat(after) {
             return;
         }
-        let h = self.handles.unwrap_or_else(|| self.default_handles(before));
         let moved = |p: Point| Self::page_to_rel(after, t * Self::rel_to_page(before, p));
+        if self.kind == FountainKind::Path {
+            let spine: Vec<Point> = self.spine.iter().map(|p| moved(*p)).collect();
+            if spine.iter().all(|p| p.x.is_finite() && p.y.is_finite()) {
+                self.spine = spine;
+            }
+            return;
+        }
+        let h = self.handles.unwrap_or_else(|| self.default_handles(before));
         let h = FountainHandles {
             start: moved(h.start),
             end: moved(h.end),
@@ -679,8 +716,15 @@ impl Fountain {
         {
             return;
         }
-        let h = self.handles.unwrap_or_else(|| self.default_handles(before));
         let moved = |p: Point| Self::page_to_rel(after, Self::rel_to_page(before, p));
+        if self.kind == FountainKind::Path {
+            let spine: Vec<Point> = self.spine.iter().map(|p| moved(*p)).collect();
+            if spine.iter().all(|p| p.x.is_finite() && p.y.is_finite()) {
+                self.spine = spine;
+            }
+            return;
+        }
+        let h = self.handles.unwrap_or_else(|| self.default_handles(before));
         let h = FountainHandles {
             start: moved(h.start),
             end: moved(h.end),
@@ -943,6 +987,7 @@ impl Fountain {
         if self.runs_once()
             && self.kind != FountainKind::Shaped
             && self.kind != FountainKind::Diamond
+            && self.kind != FountainKind::Path
             && !self.has_midpoints()
             && !self.has_blend_options()
         {
@@ -973,6 +1018,7 @@ impl Fountain {
             kind: match self.kind {
                 FountainKind::Shaped | FountainKind::Diamond => FountainKind::Square,
                 FountainKind::Points => FountainKind::Radial,
+                FountainKind::Path => FountainKind::Linear,
                 k => k,
             },
             stops,
@@ -992,7 +1038,199 @@ impl Fountain {
             dither: self.dither,
             points: Vec::new(),
             spreads: Vec::new(),
+            spine: Vec::new(),
         }
+    }
+}
+
+/// How many straight pieces each span of a Path fill's curve is drawn
+/// with (see [`Spine`]).
+const SPINE_PIECES: usize = 24;
+
+/// The curve of a Path fill on the page, ready to be asked where a point
+/// falls along it: a smooth curve through the spine's points (each span
+/// a Catmull-Rom piece), flattened, with the length up to each point.
+#[derive(Debug, Clone)]
+pub struct Spine {
+    pts: Vec<Point>,
+    run: Vec<f64>,
+}
+
+impl Spine {
+    /// The curve through `places` (box-relative) on the box `b`.
+    pub fn new(places: &[Point], b: Rect) -> Spine {
+        let page: Vec<Point> = places
+            .iter()
+            .map(|p| Fountain::rel_to_page(b, *p))
+            .filter(|p| p.x.is_finite() && p.y.is_finite())
+            .collect();
+        let pts = smooth_through(&page);
+        let mut run = Vec::with_capacity(pts.len());
+        let mut total = 0.0;
+        for (i, p) in pts.iter().enumerate() {
+            if i > 0 {
+                total += (*p - pts[i - 1]).hypot();
+            }
+            run.push(total);
+        }
+        Spine { pts, run }
+    }
+
+    /// The flattened curve on the page.
+    pub fn points(&self) -> &[Point] {
+        &self.pts
+    }
+
+    /// Where `p` falls along the curve: 0 at its start, 1 at its end, the
+    /// length up to the nearest point on it over the whole length.
+    pub fn param(&self, p: Point) -> f64 {
+        let total = self.run.last().copied().unwrap_or(0.0);
+        if self.pts.len() < 2 || total <= 1e-12 {
+            return 0.0;
+        }
+        let (mut best, mut at) = (f64::INFINITY, 0.0);
+        for i in 1..self.pts.len() {
+            let (a, z) = (self.pts[i - 1], self.pts[i]);
+            let d = z - a;
+            let l2 = d.hypot2();
+            let u = if l2 > 1e-18 {
+                ((p - a).dot(d) / l2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let q = a + d * u;
+            let dist = (p - q).hypot2();
+            if dist < best {
+                best = dist;
+                at = self.run[i - 1] + u * l2.sqrt();
+            }
+        }
+        (at / total).clamp(0.0, 1.0)
+    }
+}
+
+/// A smooth curve through `pts` (a Catmull-Rom spline, its ends held
+/// straight), as [`SPINE_PIECES`] straight pieces a span.
+pub fn smooth_through(pts: &[Point]) -> Vec<Point> {
+    if pts.len() < 3 {
+        return pts.to_vec();
+    }
+    let n = pts.len();
+    let at = |i: isize| -> Point {
+        if i < 0 {
+            pts[0] + (pts[0] - pts[1])
+        } else if i as usize >= n {
+            pts[n - 1] + (pts[n - 1] - pts[n - 2])
+        } else {
+            pts[i as usize]
+        }
+    };
+    let mut out = Vec::with_capacity((n - 1) * SPINE_PIECES + 1);
+    for i in 0..n - 1 {
+        let (p0, p1, p2, p3) = (
+            at(i as isize - 1),
+            at(i as isize),
+            at(i as isize + 1),
+            at(i as isize + 2),
+        );
+        for k in 0..SPINE_PIECES {
+            let t = k as f64 / SPINE_PIECES as f64;
+            let (t2, t3) = (t * t, t * t * t);
+            let c = |a: f64, b: f64, c: f64, d: f64| {
+                0.5 * (2.0 * b
+                    + (-a + c) * t
+                    + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2
+                    + (-a + 3.0 * b - 3.0 * c + d) * t3)
+            };
+            out.push(Point::new(
+                c(p0.x, p1.x, p2.x, p3.x),
+                c(p0.y, p1.y, p2.y, p3.y),
+            ));
+        }
+    }
+    out.push(pts[n - 1]);
+    out
+}
+
+/// A curve through the middle of an object along its longer side, from
+/// one tip to the other (left to right, or top to bottom when it is taller
+/// than wide), box-relative: the outline's outermost points at the ends
+/// and, between them, the middle of the object across each of five
+/// slices. A straight line through the middle when the outline gives none.
+pub fn auto_spine(outline: &BezPath) -> Vec<Point> {
+    use crate::geometry::Shape as _;
+    let b = outline.bounding_box();
+    let straight = vec![Point::new(-1.0, 0.0), Point::new(1.0, 0.0)];
+    if !(b.width() > 1e-9 && b.height() > 1e-9) {
+        return straight;
+    }
+    // Along x, or along y with the axes swapped.
+    let tall = b.height() > b.width();
+    let swap = |p: Point| if tall { Point::new(p.y, p.x) } else { p };
+    let mut lines: Vec<Vec<Point>> = Vec::new();
+    let tol = 0.01 * b.width().min(b.height()).max(1e-6);
+    crate::geometry::flatten(outline, tol, &mut |el| match el {
+        crate::geometry::PathEl::MoveTo(p) => lines.push(vec![swap(p)]),
+        crate::geometry::PathEl::LineTo(p) => {
+            if let Some(l) = lines.last_mut() {
+                l.push(swap(p));
+            }
+        }
+        _ => {}
+    });
+    for l in &mut lines {
+        if let (Some(a), Some(z)) = (l.first().copied(), l.last().copied()) {
+            if (a - z).hypot() > 1e-12 {
+                l.push(a);
+            }
+        }
+    }
+    let all: Vec<Point> = lines.iter().flatten().copied().collect();
+    let (Some(first), Some(last)) = (
+        all.iter().copied().min_by(|a, b| a.x.total_cmp(&b.x)),
+        all.iter().copied().max_by(|a, b| a.x.total_cmp(&b.x)),
+    ) else {
+        return straight;
+    };
+    let (x0, x1) = (first.x, last.x);
+    // A flat end (a rectangle's side) starts the curve at its middle.
+    let end_at = |x: f64| {
+        let eps = 0.005 * (x1 - x0);
+        let ys = all.iter().filter(|p| (p.x - x).abs() <= eps).map(|p| p.y);
+        let (lo, hi) = ys.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, z), y| {
+            (a.min(y), z.max(y))
+        });
+        Point::new(x, (lo + hi) / 2.0)
+    };
+    let (first, last) = (end_at(x0), end_at(x1));
+    let mut mids = vec![first];
+    const SLICES: usize = 5;
+    for i in 1..=SLICES {
+        let x = x0 + (x1 - x0) * i as f64 / (SLICES + 1) as f64;
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for l in &lines {
+            for w in l.windows(2) {
+                let (a, z) = (w[0], w[1]);
+                if (a.x - x) * (z.x - x) <= 0.0 && (a.x - z.x).abs() > 1e-12 {
+                    let y = a.y + (z.y - a.y) * (x - a.x) / (z.x - a.x);
+                    lo = lo.min(y);
+                    hi = hi.max(y);
+                }
+            }
+        }
+        if lo.is_finite() && hi.is_finite() {
+            mids.push(Point::new(x, (lo + hi) / 2.0));
+        }
+    }
+    mids.push(last);
+    let out: Vec<Point> = mids
+        .into_iter()
+        .map(|p| Fountain::page_to_rel(b, swap(p)))
+        .collect();
+    if out.len() < 2 {
+        straight
+    } else {
+        out
     }
 }
 
@@ -5682,5 +5920,52 @@ mod arrowhead_tests {
         assert!((at(75.0, 75.0) - 1.0).abs() < 1e-9, "the diamond's side");
         assert!(at(75.0, 50.0) < at(75.0, 75.0));
         assert_eq!(f.to_plain(64).kind, FountainKind::Square);
+    }
+
+    /// A gradient along a path: on a bent band (an arc) the automatic
+    /// curve runs through its middle from tip to tip, and the colours go
+    /// along it, the same across the band and changing along it; it is
+    /// kept through a save and plain formats get a linear one.
+    #[test]
+    fn a_path_gradient_follows_the_middle_of_a_bent_band() {
+        // An arch: the band between two half circles round (50, 0).
+        let mut band = BezPath::new();
+        let n = 48;
+        for i in 0..=n {
+            let a = std::f64::consts::PI * i as f64 / n as f64;
+            let p = Point::new(50.0 - 40.0 * a.cos(), 40.0 * a.sin());
+            if i == 0 {
+                band.move_to(p);
+            } else {
+                band.line_to(p);
+            }
+        }
+        for i in (0..=n).rev() {
+            let a = std::f64::consts::PI * i as f64 / n as f64;
+            band.line_to(Point::new(50.0 - 30.0 * a.cos(), 30.0 * a.sin()));
+        }
+        band.close_path();
+        use crate::geometry::Shape as _;
+        let b = band.bounding_box();
+        let f = Fountain::two(FountainKind::Path, Color::BLACK, Color::WHITE, 0.0);
+        let places = f.spine_places(&band);
+        assert!(places.len() >= 4, "{places:?}");
+        let spine = Spine::new(&places, b);
+        // The top of the arch: half way along, inner and outer edge alike.
+        let inner = spine.param(Point::new(50.0, 31.0));
+        let outer = spine.param(Point::new(50.0, 39.0));
+        assert!((inner - 0.5).abs() < 0.05, "{inner}");
+        assert!((inner - outer).abs() < 0.03, "{inner} {outer}");
+        // Near the ends: near 0 and 1, across the band too.
+        assert!(spine.param(Point::new(11.0, 2.0)) < 0.08);
+        assert!(spine.param(Point::new(19.0, 2.0)) < 0.08);
+        assert!(spine.param(Point::new(85.0, 2.0)) > 0.92);
+        let mut g = f.clone();
+        g.spine = places.clone();
+        let json = serde_json::to_string(&g).unwrap();
+        assert!(json.contains("\"path\""), "{json}");
+        let back: Fountain = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.spine, places);
+        assert_eq!(g.to_plain(64).kind, FountainKind::Linear);
     }
 }

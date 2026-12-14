@@ -15013,3 +15013,6 @@ options.find_shortcut_click = "Haga clic y pulse las teclas" # mt
 options.find_shortcut_tip = "Pulse las teclas para ver qué comandos las usan" # mt
 options.find_shortcut_free = "{keys} está libre: ningún comando lo usa" # mt
 options.find_shortcut_open = "Mostrar este comando y sus teclas" # mt
+fill.path = "A lo largo del trazado" # mt
+fill.path_fountain = "Degradado a lo largo del trazado" # mt
+fill.path_desc = "Los colores siguen una curva que atraviesa el objeto, así un objeto curvo recibe bandas curvas. Con la herramienta Relleno interactivo arrastre los puntos de la curva azul para doblarla, haga doble clic en la curva para añadir un punto y en un punto para quitarlo; arrastrar sobre el objeto traza una curva nueva." # mt

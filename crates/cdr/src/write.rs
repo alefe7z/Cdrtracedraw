@@ -1920,7 +1920,8 @@ fn pref() -> Vec<u8> {
 
 fn fountain_type(kind: FountainKind) -> u8 {
     match kind {
-        FountainKind::Linear => 1,
+        // Along a path: written as a linear one (`to_plain`).
+        FountainKind::Linear | FountainKind::Path => 1,
         // Colour points are written as a radial gradient (`to_plain`).
         FountainKind::Radial | FountainKind::Points => 2,
         FountainKind::Conical => 3,

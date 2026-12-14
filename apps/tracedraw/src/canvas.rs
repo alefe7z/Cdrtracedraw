@@ -6321,6 +6321,12 @@ pub fn draw_effect_nodes(app: &App, painter: &Painter) {
                 }
             }
         }
+        // A gradient along a path: its curve, the points on it below.
+        let curve = crate::fill_path::spine_curve(s);
+        if curve.len() >= 2 {
+            let pts: Vec<egui::Pos2> = curve.iter().map(|q| app.view.to_screen(*q)).collect();
+            painter.add(egui::Shape::line(pts, egui::Stroke::new(1.5, blue)));
+        }
         // Mesh grid lines follow the curves at this zoom; straight edges
         // remain one segment, even when another edge in the mesh bends.
         if !envelope_tool {
@@ -6382,6 +6388,16 @@ pub fn draw_effect_nodes(app: &App, painter: &Painter) {
             .unwrap_or_default();
         for (i, p) in nodes {
             let sp = app.view.to_screen(p);
+            if crate::fill_path::spine_node_of(i).is_some() {
+                let held = app.effect_node_drag == Some((s.id, i));
+                painter.circle(
+                    sp,
+                    4.5,
+                    if held { blue } else { egui::Color32::WHITE },
+                    egui::Stroke::new(1.5, blue),
+                );
+                continue;
+            }
             if let Some(k) = crate::interaction2::blur_pin_of(i) {
                 let held = app.effect_node_drag == Some((s.id, i))
                     || app.selected_effect_node == Some((s.id, i));

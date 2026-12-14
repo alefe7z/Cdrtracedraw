@@ -14480,6 +14480,7 @@ pub fn fill_description(fill: &Fill) -> String {
             tracedraw_core::FountainKind::Diamond => tr("fill.diamond_fountain"),
             tracedraw_core::FountainKind::Shaped => tr("fill.shaped_fountain"),
             tracedraw_core::FountainKind::Points => tr("fill.points_fountain"),
+            tracedraw_core::FountainKind::Path => tr("fill.path_fountain"),
         },
         Fill::Pattern(tracedraw_core::Pattern::TwoColor { tile, .. }) => {
             trf(

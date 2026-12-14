@@ -3152,7 +3152,13 @@ fn transparency_controls(app: &mut App, ui: &mut Ui, stacked: bool) {
                 }
                 let kinds: Vec<_> = tracedraw_core::style::FountainKind::ALL
                     .into_iter()
-                    .filter(|k| *k != tracedraw_core::style::FountainKind::Points)
+                    .filter(|k| {
+                        !matches!(
+                            k,
+                            tracedraw_core::style::FountainKind::Points
+                                | tracedraw_core::style::FountainKind::Path
+                        )
+                    })
                     .map(|k| (k, crate::ui::dockers::fountain_kind_key(k)))
                     .collect();
                 let kind_shown = !mixed.contains(&F::MaskKind);

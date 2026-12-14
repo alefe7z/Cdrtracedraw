@@ -71,7 +71,11 @@ pub fn midpoint_params(f: &Fountain) -> Vec<(usize, f64)> {
 /// skew handle; none for a shaped fountain (it follows the outline).
 pub fn fountain_handles(f: &Fountain, b: Rect) -> Vec<(FountainHandle, Point)> {
     // Colour points have their own nodes (`crate::color_points`).
-    if matches!(f.kind, FountainKind::Shaped | FountainKind::Points) {
+    // A path's points too (`crate::fill_path`).
+    if matches!(
+        f.kind,
+        FountainKind::Shaped | FountainKind::Points | FountainKind::Path
+    ) {
         return Vec::new();
     }
     let h = f.handles.unwrap_or_else(|| f.default_handles(b));
@@ -781,6 +785,11 @@ impl App {
         let d = to - from;
         let skew = from + Vec2::new(-d.y, d.x);
         let rel = |q: Point| Fountain::page_to_rel(b, q);
+        // Along a path: the drag lays a new, straight curve, to be bent
+        // by its points.
+        if f.kind == FountainKind::Path {
+            f.spine = vec![rel(from), rel(to)];
+        }
         f.set_handles(
             b,
             FountainHandles {

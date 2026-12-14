@@ -15025,3 +15025,6 @@ options.find_shortcut_click = "Fai clic e premi i tasti" # mt
 options.find_shortcut_tip = "Premi i tasti per vedere quali comandi li usano" # mt
 options.find_shortcut_free = "{keys} è libera: nessun comando la usa" # mt
 options.find_shortcut_open = "Mostra questo comando e i suoi tasti" # mt
+fill.path = "Lungo il tracciato" # mt
+fill.path_fountain = "Sfumatura lungo il tracciato" # mt
+fill.path_desc = "I colori seguono una curva che attraversa l'oggetto, così un oggetto curvo riceve bande curve. Con lo strumento Riempimento interattivo trascina i punti della curva blu per piegarla, fai doppio clic sulla curva per aggiungere un punto e su un punto per toglierlo; un trascinamento sull'oggetto traccia una nuova curva." # mt
