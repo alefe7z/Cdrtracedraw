@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `4ad29e949 Print dialog Ctrl+T picks Current page; Shift+Z shows Wireframe, Z brings the view back`
-- Commits on the branch: 2853
+- Last commit before this one: `96cc8e79d Toolbox flyout is wide enough for each tool's name and shortcut`
+- Commits on the branch: 2854
 
 ## Last 20 commits
 
+- `96cc8e79d` 2026-12-14 15:06 Claude: Toolbox flyout is wide enough for each tool's name and shortcut
 - `4ad29e949` 2026-12-14 13:57 Claude: Print dialog Ctrl+T picks Current page; Shift+Z shows Wireframe, Z brings the view back
 - `5e13f4648` 2026-12-14 12:34 Claude: Request installers [exe]
 - `c35ae313e` 2026-12-14 12:11 Claude: Options: the zoom rate, typed freely, in Tools > Zoom and in Display > Navigation
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `d6e47e064` 2026-12-13 01:02 ratmanz0000: Skip decoding bitmaps beyond the render target (#5690)
 - `8c01ffadf` 2026-12-12 22:50 ratmanz0000: Reuse outline keys across text rendering bands (#5628)
 - `6c71f0353` 2026-12-12 22:49 ratmanz0000: Reuse contour paths on prepared render pages (#5630)
-- `d26f2bcf2` 2026-12-12 22:49 ratmanz0000: Split disconnected damage after object moves (#5635)
 
 ## Files changed in the last 10 commits
 
@@ -60,8 +60,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/cs.toml` (2)
 - `apps/tracedraw/lang/bn.toml` (2)
 - `apps/tracedraw/lang/ar.toml` (2)
-- `apps/tracedraw-thumbnailer/src/lib.rs` (2)
 - `docs/help/zh-CN/customize/options-app.md` (1)
+- `apps/tracedraw/src/window_buttons.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,5 +69,5 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/ui/toolbox.rs
+    M  apps/tracedraw/src/ui/palette.rs
     ?? docs/agents/STATUS.md.tmp

@@ -858,7 +858,9 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     }
 
     let colors = colors_of(app, which);
-    let no_color = app.settings.palette.show_no_color && !named;
+    // The No Color well leads the named row too: without it the row gave
+    // no way to take a fill or an outline away.
+    let no_color = app.settings.palette.show_no_color;
     let count = colors.len() + usize::from(no_color);
     // Several rows fill line by line: each line holds the next run of the
     // palette, and the strip scrolls a swatch at a time (#610).
@@ -1191,6 +1193,9 @@ fn swatch(
     match entry {
         None => {
             painter.rect_filled(cell, 0.0, Color32::WHITE);
+            if cell.width() > cell.height() * 2.0 {
+                painter.rect_stroke(cell, 0.0, Stroke::new(1.0, FRAME), egui::StrokeKind::Inside);
+            }
             painter.line_segment(
                 [
                     cell.left_bottom() + vec2(2.5, -2.5),
