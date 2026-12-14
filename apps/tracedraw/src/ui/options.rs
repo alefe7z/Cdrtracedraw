@@ -2379,6 +2379,8 @@ fn commands_page(app: &mut App, ui: &mut Ui) {
         ui.add(egui::TextEdit::singleline(&mut app.shortcut_editor.filter).desired_width(180.0));
     });
     ui.add_space(4.0);
+    find_by_shortcut(app, ui);
+    ui.add_space(4.0);
     let filter = app.shortcut_editor.filter.trim().to_lowercase();
     let items = command_items(app, app.shortcut_editor.category.as_deref(), &filter);
     if app
@@ -2437,6 +2439,97 @@ fn commands_page(app: &mut App, ui: &mut Ui) {
             }
         });
     });
+}
+
+/// Find a shortcut: press keys and see every command (menus, tools,
+/// macros) they run, each a click away on the Shortcut Keys tab.
+fn find_by_shortcut(app: &mut App, ui: &mut Ui) {
+    let id = egui::Id::new("options_find_shortcut");
+    let (mut listening, mut keys): (bool, String) =
+        ui.ctx().data(|d| d.get_temp(id)).unwrap_or_default();
+    if listening {
+        let pressed = ui.input(|i| {
+            i.events.iter().find_map(|e| match e {
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } if !crate::shortcuts::is_modifier(*key) => Some((*key, *modifiers)),
+                _ => None,
+            })
+        });
+        if let Some((key, mods)) = pressed {
+            listening = false;
+            if !(key == egui::Key::Escape && mods.is_none()) {
+                keys = crate::shortcuts::format(mods, key);
+            }
+            // The press is the search's, not the dialog's (Escape) nor a
+            // command's.
+            ui.input_mut(|i| i.consume_key(mods, key));
+        }
+    }
+    ui.horizontal(|ui| {
+        ui.add_space(LIST_W + 12.0);
+        ui.label(tr("options.find_shortcut"));
+        let text = if listening {
+            tr("options.press_keys")
+        } else if keys.is_empty() {
+            tr("options.find_shortcut_click")
+        } else {
+            keys.clone()
+        };
+        let button = ui
+            .add_sized([150.0, 22.0], egui::Button::new(text).selected(listening))
+            .on_hover_text(tr("options.find_shortcut_tip"));
+        if button.clicked() {
+            listening = !listening;
+            if listening {
+                app.shortcut_editor.capture = None;
+                ui.ctx().memory_mut(|m| m.stop_text_input());
+            }
+            button.surrender_focus();
+        }
+        if !keys.is_empty() && !listening && ui.small_button("×").clicked() {
+            keys.clear();
+        }
+    });
+    if !keys.is_empty() && !listening {
+        let users: Vec<CommandItem> = command_items(app, None, "")
+            .into_iter()
+            .filter(|c| {
+                current_keys(app, c).iter().any(|k| {
+                    k.split(", ")
+                        .any(|one| crate::shortcuts::same(one.trim(), &keys))
+                })
+            })
+            .collect();
+        ui.horizontal(|ui| {
+            ui.add_space(LIST_W + 12.0);
+            ui.vertical(|ui| {
+                if users.is_empty() {
+                    ui.label(
+                        egui::RichText::new(trf("options.find_shortcut_free", &[("keys", &keys)]))
+                            .color(Tokens::text_dim()),
+                    );
+                }
+                for c in &users {
+                    let line = format!("{keys}  →  {}   ({})", c.name, c.place);
+                    if ui
+                        .link(line)
+                        .on_hover_text(tr("options.find_shortcut_open"))
+                        .clicked()
+                    {
+                        app.shortcut_editor.category = None;
+                        app.shortcut_editor.filter.clear();
+                        app.shortcut_editor.selected = Some(c.id.clone());
+                        app.shortcut_editor.keys_tab = true;
+                    }
+                }
+            });
+        });
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(id, (listening, keys)));
 }
 
 /// One row of the list: the command's picture and name.
