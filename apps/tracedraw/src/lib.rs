@@ -187,6 +187,7 @@ mod media;
 mod mesh_tool;
 mod color_points;
 mod fill_path;
+mod shortcuts_file;
 mod text_curve;
 mod number_texts;
 mod text_height;

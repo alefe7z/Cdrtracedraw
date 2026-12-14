@@ -2452,6 +2452,129 @@ fn commands_page(app: &mut App, ui: &mut Ui) {
             }
         });
     });
+    ui.add_space(6.0);
+    shortcut_files(app, ui);
+}
+
+/// Export the shortcut keys (a `.cdkeys` file CD Draw reads back, or a
+/// list to read as text or PDF, of the user's own keys or of all) and
+/// import a `.cdkeys` file in place of the user's keys.
+fn shortcut_files(app: &mut App, ui: &mut Ui) {
+    use crate::shortcuts_file::{self as sf, ShortcutFile};
+    let only_id = egui::Id::new("options_export_only_mine");
+    let mut only_mine: bool = ui.ctx().data(|d| d.get_temp(only_id)).unwrap_or(true);
+    ui.horizontal(|ui| {
+        ui.menu_button(tr("options.export_shortcuts"), |ui| {
+            if ui.button(tr("options.export_shortcuts_cdkeys")).clicked() {
+                ui.close();
+                crate::files::Dialog::new()
+                    .add_filter(tr("options.shortcuts_file"), &[sf::EXTENSION])
+                    .set_file_name(format!("{}.{}", tr("options.shortcuts_file_name"), sf::EXTENSION))
+                    .set_title(tr("options.export_shortcuts"))
+                    .save_file(app, |app, path| {
+                        let text = ShortcutFile::of(&app.settings).to_text();
+                        app.shortcut_editor.note = Some(match crate::files::write(&path, text) {
+                            Ok(()) => trf(
+                                "options.shortcuts_exported",
+                                &[("path", &path.display().to_string())],
+                            ),
+                            Err(e) => e.to_string(),
+                        });
+                    });
+            }
+            for (key, ext, pdf) in [
+                ("options.export_shortcuts_txt", "txt", false),
+                ("options.export_shortcuts_pdf", "pdf", true),
+            ] {
+                if ui.button(tr(key)).clicked() {
+                    ui.close();
+                    crate::files::Dialog::new()
+                        .add_filter(ext.to_uppercase(), &[ext])
+                        .set_file_name(format!("{}.{ext}", tr("options.shortcuts_file_name")))
+                        .set_title(tr("options.export_shortcuts"))
+                        .save_file(app, move |app, path| {
+                            let lines = shortcut_report(app, only_mine);
+                            let bytes = if pdf {
+                                sf::report_pdf(&lines)
+                            } else {
+                                sf::report_text(&lines).into_bytes()
+                            };
+                            app.shortcut_editor.note =
+                                Some(match crate::files::write(&path, bytes) {
+                                    Ok(()) => trf(
+                                        "options.shortcuts_exported",
+                                        &[("path", &path.display().to_string())],
+                                    ),
+                                    Err(e) => e.to_string(),
+                                });
+                        });
+                }
+            }
+        })
+        .response
+        .rich_tip(tr("options.export_shortcuts_tip"));
+        ui.checkbox(&mut only_mine, tr("options.export_only_mine"))
+            .rich_tip(tr("options.export_only_mine_tip"));
+        ui.add_space(8.0);
+        if ui
+            .button(tr("options.import_shortcuts"))
+            .rich_tip(tr("options.import_shortcuts_tip"))
+            .clicked()
+        {
+            crate::files::Dialog::new()
+                .add_filter(tr("options.shortcuts_file"), &[sf::EXTENSION, "json"])
+                .set_title(tr("options.import_shortcuts"))
+                .pick_file(app, |app, path| {
+                    let read = crate::files::read_to_string(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|t| ShortcutFile::parse(&t));
+                    app.shortcut_editor.note = Some(match read {
+                        Ok(f) => {
+                            let n = f.count();
+                            f.apply(&mut app.settings);
+                            app.shortcut_editor.capture = None;
+                            app.shortcut_editor.pending = None;
+                            trf("options.shortcuts_imported", &[("n", &n.to_string())])
+                        }
+                        Err(e) => trf("options.shortcuts_import_failed", &[("error", &e)]),
+                    });
+                });
+        }
+    });
+    ui.ctx().data_mut(|d| d.insert_temp(only_id, only_mine));
+}
+
+/// The list of the shortcut keys to read: every command with keys, or
+/// only those the user set (`only_mine`), keys first.
+fn shortcut_report(app: &App, only_mine: bool) -> Vec<String> {
+    use crate::shortcuts_file::Row;
+    let rows: Vec<Row> = command_items(app, None, "")
+        .into_iter()
+        .filter_map(|c| {
+            let mine = user_shortcut(app, &c.id).is_some_and(|k| !k.is_empty());
+            let keys = current_keys(app, &c).join(", ");
+            (!keys.is_empty() && (mine || !only_mine)).then(|| Row {
+                keys,
+                name: c.name.clone(),
+                place: c.place.clone(),
+                mine,
+            })
+        })
+        .collect();
+    let title = if only_mine {
+        tr("options.shortcuts_report_mine")
+    } else {
+        tr("options.shortcuts_report_all")
+    };
+    let mut lines = crate::shortcuts_file::report_lines(
+        &format!("CD Draw: {title}"),
+        &tr("options.shortcuts_report_mine_note"),
+        &rows,
+    );
+    if rows.is_empty() {
+        lines.push(tr("options.shortcuts_report_none"));
+    }
+    lines
 }
 
 /// Find a shortcut: press keys and see every command (menus, tools,
@@ -3876,6 +3999,36 @@ fn spiral_preview(ui: &mut Ui, revolutions: u32, logarithmic: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The list to read has every command with keys, or only the user's
+    /// own marked with `*`; written as text and as a PDF when
+    /// `TRACEDRAW_SHORTCUT_REPORT` names a folder.
+    #[test]
+    fn the_shortcut_list_has_every_command_with_keys_or_only_mine() {
+        let mut app = App::headless();
+        let ctx = egui::Context::default();
+        let mut entries = Vec::new();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            entries = crate::ui::menus::commands(&mut app, ui.ctx());
+        });
+        out.textures_delta.clear();
+        app.shortcut_editor.entries = entries;
+        set_menu_shortcut(&mut app, "menu.file.open", "Ctrl+Shift+O");
+        let all = shortcut_report(&app, false);
+        let mine = shortcut_report(&app, true);
+        assert!(all.len() > 50, "{}", all.len());
+        assert!(all.iter().any(|l| l.starts_with("Ctrl+S ")), "{all:?}");
+        assert!(mine.iter().any(|l| l.starts_with("Ctrl+Shift+O *")), "{mine:?}");
+        assert!(!mine.iter().any(|l| l.starts_with("Ctrl+S ")), "{mine:?}");
+        if let Ok(dir) = std::env::var("TRACEDRAW_SHORTCUT_REPORT") {
+            let dir = std::path::Path::new(&dir);
+            let _ = std::fs::write(
+                dir.join("atalhos.txt"),
+                crate::shortcuts_file::report_text(&all),
+            );
+            let _ = std::fs::write(dir.join("atalhos.pdf"), crate::shortcuts_file::report_pdf(&all));
+        }
+    }
 
     #[test]
     fn command_list_filters_by_menu_toolbox_and_text() {
