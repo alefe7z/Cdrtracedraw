@@ -13533,9 +13533,8 @@ fn corner_widgets_round_every_corner_or_the_chosen_ones() {
 #[test]
 fn corner_widgets_follow_their_preference_on_by_default() {
     use tracedraw_core::geometry::{BezPath, PathEl};
-    // Off at first (they are not part of the usual node editing); on,
-    // the Shape tool shows them.
-    assert!(!crate::settings::Settings::default().nodes.corner_widgets);
+    // On at first in CD Draw; the Shape tool shows them.
+    assert!(crate::settings::Settings::default().nodes.corner_widgets);
     let (ctx, mut app, rect) = setup();
     app.settings.nodes.corner_widgets = true;
     app.select(vec![rect]);
@@ -13597,9 +13596,10 @@ fn corner_widgets_follow_their_preference_on_by_default() {
     let json = serde_json::to_string(&app.settings).expect("settings");
     let back: crate::settings::Settings = serde_json::from_str(&json).expect("read back");
     assert!(back.nodes.corner_widgets);
-    // Settings saved before the preference existed read it as off.
+    // Settings saved before the preference existed read it as on, as
+    // CD Draw starts.
     let old: crate::settings::NodePrefs = serde_json::from_str("{}").expect("old prefs");
-    assert!(!old.corner_widgets);
+    assert!(old.corner_widgets);
 }
 
 /// Rounded corners follow node edits (#3265): dragging the node in the

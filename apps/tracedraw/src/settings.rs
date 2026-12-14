@@ -1932,7 +1932,7 @@ fn default_desktop() -> [u8; 3] {
 }
 
 /// How many one-time upgrades `Settings::upgrade` knows.
-const UPGRADES: u32 = 14;
+const UPGRADES: u32 = 15;
 
 fn default_outline_units() -> String {
     "mm".into()
@@ -2392,9 +2392,9 @@ impl Default for NodePrefs {
             mark_every_node: false,
             pick_distance: 6.0,
             object_pick_distance: 3.0,
-            corner_widgets: false,
+            corner_widgets: true,
             corner_one_at_a_time: true,
-            corners_follow_edits: false,
+            corners_follow_edits: true,
             color_by_type: false,
             cusp_rgb: [0xE0, 0x60, 0x00],
             smooth_rgb: [0x10, 0x9A, 0x30],
@@ -4197,6 +4197,14 @@ impl Settings {
             self.hyphens_when_pasting = false;
             self.center_dialogs = false;
         }
+        // CD Draw keeps the Shape tool's corner rings and the corners
+        // that follow node edits on: step 14 above took them away from
+        // preferences saved before. On once; turned off afterwards they
+        // stay off.
+        if self.upgrades < 15 {
+            self.nodes.corner_widgets = true;
+            self.nodes.corners_follow_edits = true;
+        }
         self.upgrades = self.upgrades.max(UPGRADES);
         migrate_command_keys(&mut self.shortcuts);
         migrate_command_keys(&mut self.node_shortcuts);
@@ -4644,8 +4652,9 @@ mod tests {
     fn behaviour_unlike_the_usual_editing_starts_off() {
         // New preferences: off.
         let fresh = Settings::default();
-        assert!(!fresh.nodes.corner_widgets);
-        assert!(!fresh.nodes.corners_follow_edits);
+        // CD Draw keeps the corner rings on (upgrade 15).
+        assert!(fresh.nodes.corner_widgets);
+        assert!(fresh.nodes.corners_follow_edits);
         assert!(!fresh.nodes.show_direction);
         assert!(!fresh.treat_all_filled);
         assert!(!fresh.focus_double_click);
@@ -4673,7 +4682,7 @@ mod tests {
         let read: Settings = serde_json::from_str(&saved).expect("read");
         let s = read.upgrade();
         assert_eq!(s.upgrades, UPGRADES);
-        assert!(!s.nodes.corner_widgets && !s.nodes.corners_follow_edits);
+        assert!(s.nodes.corner_widgets && s.nodes.corners_follow_edits);
         assert!(!s.nodes.show_direction && !s.treat_all_filled);
         assert!(!s.focus_double_click && !s.smooth_zoom);
         assert!(!s.formats.import_link_pictures);

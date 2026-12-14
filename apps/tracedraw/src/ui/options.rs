@@ -1450,6 +1450,19 @@ fn nodes_page(app: &mut App, ui: &mut Ui) {
     });
     ui.checkbox(&mut n.show_direction, tr("opt.show_curve_direction"));
     ui.checkbox(&mut app.settings.node_tracking, tr("opt.node_tracking"));
+    // The Shape tool's corner rings (#635, #884): a ring inside each
+    // corner of the curve being edited, dragged to round it.
+    let n = &mut app.settings.nodes;
+    ui.checkbox(&mut n.corner_widgets, tr("options.corner_widgets"))
+        .on_hover_text(tr("options.corner_widgets_tip"));
+    ui.add_enabled_ui(n.corner_widgets, |ui| {
+        ui.indent("corner_rings", |ui| {
+            ui.checkbox(&mut n.corner_one_at_a_time, tr("options.corner_one_at_a_time"))
+                .on_hover_text(tr("options.corner_one_at_a_time_tip"));
+            ui.checkbox(&mut n.corners_follow_edits, tr("options.corners_follow_edits"))
+                .on_hover_text(tr("options.corners_follow_edits_tip"));
+        });
+    });
     ui.horizontal(|ui| {
         ui.label(tr("options.node_pick_distance"));
         ui.add(
@@ -2514,7 +2527,7 @@ fn find_by_shortcut(app: &mut App, ui: &mut Ui) {
                     );
                 }
                 for c in &users {
-                    let line = format!("{keys}  →  {}   ({})", c.name, c.place);
+                    let line = format!("{keys}:  {}   ({})", c.name, c.place);
                     if ui
                         .link(line)
                         .on_hover_text(tr("options.find_shortcut_open"))
