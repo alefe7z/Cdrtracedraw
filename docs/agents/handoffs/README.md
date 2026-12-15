@@ -8,7 +8,7 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 - 2026-12-15 · [Simulação visual do contorno](2026-12-15-contorno-previa.md)
 
-- 2026-12-15 · [Deslocamento de contorno](2026-12-15-deslocamento-contorno.md) · código local `fc65af771`
+- 2026-12-15 · [Deslocamento de contorno](2026-12-15-deslocamento-contorno.md) · publicado em `codex/contour-offset` · `fc65af771`
 
 - 2026-12-15 · [Impressão CMYK publicada para integração](2026-12-15-impressao-cmyk-publicada.md) · `codex/print-pages` · `41ccd8271`
 

@@ -2,7 +2,7 @@
 
 ### 1. Metadados
 - **Status:** CONCLUÍDO
-- **Objetivo da Tarefa:** Mostrar visualmente a interação de contorno implementada no commit local `fc65af771`.
+- **Objetivo da Tarefa:** Mostrar visualmente a interação de contorno implementada no commit `fc65af771`.
 - **Escopo Afetado:** Documentação visual. Nenhum código do aplicativo alterado.
 
 ![Simulação de contorno](contorno-previa.png)
@@ -28,5 +28,5 @@ O último quadro mostra o resultado ao voltar para fora e soltar em 6 mm. A barr
 
 ### 5. Riscos, Pendências e Próxima Ação
 - **Efeitos colaterais potenciais:** N/A
-- **Pendências/Bloqueios:** Código ainda local.
+- **Pendências/Bloqueios:** Código [publicado para integração](2026-12-15-deslocamento-contorno.md) em codex/contour-offset.
 - **Próximo passo recomendado:** Comparar com a aplicação executando o mesmo gesto no Windows.
