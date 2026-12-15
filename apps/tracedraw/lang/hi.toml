@@ -4074,6 +4074,7 @@ print.show_strip = "शीट पट्टी" # mt
 print.show_strip_tip = "सभी शीटें नीचे छोटी, स्थिति पंक्ति के साथ; क्लिक करने पर वह शीट दिखती है।" # mt
 print.show_options = "विकल्प पैनल" # mt
 print.show_options_tip = "बाईं ओर प्रिंट विकल्प। बंद होने पर शीट पूरी विंडो लेती है।" # mt
+print.no_output = "प्रिंट करने के लिए कोई पृष्ठ या प्लेट नहीं चुनी गई है"
 print.print_sheet = "यह शीट प्रिंट करें" # mt
 print.print_sheet_tip = "केवल दिखाई गई शीट प्रिंट करें (सेपरेशन चालू होने पर उसकी प्लेटों सहित)।" # mt
 print.print_and_close = "प्रिंट करें और बंद करें" # mt

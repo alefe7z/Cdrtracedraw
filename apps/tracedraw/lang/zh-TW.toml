@@ -4074,6 +4074,7 @@ print.show_strip = "紙張列" # mt
 print.show_strip_tip = "所有紙張以縮圖顯示在底部，並附狀態列；按一下即顯示該紙張。" # mt
 print.show_options = "選項面板" # mt
 print.show_options_tip = "左側的列印選項。關閉後紙張佔滿視窗。" # mt
+print.no_output = "未選取要列印的頁面或色版"
 print.print_sheet = "列印此紙張" # mt
 print.print_sheet_tip = "僅列印顯示的紙張（開啟分色時包括其印版）。" # mt
 print.print_and_close = "列印並關閉" # mt

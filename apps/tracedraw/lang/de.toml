@@ -4074,6 +4074,7 @@ print.show_strip = "Bogenleiste" # mt
 print.show_strip_tip = "Alle Bögen klein am unteren Rand, mit der Statuszeile; ein Klick zeigt diesen Bogen." # mt
 print.show_options = "Optionsbereich" # mt
 print.show_options_tip = "Die Druckoptionen links. Aus, der Bogen füllt das Fenster." # mt
+print.no_output = "Keine Seiten oder Druckplatten zum Drucken ausgewählt"
 print.print_sheet = "Diesen Bogen drucken" # mt
 print.print_sheet_tip = "Nur den gezeigten Bogen drucken (mit seinen Auszügen, wenn Separationen an sind)." # mt
 print.print_and_close = "Drucken und schließen" # mt

@@ -4074,6 +4074,7 @@ print.show_strip = "Strip lembar" # mt
 print.show_strip_tip = "Semua lembar kecil di bawah, dengan baris status; klik menampilkan lembar itu." # mt
 print.show_options = "Panel opsi" # mt
 print.show_options_tip = "Opsi cetak di kiri. Jika mati, lembar memenuhi jendela." # mt
+print.no_output = "Tidak ada halaman atau pelat yang dipilih untuk dicetak"
 print.print_sheet = "Cetak Lembar Ini" # mt
 print.print_sheet_tip = "Cetak hanya lembar yang ditampilkan (dengan pelatnya saat separasi aktif)." # mt
 print.print_and_close = "Cetak dan Tutup" # mt

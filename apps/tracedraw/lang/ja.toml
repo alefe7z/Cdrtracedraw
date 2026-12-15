@@ -4074,6 +4074,7 @@ print.show_strip = "用紙ストリップ" # mt
 print.show_strip_tip = "すべての用紙を下部に小さく表示し、ステータス行を添えます。クリックでその用紙を表示します。" # mt
 print.show_options = "オプションパネル" # mt
 print.show_options_tip = "左側の印刷オプション。オフにすると用紙がウィンドウ全体に広がります。" # mt
+print.no_output = "印刷するページまたは版が選択されていません"
 print.print_sheet = "この用紙を印刷" # mt
 print.print_sheet_tip = "表示中の用紙だけを印刷します（色分解がオンのときはその版も）。" # mt
 print.print_and_close = "印刷して閉じる" # mt

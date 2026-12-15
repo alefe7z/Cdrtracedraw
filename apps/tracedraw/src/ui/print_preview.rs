@@ -9,7 +9,7 @@
 //! bar under them. See `docs/behavior/printing.md`, Print Preview.
 
 use crate::app::App;
-use crate::export::{plate_page, plates, plates_used, print_sheets, Plate};
+use crate::export::{plate_page, plates, print_sheets, Plate};
 use crate::i18n::{tr, trf};
 use crate::theme::Tokens;
 use crate::ui::dialogs::{Dialog, PrintState};
@@ -65,19 +65,19 @@ pub struct PrintPreview {
     pub options: Option<PrintState>,
     /// 0 millimetres, 1 inches, 2 points.
     pub units: usize,
-    built: Option<(String, Document, Vec<bool>)>,
+    built: Option<(String, Document, Vec<(usize, usize, String)>)>,
     texture: Option<(String, egui::TextureHandle)>,
 }
 
 impl PrintPreview {
     pub fn new(st: PrintState) -> Self {
         PrintPreview {
+            color: st.ex.color_separations,
             st,
             sheet: 0,
             plate: 0,
             zoom: Zoom::Page,
             tool: PvTool::Pick,
-            color: true,
             fullscreen: false,
             from_dialog: false,
             options: None,
@@ -92,6 +92,7 @@ impl PrintPreview {
 fn settings_key(st: &PrintState) -> String {
     let mut st = st.clone();
     st.preflight = None;
+    st.output_profiles = None;
     st.copies = 1;
     st.tab = 0;
     st.ex.side_preview = false;
@@ -100,12 +101,29 @@ fn settings_key(st: &PrintState) -> String {
 
 /// The sheets for the settings, built again only when they changed, and
 /// which plates they use.
-fn sheets<'a>(app: &App, pv: &'a mut PrintPreview) -> (&'a Document, &'a [bool]) {
+fn sheets<'a>(app: &App, pv: &'a mut PrintPreview) -> (&'a Document, &'a [(usize, usize, String)]) {
     let key = settings_key(&pv.st);
     if pv.built.as_ref().map(|(k, _, _)| k != &key).unwrap_or(true) {
-        let doc = print_sheets(app, &pv.st);
-        let used = plates_used(&doc);
-        pv.built = Some((key, doc, used));
+        let mut doc = print_sheets(app, &pv.st);
+        // Only the preview uses source names. Spool and screen names
+        // retain the physical sheet number from imposition.
+        if matches!(pv.st.layout(), crate::imposition::Layout::AsIs)
+            && pv.st.cell_order.is_empty() && !pv.st.tile
+        {
+            let mut indexes = crate::export::printed_pages(app, &pv.st);
+            if pv.st.reverse_order {
+                indexes.reverse();
+            }
+            if doc.pages.len() == indexes.len() {
+                for (sheet, index) in doc.pages.iter_mut().zip(indexes) {
+                    if let Some(page) = app.doc().pages.get(index) {
+                        sheet.name.clone_from(&page.name);
+                    }
+                }
+            }
+        }
+        let list = tabs(&doc, &pv.st);
+        pv.built = Some((key, doc, list));
         pv.texture = None;
     }
     let b = pv
@@ -177,18 +195,25 @@ fn plate_name(i: usize, name: &str) -> String {
 /// The tabs along the bottom: each sheet, or with separations each plate
 /// of each sheet that prints (the used ones, or all with Show empty
 /// plates, less those left out): (sheet, plate, label).
-pub fn tabs(doc: &Document, used: &[bool], st: &PrintState) -> Vec<(usize, usize, String)> {
+pub fn tabs(doc: &Document, st: &PrintState) -> Vec<(usize, usize, String)> {
     let mut out = Vec::new();
-    let names = plates(doc);
-    for (si, _) in doc.pages.iter().enumerate() {
-        let page = trf("prt.page_n", &[("n", &(si + 1).to_string())]);
+    let names = if st.separations {
+        crate::export::job_plates(doc, st)
+    } else {
+        Vec::new()
+    };
+    for (si, sheet) in doc.pages.iter().enumerate() {
+        let page = if sheet.name.is_empty() || sheet.name == (si + 1).to_string() {
+            trf("prt.page_n", &[("n", &(si + 1).to_string())])
+        } else {
+            sheet.name.clone()
+        };
         if !st.separations {
             out.push((si, 0, page));
             continue;
         }
-        for (pi, (_, name)) in names.iter().enumerate() {
-            let shown = st.ex.show_empty_plates || used.get(pi).copied().unwrap_or(false);
-            if shown && !st.ex.excluded_plates.contains(name) {
+        for &(pi, plate, ref name) in &names {
+            if !st.skip_empty_plates || crate::export::plate_has_ink(sheet, plate) {
                 out.push((si, pi + 1, format!("{page} - {}", plate_name(pi, name))));
             }
         }
@@ -226,13 +251,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     };
     let mut close = false;
     let mut print = false;
+    let mut only_sheet = false;
     let ctx = ui.ctx().clone();
     // Keep the shown tab among the tabs there are.
-    let list = {
-        let st = pv.st.clone();
-        let (doc, used) = sheets(app, &mut pv);
-        tabs(doc, used, &st)
-    };
+    let list = sheets(app, &mut pv).1.to_vec();
     let mut at = list
         .iter()
         .position(|(s, p, _)| *s == pv.sheet && *p == pv.plate)
@@ -242,8 +264,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         pv.plate = *p;
     }
 
+    if list.is_empty() {
+        pv.plate = 0;
+    }
     if !pv.fullscreen {
-        menu_bar(app, ui, &mut pv, &mut print, &mut close);
+        menu_bar(app, ui, &mut pv, &mut print, &mut only_sheet, &mut close);
         egui::Panel::top("print_preview_bar")
             .frame(bar_frame())
             .exact_size(32.0)
@@ -304,7 +329,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 i.key_pressed(egui::Key::PageUp),
                 i.key_pressed(egui::Key::PageDown),
                 i.key_pressed(egui::Key::Escape),
-                i.modifiers.command && i.key_pressed(egui::Key::P),
+                i.modifiers.command && i.events.iter().any(|event| matches!(event,
+                    egui::Event::Key { key: egui::Key::P, pressed: true, repeat: false, .. }
+                )),
             )
         });
         let mut at2 = at;
@@ -330,8 +357,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     }
 
-    if print {
-        match crate::export::print(app, &pv.st) {
+    if print || only_sheet {
+        let result = if only_sheet {
+            crate::export::print_sheet(app, &pv.st, Some(pv.sheet))
+        } else {
+            crate::export::print(app, &pv.st)
+        };
+        match result {
             Ok(msg) => app.status = msg,
             Err(e) => app.status = format!("{}: {e}", tr("dialog.print_failed")),
         }
@@ -339,8 +371,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             app.settings.printing.remember(&pv.st);
             app.settings.save();
         }
-        app.print_preview = None;
-        return;
     }
     if close {
         // Back to the Print dialog it came from.
@@ -360,7 +390,14 @@ fn bar_frame() -> egui::Frame {
 
 // ----- the menu bar -------------------------------------------------------------
 
-fn menu_bar(app: &mut App, ui: &mut Ui, pv: &mut PrintPreview, print: &mut bool, close: &mut bool) {
+fn menu_bar(
+    app: &mut App,
+    ui: &mut Ui,
+    pv: &mut PrintPreview,
+    print: &mut bool,
+    only_sheet: &mut bool,
+    close: &mut bool,
+) {
     use crate::ui::menus::{access, body, item_label, sep, BAR_FONT, MENU_WIDTH};
     egui::Panel::top("print_preview_menu")
         .frame(
@@ -392,6 +429,9 @@ fn menu_bar(app: &mut App, ui: &mut Ui, pv: &mut PrintPreview, print: &mut bool,
                     menu(ui, "ppv.menu_file", &mut |ui| {
                         if item_label(ui, &tr("ppv.print"), "Ctrl+P", true) {
                             *print = true;
+                        }
+                        if item_label(ui, &tr("print.print_sheet"), "", true) {
+                            *only_sheet = true;
                         }
                         sep(ui);
                         if item_label(ui, &tr("ppv.save_style"), "", true) {
@@ -1029,6 +1069,10 @@ fn sheet_view(app: &App, ui: &mut Ui, pv: &mut PrintPreview) {
     let area = ui.available_rect_before_wrap();
     let ctx = ui.ctx().clone();
     let (separations, sheet, plate) = (pv.st.separations, pv.sheet, pv.plate);
+    if separations && plate == 0 {
+        ui.centered_and_justified(|ui| ui.label(tr("print.no_output")));
+        return;
+    }
     let (page, ink) = {
         let (doc, _) = sheets(app, pv);
         let Some(page) = shown_page(doc, sheet, plate, separations) else {
@@ -1279,7 +1323,14 @@ pub fn thumbnail(
     st: &PrintState,
     size: egui::Vec2,
 ) -> Option<egui::TextureHandle> {
-    let key = format!("{}|{:?}", settings_key(st), size);
+    let key = format!(
+        "{}|{size:?}|{:?}|{:?}|{:?}|{}",
+        settings_key(st),
+        app.page,
+        app.selection,
+        app.engine.revision(),
+        app.document_title()
+    );
     let id = egui::Id::new("print_side_preview");
     if let Some((k, tex)) = ctx.data(|d| d.get_temp::<(String, egui::TextureHandle)>(id)) {
         if k == key {
@@ -1287,14 +1338,20 @@ pub fn thumbnail(
         }
     }
     let doc = print_sheets(app, st);
-    let page = doc.pages.first()?;
+    let (sheet, plate, _) = tabs(&doc, st).into_iter().next()?;
+    let page = shown_page(&doc, sheet, plate, st.separations)?;
     let zoom = (size.x as f64 / page.size.width).min(size.y as f64 / page.size.height);
     if !(zoom.is_finite() && zoom > 0.0) {
         return None;
     }
     let w = (page.size.width * zoom).round().max(1.0) as u32;
     let h = (page.size.height * zoom).round().max(1.0) as u32;
-    let img = render_sheet(page, w, h, zoom)?;
+    let mut img = render_sheet(&page, w, h, zoom)?;
+    if st.separations && st.ex.color_separations {
+        if let Some(ink) = plate_color(&doc, plate) {
+            tint(&mut img, ink);
+        }
+    }
     let tex = ctx.load_texture("print_side_preview", img, egui::TextureOptions::LINEAR);
     ctx.data_mut(|d| d.insert_temp(id, (key, tex.clone())));
     Some(tex)
@@ -1542,19 +1599,19 @@ mod tests {
     fn the_tabs_are_the_pages_or_the_plates_that_print() {
         crate::i18n::set_language("en");
         let doc = doc_with_cmyk();
-        let used = plates_used(&doc);
+        let used = crate::export::plates_used(&doc);
         assert_eq!(used, vec![true, true, false, false]);
         let mut st = PrintState::default();
-        let t = tabs(&doc, &used, &st);
+        let t = tabs(&doc, &st);
         assert_eq!(t, vec![(0, 0, "Page 1".to_string())]);
         st.separations = true;
-        let t = tabs(&doc, &used, &st);
+        let t = tabs(&doc, &st);
         let labels: Vec<&str> = t.iter().map(|x| x.2.as_str()).collect();
         assert_eq!(labels, ["Page 1 - Cyan", "Page 1 - Magenta"]);
         st.ex.show_empty_plates = true;
-        assert_eq!(tabs(&doc, &used, &st).len(), 4);
+        assert_eq!(tabs(&doc, &st).len(), 4);
         st.ex.excluded_plates.push("Magenta".into());
-        assert_eq!(tabs(&doc, &used, &st).len(), 3);
+        assert_eq!(tabs(&doc, &st).len(), 3);
     }
 
     #[test]

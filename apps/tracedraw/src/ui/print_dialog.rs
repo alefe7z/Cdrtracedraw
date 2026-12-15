@@ -205,9 +205,20 @@ pub fn print_dialog(app: &mut App, ctx: &Context, st: &mut PrintState, close: &m
     if app.poll_printers(st) {
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
     }
-    match show(app, ctx, st, Kind::Print, close) {
+    let outcome = show(app, ctx, st, Kind::Print, close);
+    handle_print_action(app, st, close, outcome, crate::export::print);
+}
+
+fn handle_print_action(
+    app: &mut App,
+    st: &mut PrintState,
+    close: &mut bool,
+    outcome: Option<Outcome>,
+    send: impl FnOnce(&mut App, &PrintState) -> Result<String, String>,
+) {
+    match outcome {
         Some(Outcome::Print) => {
-            match crate::export::print(app, st) {
+            match send(app, st) {
                 Ok(msg) if !msg.is_empty() => app.status = msg,
                 Ok(_) => {}
                 Err(e) => app.status = format!("{}: {e}", tr("dialog.print_failed")),
@@ -216,9 +227,10 @@ pub fn print_dialog(app: &mut App, ctx: &Context, st: &mut PrintState, close: &m
                 app.settings.printing.remember(st);
                 app.settings.save();
             }
-            *close = true;
+            // Sending a job leaves this dialog and its settings available.
         }
         Some(Outcome::Apply) => {
+            app.print_range_applied = Some((st.range, st.pages.clone(), st.parity, st.copies));
             app.settings.printing.remember(st);
             app.settings.save();
         }
@@ -267,6 +279,7 @@ pub fn show(
     // programs press for it.
     if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::T)) {
         st.range = 1;
+        st.all_pages = false;
     }
     let mut out = None;
     let x_closed = chrome::dialog(ctx, "print_dialog", &title, size, |ui| {
@@ -602,12 +615,12 @@ fn tab_general(app: &mut App, ui: &mut Ui, o: Pos2, st: &mut PrintState) {
         &tr("prt.pages"),
         many,
     ) {
+        if st.range != 2 && st.pages.is_empty() {
+            st.pages = format!("1-{}", app.doc().pages.len());
+        }
         st.range = 2;
     }
     let pages_on = st.range == 2;
-    if st.pages.is_empty() {
-        st.pages = format!("1-{}", app.doc().pages.len());
-    }
     field(
         ui,
         "prt_pages",
@@ -945,19 +958,98 @@ fn tab_color(app: &mut App, ui: &mut Ui, o: Pos2, st: &mut PrintState) {
         true,
     );
     lbl(ui, o, 32.0, 226.0, &tr("prt.profile"), true);
-    let profile = trf(
+    use crate::color_policy::{FoundProfile, Space};
+    use tracedraw_core::icc::{ColorSpace, Intent};
+    let profiles = st
+        .output_profiles
+        .get_or_insert_with(crate::color_policy::system_profiles);
+    let loaded = egui::Id::new("prt_loaded_icc");
+    if let Some(p) = ui.ctx().data_mut(|d| d.remove_temp::<Option<FoundProfile>>(loaded).flatten()) {
+        st.output_profile = Some(p.path.clone());
+        st.use_document_profile = false;
+        if !profiles.iter().any(|other| other.path == p.path) {
+            profiles.push(p);
+        }
+    }
+    let default = trf(
         "prt.profile_default",
         &[("name", &app.settings.color.cmyk_profile)],
     );
+    let embedded = app
+        .doc()
+        .cmyk_profile
+        .as_ref()
+        .map(|p| format!("({}) {}", tr("color_mgmt.tab_document"), p.name));
+    let shown = if st.use_document_profile {
+        embedded.clone().unwrap_or_else(|| default.clone())
+    } else {
+        profiles
+            .iter()
+            .find(|p| Some(&p.path) == st.output_profile.as_ref())
+            .map(|p| p.name.clone())
+            .unwrap_or_else(|| default.clone())
+    };
     combo(
         ui,
         "prt_profile",
         o,
         rect(218.0, 214.0, 496.0, 238.0),
-        profile.clone(),
+        shown,
         true,
         |ui| {
-            let _ = ui.selectable_label(true, profile.as_str());
+            if let Some(name) = embedded {
+                if ui.selectable_label(st.use_document_profile, name).clicked() {
+                    st.use_document_profile = true;
+                    st.output_profile = None;
+                }
+            }
+            if ui
+                .selectable_label(
+                    !st.use_document_profile && st.output_profile.is_none(),
+                    default,
+                )
+                .clicked()
+            {
+                st.use_document_profile = false;
+                st.output_profile = None;
+            }
+            if ui.button(tr("color_mgmt.load_profiles")).clicked() {
+                let ctx = ui.ctx().clone();
+                crate::files::Dialog::new()
+                    .add_filter("ICC", &["icc", "icm"])
+                    .pick_file(app, move |app, path| {
+                        let path = path.to_string_lossy().into_owned();
+                        if let Some(profile) = crate::color_policy::load(&path).filter(|p| {
+                            p.color_space() == ColorSpace::Cmyk && p.has_pcs_to_device()
+                        }) {
+                            let name = profile.description().unwrap_or(&path).to_string();
+                            ctx.data_mut(|d| {
+                                d.insert_temp(
+                                    loaded,
+                                    Some(FoundProfile {
+                                        name,
+                                        path,
+                                        space: Space::Cmyk,
+                                    }),
+                                )
+                            });
+                        } else {
+                            app.status = trf("status.icc_failed", &[("e", &path)]);
+                        }
+                    });
+            }
+            egui::ScrollArea::vertical()
+                .max_height(250.0)
+                .show(ui, |ui| {
+                    for p in profiles.iter().filter(|p| p.space == Space::Cmyk) {
+                        if ui
+                            .selectable_value(&mut st.output_profile, Some(p.path.clone()), &p.name)
+                            .clicked()
+                        {
+                            st.use_document_profile = false;
+                        }
+                    }
+                });
         },
     );
     chk(
@@ -1000,6 +1092,15 @@ fn tab_color(app: &mut App, ui: &mut Ui, o: Pos2, st: &mut PrintState) {
             }
         },
     );
+    st.output_intent = match st.ex.intent {
+        0 => Intent::Perceptual,
+        2 => Intent::Saturation,
+        3 => Intent::AbsoluteColorimetric,
+        _ => Intent::RelativeColorimetric,
+    };
+    if !st.separations {
+        st.grayscale = st.ex.output_colors == 2;
+    }
     hline(ui, o, 18.0, 510.0, 325.0);
     info_icon(ui, o + Vec2::new(26.0, 350.0));
     wrapped(ui, o, 47.0, 337.0, 470.0, &tr("prt.color_info"), true);
@@ -1188,7 +1289,8 @@ fn plates_table(app: &mut App, ui: &mut Ui, o: Pos2, st: &mut PrintState) {
         FontId::proportional(FONT),
         Tokens::text(),
     );
-    let doc = app.doc();
+    let sheets = crate::export::print_sheets(app, st);
+    let doc = &sheets;
     let used = crate::export::plates_used(doc);
     for (row, (plate, name, color)) in plate_rows(doc, &used, st.ex.show_empty_plates)
         .into_iter()
@@ -2319,8 +2421,11 @@ fn button_row(
         ));
     }
     let right = width - 29.0;
-    let enter =
-        ui.input(|i| i.key_pressed(egui::Key::Enter)) && ui.ctx().memory(|m| m.focused().is_none());
+    // Holding Enter must not queue repeated jobs while the dialog stays open.
+    let enter = ui.ctx().memory(|m| m.focused().is_none())
+        && ui.input(|i| i.events.iter().any(|event| matches!(event,
+            egui::Event::Key { key: egui::Key::Enter, pressed: true, repeat: false, .. }
+        )));
     match kind {
         Kind::Print => {
             let pv = Rect::from_min_size(o + Vec2::new(42.0, y0), Vec2::new(180.0, 26.0));
@@ -2926,6 +3031,38 @@ mod tests {
         assert_eq!(issues_tab_name(3), "3 Issues");
     }
 
+    #[test]
+    fn print_stays_open_after_success_or_failure_until_cancel() {
+        let mut app = App::headless();
+        app.settings.printing.remember_last = false;
+        let mut st = PrintState {
+            range: 1,
+            all_pages: false,
+            separations: true,
+            tab: 2,
+            ..Default::default()
+        };
+        st.ex.excluded_plates.push("Magenta".into());
+        let original = st.clone();
+        let mut close = false;
+        let mut sent = 0;
+        for result in [Ok("queued".to_string()), Err("offline".to_string())] {
+            handle_print_action(&mut app, &mut st, &mut close, Some(Outcome::Print), |_, job| {
+                assert_eq!(job, &original);
+                sent += 1;
+                result
+            });
+            assert!(!close);
+            assert_eq!(st, original);
+        }
+        handle_print_action(&mut app, &mut st, &mut close, Some(Outcome::Cancel), |_, _| {
+            sent += 1;
+            Ok(String::new())
+        });
+        assert_eq!(sent, 2);
+        assert!(close);
+    }
+
     /// Ctrl+T in the Print dialog picks Current page.
     #[test]
     fn ctrl_t_picks_the_current_page() {
@@ -2950,6 +3087,7 @@ mod tests {
         });
         out.textures_delta.clear();
         assert_eq!(st.range, 1);
+        assert!(!st.all_pages);
         assert!(!close);
     }
 

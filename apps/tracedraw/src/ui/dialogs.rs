@@ -903,7 +903,9 @@ pub struct PrintState {
     pub output_intent: tracedraw_core::icc::Intent,
     /// The RGB and CMYK profiles found here, read when the Color tab
     /// first shows.
-    pub output_profiles: Option<Vec<crate::color_policy::FoundProfile>>,    /// The options of the Print dialog's tabs that came later.
+    pub output_profiles: Option<Vec<crate::color_policy::FoundProfile>>,
+    pub use_document_profile: bool,
+    /// The options of the Print dialog's tabs that came later.
     pub ex: crate::ui::print_dialog::PrintExtra,
 }
 
@@ -1108,41 +1110,46 @@ impl PrintState {
     /// The indexes of the pages to print among `count` pages, the current
     /// one being `current`.
     pub fn page_indexes(&self, count: usize, current: usize) -> Vec<usize> {
-        let picked = self.range_indexes(count, current);
-        // Odd or even pages of the drawing or of the list; the current
-        // page and the selection stay as they are, and a choice that
-        // leaves no page is let go rather than printing nothing (#951).
-        if self.parity == 0 || matches!(self.range, 1 | 3) || self.range == 0 && !self.all_pages {
-            return picked;
+        if count == 0 {
+            return Vec::new();
         }
-        let odd = self.parity == 1;
-        let kept: Vec<usize> = picked
-            .iter()
-            .copied()
-            .filter(|i| (i % 2 == 0) == odd)
-            .collect();
-        if kept.is_empty() {
-            picked
-        } else {
-            kept
+        if matches!(self.range, 1 | 3) || self.range == 0 && !self.all_pages {
+            return (current < count).then_some(current).into_iter().collect();
         }
-    }
-
-    /// The pages of the range, before the odd or even choice.
-    fn range_indexes(&self, count: usize, current: usize) -> Vec<usize> {
-        match self.range {
-            1 | 3 => vec![current.min(count.saturating_sub(1))],
-            2 => {
-                let picked = parse_page_list(&self.pages, count);
-                if picked.is_empty() {
-                    (0..count).collect()
+        let mut picked = if self.range == 2 {
+            // A typo must never expand a print job to the entire drawing.
+            let text = self.pages.replace(['–', '—'], "-");
+            let mut normalized = String::new();
+            for token in text.split_whitespace() {
+                if !normalized.ends_with('-') && !token.starts_with('-') {
+                    normalized.push(' ');
+                }
+                normalized.push_str(token);
+            }
+            for part in normalized.split([',', ';', ' ']).filter(|s| !s.is_empty()) {
+                let (a, b) = part.split_once('-').unwrap_or((part, part));
+                let start = if a.is_empty() {
+                    1
                 } else {
-                    picked
+                    a.parse().unwrap_or(0)
+                };
+                let end = if b.is_empty() {
+                    count
+                } else {
+                    b.parse().unwrap_or(0)
+                };
+                if part == "-" || start == 0 || start > end || end > count {
+                    return Vec::new();
                 }
             }
-            _ if !self.all_pages => vec![current.min(count.saturating_sub(1))],
-            _ => (0..count).collect(),
+            parse_page_list(&normalized, count)
+        } else {
+            (0..count).collect()
+        };
+        if self.parity != 0 {
+            picked.retain(|i| (i % 2 == 0) == (self.parity == 1));
         }
+        picked
     }
 }
 
@@ -1263,8 +1270,9 @@ impl Default for PrintState {
             tile_marks: true,
             show_tiles: false,
             output_profile: None,
-            output_intent: tracedraw_core::icc::Intent::Perceptual,
+            output_intent: tracedraw_core::icc::Intent::RelativeColorimetric,
             output_profiles: None,
+            use_document_profile: false,
             crop_length: crate::imposition::CropStyle::default().length,
             crop_offset: crate::imposition::CropStyle::default().offset,
             crop_width: crate::imposition::CropStyle::default().width,
