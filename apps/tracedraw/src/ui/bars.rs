@@ -1841,6 +1841,9 @@ pub fn property_band_rows(two: bool, rows: u8) -> u8 {
 /// as chosen (#4567), its hint gathered for the status bar.
 pub fn property_bar_body(app: &mut App, ui: &mut Ui) {
     let icons = app.settings.bars.property_icons;
+    let pick = crate::ui::bar_items::customization_open(app)
+        && app.options_page == crate::ui::options::OptionsPage::Commands;
+    crate::ui::propbar::begin_command_pick(pick);
     crate::ui::propbar::begin_bar_hint();
     crate::ui::propbar::arm_bar_command();
     crate::ui::btn_icons::with_icons_only(icons, || {
@@ -1854,6 +1857,7 @@ pub fn property_bar_body(app: &mut App, ui: &mut Ui) {
             &[("name", &crate::ui::propbar::bar_command_name(&id))],
         );
     }
+    crate::ui::propbar::begin_command_pick(false);
     crate::ui::propbar::end_bar_hint();
 }
 

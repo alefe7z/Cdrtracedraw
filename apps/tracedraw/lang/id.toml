@@ -15009,6 +15009,7 @@ status.color_target_outline = "Shift+klik pipet mewarnai garis tepi" # mt
 docker_catalog.search = "Cari panel" # mt
 docker_catalog.no_match = "Tidak ada panel dengan nama itu" # mt
 options.search_none = "Tidak ada pengaturan dengan nama itu" # mt
+options.click_tool = "Klik alat atau perintah menu"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

@@ -15105,6 +15105,7 @@ status.color_target_outline = "Shift+ຄລິກຫຼອດດູດທາເ�
 docker_catalog.search = "ຊອກຫາແຜງ" # mt
 docker_catalog.no_match = "ບໍ່ມີແຜງຊື່ນີ້" # mt
 options.search_none = "ບໍ່ມີການຕັ້ງຄ່າຊື່ນີ້" # mt
+options.click_tool = "ຄລິກເຄື່ອງມື ຫຼື ຄຳສັ່ງ"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

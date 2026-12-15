@@ -15029,6 +15029,7 @@ status.color_target_outline = "Shift+klik van het pipet kleurt de omtrek" # mt
 docker_catalog.search = "Vensters zoeken" # mt
 docker_catalog.no_match = "Geen venster met die naam" # mt
 options.search_none = "Geen instelling met die naam" # mt
+options.click_tool = "Klik op een gereedschap of opdracht"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

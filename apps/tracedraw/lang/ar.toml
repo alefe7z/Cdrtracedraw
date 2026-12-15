@@ -15009,6 +15009,7 @@ status.color_target_outline = "Shift+نقر القطارة يلوّن المخط
 docker_catalog.search = "بحث عن لوحة" # mt
 docker_catalog.no_match = "لا توجد لوحة بهذا الاسم" # mt
 options.search_none = "لا يوجد إعداد بهذا الاسم" # mt
+options.click_tool = "انقر على أداة أو أمر من القائمة"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

@@ -15009,6 +15009,7 @@ status.color_target_outline = "आईड्रॉपर Shift+क्लिक �
 docker_catalog.search = "पैनल खोजें" # mt
 docker_catalog.no_match = "इस नाम का कोई पैनल नहीं" # mt
 options.search_none = "इस नाम की कोई सेटिंग नहीं" # mt
+options.click_tool = "टूल या मेन्यू कमांड पर क्लिक करें"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

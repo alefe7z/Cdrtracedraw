@@ -696,11 +696,12 @@ pub fn modal_blocker(ctx: &Context) {
 
 /// [`modal_blocker`] leaving `holes` open: the toolbars whose buttons
 /// the Customization options let the user move (#563).
-pub fn modal_blocker_except(ctx: &Context, holes: &[Rect]) {
+pub fn modal_blocker_except(ctx: &Context, holes: &[Rect]) -> Option<egui::Pos2> {
     // A colour picker's eyedropper waits for a click on the drawing.
     if crate::ui::color_picker::picking(ctx) {
-        return;
+        return None;
     }
+    let mut clicked = None;
     let screen = ctx.content_rect();
     let pieces = if holes.is_empty() {
         vec![screen]
@@ -719,10 +720,14 @@ pub fn modal_blocker_except(ctx: &Context, holes: &[Rect]) {
             .interactable(true)
             .show(ctx, |ui| {
                 ui.set_min_size(r.size());
-                ui.interact(r, id.with("cover"), Sense::click_and_drag());
+                let cover = ui.interact(r, id.with("cover"), Sense::click_and_drag());
+                if cover.clicked() {
+                    clicked = cover.interact_pointer_pos();
+                }
             });
         ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, id));
     }
+    clicked
 }
 
 /// The layer under `pos` is the modal blocker of an open dialog (not

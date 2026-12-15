@@ -15009,6 +15009,7 @@ status.color_target_outline = "Shift+klepnutí kapátkem barví obrys" # mt
 docker_catalog.search = "Hledat panel" # mt
 docker_catalog.no_match = "Žádný panel s tímto názvem" # mt
 options.search_none = "Žádné nastavení s tímto názvem" # mt
+options.click_tool = "Klikněte na nástroj nebo příkaz"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

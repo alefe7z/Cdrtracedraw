@@ -15009,6 +15009,7 @@ status.color_target_outline = "Shift+kliknięcie pipetą barwi kontur" # mt
 docker_catalog.search = "Szukaj paneli" # mt
 docker_catalog.no_match = "Brak panelu o tej nazwie" # mt
 options.search_none = "Brak ustawienia o tej nazwie" # mt
+options.click_tool = "Kliknij narzędzie lub polecenie"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

@@ -770,6 +770,9 @@ fn tool_button(
     };
     let active = group.tools.contains(&tool_now);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
+    #[cfg(test)]
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(egui::Id::new(("lookup_tool", shown.id())), rect));
     let has_flyout = listed.len() > 1;
     let arrow_zone = Rect::from_min_max(rect.right_bottom() - Vec2::splat(10.0), rect.max);
     // The active tool's button stands out with an accent frame;
@@ -909,7 +912,7 @@ fn tool_button(
     // every node, Text every text object (with Shift, added to the
     // selection), Zoom fits the drawing, Rectangle adds a frame around
     // the page (with Shift, around the selection).
-    if resp.double_clicked() {
+    if resp.double_clicked() && !crate::ui::bar_items::customization_open(app) {
         match shown {
             Tool::Pick => app.select_all(),
             Tool::Zoom => app.zoom_to_fit(),
@@ -1625,6 +1628,25 @@ mod tests {
         flyout_pointer_frame(ctx, app, vec![egui::Event::PointerMoved(pos)], 0.5);
         flyout_pointer_frame(ctx, app, vec![flyout_press(pos, true)], 0.02);
         flyout_pointer_frame(ctx, app, vec![flyout_press(pos, false)], 0.02);
+    }
+
+    #[test]
+    fn pick_command_lookup_clicks_rectangle_without_switching_tools() {
+        let mut app = App::headless();
+        let ctx = crate::theme::ui_context();
+        let before = app.tool;
+        app.open_options_page(crate::ui::options::OptionsPage::Commands);
+        let buttons = flyout_pointer_frame(&ctx, &mut app, vec![], 0.01);
+        click_flyout_button(&ctx, &mut app, buttons[2].center());
+        assert_eq!(app.tool, before);
+        assert_eq!(
+            app.shortcut_editor.selected.as_deref(),
+            Some(Tool::Rectangle.id())
+        );
+        assert!(app.shortcut_editor.keys_tab);
+        app.dialog = crate::ui::dialogs::Dialog::None;
+        click_flyout_button(&ctx, &mut app, buttons[2].center());
+        assert_eq!(app.tool, Tool::Rectangle);
     }
 
     /// Hovering switches the list; a click on its button chooses the
