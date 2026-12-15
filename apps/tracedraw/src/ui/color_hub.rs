@@ -576,15 +576,24 @@ pub fn color_hub(app: &mut App, ui: &mut Ui) {
     ui.horizontal(|ui| {
         let seg_w = (w - 40.0).max(150.0);
         segmented(app, ui, seg_w);
-        if ui
-            .add(
-                egui::Button::new(egui::RichText::new("\u{25a6}").size(15.0))
-                    .frame(false)
-                    .selected(app.color_hub.show_palettes),
-            )
-            .on_hover_text(tr("color_hub.palettes"))
-            .clicked()
-        {
+        // Palettes: a grid of four squares, drawn (no bundled font has
+        // the sign).
+        let (r, resp) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
+        let on = app.color_hub.show_palettes;
+        if on || resp.hovered() {
+            ui.painter().rect_filled(r, 4.0, mid());
+        }
+        let col = if on || resp.hovered() { ink() } else { dim() };
+        for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+            let c = r.center() + vec2(dx * 3.5, dy * 3.5);
+            ui.painter().rect_stroke(
+                Rect::from_center_size(c, vec2(5.5, 5.5)),
+                1.0,
+                Stroke::new(1.2, col),
+                egui::StrokeKind::Inside,
+            );
+        }
+        if resp.on_hover_text(tr("color_hub.palettes")).clicked() {
             app.color_hub.show_palettes = !app.color_hub.show_palettes;
         }
     });
@@ -922,7 +931,7 @@ fn wheel(app: &mut App, ui: &mut Ui, w: f32) {
     if btn(
         ui,
         pos2(outer.left() + corner + 6.0, outer.top() + 12.0),
-        "\u{21c4}",
+        "\u{2194}",
         &tr("color_hub.swap"),
     ) {
         app.color_hub.hue = (app.color_hub.hue + 180.0).rem_euclid(360.0);
@@ -1634,7 +1643,7 @@ fn palettes(app: &mut App, ui: &mut Ui, w: f32) {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(&pal.name).color(ink()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.menu_button("\u{22ef}", |ui| {
+                        ui.menu_button("\u{2026}", |ui| {
                             if ui.button(tr("color_hub.to_document_palette")).clicked() {
                                 for c in &pal.colors {
                                     app.add_to_document_palette(*c);

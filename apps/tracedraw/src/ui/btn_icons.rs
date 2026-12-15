@@ -1836,6 +1836,8 @@ mod tests {
         "ui/properties_docker.rs",
         "ui/print_dialog.rs",
         "ui/print_preview.rs",
+        // The Colour hub, made after the owner's references.
+        "ui/color_hub.rs",
     ];
 
     /// Every command button that names its key in the source has a

@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `d6be0daba Handoff index: keep the list in one block`
-- Commits on the branch: 3355
+- Last commit before this one: `954a5aac2 Report signed rectangle bows and V profiles with a geometry comparison`
+- Commits on the branch: 2881
 
 ## Last 20 commits
 
+- `954a5aac2` 2026-12-15 09:43 Alefe Miranda Silveira: Report signed rectangle bows and V profiles with a geometry comparison
 - `d6be0daba` 2026-12-15 12:31 Claude: Handoff index: keep the list in one block
 - `53cbe06a2` 2026-12-15 12:31 Claude: Regenerate agent status
 - `e962d25e5` 2026-12-15 12:31 Claude: Merge branch 'claude/dazzling-gauss-f5ilgt' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
@@ -28,11 +29,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `32f1263eb` 2026-12-15 08:38 Claude: Shortcuts on Pause, keypad and media keys on Linux and macOS
 - `5bcfbfc2c` 2026-12-15 01:26 Claude: Colours menu and the Colour hub docker
 - `3ec015514` 2026-12-14 19:57 Claude: Request installers [exe]
-- `7cd0f06c7` 2026-12-14 19:02 Claude: Commands page: export shortcuts to a file and import them back
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/handoffs/README.md` (5)
+- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/color_hub.rs` (2)
 - `apps/tracedraw/lang/zh-TW.toml` (2)
 - `apps/tracedraw/lang/zh-CN.toml` (2)
@@ -58,10 +59,9 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/bn.toml` (2)
 - `apps/tracedraw/lang/ar.toml` (2)
 - `docs/features.md` (1)
+- `docs/agents/handoffs/bojo-formatos.png` (1)
 - `docs/agents/handoffs/2026-12-15-integracao-hub-ao-vivo.md` (1)
 - `docs/agents/handoffs/2026-12-15-hub-publicado.md` (1)
-- `docs/agents/handoffs/2026-12-15-curvatura-interna.md` (1)
-- `docs/agents/handoffs/2026-12-15-conflito-codex-hub.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,8 +69,38 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-15-bojo.md
-    M  docs/agents/handoffs/README.md
-    A  docs/agents/handoffs/bojo-formatos.png
+     M apps/tracedraw/lang/ar.toml
+     M apps/tracedraw/lang/bn.toml
+     M apps/tracedraw/lang/cs.toml
+     M apps/tracedraw/lang/de.toml
+     M apps/tracedraw/lang/en.toml
+     M apps/tracedraw/lang/eo.toml
+     M apps/tracedraw/lang/es.toml
+     M apps/tracedraw/lang/fr.toml
+     M apps/tracedraw/lang/hi.toml
+     M apps/tracedraw/lang/id.toml
+     M apps/tracedraw/lang/it.toml
+     M apps/tracedraw/lang/ja.toml
+     M apps/tracedraw/lang/ko.toml
+     M apps/tracedraw/lang/lo.toml
+     M apps/tracedraw/lang/nl.toml
+     M apps/tracedraw/lang/pl.toml
+     M apps/tracedraw/lang/pt-BR.toml
+     M apps/tracedraw/lang/ru.toml
+     M apps/tracedraw/lang/tr.toml
+     M apps/tracedraw/lang/uk.toml
+     M apps/tracedraw/lang/vi.toml
+     M apps/tracedraw/lang/zh-CN.toml
+     M apps/tracedraw/lang/zh-TW.toml
+     M apps/tracedraw/src/app.rs
+     M apps/tracedraw/src/new_document.rs
+    M  apps/tracedraw/src/ui/btn_icons.rs
+    M  apps/tracedraw/src/ui/color_hub.rs
+     M apps/tracedraw/src/ui/dialogs.rs
+     M apps/tracedraw/src/ui/field.rs
+     M apps/tracedraw/src/ui/layout_options.rs
+     M apps/tracedraw/src/ui/options_pages.rs
+     M apps/tracedraw/src/ui/propbar.rs
+     M docs/behavior/rulers-grid-guidelines.md
+     M docs/features.md
     ?? docs/agents/STATUS.md.tmp
