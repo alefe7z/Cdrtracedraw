@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | crates/core/src/document.rs, kind_nodes.rs, propbar.rs, rectangle edge tests | 2026-12-15 | Inward rectangle bows |
 
 ## Notes for other agents
 
