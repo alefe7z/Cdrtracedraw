@@ -4,6 +4,7 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
+- 2026-12-15 · [Conflito previsto com o hub ao vivo do Codex](2026-12-15-conflito-codex-hub.md)
 - 2026-12-15 · [Conferência de atualizações (branches, releases, upstream v0.61.0)](2026-12-15-conferencia-updates.md)
 - 2026-12-15 · [Hub de cores: arrastar imagens; conta-gotas de atributos em imagens](2026-12-15-hub-arrastar-imagens.md)
 - 2026-12-15 · [Publicação dos relatórios e protocolo entre agentes](2026-12-15-protocolo.md)
