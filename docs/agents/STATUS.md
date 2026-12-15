@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `0d9747fc8 Claim contour offset work`
-- Commits on the branch: 3010
+- Last commit before this one: `786ef6344 Every control is a command, with a box at the pointer for fields`
+- Commits on the branch: 3011
 
 ## Last 20 commits
 
+- `786ef6344` 2026-12-15 18:57 Claude: Every control is a command, with a box at the pointer for fields
 - `0d9747fc8` 2026-12-15 15:21 Alefe Miranda Silveira: Claim contour offset work
 - `5fc82b198` 2026-12-15 14:17 Alefe Miranda Silveira: Record published print fixes for Claude integration
 - `16e65f0da` 2026-12-15 14:14 Alefe Miranda Silveira: Document print fixes, video evidence and 56 passing tests
@@ -28,15 +29,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `c87dd66b4` 2026-12-15 14:10 Claude: Merge command lookup by clicking from codex/localizar-comando
 - `dcba0ea64` 2026-12-15 14:10 Claude: Merge the inward and outward rectangle edge bulges from codex/bojo-bidirecional
 - `0c727b520` 2026-12-15 14:07 Claude: Handoff report: check of the Codex branches
-- `588dfc5d2` 2026-12-15 10:58 Alefe Miranda Silveira: Claim Tools calculator work
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (2)
+- `docs/agents/CONTEXT.md` (6)
+- `docs/agents/handoffs/README.md` (3)
+- `vendor/egui/src/response.rs` (1)
+- `vendor/egui/src/lib.rs` (1)
+- `vendor/README.md` (1)
+- `docs/features.md` (1)
 - `docs/agents/handoffs/2026-12-15-impressao-cmyk.md` (1)
 - `docs/agents/handoffs/2026-12-15-impressao-cmyk-publicada.md` (1)
 - `docs/agents/handoffs/2026-12-15-fusao-upstream-0610.md` (1)
+- `docs/agents/handoffs/2026-12-15-controles-como-comandos.md` (1)
+- `apps/tracedraw/src/ui/tips.rs` (1)
+- `apps/tracedraw/src/ui/tip_audit.rs` (1)
+- `apps/tracedraw/src/ui/options.rs` (1)
+- `apps/tracedraw/src/ui/mod.rs` (1)
+- `apps/tracedraw/src/ui/control_commands.txt` (1)
+- `apps/tracedraw/src/ui/control_commands.rs` (1)
+- `apps/tracedraw/src/ui/command_search.rs` (1)
+- `apps/tracedraw/src/settings.rs` (1)
+- `apps/tracedraw/src/pick_drag_tests.rs` (1)
+- `apps/tracedraw/src/lib.rs` (1)
+- `apps/tracedraw/src/interaction.rs` (1)
+- `apps/tracedraw/src/app.rs` (1)
+- `apps/tracedraw/lang/zh-TW.toml` (1)
+- `apps/tracedraw/lang/zh-CN.toml` (1)
+- `apps/tracedraw/lang/vi.toml` (1)
+- `apps/tracedraw/lang/uk.toml` (1)
+- `apps/tracedraw/lang/tr.toml` (1)
+- `apps/tracedraw/lang/ru.toml` (1)
+- `apps/tracedraw/lang/pt-BR.toml` (1)
+- `apps/tracedraw/lang/pl.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -46,47 +71,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/ar.toml
-    M  apps/tracedraw/lang/bn.toml
-    M  apps/tracedraw/lang/cs.toml
-    M  apps/tracedraw/lang/de.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/eo.toml
-    M  apps/tracedraw/lang/es.toml
-    M  apps/tracedraw/lang/fr.toml
-    M  apps/tracedraw/lang/hi.toml
-    M  apps/tracedraw/lang/hu.toml
-    M  apps/tracedraw/lang/id.toml
-    M  apps/tracedraw/lang/it.toml
-    M  apps/tracedraw/lang/ja.toml
-    M  apps/tracedraw/lang/ko.toml
-    M  apps/tracedraw/lang/lo.toml
-    M  apps/tracedraw/lang/nl.toml
-    M  apps/tracedraw/lang/pl.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/lang/ru.toml
-    M  apps/tracedraw/lang/tr.toml
-    M  apps/tracedraw/lang/uk.toml
-    M  apps/tracedraw/lang/vi.toml
-    M  apps/tracedraw/lang/zh-CN.toml
-    M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/app.rs
-    M  apps/tracedraw/src/interaction.rs
-    M  apps/tracedraw/src/lib.rs
-    M  apps/tracedraw/src/pick_drag_tests.rs
-    M  apps/tracedraw/src/settings.rs
-    M  apps/tracedraw/src/ui/command_search.rs
-    A  apps/tracedraw/src/ui/control_commands.rs
-    A  apps/tracedraw/src/ui/control_commands.txt
-    M  apps/tracedraw/src/ui/mod.rs
-    M  apps/tracedraw/src/ui/options.rs
-    M  apps/tracedraw/src/ui/tip_audit.rs
-    M  apps/tracedraw/src/ui/tips.rs
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-15-controles-como-comandos.md
-    M  docs/agents/handoffs/README.md
-    M  docs/features.md
-    M  vendor/README.md
-    M  vendor/egui/src/lib.rs
-    M  vendor/egui/src/response.rs
     ?? docs/agents/STATUS.md.tmp
