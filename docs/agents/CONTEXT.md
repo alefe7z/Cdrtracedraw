@@ -39,6 +39,8 @@ open claims); do not edit that one by hand.
 
 ## The owner
 
+- Read [handoffs](handoffs/README.md) and publish every task report there, including partial and blocked work. Keep the report in the final answer too.
+
 - Owner: alefe7z (GitHub). Writes in **Portuguese (pt-BR)**: answer in
   Portuguese.
 - Standing order: **do not change anything until the owner gives the
@@ -197,6 +199,8 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+
+- 2026-12-15 Codex: [Handoff archive](handoffs/README.md) and local Colour hub implementation report. No application changes in this documentation commit.
 
 Newest first, one line per finished task: date, agent, what, commit.
 
