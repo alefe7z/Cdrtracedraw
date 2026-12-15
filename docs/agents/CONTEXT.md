@@ -199,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-15 Claude: [Codex updates integrated](handoffs/2026-12-15-integracao-codex.md): codex/contour-offset, codex/print-pages and codex/toolbar-png-icons merged into claude/dazzling-gauss-f5ilgt; .exe requested by the owner.
 - 2026-12-15 Codex [Deslocamento de contorno](handoffs/2026-12-15-deslocamento-contorno.md) · publicado em codex/contour-offset · fc65af771 · 31 testes passaram
 - 2026-12-15 Codex [Impressão CMYK publicada](handoffs/2026-12-15-impressao-cmyk-publicada.md) · codex/print-pages 41ccd8271 disponível para integração pelo Claude.
 - 2026-12-15 Codex [Impressão CMYK](handoffs/2026-12-15-impressao-cmyk.md) · codex/print-pages local 41ccd8271 · 56 testes aprovados. Pendente validação física.
