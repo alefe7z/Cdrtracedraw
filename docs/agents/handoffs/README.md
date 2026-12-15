@@ -4,8 +4,9 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
+- 2026-12-15 · [Busca por clique publicada para integração](2026-12-15-localizar-comando-publicado.md)
 - 2026-12-15 · [Lista de unidades ampliada (65 novas, em grupos)](2026-12-15-unidades-ampliadas.md)
-- 2026-12-15 · [Busca de comandos por clique](2026-12-15-localizar-comando.md) · código local
+- 2026-12-15 · [Busca de comandos por clique](2026-12-15-localizar-comando.md) · implementação e testes
 - 2026-12-15 · [Bojo publicado para integração pelo Claude](2026-12-15-bojo-publicado.md)
 - 2026-12-15 · [Bojo interno e externo em arco ou V](2026-12-15-bojo.md) · implementação e testes
 - 2026-12-15 · [Integração do Hub ao vivo (Codex) com o arraste de imagens](2026-12-15-integracao-hub-ao-vivo.md)
