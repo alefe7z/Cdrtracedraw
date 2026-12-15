@@ -15226,3 +15226,4 @@ options.recent_as_tiles = "Documents récents en grandes vignettes" # mt
 options.recent_as_tiles_tip = "L'écran d'accueil montre les documents récents en grandes vignettes dans une grille au lieu de la liste." # mt
 menu.window.workspace_essential = "Essentiel" # mt
 welcome.ws_essential_desc = "Le strict nécessaire : sans barre standard, panneaux ni règles, menus courts" # mt
+command_search.place_controls = "Barres, menus fixes et boîtes de dialogue" # mt

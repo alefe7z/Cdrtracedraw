@@ -15215,3 +15215,4 @@ options.recent_as_tiles = "हाल के दस्तावेज़ बड�
 options.recent_as_tiles_tip = "स्वागत स्क्रीन हाल के दस्तावेज़ों को सूची के बजाय ग्रिड में बड़े थंबनेल के रूप में दिखाती है।" # mt
 menu.window.workspace_essential = "आवश्यक" # mt
 welcome.ws_essential_desc = "सबसे कम: मानक बार, पैनल और रूलर नहीं, छोटे मेनू" # mt
+command_search.place_controls = "बार, पैनल और संवाद" # mt

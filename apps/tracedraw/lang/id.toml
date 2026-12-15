@@ -15215,3 +15215,4 @@ options.recent_as_tiles = "Dokumen terbaru sebagai gambar mini besar" # mt
 options.recent_as_tiles_tip = "Layar Sambutan menampilkan dokumen terbaru sebagai gambar mini besar dalam kisi, bukan daftar." # mt
 menu.window.workspace_essential = "Esensial" # mt
 welcome.ws_essential_desc = "Paling sedikit: tanpa bilah standar, panel, atau penggaris, menu pendek" # mt
+command_search.place_controls = "Bilah, panel, dan dialog" # mt

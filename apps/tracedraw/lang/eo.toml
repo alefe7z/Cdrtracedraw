@@ -15305,3 +15305,4 @@ options.recent_as_tiles = "Lastaj dokumentoj kiel grandaj bildetoj" # mt
 options.recent_as_tiles_tip = "La bonvena ekrano montras la lastajn dokumentojn kiel grandajn bildetojn en krado anstataŭ la listo." # mt
 menu.window.workspace_essential = "Esenca" # mt
 welcome.ws_essential_desc = "La plej malmulte: sen norma breto, paneloj kaj liniloj, mallongaj menuoj" # mt
+command_search.place_controls = "Breto, paneloj kaj dialogoj" # mt

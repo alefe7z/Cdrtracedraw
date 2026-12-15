@@ -425,6 +425,44 @@ pub mod viewport;
 mod widget_rect;
 pub mod widget_style;
 pub mod widget_text;
+/// CD Draw: a hook the application sets to hear of every widget that
+/// describes itself (a button, a check box, a field...), so that each can
+/// be a command with a shortcut of its own.
+pub mod widget_hook {
+    use crate::{Response, WidgetInfo};
+
+    /// Called with the widget's response and a way to build its
+    /// description.
+    pub type Hook = fn(&Response, &dyn Fn() -> WidgetInfo);
+
+    static HOOK: std::sync::OnceLock<Hook> = std::sync::OnceLock::new();
+
+    /// Set the hook, once for the process.
+    pub fn set(hook: Hook) {
+        let _ = HOOK.set(hook);
+    }
+
+    /// The hook, when one is set.
+    pub fn get() -> Option<Hook> {
+        HOOK.get().copied()
+    }
+
+    /// Called with a widget's response and the plain tip it was given
+    /// (`Response::on_hover_text`).
+    pub type TipHook = fn(&Response, &str);
+
+    static TIP_HOOK: std::sync::OnceLock<TipHook> = std::sync::OnceLock::new();
+
+    /// Set the tip hook, once for the process.
+    pub fn set_tip(hook: TipHook) {
+        let _ = TIP_HOOK.set(hook);
+    }
+
+    /// The tip hook, when one is set.
+    pub fn get_tip() -> Option<TipHook> {
+        TIP_HOOK.get().copied()
+    }
+}
 pub mod widgets;
 
 #[cfg(feature = "callstack")]

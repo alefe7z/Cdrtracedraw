@@ -15215,3 +15215,4 @@ options.recent_as_tiles = "Nedávné dokumenty jako velké náhledy" # mt
 options.recent_as_tiles_tip = "Úvodní obrazovka ukazuje nedávné dokumenty jako velké náhledy v mřížce místo seznamu." # mt
 menu.window.workspace_essential = "Základní" # mt
 welcome.ws_essential_desc = "Jen to nejnutnější: bez standardního panelu, panelů a pravítek, krátké nabídky" # mt
+command_search.place_controls = "Panely, ukotvené panely a dialogy" # mt

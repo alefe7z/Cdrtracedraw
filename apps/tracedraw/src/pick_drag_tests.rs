@@ -38,6 +38,7 @@ fn run_frame(
         ..Default::default()
     };
     // As the window's raw input hook does (lib.rs).
+    crate::ui::control_commands::raw_input(ctx, &mut input);
     crate::pen::filter_raw_input(ctx, &mut input);
     crate::interaction::release_chorded_left(ctx, &mut input);
     let mut out = ctx.run_ui(input, |ui| crate::ui::root(app, ui));
@@ -36290,3 +36291,68 @@ fn recent_documents_can_show_as_large_thumbnails() {
     assert_eq!(app.file.as_deref(), Some(paths[0].as_path()));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Owner, 2026-12-15: the property bar's Angle of rotation is a command
+/// of its own; its shortcut puts the keyboard in the field, its value
+/// selected, so a number and Enter turn the selection.
+#[test]
+fn a_shortcut_on_the_angle_of_rotation_field_turns_by_the_number_typed() {
+    egui::widget_hook::set(crate::ui::control_commands::widget_hook);
+    let (ctx, mut app, id) = setup();
+    app.settings
+        .shortcuts
+        .push(("ctl.toolbar.rotation_angle".into(), "Ctrl+Alt+R".into()));
+    let mods = Modifiers::COMMAND | Modifiers::ALT;
+    frame(&ctx, &mut app, vec![key(egui::Key::R, mods)], mods);
+    for _ in 0..4 {
+        frame(&ctx, &mut app, Vec::new(), Modifiers::NONE);
+    }
+    assert!(ctx.egui_wants_keyboard_input(), "the box has the keyboard: {}", app.status);
+    // The box at the pointer, with the field's value ready to type over.
+    assert_eq!(
+        crate::ui::control_commands::quick_value(),
+        Some(("0.0".to_string(), "\u{00B0}".to_string())),
+        "{}",
+        app.status
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![Event::Text("45".into())],
+        Modifiers::NONE,
+    );
+    frame(&ctx, &mut app, vec![key(egui::Key::Enter, Modifiers::NONE)], Modifiers::NONE);
+    for _ in 0..6 {
+        frame(&ctx, &mut app, Vec::new(), Modifiers::NONE);
+    }
+    let (_, s) = app.doc().shape(id).expect("shape");
+    let a = s.transform.as_coeffs();
+    let angle = a[1].atan2(a[0]).to_degrees();
+    assert!((angle.abs() - 45.0).abs() < 0.5, "turned {angle}");
+    assert!(!crate::ui::control_commands::quick_open(), "the box closed");
+    // Escape closes the box and leaves the angle and the selection.
+    frame(&ctx, &mut app, vec![key(egui::Key::R, mods)], mods);
+    for _ in 0..4 {
+        frame(&ctx, &mut app, Vec::new(), Modifiers::NONE);
+    }
+    assert!(crate::ui::control_commands::quick_open(), "the box opened again");
+    frame(&ctx, &mut app, vec![Event::Text("90".into())], Modifiers::NONE);
+    frame(&ctx, &mut app, vec![key(egui::Key::Escape, Modifiers::NONE)], Modifiers::NONE);
+    for _ in 0..2 {
+        frame(&ctx, &mut app, Vec::new(), Modifiers::NONE);
+    }
+    assert!(!crate::ui::control_commands::quick_open(), "Escape closed the box");
+    assert_eq!(app.selection.len(), 1, "the object stays selected");
+    let (_, s) = app.doc().shape(id).expect("shape");
+    let a = s.transform.as_coeffs();
+    let angle = a[1].atan2(a[0]).to_degrees();
+    assert!((angle.abs() - 45.0).abs() < 0.5, "still {angle}");
+    // A control that is not on screen says so.
+    app.selection.clear();
+    crate::ui::control_commands::fire(&ctx, "ctl.toolbar.rotation_angle");
+    for _ in 0..4 {
+        frame(&ctx, &mut app, Vec::new(), Modifiers::NONE);
+    }
+    assert!(app.status.contains(&crate::ui::control_commands::name("toolbar.rotation_angle")), "{}", app.status);
+}
+

@@ -4,6 +4,8 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
+- 2026-12-15 · [Todo controle é um comando, com caixinha no ponteiro para campos](2026-12-15-controles-como-comandos.md) · `claude/dazzling-gauss-f5ilgt`
+
 - 2026-12-15 · [Impressão CMYK publicada para integração](2026-12-15-impressao-cmyk-publicada.md) · `codex/print-pages` · `41ccd8271`
 
 - 2026-12-15 · [Impressão CMYK, página atual e janela aberta](2026-12-15-impressao-cmyk.md) · registro inicial, código publicado

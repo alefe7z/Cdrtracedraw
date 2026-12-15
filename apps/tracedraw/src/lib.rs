@@ -1166,6 +1166,8 @@ impl eframe::App for Shell {
     /// only move are taken out, so egui never takes the pen for a touch
     /// screen (#850, see `pen.rs`).
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        // The click a control's command sends to its control.
+        ui::control_commands::raw_input(ctx, raw_input);
         system_chars::take_into(raw_input);
         // What Android's on-screen keyboard typed (#1309).
         soft_keyboard::take_into(raw_input);

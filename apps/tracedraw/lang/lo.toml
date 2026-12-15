@@ -15311,3 +15311,4 @@ options.recent_as_tiles = "ເອກະສານຫຼ້າສຸດເປັ�
 options.recent_as_tiles_tip = "ໜ້າຕ້ອນຮັບສະແດງເອກະສານຫຼ້າສຸດເປັນຮູບຫຍໍ້ໃຫຍ່ໃນຕາໜ່າງແທນລາຍການ." # mt
 menu.window.workspace_essential = "ພື້ນຖານ" # mt
 welcome.ws_essential_desc = "ໜ້ອຍທີ່ສຸດ: ບໍ່ມີແຖບມາດຕະຖານ, ແຜງ ຫຼື ໄມ້ບັນທັດ, ເມນູສັ້ນ" # mt
+command_search.place_controls = "ແຖບ, ແຜງ ແລະ ກ່ອງໂຕ້ຕອບ" # mt

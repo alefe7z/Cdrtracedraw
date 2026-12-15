@@ -15215,3 +15215,4 @@ options.recent_as_tiles = "Zuletzt verwendete Dokumente als große Miniaturen" #
 options.recent_as_tiles_tip = "Der Startbildschirm zeigt die zuletzt verwendeten Dokumente als große Miniaturen in einem Raster statt als Liste." # mt
 menu.window.workspace_essential = "Essenziell" # mt
 welcome.ws_essential_desc = "Das Nötigste: ohne Standardleiste, Fenster und Lineale, kurze Menüs" # mt
+command_search.place_controls = "Leisten, Andockfenster und Dialoge" # mt

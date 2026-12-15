@@ -15215,3 +15215,4 @@ options.recent_as_tiles = "সাম্প্রতিক নথি বড় �
 options.recent_as_tiles_tip = "স্বাগত পর্দা সাম্প্রতিক নথিগুলো তালিকার বদলে গ্রিডে বড় থাম্বনেইল হিসেবে দেখায়।" # mt
 menu.window.workspace_essential = "প্রয়োজনীয়" # mt
 welcome.ws_essential_desc = "সবচেয়ে কম: মানক বার, প্যানেল ও রুলার নেই, ছোট মেনু" # mt
+command_search.place_controls = "বার, প্যানেল ও ডায়ালগ" # mt

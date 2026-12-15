@@ -569,3 +569,13 @@ change marked `TraceDraw:` in a comment.
   the display switched mode, the screen flickered, Print Screen took a
   black picture, and a black band stayed above the menus after the
   preview closed (#6206, #5409).
+
+## egui: widget hook (CD Draw)
+
+`vendor/egui/src/lib.rs` has a `widget_hook` module and
+`vendor/egui/src/response.rs` calls it from `Response::widget_info` and
+`Response::on_hover_text`: CD Draw sets the hooks to hear of every control
+that names itself (a button's text, a check box's label, a tip), so that
+each control is a command with a shortcut of its own
+(`apps/tracedraw/src/ui/control_commands.rs`, owner 2026-12-15). Keep the
+two calls when moving to a newer egui.

@@ -15307,3 +15307,4 @@ options.recent_as_tiles = "Tài liệu gần đây dạng hình thu nhỏ lớn"
 options.recent_as_tiles_tip = "Màn hình Chào mừng hiện tài liệu gần đây dạng hình thu nhỏ lớn trong lưới thay vì danh sách." # mt
 menu.window.workspace_essential = "Thiết yếu" # mt
 welcome.ws_essential_desc = "Ít nhất: không thanh chuẩn, bảng hay thước, menu ngắn" # mt
+command_search.place_controls = "Thanh, bảng và hộp thoại" # mt

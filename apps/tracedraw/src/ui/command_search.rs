@@ -60,6 +60,9 @@ pub enum Target {
     Tool(crate::tools::Tool),
     /// Open the panel, or bring it to the front (#4574).
     Panel(crate::app::DockerTab),
+    /// Click a control of a bar, panel or dialog (`ctl.` ids) or a
+    /// property bar button (`bar.` ids), when it is on screen.
+    Control,
 }
 
 /// The kinds the rows are grouped by, in the empty box's order (#4574).
@@ -69,14 +72,17 @@ pub enum Category {
     Panel,
     Tool,
     Setting,
+    /// The controls of the bars, panels and dialogs (owner, 2026-12-15).
+    Control,
 }
 
 impl Category {
-    pub const ALL: [Category; 4] = [
+    pub const ALL: [Category; 5] = [
         Category::Command,
         Category::Panel,
         Category::Tool,
         Category::Setting,
+        Category::Control,
     ];
 
     /// The i18n key of the group's title.
@@ -86,6 +92,7 @@ impl Category {
             Category::Panel => "command_search.cat_panels",
             Category::Tool => "command_search.cat_tools",
             Category::Setting => "command_search.cat_settings",
+            Category::Control => "command_search.place_controls",
         }
     }
 }
@@ -189,6 +196,7 @@ impl Found {
             Target::Setting { .. } => format!("setting:{}", self.key),
             Target::Tool(_) => format!("tool:{}", self.key),
             Target::Panel(_) => format!("panel:{}", self.key),
+            Target::Control => self.key.clone(),
         }
     }
 
@@ -388,6 +396,7 @@ pub fn ranked(entries: &[Found], query: &str) -> Vec<usize> {
         Category::Tool => 1,
         Category::Panel => 2,
         Category::Setting => 3,
+        Category::Control => 4,
     };
     hits.sort_by_key(|&(s, i)| (s, kind(i), i));
     hits.into_iter().map(|(_, i)| i).collect()
@@ -536,7 +545,57 @@ fn gather(app: &mut App, ctx: &egui::Context) -> Vec<Found> {
         let key = f.key.clone();
         found.push(en(f, &key));
     }
+    for f in control_rows(app) {
+        let key = f.key.strip_prefix(crate::ui::control_commands::PREFIX).unwrap_or(&f.key).to_string();
+        found.push(en(f, &key));
+    }
     found
+}
+
+/// Click the control `id` (a `ctl.` or `bar.` id) when it is next drawn.
+pub fn run_control(ctx: &egui::Context, id: &str) {
+    if id.starts_with(crate::ui::propbar::BAR_COMMAND) {
+        crate::ui::propbar::fire_bar_command(id);
+        ctx.request_repaint();
+    } else {
+        crate::ui::control_commands::fire(ctx, id);
+    }
+}
+
+/// The rows of the controls of the bars, panels and dialogs, each a
+/// command of its own (owner, 2026-12-15), and of the property bar's
+/// buttons (#5040), with the user's shortcut for each.
+fn control_rows(app: &App) -> Vec<Found> {
+    let shortcut = |id: &str| {
+        crate::shortcuts::keys_for(&app.settings.shortcuts, id, None)
+            .into_iter()
+            .next()
+            .unwrap_or_default()
+    };
+    let place = tr("command_search.place_controls");
+    let mut out: Vec<Found> = crate::ui::control_commands::known(&app.settings.control_commands)
+        .into_iter()
+        .map(|key| {
+            let id = crate::ui::control_commands::id(&key);
+            let mut f = Found::new(
+                &id,
+                crate::ui::control_commands::name(&key),
+                place.clone(),
+                shortcut(&id),
+            );
+            f.target = Target::Control;
+            f.category = Category::Control;
+            f
+        })
+        .collect();
+    let bar = tr("options.property_bar_buttons");
+    for (id, name) in crate::ui::propbar::seen_bar_commands() {
+        let mut f = Found::new(&id, name, bar.clone(), shortcut(&id));
+        f.target = Target::Control;
+        f.category = Category::Control;
+        out.push(f);
+    }
+    out
 }
 
 /// Where [`bar_field`] drew the field this frame (an `egui::Rect` in the
@@ -863,6 +922,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
             }
             Target::Tool(tool) => app.set_tool(tool),
             Target::Panel(tab) => app.open_docker(tab),
+            Target::Control => run_control(ctx, &f.key),
         }
         ctx.request_repaint();
     }

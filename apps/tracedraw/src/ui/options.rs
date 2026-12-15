@@ -2244,6 +2244,10 @@ pub const MACROS: &str = "macros";
 /// The commands category of the property bar's buttons (#5040).
 pub const PROPERTY_BAR: &str = "property_bar_buttons";
 
+/// The commands category of the controls of the bars, panels and
+/// dialogs (`ui::control_commands`, owner 2026-12-15).
+pub const CONTROLS: &str = "controls";
+
 /// The user's shortcut for `id` (a menu key or a tool id).
 fn user_shortcut(app: &App, id: &str) -> Option<String> {
     app.settings
@@ -2308,6 +2312,9 @@ fn menu_or_tool_name(app: &App, id: &str) -> String {
     if id.starts_with(crate::ui::propbar::BAR_COMMAND) {
         return crate::ui::propbar::bar_command_name(id);
     }
+    if id.starts_with(crate::ui::control_commands::PREFIX) {
+        return crate::ui::control_commands::name(id);
+    }
     if let Some(e) = app.shortcut_editor.entries.iter().find(|e| e.key == id) {
         return command_label(e);
     }
@@ -2351,6 +2358,18 @@ fn command_items(app: &App, category: Option<&str>, filter: &str) -> Vec<Command
                 name,
                 place: label,
                 built_in: e.shortcut.clone(),
+                tool: None,
+            });
+        }
+    }
+    if category.is_none_or(|c| c == CONTROLS) {
+        let place = tr("command_search.place_controls");
+        for key in crate::ui::control_commands::known(&app.settings.control_commands) {
+            out.push(CommandItem {
+                id: crate::ui::control_commands::id(&key),
+                name: crate::ui::control_commands::name(&key),
+                place: place.clone(),
+                built_in: String::new(),
                 tool: None,
             });
         }
@@ -2423,6 +2442,7 @@ fn commands_page(app: &mut App, ui: &mut Ui) {
         None => tr("options.all_commands"),
         Some(TOOLBOX) => tr("menu.window.toolbar_toolbox"),
         Some(PROPERTY_BAR) => tr("options.property_bar_buttons"),
+        Some(CONTROLS) => tr("command_search.place_controls"),
         Some(MACROS) => tr("options.macros_category"),
         Some(k) => tr(k),
     };
@@ -2451,6 +2471,11 @@ fn commands_page(app: &mut App, ui: &mut Ui) {
                     &mut pick,
                     Some(PROPERTY_BAR.to_string()),
                     category_name(Some(PROPERTY_BAR)),
+                );
+                ui.selectable_value(
+                    &mut pick,
+                    Some(CONTROLS.to_string()),
+                    category_name(Some(CONTROLS)),
                 );
                 app.shortcut_editor.category = pick;
             });
@@ -4150,6 +4175,7 @@ mod tests {
             app.shortcut_editor.entries.len()
                 + tools.len()
                 + crate::ui::propbar::seen_bar_commands().len()
+                + crate::ui::control_commands::known(&app.settings.control_commands).len()
         );
         let found = command_items(&app, None, "open");
         assert!(!found.is_empty() && found.len() < all.len());

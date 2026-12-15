@@ -725,6 +725,11 @@ impl Response {
     /// If you call this multiple times the tooltips will stack underneath the previous ones.
     #[doc(alias = "tooltip")]
     pub fn on_hover_text(self, text: impl Into<WidgetText>) -> Self {
+        let text = text.into();
+        // CD Draw: the application hears of the tip (`widget_hook`).
+        if let Some(hook) = crate::widget_hook::get_tip() {
+            hook(&self, text.text());
+        }
         self.on_hover_ui(|ui| {
             // Prevent `Area` auto-sizing from shrinking tooltips with dynamic content.
             // See https://github.com/emilk/egui/issues/5167
@@ -868,6 +873,12 @@ impl Response {
     /// Call after interacting and potential calls to [`Self::mark_changed`].
     pub fn widget_info(&self, make_info: impl Fn() -> crate::WidgetInfo) {
         use crate::output::OutputEvent;
+
+        // CD Draw: the application is told of every widget that names
+        // itself (see `crate::widget_hook`).
+        if let Some(hook) = crate::widget_hook::get() {
+            hook(self, &make_info);
+        }
 
         let event = if self.clicked() {
             Some(OutputEvent::Clicked(make_info()))

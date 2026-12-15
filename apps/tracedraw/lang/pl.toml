@@ -15215,3 +15215,4 @@ options.recent_as_tiles = "Ostatnie dokumenty jako duże miniatury" # mt
 options.recent_as_tiles_tip = "Ekran powitalny pokazuje ostatnie dokumenty jako duże miniatury w siatce zamiast listy." # mt
 menu.window.workspace_essential = "Podstawowy" # mt
 welcome.ws_essential_desc = "Najmniej: bez paska standardowego, paneli i linijek, krótkie menu" # mt
+command_search.place_controls = "Paski, panele i okna dialogowe" # mt

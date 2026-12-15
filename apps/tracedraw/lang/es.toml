@@ -15214,3 +15214,4 @@ options.recent_as_tiles = "Documentos recientes como miniaturas grandes" # mt
 options.recent_as_tiles_tip = "La pantalla de bienvenida muestra los documentos recientes como miniaturas grandes en cuadrícula en lugar de la lista." # mt
 menu.window.workspace_essential = "Esencial" # mt
 welcome.ws_essential_desc = "Lo mínimo: sin barra estándar, paneles ni reglas, menús cortos" # mt
+command_search.place_controls = "Barras, paneles y cuadros de diálogo" # mt

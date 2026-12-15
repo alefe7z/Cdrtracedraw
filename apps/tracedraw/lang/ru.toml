@@ -15215,3 +15215,4 @@ options.recent_as_tiles = "Недавние документы крупными 
 options.recent_as_tiles_tip = "Экран приветствия показывает недавние документы крупными миниатюрами в сетке вместо списка." # mt
 menu.window.workspace_essential = "Основное" # mt
 welcome.ws_essential_desc = "Самое необходимое: без стандартной панели, окон и линеек, короткие меню" # mt
+command_search.place_controls = "Панели, окна настройки и диалоги" # mt

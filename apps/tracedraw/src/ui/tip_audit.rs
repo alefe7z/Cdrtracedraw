@@ -531,3 +531,44 @@ fn an_options_control_shows_one_tip() {
     }
     assert!(doubled.is_empty(), "controls with two tips: {doubled:#?}");
 }
+
+/// Writes `ui/control_commands.txt`: every control of the bars, panels,
+/// dialogs and options the audit draws, kept with the ones listed before
+/// (some show only now and then), so that its command (owner,
+/// 2026-12-15) is in Find Functions and Options > Commands before the
+/// control was ever shown. Run by hand after adding controls:
+/// `cargo test -p tracedraw --lib -- --ignored write_the_control_command_list`.
+#[test]
+#[ignore = "writes ui/control_commands.txt; run by hand"]
+fn write_the_control_command_list() {
+    crate::i18n::set_language("en");
+    egui::widget_hook::set(crate::ui::control_commands::widget_hook);
+    egui::widget_hook::set_tip(crate::ui::control_commands::note_tip);
+    let _ = audit(true, true, true);
+    let mut all = crate::ui::control_commands::seen();
+    all.extend(crate::ui::control_commands::known(&[]));
+    let mut text = String::from(
+        "# The controls of the bars, panels, dialogs and options, by the i18n\n\
+         # key of their names: each is a command (ui/control_commands.rs).\n\
+         # Written by: cargo test -p tracedraw --lib -- --ignored\n\
+         # write_the_control_command_list\n",
+    );
+    for k in &all {
+        text.push_str(k);
+        text.push('\n');
+    }
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/ui/control_commands.txt");
+    std::fs::write(path, text).expect("write the list");
+}
+
+/// The list of the controls' commands covers the bars, panels and
+/// dialogs: the property bar's Angle of rotation among them.
+#[test]
+fn the_control_command_list_covers_the_bars_panels_and_dialogs() {
+    crate::i18n::set_language("en");
+    let known = crate::ui::control_commands::known(&[]);
+    assert!(known.len() > 1500, "{}", known.len());
+    for key in ["toolbar.rotation_angle"] {
+        assert!(known.iter().any(|k| k == key), "{key}");
+    }
+}

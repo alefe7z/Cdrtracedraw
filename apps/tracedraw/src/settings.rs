@@ -370,6 +370,10 @@ pub struct Settings {
     /// Find Functions: the rows starred, listed first (#4574).
     #[serde(default)]
     pub search_favorites: Vec<String>,
+    /// The i18n keys of the controls ever drawn, whose commands are
+    /// listed (`ui::control_commands`, owner 2026-12-15).
+    #[serde(default)]
+    pub control_commands: Vec<String>,
     /// The Find Functions field at the end of the menu bar (#4574).
     #[serde(default = "default_true")]
     pub search_field: bool,
@@ -3676,6 +3680,7 @@ impl Default for Settings {
             simple_interface: false,
             search_recent: Vec::new(),
             search_favorites: Vec::new(),
+            control_commands: Vec::new(),
             search_field: true,
             search_box_size: None,
             show_welcome_on_start: true,

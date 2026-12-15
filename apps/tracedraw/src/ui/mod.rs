@@ -27,6 +27,7 @@ pub mod color_management;
 pub mod color_picker;
 pub mod color_styles_docker;
 pub mod command_search;
+pub mod control_commands;
 pub mod comments_docker;
 pub mod connector_bar;
 pub mod context;
@@ -565,6 +566,17 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
     app.share_undo_budget();
     // A bar button's shortcut no property bar ran (#5040): the bar is
     // hidden.
+    // A control's command whose control is not on screen (owner,
+    // 2026-12-15), and the controls drawn for the first time, kept so
+    // their commands are listed in later runs too.
+    if let Some(name) = crate::ui::control_commands::age() {
+        app.status = crate::i18n::trf("status.command_unavailable", &[("name", &name)]);
+    }
+    for key in crate::ui::control_commands::take_fresh() {
+        if !app.settings.control_commands.contains(&key) {
+            app.settings.control_commands.push(key);
+        }
+    }
     if let Some(id) = crate::ui::propbar::age_bar_command() {
         app.status = crate::i18n::trf(
             "status.command_unavailable",
@@ -1071,6 +1083,7 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
         crate::perspective_draw::show_bar(app, &ctx);
     }
     command_search::show(app, &ctx);
+    control_commands::quick_box(&ctx);
     // Tools > Workflow: a window beside the main window, not a dialog
     // (#5144); a dialog opened after it blocks it with the rest.
     crate::ui::workflow::window(app, &ctx);

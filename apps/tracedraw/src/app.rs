@@ -4167,6 +4167,9 @@ impl App {
     /// The interface style every window context takes: options, visuals
     /// and text sizes (the headless Help screenshots use it too).
     pub(crate) fn setup_context(ctx: &egui::Context) {
+        // Every control that names itself is a command (owner, 2026-12-15).
+        egui::widget_hook::set(crate::ui::control_commands::widget_hook);
+        egui::widget_hook::set_tip(crate::ui::control_commands::note_tip);
         ctx.options_mut(|o| {
             o.quit_shortcuts.clear();
             // Ctrl+plus and Ctrl+minus zoom the drawing, not the interface;

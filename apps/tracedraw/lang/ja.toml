@@ -15215,3 +15215,4 @@ options.recent_as_tiles = "最近使った文書を大きなサムネイルで" 
 options.recent_as_tiles_tip = "ようこそ画面で最近使った文書をリストではなく大きなサムネイルのグリッドで表示します。" # mt
 menu.window.workspace_essential = "エッセンシャル" # mt
 welcome.ws_essential_desc = "最小限: 標準バー、パネル、定規なし、短いメニュー" # mt
+command_search.place_controls = "バー、パネル、ダイアログ" # mt

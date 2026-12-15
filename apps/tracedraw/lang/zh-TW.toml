@@ -15215,3 +15215,4 @@ options.recent_as_tiles = "最近文件顯示為大縮圖" # mt
 options.recent_as_tiles_tip = "歡迎畫面以格狀大縮圖顯示最近文件，而非清單。" # mt
 menu.window.workspace_essential = "精簡" # mt
 welcome.ws_essential_desc = "最少內容：無標準列、面板與尺規，選單精簡" # mt
+command_search.place_controls = "列、面板和對話方塊" # mt

@@ -15391,3 +15391,4 @@ units.chi = "chi (China)"
 units.astronomical_units = "astronomical units"
 units.light_years = "light-years"
 units.parsecs = "parsecs"
+command_search.place_controls = "Sávok, panelek és párbeszédablakok" # mt

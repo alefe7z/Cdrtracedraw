@@ -5942,6 +5942,10 @@ impl App {
                     crate::ui::propbar::fire_bar_command(&id);
                     return true;
                 }
+                if id.starts_with(crate::ui::control_commands::PREFIX) {
+                    crate::ui::control_commands::fire(ctx, &id);
+                    return true;
+                }
                 if let Some(t) = Tool::ALL.iter().find(|t| t.id() == id) {
                     self.choose_tool(*t);
                     return true;
@@ -6461,6 +6465,11 @@ impl App {
             // A property bar button (#5040).
             if id.starts_with(crate::ui::propbar::BAR_COMMAND) {
                 crate::ui::propbar::fire_bar_command(&id);
+                return;
+            }
+            // A control of a bar, panel or dialog (owner, 2026-12-15).
+            if id.starts_with(crate::ui::control_commands::PREFIX) {
+                crate::ui::control_commands::fire(ctx, &id);
                 return;
             }
             if let Some(t) = Tool::ALL.iter().find(|t| t.id() == id) {
