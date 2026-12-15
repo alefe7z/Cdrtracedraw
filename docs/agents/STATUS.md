@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `73705c148 Colour hub: signs every bundled font has, text buttons as in the references`
-- Commits on the branch: 2882
+- Last commit before this one: `fc3fc835c Units: 65 more, under a heading each`
+- Commits on the branch: 2883
 
 ## Last 20 commits
 
+- `fc3fc835c` 2026-12-15 13:37 Claude: Units: 65 more, under a heading each
 - `73705c148` 2026-12-15 13:37 Claude: Colour hub: signs every bundled font has, text buttons as in the references
 - `954a5aac2` 2026-12-15 09:43 Alefe Miranda Silveira: Report signed rectangle bows and V profiles with a geometry comparison
 - `d6be0daba` 2026-12-15 12:31 Claude: Handoff index: keep the list in one block
@@ -28,40 +29,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `28eca0ed7` 2026-12-15 11:41 Claude: Colour hub takes dragged pictures; Attributes Eyedropper reads pictures
 - `c819a8711` 2026-12-15 10:01 Claude: Request installers [exe]
 - `32f1263eb` 2026-12-15 08:38 Claude: Shortcuts on Pause, keypad and media keys on Linux and macOS
-- `5bcfbfc2c` 2026-12-15 01:26 Claude: Colours menu and the Colour hub docker
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (5)
+- `docs/agents/handoffs/README.md` (4)
+- `docs/features.md` (2)
 - `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/color_hub.rs` (2)
-- `docs/features.md` (1)
+- `apps/tracedraw/lang/zh-TW.toml` (2)
+- `apps/tracedraw/lang/zh-CN.toml` (2)
+- `apps/tracedraw/lang/vi.toml` (2)
+- `apps/tracedraw/lang/uk.toml` (2)
+- `apps/tracedraw/lang/tr.toml` (2)
+- `apps/tracedraw/lang/ru.toml` (2)
+- `apps/tracedraw/lang/pt-BR.toml` (2)
+- `apps/tracedraw/lang/pl.toml` (2)
+- `apps/tracedraw/lang/nl.toml` (2)
+- `apps/tracedraw/lang/lo.toml` (2)
+- `apps/tracedraw/lang/ko.toml` (2)
+- `apps/tracedraw/lang/ja.toml` (2)
+- `apps/tracedraw/lang/it.toml` (2)
+- `apps/tracedraw/lang/id.toml` (2)
+- `apps/tracedraw/lang/hi.toml` (2)
+- `apps/tracedraw/lang/fr.toml` (2)
+- `apps/tracedraw/lang/es.toml` (2)
+- `apps/tracedraw/lang/eo.toml` (2)
+- `apps/tracedraw/lang/en.toml` (2)
+- `apps/tracedraw/lang/de.toml` (2)
+- `apps/tracedraw/lang/cs.toml` (2)
+- `apps/tracedraw/lang/bn.toml` (2)
+- `apps/tracedraw/lang/ar.toml` (2)
+- `docs/behavior/rulers-grid-guidelines.md` (1)
 - `docs/agents/handoffs/bojo-formatos.png` (1)
 - `docs/agents/handoffs/2026-12-15-integracao-hub-ao-vivo.md` (1)
-- `docs/agents/handoffs/2026-12-15-hub-publicado.md` (1)
-- `docs/agents/handoffs/2026-12-15-curvatura-interna.md` (1)
-- `docs/agents/handoffs/2026-12-15-bojo.md` (1)
-- `apps/tracedraw/src/ui/btn_icons.rs` (1)
-- `apps/tracedraw/lang/zh-TW.toml` (1)
-- `apps/tracedraw/lang/zh-CN.toml` (1)
-- `apps/tracedraw/lang/vi.toml` (1)
-- `apps/tracedraw/lang/uk.toml` (1)
-- `apps/tracedraw/lang/tr.toml` (1)
-- `apps/tracedraw/lang/ru.toml` (1)
-- `apps/tracedraw/lang/pt-BR.toml` (1)
-- `apps/tracedraw/lang/pl.toml` (1)
-- `apps/tracedraw/lang/nl.toml` (1)
-- `apps/tracedraw/lang/lo.toml` (1)
-- `apps/tracedraw/lang/ko.toml` (1)
-- `apps/tracedraw/lang/ja.toml` (1)
-- `apps/tracedraw/lang/it.toml` (1)
-- `apps/tracedraw/lang/id.toml` (1)
-- `apps/tracedraw/lang/hi.toml` (1)
-- `apps/tracedraw/lang/fr.toml` (1)
-- `apps/tracedraw/lang/es.toml` (1)
-- `apps/tracedraw/lang/eo.toml` (1)
-- `apps/tracedraw/lang/en.toml` (1)
-- `apps/tracedraw/lang/de.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,36 +69,6 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/ar.toml
-    M  apps/tracedraw/lang/bn.toml
-    M  apps/tracedraw/lang/cs.toml
-    M  apps/tracedraw/lang/de.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/eo.toml
-    M  apps/tracedraw/lang/es.toml
-    M  apps/tracedraw/lang/fr.toml
-    M  apps/tracedraw/lang/hi.toml
-    M  apps/tracedraw/lang/id.toml
-    M  apps/tracedraw/lang/it.toml
-    M  apps/tracedraw/lang/ja.toml
-    M  apps/tracedraw/lang/ko.toml
-    M  apps/tracedraw/lang/lo.toml
-    M  apps/tracedraw/lang/nl.toml
-    M  apps/tracedraw/lang/pl.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/lang/ru.toml
-    M  apps/tracedraw/lang/tr.toml
-    M  apps/tracedraw/lang/uk.toml
-    M  apps/tracedraw/lang/vi.toml
-    M  apps/tracedraw/lang/zh-CN.toml
-    M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/app.rs
-    M  apps/tracedraw/src/new_document.rs
-    M  apps/tracedraw/src/ui/dialogs.rs
-    M  apps/tracedraw/src/ui/field.rs
-    M  apps/tracedraw/src/ui/layout_options.rs
-    M  apps/tracedraw/src/ui/options_pages.rs
-    M  apps/tracedraw/src/ui/propbar.rs
-    M  docs/behavior/rulers-grid-guidelines.md
-    M  docs/features.md
+    A  docs/agents/handoffs/2026-12-15-unidades-ampliadas.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
