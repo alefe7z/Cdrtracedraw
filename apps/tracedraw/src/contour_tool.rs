@@ -13,9 +13,10 @@
 //! out (Outside) or in (Inside, To centre) to the offset handle at the
 //! last step, which sets the distance; the steps handle on that line at
 //! the first step's distance sets the number of steps, the last step
-//! staying where it is. Each drag is drawn live and is one undo step.
+//! staying where it is. A wireframe follows the pointer. Release commits one undo step.
 
 use crate::app::App;
+use kurbo::Shape as _;
 use serde::{Deserialize, Serialize};
 use tracedraw_core::{
     geometry::Point, live::Effect, shaping::Join, Color, Command, ShapeId, ShapeKind,
@@ -86,18 +87,35 @@ impl ContourHandles {
         }
     }
 
+    /// Keep the step grip accessible even when it coincides with the end.
+    pub fn step_grip(&self, zoom: f32, side: f32) -> Option<Point> {
+        let mut q = self.steps?;
+        let scale = f64::from(zoom.max(1e-6));
+        if (self.end.x - q.x).abs() * scale < f64::from(side) {
+            q.y -= f64::from(side + 9.0) / scale;
+        }
+        Some(q)
+    }
+
     /// The settings `s` with handle `h` dragged to `p`: the offset handle
     /// sets the distance from the edge (the steps kept), the steps handle
     /// the number of steps that fit in that distance (the last step kept).
     pub fn dragged(&self, s: &ContourSettings, h: ContourHandle, p: Point) -> ContourSettings {
         let mut s = s.clamped();
-        // Along the line, from the edge, at least a hundredth of a
-        // millimetre a step.
+        // Project the grip onto the horizontal control line.
         let t = (p.x - self.anchor.x) * self.dir;
         let n = f64::from(s.steps.max(1));
         match (h, s.direction) {
             (ContourHandle::Offset, ContourDirection::ToCenter) => s.offset = t.max(0.01),
-            (ContourHandle::Offset, _) => s.offset = (t / n).max(0.01),
+            (ContourHandle::Offset, ContourDirection::Outside | ContourDirection::Inside) => {
+                s.direction = if p.x < self.anchor.x {
+                    ContourDirection::Inside
+                } else {
+                    ContourDirection::Outside
+                };
+                s.offset = (t.abs() / n).max(0.001);
+            }
+            (ContourHandle::Offset, _) => s.offset = (t / n).max(0.001),
             (ContourHandle::Steps, ContourDirection::ToCenter) => {}
             (ContourHandle::Steps, _) => {
                 let total = n * s.offset;
@@ -215,6 +233,23 @@ impl ContourSettings {
         }
     }
 
+    pub fn total_mm(&self) -> f64 {
+        if self.direction == ContourDirection::ToCenter {
+            self.offset
+        } else {
+            self.offset * f64::from(self.steps.max(1))
+        }
+    }
+
+    pub fn set_total_mm(&mut self, distance: f64) {
+        let count = if self.direction == ContourDirection::ToCenter {
+            1
+        } else {
+            self.steps.max(1)
+        };
+        self.offset = (distance / f64::from(count)).clamp(0.001, 1000.0);
+    }
+
     pub fn effect(&self) -> Effect {
         let s = self.clamped();
         Effect::Contour {
@@ -288,6 +323,12 @@ pub struct ContourDrag {
     pub base: f64,
 }
 
+pub struct ContourPreview {
+    pub id: ShapeId,
+    pub settings: ContourSettings,
+    pub paths: Vec<tracedraw_core::geometry::BezPath>,
+}
+
 fn is_contour(e: &Effect) -> bool {
     matches!(e, Effect::Contour { .. })
 }
@@ -327,9 +368,13 @@ impl App {
         }
         let id = *self.selection.first()?;
         let s = self.doc().shape_on_page(id)?;
-        let e = s.effects.iter().find(|e| is_contour(e))?;
-        let mut st = self.contour;
-        st.take(e);
+        let st = if let Some(preview) = self.contour_preview.as_ref().filter(|v| v.id == id) {
+            preview.settings
+        } else {
+            let mut st = self.contour;
+            st.take(s.effects.iter().find(|e| is_contour(e))?);
+            st
+        };
         let b = s.bounds();
         if ![b.x0, b.y0, b.x1, b.y1].iter().all(|v| v.is_finite()) {
             return None;
@@ -337,15 +382,23 @@ impl App {
         Some(ContourHandles::of(id, &st, b))
     }
 
-    /// The contour handle under page point `p` (the steps handle wins
-    /// over the offset handle when they meet).
+    pub fn contour_grip_side(&self) -> f32 {
+        HANDLE_SIDE_PX.max(self.settings.nodes.size.px() + 2.0)
+    }
+
+    /// Prefer the closest grip, with ties going to the offset square.
     pub fn contour_handle_at(&self, p: Point) -> Option<ContourHandle> {
         let h = self.contour_handles()?;
-        let tol = (HANDLE_PX / f64::from(self.view.zoom().max(1e-6))).max(self.line_pick_tol());
-        if h.steps.is_some_and(|q| (q - p).hypot() <= tol) {
-            return Some(ContourHandle::Steps);
+        let zoom = self.view.zoom();
+        let tol = (HANDLE_PX / f64::from(zoom.max(1e-6))).max(self.line_pick_tol());
+        let end = (h.end - p).hypot();
+        if let Some(q) = h.step_grip(zoom, self.contour_grip_side()) {
+            let d = (q - p).hypot();
+            if d <= tol && d < end {
+                return Some(ContourHandle::Steps);
+            }
         }
-        ((h.end - p).hypot() <= tol).then_some(ContourHandle::Offset)
+        (end <= tol).then_some(ContourHandle::Offset)
     }
 
     /// Handle `handle` dragged to `p`: the contour follows live. The first
@@ -368,7 +421,7 @@ impl App {
     }
 
     /// The settings of object `id`'s contour.
-    fn contour_handles_settings(&self, id: ShapeId) -> ContourSettings {
+    pub(crate) fn contour_handles_settings(&self, id: ShapeId) -> ContourSettings {
         let mut st = self.contour;
         if let Some(e) = self
             .doc()
@@ -515,7 +568,13 @@ impl App {
 
     /// Start a drag at `at` (page space) on an object.
     pub fn begin_contour(&mut self, at: Point) -> bool {
-        let Some(id) = self.hit_test_inside(at) else {
+        let Some(id) = self.hit_test_inside(at).or_else(|| {
+            let [id] = self.selection.as_slice() else {
+                return None;
+            };
+            let path = self.doc().shape_on_page(*id)?.page_path();
+            crate::canvas::path_within(&path, at, self.line_pick_tol()).then_some(*id)
+        }) else {
             return false;
         };
         if self.doc().find_shape(id).is_none() {
@@ -530,6 +589,9 @@ impl App {
             .map_or(0.0, |e| {
                 let mut st = self.contour;
                 st.take(&e);
+                if st.direction == ContourDirection::ToCenter {
+                    return -st.offset;
+                }
                 let d = st.offset * f64::from(st.steps.max(1));
                 if st.direction == ContourDirection::Inside {
                     -d
@@ -604,13 +666,19 @@ impl App {
     /// the contour a tenth as far as the pointer, for an exact distance
     /// (#4364).
     pub fn drag_contour_with(&mut self, p: Point, fine: bool) {
-        let Some(dd) = self.contour_drag else {
+        let Some(dd) = self.contour_drag else { return };
+        let Some(st) = self.contour_at(dd, p, fine) else {
             return;
         };
-        let Some(s) = self.doc().shape_on_page(dd.id) else {
-            self.contour_drag = None;
-            return;
-        };
+        self.contour = st;
+        if self.selection != vec![dd.id] {
+            self.select(vec![dd.id]);
+        }
+        self.push_effect(st.effect(), true);
+    }
+
+    fn contour_at(&self, dd: ContourDrag, p: Point, fine: bool) -> Option<ContourSettings> {
+        let s = self.doc().shape_on_page(dd.id)?;
         let b = s.bounds();
         let c = b.center();
         // The distance the pointer went away from the middle (toward it,
@@ -631,9 +699,6 @@ impl App {
         // Away from the middle: outside; toward it: inside.
         let away = signed > 0.0;
         let d = signed.abs();
-        if d < 1e-6 {
-            return;
-        }
         let mut st = self.contour;
         // To centre and both sides stay as they are.
         if matches!(
@@ -646,46 +711,184 @@ impl App {
                 ContourDirection::Inside
             };
         }
-        st.offset = (d / st.steps.max(1) as f64).max(0.01);
-        self.contour = st.clamped();
-        if self.selection != vec![dd.id] {
-            self.select(vec![dd.id]);
+        st.set_total_mm(d);
+        Some(st.clamped())
+    }
+
+    // A closed outline has an unambiguous inside. Measure from the cursor
+    // to that outline, even after crossing the centre or another edge.
+    fn free_contour_at(
+        &self,
+        id: ShapeId,
+        p: Point,
+        mut st: ContourSettings,
+    ) -> Option<ContourSettings> {
+        if !matches!(
+            st.direction,
+            ContourDirection::Inside | ContourDirection::Outside
+        ) {
+            return None;
         }
-        let e = self.contour.effect();
-        self.push_effect(e, true);
+        let shape = self.doc().shape_on_page(id)?;
+        if matches!(
+            shape.kind,
+            ShapeKind::Group { .. } | ShapeKind::Bitmap { .. }
+        ) {
+            return None;
+        }
+        let path = shape.page_path();
+        if !matches!(path.elements().last(), Some(kurbo::PathEl::ClosePath)) {
+            return None;
+        }
+        let q = self.contour_edge_near(id, p).unwrap_or(p);
+        let turns = path.winding(q);
+        let inside = if shape.fill_rule.is_even_odd() {
+            turns % 2 != 0
+        } else {
+            turns != 0
+        };
+        st.direction = if inside {
+            ContourDirection::Inside
+        } else {
+            ContourDirection::Outside
+        };
+        st.set_total_mm(crate::canvas::distance_to_path(&path, q));
+        Some(st)
+    }
+
+    // Evaluate just the boundary, even for hundreds of steps. Leave the
+    // original artwork and undo stack untouched until mouse-up.
+    fn preview_contour(&mut self, id: ShapeId, settings: ContourSettings) {
+        if self
+            .contour_preview
+            .as_ref()
+            .is_some_and(|v| v.id == id && v.settings == settings)
+        {
+            return;
+        }
+        let Some(mut shape) = self.doc().shape_on_page(id) else {
+            return;
+        };
+        let mut edge = settings.effect();
+        if let Effect::Contour {
+            steps,
+            offset,
+            to_center,
+            ..
+        } = &mut edge
+        {
+            if !*to_center {
+                *offset *= f64::from(*steps);
+            }
+            *steps = 1;
+            *to_center = false;
+        }
+        shape.effects = vec![edge];
+        let ev = tracedraw_core::live::evaluate(&shape);
+        let paths = ev
+            .below
+            .iter()
+            .chain(&ev.above)
+            .map(|s| s.page_path())
+            .collect();
+        self.contour_preview = Some(ContourPreview {
+            id,
+            settings,
+            paths,
+        });
+    }
+
+    pub fn cancel_contour_preview(&mut self) {
+        self.contour_preview = None;
+        self.contour_drag = None;
+        self.contour_handle_drag = None;
+    }
+
+    fn commit_contour_preview(&mut self) {
+        let preview = self.contour_preview.take();
+        self.cancel_contour_preview();
+        if let Some(v) = preview.filter(|v| self.selection.as_slice() == [v.id]) {
+            self.effect_edit_step = None;
+            self.contour = v.settings;
+            if self.selected_contour().is_some() {
+                self.apply_contour_settings();
+            } else {
+                self.add_contour();
+            }
+            self.effect_edit_step = None;
+        }
     }
 
     /// The Contour tool's clicks and drags.
     pub fn contour_input(&mut self, response: &egui::Response, p: Point) {
         use egui::PointerButton;
+        let (press, fine, escape) = response.ctx.input(|i| {
+            (
+                i.pointer.press_origin(),
+                i.modifiers.shift,
+                i.key_pressed(egui::Key::Escape),
+            )
+        });
+        if escape {
+            self.cancel_contour_preview();
+            return;
+        }
         if response.drag_started_by(PointerButton::Primary) {
-            let origin = response
-                .ctx
-                .input(|i| i.pointer.press_origin())
-                .map(|o| self.view.to_page(o))
-                .unwrap_or(p);
-            // A handle of the selected contour, else a new contour.
-            match self.contour_handle_at(origin) {
-                Some(h) => self.contour_handle_drag = Some((h, false)),
-                None => {
-                    self.begin_contour(origin);
+            self.cancel_contour_preview();
+            let origin = press.map(|o| self.view.to_page(o)).unwrap_or(p);
+            if let Some(h) = self.contour_handle_at(origin) {
+                self.contour_handle_drag = Some(h);
+                self.contour_drag = Some(ContourDrag {
+                    id: self.selection[0],
+                    start: origin,
+                    base: 0.0,
+                });
+            } else {
+                self.begin_contour(origin);
+            }
+        }
+        let released = response.drag_stopped_by(PointerButton::Primary);
+        if response.dragged_by(PointerButton::Primary) || released {
+            if let Some(dd) = self.contour_drag {
+                if self.selection.as_slice() != [dd.id] {
+                    self.cancel_contour_preview();
+                    return;
+                }
+                if let Some(handle) = self.contour_handle_drag {
+                    if let Some(shape) = self.doc().shape_on_page(dd.id) {
+                        let st = self.contour_handles_settings(dd.id);
+                        let h = ContourHandles::of(dd.id, &st, shape.bounds());
+                        let mut q = if handle == ContourHandle::Steps {
+                            h.steps.unwrap_or(h.end)
+                        } else {
+                            h.end
+                        };
+                        q.x += (p.x - dd.start.x) * if fine { 0.1 } else { 1.0 };
+                        let free = if !fine && handle == ContourHandle::Offset {
+                            self.free_contour_at(dd.id, h.end + (p - dd.start), st)
+                        } else {
+                            None
+                        };
+                        self.preview_contour(
+                            dd.id,
+                            free.unwrap_or_else(|| h.dragged(&st, handle, q)),
+                        );
+                    }
+                } else if let Some(st) = (if fine {
+                    None
+                } else {
+                    self.free_contour_at(dd.id, p, self.contour)
+                })
+                .or_else(|| self.contour_at(dd, p, fine))
+                {
+                    self.preview_contour(dd.id, st);
                 }
             }
         }
-        if response.dragged_by(PointerButton::Primary) {
-            if let Some((h, begun)) = self.contour_handle_drag {
-                self.drag_contour_handle(h, p, begun);
-                self.contour_handle_drag = Some((h, true));
-            } else if self.contour_drag.is_some() {
-                let fine = response.ctx.input(|i| i.modifiers.shift);
-                self.drag_contour_with(p, fine);
-            }
+        if released {
+            self.commit_contour_preview();
         }
-        if response.drag_stopped() {
-            self.contour_drag = None;
-            self.contour_handle_drag = None;
-        }
-        if response.clicked_by(PointerButton::Primary) {
+        if response.clicked_by(PointerButton::Primary) && self.contour_handle_at(p).is_none() {
             match self.hit_test_inside(p) {
                 Some(id) => self.select(vec![id]),
                 None => self.select(Vec::new()),
@@ -1162,6 +1365,75 @@ mod tests {
         assert_eq!(s.direction, ContourDirection::Inside);
         assert_eq!((s.steps, s.offset, s.color_blend), (999, 2.0, 2));
         assert_eq!((s.corners, s.accel_objects), (Join::Round, 1.0));
+    }
+
+    #[test]
+    fn contour_preview_is_transient_and_commits_once() {
+        let mut app = App::headless();
+        let id = square(&mut app);
+        app.tool = crate::tools::Tool::Contour;
+        app.select(vec![id]);
+        let before = app.engine.history_labels().0.len();
+        let mut st = ContourSettings::default();
+        app.preview_contour(id, st);
+        assert_eq!(app.contour_preview.as_ref().unwrap().paths.len(), 1);
+        assert_eq!(app.contour_handles().unwrap().end.x, 26.0);
+        assert!(contour_of(&app, id).is_none());
+        app.cancel_contour_preview();
+        assert!(app.contour_handles().is_none());
+        assert_eq!(app.engine.history_labels().0.len(), before);
+        app.preview_contour(id, st);
+        st.offset = 3.0;
+        app.preview_contour(id, st);
+        app.commit_contour_preview();
+        assert_eq!(app.contour_handles().unwrap().end.x, 29.0);
+        assert_eq!(app.engine.history_labels().0.len(), before + 1);
+        app.engine.undo().unwrap();
+        assert!(contour_of(&app, id).is_none());
+    }
+
+    #[test]
+    fn contour_one_step_square_is_accessible_and_crosses_the_edge() {
+        let mut app = App::headless();
+        let id = square(&mut app);
+        app.tool = crate::tools::Tool::Contour;
+        app.select(vec![id]);
+        app.contour.steps = 1;
+        app.add_contour();
+        let h = app.contour_handles().unwrap();
+        let grip = h
+            .step_grip(app.view.zoom(), app.contour_grip_side())
+            .unwrap();
+        assert_eq!(app.contour_handle_at(h.end), Some(ContourHandle::Offset));
+        assert_eq!(app.contour_handle_at(grip), Some(ContourHandle::Steps));
+        let st = h.dragged(&app.contour, ContourHandle::Offset, Point::new(17.0, 10.0));
+        assert_eq!(st.direction, ContourDirection::Inside);
+        assert_eq!(st.offset, 3.0);
+        app.preview_contour(id, st);
+        app.cancel_contour_preview();
+        assert_eq!(app.contour_handles().unwrap().end, h.end);
+    }
+
+    #[test]
+    fn contour_free_motion_crosses_both_sides_repeatedly() {
+        let mut app = App::headless();
+        let id = square(&mut app);
+        app.select(vec![id]);
+        let mut st = ContourSettings::default();
+        for (x, y, inside, total) in [
+            (26.0, 10.0, false, 6.0),
+            (16.0, 10.0, true, 4.0),
+            (2.0, 10.0, true, 2.0),
+            (-3.0, 10.0, false, 3.0),
+            (9.0, 19.0, true, 1.0),
+            (9.0, 25.0, false, 5.0),
+        ] {
+            st = app.free_contour_at(id, Point::new(x, y), st).unwrap();
+            assert_eq!(st.direction == ContourDirection::Inside, inside);
+            assert!((st.total_mm() - total).abs() < 1e-6);
+        }
+        st.set_total_mm(7.5);
+        assert_eq!(st.offset, 2.5);
     }
 }
 

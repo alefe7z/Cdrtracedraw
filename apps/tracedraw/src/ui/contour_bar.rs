@@ -60,7 +60,10 @@ pub fn contour_controls_in(app: &mut App, ui: &mut Ui, wrap: bool) {
     // it held before them is gone after them.
     let focus_before = ui.memory(|m| m.focused());
     let palette = app.palette.clone();
-    let mut s = app.contour;
+    let mut s = app
+        .contour_preview
+        .as_ref()
+        .map_or(app.contour, |v| v.settings);
     let mut changed = false;
     group_row(ui, wrap, |ui| {
         for d in ContourDirection::ALL {
@@ -114,6 +117,31 @@ pub fn contour_controls_in(app: &mut App, ui: &mut Ui, wrap: bool) {
         }
         if wrap {
             ui.end_row();
+        }
+        if s.direction != ContourDirection::ToCenter && s.steps > 1 {
+            let mut total = app.units.world_from_mm(s.total_mm());
+            if crate::ui::toolbar::dim_labelled(ui, "tracker.total", |ui| {
+                ui.add(
+                    NumField::new(&mut total)
+                        .range(
+                            app.units.world_from_mm(0.001 * f64::from(s.steps))
+                                ..=app.units.world_from_mm(1000.0 * f64::from(s.steps)),
+                        )
+                        .length_decimals(app.settings.precision.min(10) as usize)
+                        .unit_mm(app.units.world_to_mm(1.0))
+                        .length_step(app.units.world_to_mm(1.0))
+                        .suffix(format!(" {}", app.units.short()))
+                        .width(84.0),
+                )
+            })
+            .changed()
+            {
+                s.set_total_mm(app.units.world_to_mm(total));
+                changed = true;
+            }
+            if wrap {
+                ui.end_row();
+            }
         }
         crate::ui::keynav::ComboBox::from_id_salt("contour_corners")
             .selected_text(tr(join_key(s.corners)))
