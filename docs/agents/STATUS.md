@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `ef2c0eb97 Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 3367
+- Last commit before this one: `588dfc5d2 Claim Tools calculator work`
+- Commits on the branch: 2893
 
 ## Last 20 commits
 
+- `588dfc5d2` 2026-12-15 10:58 Alefe Miranda Silveira: Claim Tools calculator work
 - `ef2c0eb97` 2026-12-15 13:50 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `b6f738e70` 2026-12-15 13:50 Claude: Handoff report: ruler guidelines while guidelines are hidden
 - `fd8698a7f` 2026-12-15 13:50 Claude: Guidelines pulled out of a ruler show while guidelines are hidden
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `43ccc3378` 2026-12-15 12:31 Claude: Merge the live colour hub from codex/live-color-hub
 - `b4a27525c` 2026-12-15 09:23 Alefe Miranda Silveira: Claim inward rectangle edge work
 - `693b3de1c` 2026-12-15 09:18 Alefe Miranda Silveira: Document inward rectangle edge drag limits
-- `6dbff7aa6` 2026-12-15 09:06 Alefe Miranda Silveira: Hand off the published live colour hub branch to Claude
 
 ## Files changed in the last 10 commits
 
@@ -71,5 +71,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-15-conferencia-codex.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
