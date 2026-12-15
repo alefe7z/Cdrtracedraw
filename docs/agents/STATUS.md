@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `33483d3cd Merge remote-tracking branch 'origin/codex/toolbar-png-icons' into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 3022
+- Last commit before this one: `b398a9254 Record the integration of the Codex branches`
+- Commits on the branch: 3023
 
 ## Last 20 commits
 
+- `b398a9254` 2026-12-15 19:10 Claude: Record the integration of the Codex branches
 - `33483d3cd` 2026-12-15 19:07 Claude: Merge remote-tracking branch 'origin/codex/toolbar-png-icons' into claude/dazzling-gauss-f5ilgt
 - `480930a4e` 2026-12-15 19:07 Claude: Merge remote-tracking branch 'origin/codex/print-pages' into claude/dazzling-gauss-f5ilgt
 - `75d201604` 2026-12-15 19:07 Claude: Merge remote-tracking branch 'origin/codex/contour-offset' into claude/dazzling-gauss-f5ilgt
@@ -28,20 +29,19 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `f3e7197f7` 2026-12-15 16:38 Claude: Regenerate agent status
 - `c54eeed6a` 2026-12-15 16:38 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `23b500508` 2026-12-15 16:38 Claude: Handoff: full test run after the v0.61.0 merge passes
-- `a73b1a94a` 2026-12-15 13:30 Alefe Miranda Silveira: Claim print fixes and pause calculator
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (4)
-- `docs/agents/CONTEXT.md` (3)
+- `docs/agents/handoffs/README.md` (5)
+- `docs/agents/CONTEXT.md` (4)
 - `docs/agents/handoffs/2026-12-15-deslocamento-contorno.md` (2)
 - `docs/agents/handoffs/2026-12-15-contorno-previa.md` (2)
-- `apps/tracedraw/src/app.rs` (2)
 - `vendor/egui/src/response.rs` (1)
 - `vendor/egui/src/lib.rs` (1)
 - `vendor/README.md` (1)
 - `docs/features.md` (1)
 - `docs/agents/handoffs/contorno-previa.png` (1)
+- `docs/agents/handoffs/2026-12-15-integracao-codex.md` (1)
 - `docs/agents/handoffs/2026-12-15-controles-como-comandos.md` (1)
 - `apps/tracedraw/src/ui/tips.rs` (1)
 - `apps/tracedraw/src/ui/tip_audit.rs` (1)
@@ -49,19 +49,19 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/mod.rs` (1)
 - `apps/tracedraw/src/ui/control_commands.txt` (1)
 - `apps/tracedraw/src/ui/control_commands.rs` (1)
-- `apps/tracedraw/src/ui/contour_bar.rs` (1)
 - `apps/tracedraw/src/ui/command_search.rs` (1)
 - `apps/tracedraw/src/settings.rs` (1)
 - `apps/tracedraw/src/pick_drag_tests.rs` (1)
 - `apps/tracedraw/src/lib.rs` (1)
 - `apps/tracedraw/src/interaction.rs` (1)
-- `apps/tracedraw/src/contour_tool.rs` (1)
-- `apps/tracedraw/src/canvas.rs` (1)
+- `apps/tracedraw/src/app.rs` (1)
 - `apps/tracedraw/lang/zh-TW.toml` (1)
 - `apps/tracedraw/lang/zh-CN.toml` (1)
 - `apps/tracedraw/lang/vi.toml` (1)
 - `apps/tracedraw/lang/uk.toml` (1)
 - `apps/tracedraw/lang/tr.toml` (1)
+- `apps/tracedraw/lang/ru.toml` (1)
+- `apps/tracedraw/lang/pt-BR.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,7 +69,6 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-15-integracao-codex.md
-    M  docs/agents/handoffs/README.md
+    M  apps/tracedraw/src/export.rs
+    M  apps/tracedraw/src/field_focus_tests.rs
     ?? docs/agents/STATUS.md.tmp

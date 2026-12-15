@@ -553,7 +553,8 @@ fn enter_prints_from_the_print_dialog() {
     tap(&ctx, &mut app, egui::Key::Enter, Modifiers::NONE);
     let asked = crate::files::test_save::asked();
     assert_eq!(asked.len(), 1, "Enter printed to a PDF file");
-    assert!(matches!(app.dialog, crate::ui::dialogs::Dialog::None));
+    // The Print window stays open after printing, its options kept.
+    assert!(matches!(app.dialog, crate::ui::dialogs::Dialog::Print(_)));
 }
 
 /// One frame, giving back the texts it put on the system clipboard.
