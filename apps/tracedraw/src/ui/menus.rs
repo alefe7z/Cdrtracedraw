@@ -1508,9 +1508,9 @@ pub(crate) mod invoke {
 
 /// The menus of the menu bar in order, with their title keys: File, Edit,
 /// View, Object, Text (with Table as a submenu), Image, Effects, Page,
-/// Tools, Window, Help. The keys keep their historical names (`layout`
+/// Tools, Colours, Window, Help. The keys keep their historical names (`layout`
 /// for Page, `bitmaps` for Image) so saved shortcuts keep working.
-pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 12] {
+pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 13] {
     [
         ("menu.file", file_menu),
         ("menu.edit", edit_menu),
@@ -1522,13 +1522,15 @@ pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 12] {
         ("menu.text", text_menu),
         ("menu.table", table_menu),
         ("menu.tools", tools_menu),
+        ("menu.colors", colors_menu),
         ("menu.window", window_menu),
         ("menu.help", help_menu),
     ]
 }
 
 /// The menus the bar shows with no drawing open.
-const MENUS_WITHOUT_DRAWING: [&str; 4] = ["menu.file", "menu.tools", "menu.window", "menu.help"];
+const MENUS_WITHOUT_DRAWING: [&str; 5] =
+    ["menu.file", "menu.tools", "menu.colors", "menu.window", "menu.help"];
 
 /// Walk the menus without showing them, in a Ui of their own far off
 /// the screen, so nothing is drawn, hit or laid out beside the real
@@ -1839,13 +1841,13 @@ mod tests {
         all_menus().to_vec()
     }
 
-    /// The menu bar holds CD Draw's twelve menus in the order of the
+    /// The menu bar holds CD Draw's thirteen menus in the order of the
     /// owner's reference (`docs/reference/ui-reference.md`): File, Edit,
-    /// View, Layout, Object, Effects, Bitmaps, Text, Table, Tools, Window,
-    /// Help. The trace commands sit under Bitmaps > Trace; the command
+    /// View, Layout, Object, Effects, Bitmaps, Text, Table, Tools, Colours
+    /// (the owner's request), Window, Help. The trace commands sit under Bitmaps > Trace; the command
     /// keys stay as they were, so saved shortcuts still work.
     #[test]
-    fn the_menu_bar_lists_twelve_menus_in_order() {
+    fn the_menu_bar_lists_thirteen_menus_in_order() {
         let keys: Vec<&str> = all_menus().iter().map(|(k, _)| *k).collect();
         assert_eq!(
             keys,
@@ -1860,6 +1862,7 @@ mod tests {
                 "menu.text",
                 "menu.table",
                 "menu.tools",
+                "menu.colors",
                 "menu.window",
                 "menu.help",
             ]
@@ -1869,7 +1872,7 @@ mod tests {
             titles,
             [
                 "File", "Edit", "View", "Layout", "Object", "Effects", "Bitmaps", "Text", "Table",
-                "Tools", "Window", "Help",
+                "Tools", "Colors", "Window", "Help",
             ]
         );
         for key in MENUS_WITHOUT_DRAWING {
@@ -5666,6 +5669,75 @@ fn macros_items(app: &mut App, ui: &mut Ui) {
     }
     if let Some((i, m, n)) = run {
         app.request_macro(i, &m, &n);
+    }
+}
+
+/// Colours (the owner's request): the colour functions in one menu, the
+/// Colour hub first. The other menus keep their own items as they were.
+fn colors_menu(app: &mut App, ui: &mut Ui) {
+    let open = |app: &mut App, tab: DockerTab| {
+        app.show_dockers = true;
+        app.docker_tab = tab;
+    };
+    if item(ui, "menu.colors.hub", "", true) {
+        open(app, DockerTab::ColorHub);
+    }
+    if item(ui, "menu.colors.color_docker", "", true) {
+        open(app, DockerTab::Color);
+    }
+    if item(ui, "menu.colors.color_styles", "", true) {
+        open(app, DockerTab::ColorStyles);
+    }
+    if item(ui, "menu.colors.palette_generator", "", true) {
+        open(app, DockerTab::PaletteGenerator);
+    }
+    sep(ui);
+    if item(ui, "menu.colors.palette_manager", "", true) {
+        open(app, DockerTab::Palettes);
+    }
+    if item(ui, "menu.colors.palette_new", "", true) {
+        crate::ui::palette_bars::start_new_palette(app);
+    }
+    if item(ui, "menu.colors.palette_open", "", true) {
+        app.open_palette_file();
+    }
+    if item(ui, "menu.colors.palette_import", "", true) {
+        app.import_palette_library();
+    }
+    if item(ui, "menu.colors.palette_editor", "", true) {
+        app.dialog = Dialog::PaletteEditor(Default::default());
+    }
+    if item(
+        ui,
+        "menu.colors.palette_from_document",
+        "",
+        app.has_document(),
+    ) {
+        app.palette_from_document();
+    }
+    if item(
+        ui,
+        "menu.colors.palette_from_selection",
+        "",
+        !app.selection.is_empty(),
+    ) {
+        app.palette_from_selection();
+    }
+    sep(ui);
+    if item(ui, "menu.colors.color_management", "", true) {
+        app.dialog = Dialog::ColorManagement(Default::default());
+    }
+    if item(ui, "menu.colors.convert_colors", "", app.has_document()) {
+        app.convert_colors_dialog();
+    }
+    if item(ui, "menu.colors.recolor", "", !app.selection.is_empty()) {
+        app.recolor_dialog();
+    }
+    if item(ui, "menu.colors.replace_color", "", app.has_document()) {
+        app.replace_color_dialog();
+    }
+    if check(ui, "menu.colors.proof_colors", "", app.proof_colors) {
+        app.proof_colors = !app.proof_colors;
     }
 }
 

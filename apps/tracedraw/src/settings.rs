@@ -441,6 +441,14 @@ pub struct Settings {
     /// ("tool:" and its id). Shown in the menus and on toolbar buttons.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub command_icons: Vec<(String, String)>,
+    /// The palettes kept with Save in the Colour hub (Colours menu),
+    /// newest last.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub color_hub_palettes: Vec<crate::ui::color_hub::HubPalette>,
+    /// The colours last given to objects from the Colour hub, newest
+    /// first (at most `color_hub::HISTORY`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub color_hub_history: Vec<tracedraw_core::Color>,
     /// The program Edit Bitmap opens pictures in (a path; empty for the
     /// system's program for PNG files, #593).
     #[serde(default)]
@@ -3627,6 +3635,8 @@ impl Default for Settings {
             text_shortcuts: Vec::new(),
             effect_shortcuts: Vec::new(),
             command_icons: Vec::new(),
+            color_hub_palettes: Vec::new(),
+            color_hub_history: Vec::new(),
             bitmap_editor: String::new(),
             shelf_folder: String::new(),
             spreadsheet_editor: String::new(),

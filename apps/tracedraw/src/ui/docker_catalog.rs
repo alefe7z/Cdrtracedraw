@@ -49,6 +49,7 @@ const GROUPS: &[&[Entry]] = &[
         P(Palettes),
         P(ColorStyles),
         P(PaletteGenerator),
+        P(ColorHub),
         P(ColorProof),
         P(FillGallery),
     ],

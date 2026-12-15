@@ -65,6 +65,7 @@ pub fn show(app: &mut App, ui: &mut Ui, tab: DockerTab) {
         DockerTab::ShapeGenerator => crate::ui::shape_gen_docker::shape_generator(app, ui),
         DockerTab::PathPattern => crate::ui::path_pattern_docker::path_pattern(app, ui),
         DockerTab::PaletteGenerator => crate::ui::palette_gen_docker::palette_generator(app, ui),
+        DockerTab::ColorHub => crate::ui::color_hub::color_hub(app, ui),
         DockerTab::MathShapes => crate::ui::math_shapes_docker::math_shapes(app, ui),
         DockerTab::SymbolScatter => crate::ui::symbol_scatter_docker::symbol_scatter(app, ui),
         DockerTab::FrameGenerator => crate::ui::frame_gen_docker::frame_generator(app, ui),

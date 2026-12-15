@@ -2112,6 +2112,8 @@ pub struct App {
     pub view_mode: ViewMode,
     /// The view Z goes back to from Wireframe (Shift+Z).
     pub view_before_wireframe: ViewMode,
+    /// The Colour hub panel (Colours menu): its mode, harmony and marks.
+    pub color_hub: crate::ui::color_hub::HubState,
     pub proof_colors: bool,
     pub show_page_border: bool,
     /// View > Page > Page Shadow: the shadow under the page, apart from
@@ -3074,6 +3076,9 @@ pub enum DockerTab {
     PathPattern,
     /// Palette Generator (#4564).
     PaletteGenerator,
+    /// The Colour hub (Colours menu): harmonies on an RGB or RYB wheel,
+    /// or colours taken from a picture.
+    ColorHub,
     MathShapes,
     SymbolScatter,
     FrameGenerator,
@@ -3132,7 +3137,7 @@ impl DockerTab {
         DockerTab::PixelHistory,
     ];
 
-    pub const ALL: [DockerTab; 61] = [
+    pub const ALL: [DockerTab; 62] = [
         DockerTab::Properties,
         DockerTab::Objects,
         DockerTab::Hints,
@@ -3155,6 +3160,7 @@ impl DockerTab {
         DockerTab::Scripts,
         DockerTab::Palettes,
         DockerTab::PaletteGenerator,
+        DockerTab::ColorHub,
         DockerTab::Lens,
         DockerTab::Blend,
         DockerTab::Contour,
@@ -3237,6 +3243,7 @@ impl DockerTab {
         ],
         &[
             DockerTab::Color,
+            DockerTab::ColorHub,
             DockerTab::Palettes,
             DockerTab::PaletteGenerator,
             DockerTab::ColorStyles,
@@ -3319,6 +3326,7 @@ impl DockerTab {
             DockerTab::ShapeGenerator => "docker.shape_generator",
             DockerTab::PathPattern => "docker.path_pattern",
             DockerTab::PaletteGenerator => "docker.palette_generator",
+            DockerTab::ColorHub => "docker.color_hub",
             DockerTab::MathShapes => "docker.math_shapes",
             DockerTab::SymbolScatter => "docker.symbol_scatter",
             DockerTab::FrameGenerator => "docker.frame_generator",
@@ -4187,6 +4195,7 @@ impl App {
             backdrop_area: Default::default(),
             view_mode: ViewMode::Enhanced,
             view_before_wireframe: ViewMode::Enhanced,
+            color_hub: Default::default(),
             proof_colors: false,
             show_page_border: true,
             show_page_shadow: true,

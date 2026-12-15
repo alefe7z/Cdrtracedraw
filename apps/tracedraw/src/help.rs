@@ -321,6 +321,7 @@ pub fn docker_topic(t: DockerTab) -> &'static str {
         DockerTab::ShapeGenerator => "objects/shape-generator",
         DockerTab::PathPattern => "effects/pattern-along-path",
         DockerTab::PaletteGenerator => "color/palette-generator",
+        DockerTab::ColorHub => "color/color-docker",
         DockerTab::MathShapes => "objects/math-shapes",
         DockerTab::SymbolScatter => "effects/symbol-scatter",
         DockerTab::FrameGenerator => "effects/frame-generator",

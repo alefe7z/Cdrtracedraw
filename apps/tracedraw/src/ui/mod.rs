@@ -21,6 +21,7 @@ pub mod callout_bar;
 pub mod chrome;
 pub mod clip_bar;
 pub mod color_docker;
+pub mod color_hub;
 pub mod color_panel;
 pub mod color_management;
 pub mod color_picker;

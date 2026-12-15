@@ -1234,6 +1234,25 @@ pub(crate) fn tab_icon(tab: DockerTab) -> Option<TabIcon> {
                 ));
             }
         }),
+        // A colour wheel with a triad on it: the Colour hub.
+        DockerTab::ColorHub => Some(|p, r| {
+            let c = r.center();
+            for k in 0..12 {
+                let a0 = (k as f32 * 30.0).to_radians();
+                let a1 = ((k + 1) as f32 * 30.0).to_radians();
+                let hue = Color::from_hsb(k as f64 * 30.0, 0.85, 0.95).to_rgb8();
+                p.add(egui::Shape::convex_polygon(
+                    vec![
+                        c,
+                        c + egui::vec2(a0.cos(), -a0.sin()) * 7.5,
+                        c + egui::vec2(a1.cos(), -a1.sin()) * 7.5,
+                    ],
+                    egui::Color32::from_rgb(hue[0], hue[1], hue[2]),
+                    egui::Stroke::NONE,
+                ));
+            }
+            p.circle_stroke(c, 7.5, egui::Stroke::new(1.0, Tokens::icon()));
+        }),
         // Five colour stripes side by side: a generated palette (#4564).
         DockerTab::PaletteGenerator => Some(|p, r| {
             let c = r.center();

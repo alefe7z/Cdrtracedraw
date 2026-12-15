@@ -200,6 +200,12 @@ Requests or warnings for whoever holds a claim, or for the next one.
 
 Newest first, one line per finished task: date, agent, what, commit.
 
+- 2026-12-15, Claude: new Colours menu (`menu.colors`, between Tools
+  and Window; the other menus unchanged) and the Colour hub docker
+  (`DockerTab::ColorHub`, `apps/tracedraw/src/ui/color_hub.rs`): RGB /
+  RYB / Image, 13 harmony rules, swatches with codes, Edit, Save,
+  Palettes (compact or cards), History; session branch
+  `claude/dazzling-gauss-f5ilgt`.
 - 2026-12-14, Claude: new gradient type Along path (`FountainKind::Path`,
   `apps/tracedraw/src/fill_path.rs`): colours run along a curve through
   the object, its points dragged, added and removed on the canvas;
