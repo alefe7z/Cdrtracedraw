@@ -44,7 +44,22 @@ panel and the document grid all count from it.
 
 Units (inches, millimeters, picas,
 points, pixels, ciceros, didots, feet, yards, miles, centimeters, meters,
-kilometers), Origin (horizontal, vertical), Tick divisions, Nudge (nudge
+kilometers; then, under a heading each, the units CD Draw adds at the
+owner's request: the rest of the SI from quectometres to gigametres and
+ångströms; imperial and US (microinches, mils, lines, hands, spans,
+fathoms, rods, chains, furlongs, US survey miles, leagues); typography
+(EMUs, twips, Q, ATA points, ISO didots, agates, ISO ciceros); screens
+(dp, sp, iOS points); footwear (Paris points and halves, English sizes
+and halves, Mondopoint, leather ounces); fashion (button and watch
+lignes, French inches); copper ounces of circuit boards; old Brazilian
+and Portuguese (palmos, pés, côvados, varas, braças, léguas de sesmaria
+and métricas); nautical (cables, nautical miles and leagues); Japanese
+bu, sun, shaku, ken and Chinese cun, chi; astronomical units,
+light-years and parsecs. Each can be typed after a number in a field
+("2 ftm", "1 Mm"; the exact case first, so Mm is megametres and mm
+millimetres). Units of area, angle, relative sizes (em, vw, %) and
+tabulated gauges (AWG, sheet gauges, tex) are not lengths of a fixed
+size and are not in the list), Origin (horizontal, vertical), Tick divisions, Nudge (nudge
 2.54 mm, super nudge 5.08 mm with Shift, micro nudge 0.254 mm with Ctrl),
 Show rulers, and a button that puts the origin back at the page corner.
 

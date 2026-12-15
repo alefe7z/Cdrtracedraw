@@ -285,6 +285,7 @@ pub fn dimension_page(app: &mut App, ui: &mut Ui, angular: bool) {
                 .show_ui(ui, |ui| {
                     ui.selectable_value(&mut s.units, String::new(), name(""));
                     for u in Units::ALL {
+                        crate::ui::field::unit_heading(ui, u);
                         ui.selectable_value(&mut s.units, u.id().to_string(), u.short());
                     }
                 });

@@ -775,6 +775,7 @@ fn dimensions(
         u.label(),
         |ui| {
             for x in Units::ALL {
+                crate::ui::field::unit_heading(ui, x);
                 ui.selectable_value(&mut u, x, x.label());
             }
         },

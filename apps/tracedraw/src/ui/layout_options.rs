@@ -324,6 +324,7 @@ fn units_combo(ui: &mut Ui, id: &str, units: &mut Units) -> bool {
         .width(160.0)
         .show_ui(ui, |ui| {
             for u in Units::ALL {
+                crate::ui::field::unit_heading(ui, u);
                 if ui.selectable_label(*units == u, u.label()).clicked() {
                     *units = u;
                     changed = true;

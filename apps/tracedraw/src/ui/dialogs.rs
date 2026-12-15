@@ -4191,6 +4191,7 @@ pub fn show(app: &mut App, ctx: &Context) {
                         .width(120.0)
                         .show_ui(ui, |ui| {
                             for u in crate::app::Units::ALL {
+                                crate::ui::field::unit_heading(ui, u);
                                 ui.selectable_value(&mut st.unit, u, u.label());
                             }
                         })
@@ -5248,6 +5249,7 @@ pub(crate) fn page_size_page(app: &mut App, ui: &mut Ui) {
                 .width(120.0)
                 .show_ui(ui, |ui| {
                     for u in Units::ALL {
+                        crate::ui::field::unit_heading(ui, u);
                         if ui.selectable_label(app.units == u, u.label()).clicked() {
                             app.units = u;
                         }

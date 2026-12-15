@@ -1412,10 +1412,29 @@ fn unit_named(name: &str) -> Option<f64> {
     if name == "\"" || name.eq_ignore_ascii_case("in") || name.eq_ignore_ascii_case("inch") {
         return Some(Units::Inches.mm());
     }
+    // The exact spelling first: Mm (megametres) is not mm.
     Units::ALL
         .into_iter()
-        .find(|u| u.short().eq_ignore_ascii_case(name) || u.id().eq_ignore_ascii_case(name))
+        .find(|u| u.short() == name || u.id() == name)
+        .or_else(|| {
+            Units::ALL.into_iter().find(|u| {
+                u.short().eq_ignore_ascii_case(name) || u.id().eq_ignore_ascii_case(name)
+            })
+        })
         .map(|u| u.mm())
+}
+
+/// In a Units list: the heading of a group of units above its first one
+/// (SI, Imperial and US, Typography...).
+pub fn unit_heading(ui: &mut egui::Ui, u: Units) {
+    if let Some(key) = u.heading() {
+        ui.separator();
+        ui.label(
+            egui::RichText::new(crate::i18n::tr(key))
+                .small()
+                .color(crate::theme::Tokens::text_dim()),
+        );
+    }
 }
 
 /// The value typed in `text`: numbers joined by `+ - * /` (with the usual
@@ -2600,6 +2619,61 @@ mod tests {
         let middle = egui::pos2(a.left() - 12.0, (a.bottom() + b.top()) / 2.0);
         drag(&mut run, &mut v, middle, 30.0);
         assert_eq!(v, before, "a label without a field slides nothing");
+    }
+
+    /// The units added to the Units list (CD Draw, the owner's request):
+    /// each has its own name, converts as its definition says, and can
+    /// be typed after a number; Mm (megametres) is not mm.
+    #[test]
+    fn the_added_units_convert_and_can_be_typed() {
+        let close = |a: f64, b: f64| ((a - b) / b).abs() < 1e-9;
+        for (u, mm) in [
+            (Units::Nanometers, 1e-6),
+            (Units::Micrometers, 0.001),
+            (Units::Angstroms, 1e-7),
+            (Units::Decimeters, 100.0),
+            (Units::Megameters, 1e9),
+            (Units::Mils, 0.0254),
+            (Units::Fathoms, 1828.8),
+            (Units::Chains, 20116.8),
+            (Units::Twips, 25.4 / 1440.0),
+            (Units::Q, 0.25),
+            (Units::CicerosIso, 4.5),
+            (Units::ParisPoints, 20.0 / 3.0),
+            (Units::Barleycorns, 25.4 / 3.0),
+            (Units::ButtonLignes, 0.635),
+            (Units::BracasBr, 2200.0),
+            (Units::NauticalMiles, 1_852_000.0),
+            (Units::Shaku, 303.030_303_030_303),
+            (Units::LightYears, 9.460_730_472_580_8e18),
+        ] {
+            assert!(close(u.mm(), mm), "{u:?}");
+        }
+        let mut ids: Vec<&str> = Units::ALL.iter().map(|u| u.id()).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), Units::ALL.len(), "every unit has its own id");
+        let mut shorts: Vec<String> = Units::ALL.iter().map(|u| u.short().to_lowercase()).collect();
+        shorts.sort();
+        shorts.dedup();
+        // Only mm and Mm share a spelling, apart from case.
+        assert_eq!(shorts.len(), Units::ALL.len() - 1);
+        for u in Units::ALL {
+            assert_eq!(Units::from_id(u.id()), u);
+        }
+        assert_eq!(parse("1 Mm", Some(1.0)), Some(1e9));
+        assert_eq!(parse("1 mm", Some(1.0)), Some(1.0));
+        assert_eq!(parse("1 nmi", Some(1000.0)), Some(1852.0));
+        assert_eq!(parse("2 ftm", Some(1.0)), Some(3657.6));
+        assert_eq!(parse("3 PP", Some(1.0)), Some(20.0));
+        // A heading above the first unit of each group, none elsewhere.
+        assert_eq!(Units::Millimeters.heading(), None);
+        assert_eq!(Units::Quectometers.heading(), Some("units.group.si"));
+        assert_eq!(Units::Rontometers.heading(), None);
+        assert_eq!(Units::Microinches.heading(), Some("units.group.imperial"));
+        assert_eq!(Units::Parsecs.heading(), None);
+        let groups = Units::ALL.iter().filter(|u| u.heading().is_some()).count();
+        assert_eq!(groups, 11);
     }
 
     #[test]

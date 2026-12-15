@@ -2076,6 +2076,7 @@ pub fn page_bar(app: &mut App, ui: &mut Ui) {
         .height(400.0)
         .show_ui(ui, |ui| {
             for v in Units::ALL {
+                crate::ui::field::unit_heading(ui, v);
                 ui.selectable_value(&mut u, v, v.label());
             }
         })
