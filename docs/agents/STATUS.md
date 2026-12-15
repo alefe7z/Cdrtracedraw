@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `6dbff7aa6 Hand off the published live colour hub branch to Claude`
-- Commits on the branch: 3347
+- Last commit before this one: `693b3de1c Document inward rectangle edge drag limits`
+- Commits on the branch: 3348
 
 ## Last 20 commits
 
+- `693b3de1c` 2026-12-15 09:18 Alefe Miranda Silveira: Document inward rectangle edge drag limits
 - `6dbff7aa6` 2026-12-15 09:06 Alefe Miranda Silveira: Hand off the published live colour hub branch to Claude
 - `8758093f8` 2026-12-15 12:03 Claude: Handoff report: expected conflict with the Codex live colour hub
 - `688a4fc89` 2026-12-15 11:57 Claude: Handoff report: check of updates and upstream v0.61.0
@@ -28,47 +29,47 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `10dec4cd7` 2026-12-14 15:29 Claude: Add Panel list gets a search field with a magnifier
 - `8ff3f9115` 2026-12-14 15:15 Claude: Document palette row with names leads with the No Color well
 - `96cc8e79d` 2026-12-14 15:06 Claude: Toolbox flyout is wide enough for each tool's name and shortcut
-- `4ad29e949` 2026-12-14 13:57 Claude: Print dialog Ctrl+T picks Current page; Shift+Z shows Wireframe, Z brings the view back
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (5)
-- `docs/agents/CONTEXT.md` (4)
-- `docs/features.md` (2)
-- `apps/tracedraw/src/ui/mod.rs` (2)
-- `apps/tracedraw/src/ui/color_hub.rs` (2)
-- `apps/tracedraw/lang/zh-TW.toml` (2)
-- `apps/tracedraw/lang/zh-CN.toml` (2)
-- `apps/tracedraw/lang/vi.toml` (2)
-- `apps/tracedraw/lang/uk.toml` (2)
-- `apps/tracedraw/lang/tr.toml` (2)
-- `apps/tracedraw/lang/ru.toml` (2)
-- `apps/tracedraw/lang/pt-BR.toml` (2)
-- `apps/tracedraw/lang/pl.toml` (2)
-- `apps/tracedraw/lang/nl.toml` (2)
-- `apps/tracedraw/lang/lo.toml` (2)
-- `apps/tracedraw/lang/ko.toml` (2)
-- `apps/tracedraw/lang/ja.toml` (2)
-- `apps/tracedraw/lang/it.toml` (2)
-- `apps/tracedraw/lang/id.toml` (2)
-- `apps/tracedraw/lang/hi.toml` (2)
-- `apps/tracedraw/lang/fr.toml` (2)
-- `apps/tracedraw/lang/es.toml` (2)
-- `apps/tracedraw/lang/eo.toml` (2)
-- `apps/tracedraw/lang/en.toml` (2)
-- `apps/tracedraw/lang/de.toml` (2)
-- `apps/tracedraw/lang/cs.toml` (2)
-- `apps/tracedraw/lang/bn.toml` (2)
-- `apps/tracedraw/lang/ar.toml` (2)
+- `docs/agents/handoffs/README.md` (6)
+- `docs/agents/CONTEXT.md` (3)
 - `vendor/eframe/src/native/raw_keys.rs` (1)
 - `vendor/eframe/src/native/mod.rs` (1)
+- `vendor/eframe/src/native/epi_integration.rs` (1)
+- `vendor/eframe/src/lib.rs` (1)
+- `vendor/README.md` (1)
+- `docs/features.md` (1)
+- `docs/behavior/shortcuts.md` (1)
+- `docs/behavior/eyedroppers.md` (1)
+- `docs/agents/handoffs/2026-12-15-protocolo.md` (1)
+- `docs/agents/handoffs/2026-12-15-hub-publicado.md` (1)
+- `docs/agents/handoffs/2026-12-15-hub-de-cores.md` (1)
+- `docs/agents/handoffs/2026-12-15-hub-arrastar-imagens.md` (1)
+- `docs/agents/handoffs/2026-12-15-curvatura-interna.md` (1)
+- `docs/agents/handoffs/2026-12-15-conflito-codex-hub.md` (1)
+- `docs/agents/handoffs/2026-12-15-conferencia-updates.md` (1)
+- `apps/tracedraw/src/ui/mod.rs` (1)
+- `apps/tracedraw/src/ui/color_hub.rs` (1)
+- `apps/tracedraw/src/interaction.rs` (1)
+- `apps/tracedraw/src/eyedropper.rs` (1)
+- `apps/tracedraw/src/extra_keys.rs` (1)
+- `apps/tracedraw/src/drop_files.rs` (1)
+- `apps/tracedraw/lang/zh-TW.toml` (1)
+- `apps/tracedraw/lang/zh-CN.toml` (1)
+- `apps/tracedraw/lang/vi.toml` (1)
+- `apps/tracedraw/lang/uk.toml` (1)
+- `apps/tracedraw/lang/tr.toml` (1)
+- `apps/tracedraw/lang/ru.toml` (1)
+- `apps/tracedraw/lang/pt-BR.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | crates/core/src/document.rs, kind_nodes.rs, propbar.rs, rectangle edge tests | 2026-12-15 | Inward rectangle bows |
 
 ## Uncommitted when generated
 
-    A  docs/agents/handoffs/2026-12-15-curvatura-interna.md
-    M  docs/agents/handoffs/README.md
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
