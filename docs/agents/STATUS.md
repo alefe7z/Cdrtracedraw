@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `688a4fc89 Handoff report: check of updates and upstream v0.61.0`
-- Commits on the branch: 2870
+- Last commit before this one: `8758093f8 Handoff report: expected conflict with the Codex live colour hub`
+- Commits on the branch: 3346
 
 ## Last 20 commits
 
+- `8758093f8` 2026-12-15 12:03 Claude: Handoff report: expected conflict with the Codex live colour hub
 - `688a4fc89` 2026-12-15 11:57 Claude: Handoff report: check of updates and upstream v0.61.0
 - `60edfa152` 2026-12-15 11:42 Claude: Handoff report: Colour hub picture drop and Attributes Eyedropper on pictures
 - `c49d2e73b` 2026-12-15 11:41 Claude: Merge branch 'claude/dazzling-gauss-f5ilgt' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
@@ -28,38 +29,37 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `96cc8e79d` 2026-12-14 15:06 Claude: Toolbox flyout is wide enough for each tool's name and shortcut
 - `4ad29e949` 2026-12-14 13:57 Claude: Print dialog Ctrl+T picks Current page; Shift+Z shows Wireframe, Z brings the view back
 - `5e13f4648` 2026-12-14 12:34 Claude: Request installers [exe]
-- `c35ae313e` 2026-12-14 12:11 Claude: Options: the zoom rate, typed freely, in Tools > Zoom and in Display > Navigation
 
 ## Files changed in the last 10 commits
 
+- `docs/agents/handoffs/README.md` (4)
 - `docs/agents/CONTEXT.md` (4)
-- `docs/features.md` (3)
-- `docs/agents/handoffs/README.md` (3)
-- `apps/tracedraw/lang/zh-TW.toml` (3)
-- `apps/tracedraw/lang/zh-CN.toml` (3)
-- `apps/tracedraw/lang/vi.toml` (3)
-- `apps/tracedraw/lang/uk.toml` (3)
-- `apps/tracedraw/lang/tr.toml` (3)
-- `apps/tracedraw/lang/ru.toml` (3)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/pl.toml` (3)
-- `apps/tracedraw/lang/nl.toml` (3)
-- `apps/tracedraw/lang/lo.toml` (3)
-- `apps/tracedraw/lang/ko.toml` (3)
-- `apps/tracedraw/lang/ja.toml` (3)
-- `apps/tracedraw/lang/it.toml` (3)
-- `apps/tracedraw/lang/id.toml` (3)
-- `apps/tracedraw/lang/hi.toml` (3)
-- `apps/tracedraw/lang/fr.toml` (3)
-- `apps/tracedraw/lang/es.toml` (3)
-- `apps/tracedraw/lang/eo.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
-- `apps/tracedraw/lang/de.toml` (3)
-- `apps/tracedraw/lang/cs.toml` (3)
-- `apps/tracedraw/lang/bn.toml` (3)
-- `apps/tracedraw/lang/ar.toml` (3)
+- `docs/features.md` (2)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `apps/tracedraw/src/ui/color_hub.rs` (2)
+- `apps/tracedraw/lang/zh-TW.toml` (2)
+- `apps/tracedraw/lang/zh-CN.toml` (2)
+- `apps/tracedraw/lang/vi.toml` (2)
+- `apps/tracedraw/lang/uk.toml` (2)
+- `apps/tracedraw/lang/tr.toml` (2)
+- `apps/tracedraw/lang/ru.toml` (2)
+- `apps/tracedraw/lang/pt-BR.toml` (2)
+- `apps/tracedraw/lang/pl.toml` (2)
+- `apps/tracedraw/lang/nl.toml` (2)
+- `apps/tracedraw/lang/lo.toml` (2)
+- `apps/tracedraw/lang/ko.toml` (2)
+- `apps/tracedraw/lang/ja.toml` (2)
+- `apps/tracedraw/lang/it.toml` (2)
+- `apps/tracedraw/lang/id.toml` (2)
+- `apps/tracedraw/lang/hi.toml` (2)
+- `apps/tracedraw/lang/fr.toml` (2)
+- `apps/tracedraw/lang/es.toml` (2)
+- `apps/tracedraw/lang/eo.toml` (2)
+- `apps/tracedraw/lang/en.toml` (2)
+- `apps/tracedraw/lang/de.toml` (2)
+- `apps/tracedraw/lang/cs.toml` (2)
+- `apps/tracedraw/lang/bn.toml` (2)
+- `apps/tracedraw/lang/ar.toml` (2)
 - `vendor/eframe/src/native/raw_keys.rs` (1)
 - `vendor/eframe/src/native/mod.rs` (1)
 
@@ -69,6 +69,6 @@ None.
 
 ## Uncommitted when generated
 
-    A  docs/agents/handoffs/2026-12-15-conflito-codex-hub.md
+    A  docs/agents/handoffs/2026-12-15-hub-publicado.md
     M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
