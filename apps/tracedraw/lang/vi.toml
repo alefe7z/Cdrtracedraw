@@ -15101,6 +15101,7 @@ status.color_target_outline = "Shift+bấm ống hút tô đường viền" # mt
 docker_catalog.search = "Tìm bảng" # mt
 docker_catalog.no_match = "Không có bảng nào tên như vậy" # mt
 options.search_none = "Không có tùy chọn nào tên như vậy" # mt
+options.click_tool = "Nhấp vào công cụ hoặc lệnh"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

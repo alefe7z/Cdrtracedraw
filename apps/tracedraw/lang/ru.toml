@@ -15009,6 +15009,7 @@ status.color_target_outline = "Shift+щелчок пипеткой окраши�
 docker_catalog.search = "Поиск панели" # mt
 docker_catalog.no_match = "Нет панели с таким названием" # mt
 options.search_none = "Нет параметра с таким названием" # mt
+options.click_tool = "Нажмите инструмент или команду"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

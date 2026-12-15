@@ -2213,6 +2213,73 @@ mod tests {
         frame_with(ctx, app, Vec::new());
     }
 
+    #[test]
+    fn pick_command_lookup_from_the_main_window() {
+        use crate::ui::bar_items::{items, ItemBar};
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        app.show_welcome = false;
+        app.open_options_page(options::OptionsPage::Commands);
+        for _ in 0..4 {
+            frame(&ctx, &mut app);
+        }
+        let check = |app: &mut App, at: egui::Pos2, id: &str| {
+            let original = app.tool;
+            let rev = app.engine.revision();
+            app.shortcut_editor.filter = "nothing matches this".into();
+            click(&ctx, app, at, egui::PointerButton::Primary);
+            frame(&ctx, app);
+            assert!(matches!(app.dialog, dialogs::Dialog::Options), "{id}");
+            assert_eq!(app.tool, original);
+            assert_eq!(app.engine.revision(), rev);
+            assert_eq!(app.shortcut_editor.selected.as_deref(), Some(id));
+            assert!(app.shortcut_editor.keys_tab);
+            let visible = ctx.data(|d| d.get_temp::<String>(egui::Id::new("visible_command")));
+            assert_eq!(visible.as_deref(), Some(id));
+        };
+        let tool = ctx
+            .data(|d| d.get_temp::<egui::Rect>(egui::Id::new(("lookup_tool", "rectangle"))))
+            .unwrap();
+        check(&mut app, tool.center(), "rectangle");
+        let i = items(&app, ItemBar::Standard)
+            .iter()
+            .position(|b| b == "new")
+            .unwrap();
+        let slot = app
+            .shown_bar_slots
+            .iter()
+            .find(|s| s.bar == ItemBar::Standard)
+            .unwrap();
+        let at = slot.items[i].center();
+        check(&mut app, at, "menu.file.new");
+        let (rect, id) = ctx
+            .data(|d| d.get_temp::<(egui::Rect, String)>(egui::Id::new("test_property_hit")))
+            .unwrap();
+        check(&mut app, rect.center(), &id);
+        let titles = ctx
+            .data(|d| d.get_temp::<(Vec<egui::Rect>, usize)>(egui::Id::new(menus::MENU_BAR_LAYOUT)))
+            .unwrap()
+            .0;
+        menus::ROWS.with(|rows| rows.borrow_mut().clear());
+        click(
+            &ctx,
+            &mut app,
+            titles[0].center(),
+            egui::PointerButton::Primary,
+        );
+        frame(&ctx, &mut app);
+        let row = menus::ROWS
+            .with(|rows| {
+                rows.borrow()
+                    .iter()
+                    .rev()
+                    .find(|(id, _)| id == "menu.file.open")
+                    .map(|(_, r)| r.center())
+            })
+            .expect("File > Open");
+        check(&mut app, row, "menu.file.open");
+    }
+
     /// Every tip the bars give, for every tool with nothing, each object
     /// and everything selected, written to `$TIPS_OUT` (one per line).
     #[test]

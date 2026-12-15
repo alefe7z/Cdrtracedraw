@@ -15008,6 +15008,7 @@ status.color_target_outline = "滴管 Shift+单击为轮廓着色" # mt
 docker_catalog.search = "搜索泊坞窗" # mt
 docker_catalog.no_match = "没有这个名称的泊坞窗" # mt
 options.search_none = "没有这个名称的设置" # mt
+options.click_tool = "点击工具或菜单命令"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

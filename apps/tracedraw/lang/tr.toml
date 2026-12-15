@@ -15009,6 +15009,7 @@ status.color_target_outline = "Damlalık Shift+tıklaması dış çizgiyi boyar"
 docker_catalog.search = "Panel ara" # mt
 docker_catalog.no_match = "Bu adda panel yok" # mt
 options.search_none = "Bu adda ayar yok" # mt
+options.click_tool = "Araca veya komuta tıklayın"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

@@ -2565,7 +2565,7 @@ pub fn show(app: &mut App, ctx: &Context) {
     if !matches!(dialog, Dialog::None) {
         // The Customization options leave the toolbars whose buttons they
         // let move open (#563).
-        let holes: Vec<egui::Rect> = if matches!(dialog, Dialog::Options)
+        let mut holes: Vec<egui::Rect> = if matches!(dialog, Dialog::Options)
             && app.options_page.set() == crate::ui::options::OptionsSet::Customization
         {
             app.shown_bar_slots
@@ -2575,7 +2575,29 @@ pub fn show(app: &mut App, ctx: &Context) {
         } else {
             Vec::new()
         };
-        crate::ui::chrome::modal_blocker_except(ctx, &holes);
+        let picking = matches!(dialog, Dialog::Options)
+            && app.options_page == crate::ui::options::OptionsPage::Commands;
+        if picking && app.pixel_edit.is_none() {
+            // Leave only menu titles exposed, never the canvas or window controls.
+            if let Some((titles, _)) = ctx.data(|d| {
+                d.get_temp::<(Vec<egui::Rect>, usize)>(egui::Id::new(
+                    crate::ui::menus::MENU_BAR_LAYOUT,
+                ))
+            }) {
+                holes.extend(titles);
+            }
+        }
+        let hit = ctx.data_mut(|d| {
+            let id = crate::ui::propbar::property_pick_id();
+            let hit = d.get_temp::<(egui::Rect, String)>(id);
+            d.remove::<(egui::Rect, String)>(id);
+            hit
+        });
+        if let Some(at) = crate::ui::chrome::modal_blocker_except(ctx, &holes).filter(|_| picking) {
+            if let Some((_, id)) = hit.filter(|(rect, _)| rect.contains(at)) {
+                crate::ui::options::select_command(app, &id);
+            }
+        }
     }
     let mut close = false;
     match &mut dialog {

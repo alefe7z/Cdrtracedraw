@@ -15009,6 +15009,7 @@ status.color_target_outline = "আইড্রপার Shift+ক্লিক �
 docker_catalog.search = "প্যানেল খুঁজুন" # mt
 docker_catalog.no_match = "এই নামে কোনো প্যানেল নেই" # mt
 options.search_none = "এই নামে কোনো সেটিং নেই" # mt
+options.click_tool = "টুল বা মেনু কমান্ডে ক্লিক করুন"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

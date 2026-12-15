@@ -15020,6 +15020,7 @@ status.color_target_outline = "Maiusc+clic del contagocce colora il contorno" # 
 docker_catalog.search = "Cerca pannelli" # mt
 docker_catalog.no_match = "Nessun pannello con questo nome" # mt
 options.search_none = "Nessuna opzione con questo nome" # mt
+options.click_tool = "Fai clic su uno strumento o comando"
 options.find_shortcut = "Cerca scorciatoia:" # mt
 options.find_shortcut_click = "Fai clic e premi i tasti" # mt
 options.find_shortcut_tip = "Premi i tasti per vedere quali comandi li usano" # mt

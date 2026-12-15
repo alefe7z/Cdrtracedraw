@@ -15009,6 +15009,7 @@ status.color_target_outline = "滴管 Shift+按一下為外框著色" # mt
 docker_catalog.search = "搜尋泊塢視窗" # mt
 docker_catalog.no_match = "沒有這個名稱的泊塢視窗" # mt
 options.search_none = "沒有這個名稱的設定" # mt
+options.click_tool = "點選工具或選單命令"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

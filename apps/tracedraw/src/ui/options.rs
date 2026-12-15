@@ -2305,6 +2305,17 @@ fn command_items(app: &App, category: Option<&str>, filter: &str) -> Vec<Command
             });
         }
     }
+    if category.is_none_or(|c| c == PROPERTY_BAR) {
+        for (id, name) in crate::ui::propbar::seen_bar_commands() {
+            out.push(CommandItem {
+                id,
+                name,
+                place: tr("options.property_bar_buttons"),
+                built_in: String::new(),
+                tool: None,
+            });
+        }
+    }
     if category.is_none_or(|c| c == TOOLBOX) {
         for t in crate::tools::Tool::ALL {
             out.push(CommandItem {
@@ -2361,6 +2372,7 @@ fn commands_page(app: &mut App, ui: &mut Ui) {
     let category_name = |c: Option<&str>| match c {
         None => tr("options.all_commands"),
         Some(TOOLBOX) => tr("menu.window.toolbar_toolbox"),
+        Some(PROPERTY_BAR) => tr("options.property_bar_buttons"),
         Some(MACROS) => tr("options.macros_category"),
         Some(k) => tr(k),
     };
@@ -2385,6 +2397,11 @@ fn commands_page(app: &mut App, ui: &mut Ui) {
                     Some(MACROS.to_string()),
                     category_name(Some(MACROS)),
                 );
+                ui.selectable_value(
+                    &mut pick,
+                    Some(PROPERTY_BAR.to_string()),
+                    category_name(Some(PROPERTY_BAR)),
+                );
                 app.shortcut_editor.category = pick;
             });
         ui.add_space(12.0);
@@ -2392,17 +2409,28 @@ fn commands_page(app: &mut App, ui: &mut Ui) {
         ui.add(egui::TextEdit::singleline(&mut app.shortcut_editor.filter).desired_width(180.0));
     });
     ui.add_space(4.0);
+    // A direct pick replaces both searches, including a pending key press.
+    if app.shortcut_editor.scroll_to_selected {
+        ui.ctx()
+            .data_mut(|d| d.remove::<(bool, String)>(egui::Id::new("options_find_shortcut")));
+    }
     find_by_shortcut(app, ui);
     ui.add_space(4.0);
     let filter = app.shortcut_editor.filter.trim().to_lowercase();
     let items = command_items(app, app.shortcut_editor.category.as_deref(), &filter);
-    if app
+    let reveal = std::mem::take(&mut app.shortcut_editor.scroll_to_selected);
+    let selected = app
         .shortcut_editor
         .selected
         .as_ref()
-        .is_none_or(|s| !items.iter().any(|c| &c.id == s))
-    {
-        app.shortcut_editor.selected = items.first().map(|c| c.id.clone());
+        .and_then(|id| items.iter().position(|c| &c.id == id));
+    if selected.is_none() {
+        // An unassignable control must never point at the first unrelated row.
+        app.shortcut_editor.selected = if reveal {
+            None
+        } else {
+            items.first().map(|c| c.id.clone())
+        };
     }
     ui.horizontal_top(|ui| {
         egui::Frame::new()
@@ -2412,8 +2440,14 @@ fn commands_page(app: &mut App, ui: &mut Ui) {
                 ui.set_width(LIST_W);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    egui::ScrollArea::vertical()
-                        .id_salt("command_list")
+                    let mut list = egui::ScrollArea::vertical();
+                    if let Some(i) = selected.filter(|_| reveal) {
+                        let offset = (i as f32 + 0.5) * ROW_H - LIST_H / 2.0;
+                        list = list.vertical_scroll_offset(
+                            offset.clamp(0.0, (items.len() as f32 * ROW_H - LIST_H).max(0.0)),
+                        );
+                    }
+                    list.id_salt("command_list")
                         .auto_shrink([false, false])
                         .max_height(LIST_H)
                         .min_scrolled_height(LIST_H)
@@ -2606,7 +2640,11 @@ fn find_by_shortcut(app: &mut App, ui: &mut Ui) {
         }
     }
     ui.horizontal(|ui| {
-        ui.add_space(LIST_W + 12.0);
+        ui.add_sized(
+            [LIST_W, 22.0],
+            egui::Label::new(egui::RichText::new(tr("options.click_tool")).small()).truncate(),
+        )
+        .on_hover_text(tr("options.click_tool"));
         ui.label(tr("options.find_shortcut"));
         let text = if listening {
             tr("options.press_keys")
@@ -2656,10 +2694,7 @@ fn find_by_shortcut(app: &mut App, ui: &mut Ui) {
                         .on_hover_text(tr("options.find_shortcut_open"))
                         .clicked()
                     {
-                        app.shortcut_editor.category = None;
-                        app.shortcut_editor.filter.clear();
-                        app.shortcut_editor.selected = Some(c.id.clone());
-                        app.shortcut_editor.keys_tab = true;
+                        select_command(app, &c.id);
                     }
                 }
             });
@@ -2676,6 +2711,11 @@ fn command_list_row(app: &mut App, ui: &mut Ui, c: &CommandItem) {
     );
     let on = app.shortcut_editor.selected.as_deref() == Some(c.id.as_str());
     if on {
+        #[cfg(test)]
+        if ui.is_rect_visible(row) {
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(egui::Id::new("visible_command"), c.id.clone()));
+        }
         ui.painter()
             .rect_filled(row, 0.0, crate::theme::Tokens::selected_row());
     } else if resp.hovered() {
@@ -4048,7 +4088,12 @@ mod tests {
             .any(|c| c.id == "menu.file.open" && c.built_in == "Ctrl+O"));
         assert!(file.iter().all(|c| c.tool.is_none()));
         assert_eq!(tools.len(), crate::tools::Tool::ALL.len());
-        assert_eq!(all.len(), app.shortcut_editor.entries.len() + tools.len());
+        assert_eq!(
+            all.len(),
+            app.shortcut_editor.entries.len()
+                + tools.len()
+                + crate::ui::propbar::seen_bar_commands().len()
+        );
         let found = command_items(&app, None, "open");
         assert!(!found.is_empty() && found.len() < all.len());
         // A user's key shows instead of the built-in one.
@@ -4253,6 +4298,33 @@ mod tests {
     }
 
     #[test]
+    fn pick_command_lookup_reveals_a_tool_and_cancels_stale_keys() {
+        let mut app = app_with_commands();
+        let ctx = crate::theme::ui_context();
+        app.show_welcome = false;
+        app.open_options_page(OptionsPage::Commands);
+        app.shortcut_editor.filter = "unrelated".into();
+        app.shortcut_editor.category = Some("menu.file".into());
+        app.shortcut_editor.capture = Some("menu.file.open".into());
+        app.shortcut_editor.pending = Some(("a".into(), "b".into(), "c".into()));
+        pick_bar_item(&mut app, "tool:rectangle");
+        assert!(app.shortcut_editor.scroll_to_selected);
+        assert!(app.shortcut_editor.capture.is_none());
+        assert!(app.shortcut_editor.pending.is_none());
+        assert!(app.shortcut_editor.filter.is_empty());
+        assert!(app.shortcut_editor.category.is_none());
+        frame(&ctx, &mut app, vec![]);
+        assert_eq!(app.shortcut_editor.selected.as_deref(), Some("rectangle"));
+        assert!(!app.shortcut_editor.scroll_to_selected);
+        assert!(app.shortcut_editor.keys_tab);
+        pick_bar_item(&mut app, "open");
+        assert_eq!(
+            app.shortcut_editor.selected.as_deref(),
+            Some("menu.file.open")
+        );
+    }
+
+    #[test]
     fn commands_take_the_keys_pressed_as_their_shortcut() {
         use crate::ui::dialogs::Dialog;
         use egui::{Key, Modifiers};
@@ -4429,14 +4501,23 @@ pub(crate) fn pick_bar_item(app: &mut App, item: &str) {
     if item == crate::ui::bar_items::SEP {
         return;
     }
-    let id = match crate::ui::bar_items::tool_of(item) {
-        Some(t) => t.id().to_string(),
-        None => item.to_string(),
-    };
+    if crate::ui::bar_items::is_button(item) && crate::ui::bar_items::menu_command(item).is_none() {
+        // Composite controls (zoom field, menus) have no single shortcut.
+        return;
+    }
+    let id = crate::ui::bar_items::tool_of(item)
+        .map(|tool| tool.id())
+        .or_else(|| crate::ui::bar_items::menu_command(item))
+        .unwrap_or(item);
+    select_command(app, id);
+}
+
+pub(crate) fn select_command(app: &mut App, id: &str) {
     let ed = &mut app.shortcut_editor;
+    ed.pending = None;
     ed.category = None;
     ed.filter.clear();
-    ed.selected = Some(id);
+    ed.selected = Some(id.to_string());
     ed.capture = None;
     ed.note = None;
     ed.confirm_reset_all = false;

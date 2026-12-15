@@ -15020,6 +15020,7 @@ status.color_target_outline = "Le Maj+clic de la pipette colore le contour" # mt
 docker_catalog.search = "Rechercher un menu fixe" # mt
 docker_catalog.no_match = "Aucun menu fixe de ce nom" # mt
 options.search_none = "Aucune option de ce nom" # mt
+options.click_tool = "Cliquez sur un outil ou une commande"
 options.find_shortcut = "Chercher un raccourci :" # mt
 options.find_shortcut_click = "Cliquez, puis appuyez sur les touches" # mt
 options.find_shortcut_tip = "Appuyez sur les touches pour voir les commandes qui les utilisent" # mt

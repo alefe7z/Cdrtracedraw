@@ -174,7 +174,7 @@ fn menu_row_at(
     let width = MENU_WIDTH.max(needed).max(ui.min_rect().width());
     let (rect, resp) = ui.allocate_exact_size(
         egui::vec2(width, ROW_HEIGHT),
-        if enabled {
+        if enabled || PICK_ROWS.with(std::cell::Cell::get) {
             egui::Sense::click()
         } else {
             egui::Sense::hover()
@@ -531,15 +531,7 @@ pub(crate) fn open_requested_properties(app: &mut App) {
 /// or a row's label) picked, on its Shortcut Keys tab, where a key is
 /// given to it (#2504).
 pub(crate) fn open_command_properties(app: &mut App, id: &str) {
-    let ed = &mut app.shortcut_editor;
-    ed.category = None;
-    ed.filter.clear();
-    ed.selected = Some(id.to_string());
-    ed.keys_tab = true;
-    ed.capture = None;
-    ed.note = None;
-    ed.confirm_reset_all = false;
-    ed.scroll_to_selected = true;
+    crate::ui::options::select_command(app, id);
     app.open_options_page(crate::ui::dialogs::OptionsPage::Commands);
 }
 
@@ -692,7 +684,7 @@ fn item_picture(
             tint,
         );
     }
-    enabled && row_clicked(ui, &r, label)
+    (enabled || PICK_ROWS.with(std::cell::Cell::get)) && row_clicked(ui, &r, label)
 }
 
 /// Toolbar icon for a menu item, when it has one.
@@ -1051,7 +1043,7 @@ fn mark_item_if(ui: &mut Ui, key: &str, shortcut: &str, mark: Mark, enabled: boo
     if replay::hit(key, enabled) {
         return true;
     }
-    enabled && row_clicked(ui, &r, key)
+    (enabled || PICK_ROWS.with(std::cell::Cell::get)) && row_clicked(ui, &r, key)
 }
 
 /// A submenu that is not made yet: shown greyed, left out of the
@@ -3161,10 +3153,11 @@ fn file_menu(app: &mut App, ui: &mut Ui) {
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default();
-            if menu_row(ui, &name, "", true, Mark::None)
-                .0
-                .rich_tip(p.display().to_string())
-                .clicked()
+            if !PICK_ROWS.with(std::cell::Cell::get)
+                && menu_row(ui, &name, "", true, Mark::None)
+                    .0
+                    .rich_tip(p.display().to_string())
+                    .clicked()
             {
                 ui.close();
                 app.open_path(p.clone());
@@ -4996,8 +4989,15 @@ fn bitmaps_menu(app: &mut App, ui: &mut Ui) {
         let free = has_bitmap && app.upscale_job.is_none() && app.upscale_source_bitmap().is_some();
         sub(ui, "menu.bitmaps.upscale_simple", |ui| {
             for f in crate::upscale_simple::FACTORS {
-                let label = crate::i18n::trf("menu.bitmaps.upscale_times", &[("n", &f.to_string())]);
-                if ui.add_enabled(free, egui::Button::new(label)).clicked() {
+                let label =
+                    crate::i18n::trf("menu.bitmaps.upscale_times", &[("n", &f.to_string())]);
+                if ui
+                    .add_enabled(
+                        free && !PICK_ROWS.with(std::cell::Cell::get),
+                        egui::Button::new(label),
+                    )
+                    .clicked()
+                {
                     app.upscale_simple(f);
                     ui.close();
                 }
@@ -6146,7 +6146,9 @@ fn window_menu(app: &mut App, ui: &mut Ui) {
     for i in 0..app.docs.len() {
         let title = app.document_tab_title(i);
         let on = !app.show_welcome && i == app.active_doc;
-        if menu_row(ui, &title, "", true, Mark::Radio(on)).0.clicked() {
+        if !PICK_ROWS.with(std::cell::Cell::get)
+            && menu_row(ui, &title, "", true, Mark::Radio(on)).0.clicked()
+        {
             ui.close();
             app.switch_document(i);
         }

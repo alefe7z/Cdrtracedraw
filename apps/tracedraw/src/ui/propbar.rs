@@ -1360,6 +1360,7 @@ thread_local! {
     /// frames it has waited; the one the bar being drawn runs.
     static BAR_FIRE: std::cell::RefCell<(Option<(String, u8)>, Option<String>)> =
         const { std::cell::RefCell::new((None, None)) };
+    static PICK_BAR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// The property bar's buttons drawn this run, by id, with their
     /// names: the Commands page lists them (#5040).
     static BAR_SEEN: std::cell::RefCell<std::collections::BTreeMap<String, String>> =
@@ -1401,11 +1402,41 @@ pub fn disarm_bar_command() -> Option<String> {
     BAR_FIRE.with(|f| f.borrow_mut().1.take())
 }
 
+pub(crate) fn begin_command_pick(on: bool) {
+    PICK_BAR.with(|p| p.set(on));
+}
+
+// Capture only the command under a release in the property bar. The
+// modal blocker must confirm the click before we use this hit.
+pub(crate) fn property_pick_id() -> egui::Id {
+    egui::Id::new("property_command_hit")
+}
+
 /// A bar button drawn: kept for the Commands page, and clicked when a
 /// shortcut asked for it and it can run.
 fn bar_command_hit(id: &str, tip: &str, enabled: bool, resp: &mut Response) {
     if crate::ui::menus::invoke::active() {
         return;
+    }
+    #[cfg(test)]
+    if PICK_BAR.with(std::cell::Cell::get) && enabled && resp.interact_rect.is_positive() {
+        resp.ctx.data_mut(|d| {
+            d.insert_temp(
+                egui::Id::new("test_property_hit"),
+                (resp.interact_rect, id.to_string()),
+            )
+        });
+    }
+    if PICK_BAR.with(std::cell::Cell::get)
+        && resp.ctx.input(|i| {
+            i.pointer.primary_clicked()
+                && i.pointer
+                    .interact_pos()
+                    .is_some_and(|p| resp.interact_rect.contains(p))
+        })
+    {
+        resp.ctx
+            .data_mut(|d| d.insert_temp(property_pick_id(), (resp.interact_rect, id.to_string())));
     }
     let name = tip.lines().next().unwrap_or("").trim().to_string();
     if !name.is_empty() {

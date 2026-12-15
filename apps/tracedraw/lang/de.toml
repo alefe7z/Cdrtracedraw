@@ -15009,6 +15009,7 @@ status.color_target_outline = "Umschalt+Klick der Pipette färbt den Umriss" # m
 docker_catalog.search = "Andockfenster suchen" # mt
 docker_catalog.no_match = "Kein Andockfenster mit diesem Namen" # mt
 options.search_none = "Keine Einstellung mit diesem Namen" # mt
+options.click_tool = "Werkzeug oder Menübefehl anklicken"
 options.find_shortcut = "Tastenkürzel suchen:" # mt
 options.find_shortcut_click = "Klicken, dann Tasten drücken" # mt
 options.find_shortcut_tip = "Tasten drücken, um zu sehen, welche Befehle sie nutzen" # mt

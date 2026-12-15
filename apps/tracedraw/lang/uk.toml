@@ -15103,6 +15103,7 @@ status.color_target_outline = "Shift+клацання піпеткою фарб�
 docker_catalog.search = "Пошук панелі" # mt
 docker_catalog.no_match = "Немає панелі з такою назвою" # mt
 options.search_none = "Немає параметра з такою назвою" # mt
+options.click_tool = "Натисніть інструмент чи команду"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt

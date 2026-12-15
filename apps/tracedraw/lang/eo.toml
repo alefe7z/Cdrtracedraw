@@ -15099,6 +15099,7 @@ status.color_target_outline = "Majuskla+klako de la pipeto kolorigas la konturon
 docker_catalog.search = "Serĉi panelon" # mt
 docker_catalog.no_match = "Neniu panelo kun tiu nomo" # mt
 options.search_none = "Neniu agordo kun tiu nomo" # mt
+options.click_tool = "Alklaku ilon aŭ komandon"
 options.find_shortcut = "Find shortcut:" # mt
 options.find_shortcut_click = "Click, then press keys" # mt
 options.find_shortcut_tip = "Press the keys to see which commands use them" # mt
