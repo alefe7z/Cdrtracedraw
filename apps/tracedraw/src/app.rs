@@ -1891,10 +1891,10 @@ pub struct App {
     pub drag_copies: Option<crate::drag_copies::DragCopies>,
     /// The Contour tool's and panel's values and the tool's drag.
     pub contour: crate::contour_tool::ContourSettings,
+    pub contour_preview: Option<crate::contour_tool::ContourPreview>,
     pub contour_drag: Option<crate::contour_tool::ContourDrag>,
-    /// A contour handle being dragged, and whether it has moved yet (the
-    /// first move starts the undo step).
-    pub contour_handle_drag: Option<(crate::contour_tool::ContourHandle, bool)>,
+    /// The grip currently moving in the contour preview.
+    pub contour_handle_drag: Option<crate::contour_tool::ContourHandle>,
     /// The Blend tool's control being dragged on the canvas, and the
     /// start or end square's drag of its object.
     pub blend_handle_drag: Option<crate::blend_tool::BlendHandle>,
@@ -4373,6 +4373,7 @@ impl App {
             line_arc_flip: false,
             drag_copies: None,
             contour: Default::default(),
+            contour_preview: None,
             contour_drag: None,
             contour_handle_drag: None,
             blend_handle_drag: None,
@@ -8438,6 +8439,9 @@ impl App {
     }
 
     pub fn set_tool(&mut self, tool: Tool) {
+        if self.tool == Tool::Contour && tool != self.tool {
+            self.cancel_contour_preview();
+        }
         // Uniform Transparency is the Transparency tool in its Uniform way
         // (a click makes the whole object evenly transparent); its flyout
         // in the toolbox keeps the way last chosen.

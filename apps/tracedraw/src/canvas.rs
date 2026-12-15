@@ -2603,41 +2603,76 @@ fn draw_contour_handles(app: &App, painter: &Painter) {
     };
     let view = &app.view;
     let (a, z) = (view.to_screen(h.anchor), view.to_screen(h.end));
-    haloed_polyline(painter, &[a, z], false, Tokens::SELECTION);
-    let held =
-        |k: crate::contour_tool::ContourHandle| app.contour_handle_drag.map(|(d, _)| d) == Some(k);
-    // Large enough to take by touch, larger with a larger node size
-    // (#2731).
-    let side = crate::contour_tool::HANDLE_SIDE_PX.max(app.settings.nodes.size.px() + 2.0);
-    if let Some(q) = h.steps {
+    let side = app.contour_grip_side();
+    let ink = Color32::from_gray(35);
+    let stroke = EStroke::new(1.0, ink);
+    let preview = app.contour_preview.as_ref().filter(|v| v.id == h.id);
+    let st = preview.map_or_else(|| app.contour_handles_settings(h.id), |v| v.settings);
+    if let Some(v) = preview {
+        for path in &v.paths {
+            for (points, closed) in flatten(path, view) {
+                if points.len() >= 2 {
+                    haloed_polyline(painter, &points, closed, Color32::from_rgb(35, 148, 255));
+                }
+            }
+        }
+        let total = app.units.world_from_mm(st.total_mm());
+        let unit = app.units.short();
+        let label = if st.steps > 1 && h.steps.is_some() {
+            format!(
+                "{total:.3} {unit}  ({} × {:.3} {unit})",
+                st.steps,
+                app.units.world_from_mm(st.offset)
+            )
+        } else {
+            format!("{total:.3} {unit}")
+        };
+        crate::corner_widgets::tag(painter, z + egui::vec2(14.0, -32.0), &label);
+    }
+    haloed_polyline(painter, &[a, z], false, ink);
+    let dx = egui::vec2(h.dir as f32, 0.0);
+    let dy = egui::vec2(0.0, 4.5);
+    let diamond = egui::vec2(5.0, 0.0);
+    painter.add(egui::Shape::convex_polygon(
+        vec![a - dy, a + diamond, a + dy, a - diamond],
+        Color32::WHITE,
+        stroke,
+    ));
+    if (z - a).length() > side + 12.0 {
+        let tip = z - dx * (side * 0.5 + 2.0);
+        painter.add(egui::Shape::convex_polygon(
+            vec![tip, tip - dx * 7.0 + dy, tip - dx * 7.0 - dy],
+            ink,
+            EStroke::new(1.0, Color32::WHITE),
+        ));
+    }
+    if let Some(q) = h.step_grip(view.zoom(), side) {
         let q = view.to_screen(q);
-        let fill = if held(crate::contour_tool::ContourHandle::Steps) {
+        if (q.y - z.y).abs() > 1.0 {
+            painter.line_segment([egui::pos2(q.x, z.y), q], stroke);
+        }
+        let fill = if matches!(
+            app.contour_handle_drag,
+            Some(crate::contour_tool::ContourHandle::Steps)
+        ) {
             Tokens::SELECTION
         } else {
             Color32::WHITE
         };
-        let rect = ERect::from_center_size(q, egui::vec2(side * 0.6, side + 4.0));
+        let rect = ERect::from_center_size(q, egui::vec2(side * 0.6, side + 2.0));
         painter.rect_filled(rect, 1.0, fill);
-        painter.rect_stroke(
-            rect,
-            1.0,
-            EStroke::new(1.0, Tokens::SELECTION),
-            egui::StrokeKind::Outside,
-        );
+        painter.rect_stroke(rect, 1.0, stroke, egui::StrokeKind::Outside);
     }
-    let fill = if held(crate::contour_tool::ContourHandle::Offset) {
-        Tokens::SELECTION
-    } else {
-        Color32::WHITE
-    };
+    let fill = to_color32(st.fill_to);
     let rect = ERect::from_center_size(z, egui::vec2(side, side));
     painter.rect_filled(rect, 0.0, fill);
     painter.rect_stroke(
-        rect,
+        rect.expand(1.0),
         0.0,
-        EStroke::new(1.0, Tokens::SELECTION),
+        EStroke::new(1.0, Color32::WHITE),
         egui::StrokeKind::Outside,
     );
+    painter.rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Outside);
 }
 
 /// Pick tool, a live Fit Objects to Path selected: a diamond on the
