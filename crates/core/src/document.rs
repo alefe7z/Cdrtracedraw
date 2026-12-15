@@ -749,7 +749,7 @@ pub struct Corners {
     /// space and scale, or stretch, with it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fixed: bool,
-    /// How far each edge bows outward (#2188): top, right, bottom, left
+    /// Signed bow of each edge (negative goes inward) (#2188): top, right, bottom, left
     /// (top is +y in the local space), 0 a straight edge and 1 an edge
     /// bent into a quarter circle through its two corner points, so a
     /// square bulged all round is a circle. The bow is a share of the
@@ -758,6 +758,9 @@ pub struct Corners {
     /// edges.
     #[serde(default, skip_serializing_if = "no_bulge")]
     pub bulge: [f64; 4],
+    /// Join each edge midpoint to its corners with straight lines.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pointed_edges: bool,
 }
 
 fn no_bulge(b: &[f64; 4]) -> bool {
@@ -773,33 +776,34 @@ fn arc_handle(sweep: f64) -> f64 {
 /// One bowed edge of a rectangle (see [`Corners::bulge`]): the circle
 /// it follows from its start corner to its end corner, counter-clockwise.
 #[derive(Debug, Clone, Copy)]
-struct EdgeArc {
+struct CircularEdge {
     centre: Point,
     radius: f64,
     /// Angle of the start corner, radians.
     start: f64,
-    /// Radians from the start corner to the end corner (positive).
+    /// Radians from the start corner to the end corner (signed).
     sweep: f64,
 }
 
-impl EdgeArc {
+impl CircularEdge {
     /// The arc from `a` to `b` (counter-clockwise round the rectangle)
-    /// bowed out by `bulge`; `None` for a straight edge.
-    fn new(a: Point, b: Point, bulge: f64) -> Option<EdgeArc> {
+    /// with signed midpoint displacement `sag`; `None` for a straight edge.
+    fn new(a: Point, b: Point, sag: f64) -> Option<CircularEdge> {
         let d = b - a;
         let len = d.hypot();
-        if bulge.is_nan() || bulge <= 1e-9 || len < 1e-12 {
+        if !sag.is_finite() || sag.abs() <= 1e-12 || len < 1e-12 {
             return None;
         }
         let half = len / 2.0;
-        let sag = bulge.min(1.0) * (std::f64::consts::SQRT_2 - 1.0) * half;
+        let direction = sag.signum();
+        let sag = sag.abs();
         // Outward: to the right of the way round.
         let n = Vec2::new(d.y, -d.x) / len;
         let radius = (half * half + sag * sag) / (2.0 * sag);
-        let centre = a.midpoint(b) - n * (radius - sag);
+        let centre = a.midpoint(b) - n * (direction * (radius - sag));
         let start = (a - centre).atan2();
-        let sweep = 2.0 * (half / radius).clamp(-1.0, 1.0).asin();
-        Some(EdgeArc {
+        let sweep = direction * 2.0 * (half / radius).clamp(-1.0, 1.0).asin();
+        Some(CircularEdge {
             centre,
             radius,
             start,
@@ -814,22 +818,25 @@ impl EdgeArc {
     /// The point `len` along the arc from its start and the unit tangent
     /// there, the way round.
     fn along(&self, len: f64) -> (Point, Vec2) {
-        let a = self.start + (len / self.radius).clamp(0.0, self.sweep);
-        (self.at_angle(a), Vec2::new(-a.sin(), a.cos()))
+        let a = self.start + self.sweep.signum() * (len / self.radius).clamp(0.0, self.sweep.abs());
+        (
+            self.at_angle(a),
+            Vec2::new(-a.sin(), a.cos()) * self.sweep.signum(),
+        )
     }
 
     /// Append the arc between the lengths `from` and `to` from its start
     /// to `path`, in pieces of at most a quarter turn.
     fn append(&self, path: &mut BezPath, from: f64, to: f64) {
         let (a0, a1) = (
-            self.start + from / self.radius,
-            self.start + to / self.radius,
+            self.start + self.sweep.signum() * from / self.radius,
+            self.start + self.sweep.signum() * to / self.radius,
         );
         let total = a1 - a0;
-        if total <= 1e-12 {
+        if to <= from || total.abs() <= 1e-12 {
             return;
         }
-        let pieces = (total / std::f64::consts::FRAC_PI_2).ceil().max(1.0) as usize;
+        let pieces = (total.abs() / std::f64::consts::FRAC_PI_2).ceil().max(1.0) as usize;
         let step = total / pieces as f64;
         let k = arc_handle(step) * self.radius;
         for i in 0..pieces {
@@ -842,7 +849,85 @@ impl EdgeArc {
     }
 
     fn length(&self) -> f64 {
-        self.radius * self.sweep
+        self.radius * self.sweep.abs()
+    }
+}
+
+/// Distance along either profile also defines where corner trims end.
+#[derive(Debug, Clone, Copy)]
+enum EdgeArc {
+    Round(CircularEdge),
+    Pointed {
+        tip: Point,
+        incoming: Vec2,
+        outgoing: Vec2,
+        half: f64,
+    },
+}
+
+impl EdgeArc {
+    fn new(a: Point, b: Point, sag: f64, pointed: bool) -> Option<Self> {
+        if !pointed {
+            return CircularEdge::new(a, b, sag).map(Self::Round);
+        }
+        let d = b - a;
+        let len = d.hypot();
+        if !sag.is_finite() || sag.abs() <= 1e-12 || len < 1e-12 {
+            return None;
+        }
+        let tip = a.midpoint(b) + Vec2::new(d.y, -d.x) * (sag / len);
+        let half = (tip - a).hypot();
+        Some(Self::Pointed {
+            tip,
+            incoming: (tip - a) / half,
+            outgoing: (b - tip) / half,
+            half,
+        })
+    }
+
+    fn length(&self) -> f64 {
+        match *self {
+            Self::Round(arc) => arc.length(),
+            Self::Pointed { half, .. } => 2.0 * half,
+        }
+    }
+
+    fn along(&self, len: f64) -> (Point, Vec2) {
+        match *self {
+            Self::Round(arc) => arc.along(len),
+            Self::Pointed {
+                tip,
+                incoming,
+                outgoing,
+                half,
+            } => {
+                let t = if len < half { incoming } else { outgoing };
+                (tip + t * (len - half), t)
+            }
+        }
+    }
+
+    fn append(&self, path: &mut BezPath, from: f64, to: f64) {
+        match *self {
+            Self::Round(arc) => arc.append(path, from, to),
+            Self::Pointed { tip, half, .. } if to > from => {
+                if from < half && half < to {
+                    path.line_to(tip);
+                }
+                path.line_to(self.along(to).0);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Keep opposing inward edges apart even on narrow rectangles.
+fn bow_extent(len: f64, across: f64, inward: bool) -> f64 {
+    let full = (std::f64::consts::SQRT_2 - 1.0) * len / 2.0;
+    if inward {
+        full.min(across * 0.49)
+    } else {
+        full
     }
 }
 
@@ -857,18 +942,18 @@ impl Corners {
     pub const EDGE_BOTTOM: usize = 2;
     pub const EDGE_LEFT: usize = 3;
 
-    /// Edge `i`'s bow, from 0 (straight) to 1 (a quarter circle); a
+    /// Edge `i`'s signed bow, from -1 (inward) to 1 (outward); a
     /// non-finite one counts as straight.
     pub fn edge_bulge(&self, i: usize) -> f64 {
         match self.bulge.get(i) {
-            Some(b) if b.is_finite() => b.clamp(0.0, 1.0),
+            Some(b) if b.is_finite() => b.clamp(-1.0, 1.0),
             _ => 0.0,
         }
     }
 
-    /// Some edge bows outward.
+    /// Some edge bows inward or outward.
     pub fn has_bulge(&self) -> bool {
-        (0..4).any(|i| self.edge_bulge(i) > 1e-9)
+        (0..4).any(|i| self.edge_bulge(i).abs() > 1e-9)
     }
 
     /// The edge that runs into each corner of `layout`'s order (bottom
@@ -885,7 +970,11 @@ impl Corners {
     fn edge_arcs(&self, order: &[CornerAt; 4]) -> [Option<EdgeArc>; 4] {
         [0, 1, 2, 3].map(|i| {
             let from = order[(i + 3) % 4].p;
-            EdgeArc::new(from, order[i].p, self.edge_bulge(Self::EDGE_INTO[i]))
+            let to = order[i].p;
+            let across = (order[(i + 1) % 4].p - to).hypot();
+            let value = self.edge_bulge(Self::EDGE_INTO[i]);
+            let sag = value * bow_extent((to - from).hypot(), across, value < 0.0);
+            EdgeArc::new(from, to, sag, self.pointed_edges)
         })
     }
 
@@ -917,24 +1006,26 @@ impl Corners {
             ),
         };
         let len = (b - a).hypot();
-        let sag = self.edge_bulge(edge) * (std::f64::consts::SQRT_2 - 1.0) * len / 2.0;
+        let value = self.edge_bulge(edge);
+        let across = if n.x == 0.0 { r.height() } else { r.width() };
+        let sag = value * bow_extent(len, across, value < 0.0);
         (a.midpoint(b) + n * sag, n)
     }
 
     /// The bow that puts the middle of edge `edge` of `rect` `out` units
-    /// past the straight edge (see [`Corners::bulge`]), from 0 to 1.
+    /// past the straight edge (see [`Corners::bulge`]), from -1 to 1.
     pub fn bulge_for(edge: usize, rect: Rect, out: f64) -> f64 {
         let r = rect.abs();
-        let len = if edge == Self::EDGE_TOP || edge == Self::EDGE_BOTTOM {
-            r.width()
+        let (len, across) = if edge == Self::EDGE_TOP || edge == Self::EDGE_BOTTOM {
+            (r.width(), r.height())
         } else {
-            r.height()
+            (r.height(), r.width())
         };
-        let full = (std::f64::consts::SQRT_2 - 1.0) * len / 2.0;
+        let full = bow_extent(len, across, out < 0.0);
         if full.is_nan() || full <= 1e-12 || !out.is_finite() {
             return 0.0;
         }
-        (out / full).clamp(0.0, 1.0)
+        (out / full).clamp(-1.0, 1.0)
     }
 
     pub fn uniform(radius: f64, kind: CornerKind) -> Corners {
@@ -943,6 +1034,7 @@ impl Corners {
             kind,
             fixed: false,
             bulge: [0.0; 4],
+            pointed_edges: false,
         }
     }
 
@@ -965,7 +1057,11 @@ impl Corners {
     /// Same size on every corner, round and scaling with the object: a
     /// plain radius says as much.
     pub fn is_plain(&self) -> bool {
-        self.kind == CornerKind::Round && !self.fixed && self.is_uniform() && !self.has_bulge()
+        self.kind == CornerKind::Round
+            && !self.fixed
+            && self.is_uniform()
+            && !self.has_bulge()
+            && !self.pointed_edges
     }
 
     /// The largest corner.
@@ -11562,6 +11658,40 @@ mod tests {
             panic!("a text");
         };
         assert!(spans[0].variations.is_empty());
+    }
+
+    #[test]
+    fn signed_bulge_matches_the_handle_and_keeps_v_edges_straight() {
+        use crate::geometry::Shape as _;
+        for pointed_edges in [false, true] {
+            for value in [-1.0, -0.5, 0.5, 1.0] {
+                let r = Rect::new(0.0, 0.0, 100.0, 10.0);
+                let c = Corners {
+                    bulge: [value; 4],
+                    pointed_edges,
+                    ..Default::default()
+                };
+                let p = c.path(r, (1.0, 1.0));
+                let (tip, _) = c.edge_middle(Corners::EDGE_TOP, r);
+                assert!(tip.y > 5.0);
+                assert!(
+                    (Corners::bulge_for(Corners::EDGE_TOP, r, tip.y - 10.0) - value).abs() < 1e-9
+                );
+                assert_eq!(
+                    p.elements()
+                        .iter()
+                        .any(|el| matches!(el, kurbo::PathEl::CurveTo(..))),
+                    !pointed_edges
+                );
+                assert_eq!(p.contains(Point::new(50.0, 9.9)), value > 0.0);
+                assert!(p.contains(r.center()));
+                if pointed_edges {
+                    assert!(p.elements().contains(&kurbo::PathEl::LineTo(tip)));
+                }
+                let saved = serde_json::to_string(&c).unwrap();
+                assert_eq!(serde_json::from_str::<Corners>(&saved).unwrap(), c);
+            }
+        }
     }
 
     /// Bowed edges (#2188): a square bulged all round is a circle through

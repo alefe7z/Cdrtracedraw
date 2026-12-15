@@ -3960,8 +3960,9 @@ pub enum CornerEdit {
     Size(usize, f64),
     /// Relative corner scaling on or off.
     Scaling(bool),
-    /// Every edge's bow, 0 straight to 1 a quarter circle (#2188).
+    /// Signed bow, zero for a straight edge.
     Bulge(f64),
+    PointedEdges(bool),
 }
 
 impl CornerEdit {
@@ -3978,9 +3979,10 @@ impl CornerEdit {
                 }
             }
             CornerEdit::Scaling(relative) => c.fixed = !relative,
+            CornerEdit::PointedEdges(on) => c.pointed_edges = on,
             CornerEdit::Bulge(v) => {
                 let v = if v.is_finite() {
-                    v.clamp(0.0, 1.0)
+                    v.clamp(-1.0, 1.0)
                 } else {
                     0.0
                 };
@@ -4035,7 +4037,7 @@ pub fn edit_corners(app: &mut App, edit: CornerEdit) {
         CornerEdit::Kind(_) => "Corner Style",
         CornerEdit::Size(..) => "Corner Radius",
         CornerEdit::Scaling(_) => "Corner Scaling",
-        CornerEdit::Bulge(_) => "Edge Bulge",
+        CornerEdit::Bulge(_) | CornerEdit::PointedEdges(_) => "Edge Bulge",
     };
     if let Err(e) = app.engine.run_batch(label, &cmds) {
         app.status = e.to_string();
@@ -4136,18 +4138,30 @@ pub fn rectangle_part(app: &mut App, ui: &mut Ui) {
         return;
     }
     sep(ui);
-    let mut bulge = ((0..4).map(|i| current.edge_bulge(i)).fold(0.0, f64::max) * 100.0).round();
+    let mut bulge = ((0..4)
+        .map(|i| current.edge_bulge(i))
+        .max_by(|a, b| a.abs().total_cmp(&b.abs()))
+        .unwrap_or_default()
+        * 100.0)
+        .round();
     if named(ui, &tr("toolbar.edge_bulge_short"), |ui| {
         ui.add(
             crate::ui::field::NumField::new(&mut bulge)
-                .range(0.0..=100.0)
+                .range(-100.0..=100.0)
                 .suffix(" %")
-                .width(44.0),
+                .width(54.0),
         )
         .rich_tip(crate::ui::tips::keyed("toolbar.edge_bulge"))
         .changed()
     }) {
         edit = Some(CornerEdit::Bulge(bulge / 100.0));
+    }
+    if ui
+        .selectable_label(current.pointed_edges, "V")
+        .on_hover_text(tr("toolbar.edge_bulge_desc"))
+        .clicked()
+    {
+        edit = Some(CornerEdit::PointedEdges(!current.pointed_edges));
     }
     if let Some(e) = edit {
         edit_corners(app, e);
@@ -5879,6 +5893,29 @@ mod tests {
             outline_text(&app, Some(tracedraw_core::Stroke::HAIRLINE)),
             tr("toolbar.hairline")
         );
+    }
+
+    #[test]
+    fn edge_bulge_style_keeps_the_signed_depth_and_undo() {
+        let mut app = App::headless();
+        let id = app
+            .new_shape(ShapeKind::rect_with_corners(
+                R::new(0.0, 0.0, 40.0, 20.0),
+                Corners::default(),
+            ))
+            .expect("rectangle");
+        app.select(vec![id]);
+        edit_corners(&mut app, CornerEdit::PointedEdges(true));
+        edit_corners(&mut app, CornerEdit::Bulge(-0.75));
+        let c = app.selected_rc()[0].page_corners().unwrap();
+        assert!(c.pointed_edges);
+        assert_eq!(c.bulge, [-0.75; 4]);
+        edit_corners(&mut app, CornerEdit::PointedEdges(false));
+        let round = app.selected_rc()[0].page_corners().unwrap();
+        assert!(!round.pointed_edges);
+        assert_eq!(round.bulge, c.bulge);
+        app.engine.undo().unwrap();
+        assert_eq!(app.selected_rc()[0].page_corners().unwrap(), c);
     }
 
     #[test]

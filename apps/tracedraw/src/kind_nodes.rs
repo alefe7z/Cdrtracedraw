@@ -409,7 +409,7 @@ pub fn drag_constrained(
                 let delta = value - c.edge_bulge(edge);
                 let was = c;
                 for (i, b) in c.bulge.iter_mut().enumerate() {
-                    *b = (was.edge_bulge(i) + delta).clamp(0.0, 1.0);
+                    *b = (was.edge_bulge(i) + delta).clamp(-1.0, 1.0);
                 }
                 c.bulge[edge] = value;
             }
@@ -893,7 +893,7 @@ mod tests {
 
     /// The handle in the middle of an edge bows every edge by the same
     /// amount; with Ctrl only the edge dragged (#2188). The handle sits
-    /// on the bowed edge, and a drag back inside straightens it.
+    /// on the bowed edge, and a drag across the edge reverses the bow.
     #[test]
     fn an_edge_handle_bows_the_edges() {
         let s = rect(Corners::default());
@@ -927,7 +927,25 @@ mod tests {
         )
         .unwrap();
         let (_, c) = kind.rect_corners().unwrap();
-        assert_eq!(c.bulge, [0.0; 4]);
+        assert!(c.bulge[Corners::EDGE_TOP] < 0.0);
+        assert_eq!(c.bulge[Corners::EDGE_BOTTOM], 0.0);
+        let inside = Point::new(20.0, 20.0 - full / 2.0);
+        let kind = drag(&s, top, inside, false, [false; 4], &mut turn).unwrap();
+        let (_, c) = kind.rect_corners().unwrap();
+        assert!(c.bulge.iter().all(|b| (b + 0.5).abs() < 1e-9));
+        let inward = Shape::new(ShapeId(1), kind);
+        let (_, at) = edge_handles(&inward)[Corners::EDGE_TOP];
+        assert!((at - inside).hypot() < 1e-9);
+        let flat = drag(
+            &inward,
+            top,
+            Point::new(20.0, 20.0),
+            false,
+            [false; 4],
+            &mut turn,
+        )
+        .unwrap();
+        assert!(!flat.rect_corners().unwrap().1.has_bulge());
         assert_eq!(label_for(&bowed, Some(top)), "Edge Bulge");
     }
 
