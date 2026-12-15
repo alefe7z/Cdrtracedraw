@@ -4,6 +4,7 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
+- 2026-12-15 · [Integração do bojo e da localização de comandos (Codex)](2026-12-15-integracao-bojo-localizar.md)
 - 2026-12-15 · [Conferência das atualizações do Codex](2026-12-15-conferencia-codex.md)
 - 2026-12-15 · [Guias puxadas da régua com as guias ocultas](2026-12-15-guias-ocultas.md)
 - 2026-12-15 · [Busca por clique publicada para integração](2026-12-15-localizar-comando-publicado.md)

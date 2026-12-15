@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `c87dd66b4 Merge command lookup by clicking from codex/localizar-comando`
-- Commits on the branch: 2898
+- Last commit before this one: `ff4696c6c Note edge bulges and command lookup by clicking in the features list`
+- Commits on the branch: 2899
 
 ## Last 20 commits
 
+- `ff4696c6c` 2026-12-15 14:39 Claude: Note edge bulges and command lookup by clicking in the features list
 - `c87dd66b4` 2026-12-15 14:10 Claude: Merge command lookup by clicking from codex/localizar-comando
 - `dcba0ea64` 2026-12-15 14:10 Claude: Merge the inward and outward rectangle edge bulges from codex/bojo-bidirecional
 - `0c727b520` 2026-12-15 14:07 Claude: Handoff report: check of the Codex branches
@@ -28,13 +29,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `954a5aac2` 2026-12-15 09:43 Alefe Miranda Silveira: Report signed rectangle bows and V profiles with a geometry comparison
 - `4b8781599` 2026-12-15 09:42 Alefe Miranda Silveira: Draw inward and outward rectangle edges as arcs or straight V segments
 - `d6be0daba` 2026-12-15 12:31 Claude: Handoff index: keep the list in one block
-- `53cbe06a2` 2026-12-15 12:31 Claude: Regenerate agent status
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/CONTEXT.md` (2)
-- `docs/agents/handoffs/2026-12-15-unidades-ampliadas.md` (1)
+- `docs/features.md` (1)
 - `docs/agents/handoffs/2026-12-15-localizar-comando-publicado.md` (1)
 - `docs/agents/handoffs/2026-12-15-guias-ocultas.md` (1)
 - `docs/agents/handoffs/2026-12-15-conferencia-codex.md` (1)
@@ -49,5 +49,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/features.md
+    A  docs/agents/handoffs/2026-12-15-integracao-bojo-localizar.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
