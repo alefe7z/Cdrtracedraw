@@ -3,13 +3,13 @@
 Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
-- Branch: `(detached)`
-- Last commit before this one: `e0d626584 Include bitmap plate detection and print messages in claim`
-- Commits on the branch: 3481
+- Branch: `claude/dazzling-gauss-f5ilgt`
+- Last commit before this one: `17de915c9 Update the agents' status file`
+- Commits on the branch: 3482
 
 ## Last 20 commits
 
-- `e0d626584` 2026-12-15 13:40 Alefe Miranda Silveira: Include bitmap plate detection and print messages in claim
+- `f25e518e6` 2026-12-15 13:41 Alefe Miranda Silveira: Include bitmap plate detection and print messages in claim
 - `f3e7197f7` 2026-12-15 16:38 Claude: Regenerate agent status
 - `c54eeed6a` 2026-12-15 16:38 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `23b500508` 2026-12-15 16:38 Claude: Handoff: full test run after the v0.61.0 merge passes
@@ -28,13 +28,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `ef2c0eb97` 2026-12-15 13:50 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `b6f738e70` 2026-12-15 13:50 Claude: Handoff report: ruler guidelines while guidelines are hidden
 - `fd8698a7f` 2026-12-15 13:50 Claude: Guidelines pulled out of a ruler show while guidelines are hidden
-- `9167b8ec1` 2026-12-15 10:40 Alefe Miranda Silveira: Record command lookup publication and integration checks
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/handoffs/README.md` (2)
 - `docs/agents/CONTEXT.md` (2)
-- `docs/features.md` (1)
 - `docs/agents/handoffs/2026-12-15-upstream-pos-0610.md` (1)
 - `docs/agents/handoffs/2026-12-15-integracao-bojo-localizar.md` (1)
 - `docs/agents/handoffs/2026-12-15-fusao-upstream-0610.md` (1)
