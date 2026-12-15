@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `5bcfbfc2c Colours menu and the Colour hub docker`
-- Commits on the branch: 2863
+- Last commit before this one: `32f1263eb Shortcuts on Pause, keypad and media keys on Linux and macOS`
+- Commits on the branch: 2864
 
 ## Last 20 commits
 
+- `32f1263eb` 2026-12-15 08:38 Claude: Shortcuts on Pause, keypad and media keys on Linux and macOS
 - `5bcfbfc2c` 2026-12-15 01:26 Claude: Colours menu and the Colour hub docker
 - `3ec015514` 2026-12-14 19:57 Claude: Request installers [exe]
 - `7cd0f06c7` 2026-12-14 19:02 Claude: Commands page: export shortcuts to a file and import them back
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `b71482e02` 2026-12-13 21:44 Claude: Keep CD Draw's menus and add upstream's new commands to them; fix tests and languages after the 0.60.2 merge
 - `8a6e1d3af` 2026-12-13 21:08 Claude: Merge upstream v0.60.2: tool and feature updates, CD Draw look kept, offline
 - `d7eea2d62` 2026-12-13 20:32 Claude: CONTEXT: claim the upstream v0.60.2 merge
-- `eecd122c8` 2026-12-12 23:18 TraceDraw Maintainers: Preview Pane: the drawing is read and drawn off the window's thread (#5735)
 
 ## Files changed in the last 10 commits
 
@@ -57,8 +57,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/ar.toml` (6)
 - `apps/tracedraw/src/ui/options.rs` (4)
 - `docs/features.md` (3)
+- `docs/agents/CONTEXT.md` (3)
 - `apps/tracedraw/src/ui/docker_catalog.rs` (3)
-- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/dockers.rs` (2)
 - `apps/tracedraw/src/settings.rs` (2)
 - `apps/tracedraw/src/lib.rs` (2)
@@ -69,12 +69,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/extra_keys.rs
-    M  docs/agents/CONTEXT.md
-    M  docs/behavior/shortcuts.md
-    M  vendor/README.md
-    M  vendor/eframe/src/lib.rs
-    M  vendor/eframe/src/native/epi_integration.rs
-    M  vendor/eframe/src/native/mod.rs
-    A  vendor/eframe/src/native/raw_keys.rs
     ?? docs/agents/STATUS.md.tmp
