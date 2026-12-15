@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-15 · [Curvatura interna dos lados do retângulo](2026-12-15-curvatura-interna.md)
 
 - 2026-12-15 · [Código do Hub publicado para integração pelo Claude](2026-12-15-hub-publicado.md)
 
