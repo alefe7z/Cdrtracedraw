@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `540b586f7 Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 2888
+- Last commit before this one: `fd8698a7f Guidelines pulled out of a ruler show while guidelines are hidden`
+- Commits on the branch: 2889
 
 ## Last 20 commits
 
+- `fd8698a7f` 2026-12-15 13:50 Claude: Guidelines pulled out of a ruler show while guidelines are hidden
 - `540b586f7` 2026-12-15 13:38 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `28c5295fd` 2026-12-15 13:38 Claude: Handoff report: wider Units list
 - `fc3fc835c` 2026-12-15 13:37 Claude: Units: 65 more, under a heading each
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `bb206c17d` 2026-12-15 09:05 Alefe Miranda Silveira: Add live and manual colour wheel fills with one undo step per drag
 - `8758093f8` 2026-12-15 12:03 Claude: Handoff report: expected conflict with the Codex live colour hub
 - `688a4fc89` 2026-12-15 11:57 Claude: Handoff report: check of updates and upstream v0.61.0
-- `60edfa152` 2026-12-15 11:42 Claude: Handoff report: Colour hub picture drop and Attributes Eyedropper on pictures
 
 ## Files changed in the last 10 commits
 
@@ -49,6 +49,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/color_hub.rs` (1)
 - `apps/tracedraw/src/ui/btn_icons.rs` (1)
 - `apps/tracedraw/src/new_document.rs` (1)
+- `apps/tracedraw/src/guides.rs` (1)
+- `apps/tracedraw/src/canvas.rs` (1)
 - `apps/tracedraw/src/app.rs` (1)
 - `apps/tracedraw/lang/zh-TW.toml` (1)
 - `apps/tracedraw/lang/zh-CN.toml` (1)
@@ -60,8 +62,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/pl.toml` (1)
 - `apps/tracedraw/lang/nl.toml` (1)
 - `apps/tracedraw/lang/lo.toml` (1)
-- `apps/tracedraw/lang/ko.toml` (1)
-- `apps/tracedraw/lang/ja.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,6 +69,6 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/canvas.rs
-    M  apps/tracedraw/src/guides.rs
+    A  docs/agents/handoffs/2026-12-15-guias-ocultas.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

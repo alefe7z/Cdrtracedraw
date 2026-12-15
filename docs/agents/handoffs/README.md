@@ -4,6 +4,7 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
+- 2026-12-15 · [Guias puxadas da régua com as guias ocultas](2026-12-15-guias-ocultas.md)
 - 2026-12-15 · [Lista de unidades ampliada (65 novas, em grupos)](2026-12-15-unidades-ampliadas.md)
 - 2026-12-15 · [Busca de comandos por clique](2026-12-15-localizar-comando.md) · código local
 - 2026-12-15 · [Bojo publicado para integração pelo Claude](2026-12-15-bojo-publicado.md)
