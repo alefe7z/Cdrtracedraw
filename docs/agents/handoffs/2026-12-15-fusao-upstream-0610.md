@@ -47,7 +47,8 @@
 - `cargo test -p tracedraw-core --lib`: 820 ok.
 - `cargo test -p tracedraw-render --lib`: 256 ok.
 - `cargo test -p tracedraw --lib` (bateria completa): 5150 ok e 2 falhas. As duas foram corrigidas acima; em seguida, os 26 testes de simetria e o teste das larguras de contorno passaram.
-- **Não validado:** a bateria completa não foi repetida depois das duas correções; o app não foi testado no Windows nem verificado na tela (Xvfb).
+- Bateria completa repetida depois das correções (255e6ef57): 5152 ok, 0 falhas, 85 ignorados.
+- **Não validado:** o app não foi testado no Windows nem verificado na tela (Xvfb).
 
 ## 5. Riscos, Pendências e Próxima Ação
 
