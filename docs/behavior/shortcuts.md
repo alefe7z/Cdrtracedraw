@@ -517,7 +517,9 @@ Shift (`shortcuts.rs`, `extra_keys.rs`):
   PgUp, PgDn, Insert, Delete, punctuation, Esc, Tab, Enter, Backspace,
   Space, the ISO key beside the left Shift and Browser Back.
 - Keys egui does not report, read from Windows every frame while the
-  window has the focus: Pause, CapsLock, PrintScreen, ScrollLock,
+  window has the focus (on Linux, X11 and Wayland, and on macOS, from
+  the window's own key events, which the patched eframe keeps by their
+  physical key: `eframe::take_raw_keys`, vendor/README.md): Pause, CapsLock, PrintScreen, ScrollLock,
   NumLock, Menu (the context menu key), Numpad0 to Numpad9,
   NumpadMultiply, NumpadAdd, NumpadSubtract, NumpadDecimal,
   NumpadDivide, Clear, Help, Select, Execute, Sleep, the browser keys
@@ -527,8 +529,10 @@ Shift (`shortcuts.rs`, `extra_keys.rs`):
   MediaPlayPause), LaunchMail, LaunchMedia, LaunchApp1, LaunchApp2 and
   the input method keys Convert, NonConvert, Kana and Kanji. A keypad key
   is its own key: `Numpad1` is not `1`, and a shortcut on it takes the
-  digit it would also type. On Linux and macOS these keys are not read;
-  the keypad works as the digits and signs.
+  digit it would also type. Execute has no key of its own outside
+  Windows. A desktop that keeps a key for itself (the volume keys,
+  Print Screen) may not let the window see it; where it does, the
+  shortcut runs.
 - A modifier tapped alone, left and right apart: `LShift`, `RShift`,
   `LCtrl`, `RCtrl`, `LAlt`, `RAlt`, `LWin`, `RWin`. A tap is a press and
   release with no other key, click or wheel between, so Ctrl+E is not

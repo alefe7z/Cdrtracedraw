@@ -1,7 +1,8 @@
 //! The keys shortcuts can use beyond what `App::keyboard` reads: the keys
 //! egui does not report (Pause, Print Screen, Scroll Lock, the keypad as
 //! its own keys, media and browser keys: [`Extra`]), read from Windows
-//! each frame, and Shift, Ctrl, Alt or the Windows key tapped alone
+//! each frame (elsewhere from the window's key events, kept by the
+//! patched eframe), and Shift, Ctrl, Alt or the Windows key tapped alone
 //! ([`Tap`]). It also takes the keys of a command waiting for its
 //! shortcut (Options > Customization > Commands), any key at all, Esc
 //! included, before the dialog's own Esc handling sees them.
@@ -168,10 +169,12 @@ pub fn taps(events: &[Event]) -> Vec<(Modifiers, Tap)> {
 }
 
 /// The extra keys that went down since the last look, while the window
-/// has the focus. Empty outside Windows (there egui's keys and the taps
-/// are what can be shortcuts).
+/// has the focus: on Windows read from the system, elsewhere from the
+/// window's key events.
 fn poll(ctx: &Context) -> Vec<Extra> {
     let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
+    #[cfg(not(target_os = "windows"))]
+    system::refresh();
     let mut out = Vec::new();
     HELD.with_borrow_mut(|held| {
         for (extra, vk) in Extra::ALL {
@@ -204,16 +207,127 @@ mod system {
     }
 }
 
+/// Outside Windows the keys come from the window's own key events, which
+/// the patched eframe keeps by their physical key (`eframe::take_raw_keys`,
+/// vendor/README.md): X11, Wayland and macOS alike.
 #[cfg(not(target_os = "windows"))]
 mod system {
-    pub fn state(_vk: u8) -> (bool, bool) {
-        (false, false)
+    use std::cell::RefCell;
+
+    thread_local! {
+        /// By virtual-key code: down now, and pressed since the last look.
+        static KEYS: RefCell<[(bool, bool); 256]> = const { RefCell::new([(false, false); 256]) };
     }
+
+    /// Take the window's key events since the last frame.
+    pub fn refresh() {
+        let events = eframe::take_raw_keys();
+        KEYS.with_borrow_mut(|keys| {
+            for (name, pressed) in events {
+                if let Some(vk) = super::vk_of(&name) {
+                    let k = &mut keys[vk as usize];
+                    k.0 = pressed;
+                    k.1 |= pressed;
+                }
+            }
+        });
+    }
+
+    /// Whether the key is down, and whether it was pressed since the
+    /// last call (as Windows' GetAsyncKeyState tells it).
+    pub fn state(vk: u8) -> (bool, bool) {
+        KEYS.with_borrow_mut(|keys| {
+            let k = &mut keys[vk as usize];
+            let out = *k;
+            k.1 = false;
+            out
+        })
+    }
+}
+
+/// The virtual-key code (as in [`Extra::ALL`]) of a key by its winit
+/// `KeyCode` name, for the keys egui does not report. Execute has no key
+/// of its own outside Windows.
+#[cfg_attr(target_os = "windows", allow(dead_code))]
+fn vk_of(name: &str) -> Option<u8> {
+    if let Some(d) = name.strip_prefix("Numpad").and_then(|d| d.parse::<u8>().ok()) {
+        return (d <= 9).then_some(0x60 + d);
+    }
+    Some(match name {
+        "Pause" => 0x13,
+        "CapsLock" => 0x14,
+        "PrintScreen" => 0x2C,
+        "ScrollLock" => 0x91,
+        "NumLock" => 0x90,
+        "ContextMenu" => 0x5D,
+        "NumpadMultiply" => 0x6A,
+        "NumpadAdd" => 0x6B,
+        "NumpadSubtract" => 0x6D,
+        "NumpadDecimal" => 0x6E,
+        "NumpadDivide" => 0x6F,
+        "NumpadClear" => 0x0C,
+        "Help" => 0x2F,
+        "Select" => 0x29,
+        "Sleep" => 0x5F,
+        "BrowserForward" => 0xA7,
+        "BrowserRefresh" => 0xA8,
+        "BrowserStop" => 0xA9,
+        "BrowserSearch" => 0xAA,
+        "BrowserFavorites" => 0xAB,
+        "BrowserHome" => 0xAC,
+        "AudioVolumeMute" => 0xAD,
+        "AudioVolumeDown" => 0xAE,
+        "AudioVolumeUp" => 0xAF,
+        "MediaTrackNext" => 0xB0,
+        "MediaTrackPrevious" => 0xB1,
+        "MediaStop" => 0xB2,
+        "MediaPlayPause" => 0xB3,
+        "LaunchMail" => 0xB4,
+        "MediaSelect" => 0xB5,
+        "LaunchApp1" => 0xB6,
+        "LaunchApp2" => 0xB7,
+        "Convert" => 0x1C,
+        "NonConvert" => 0x1D,
+        "KanaMode" => 0x15,
+        "Lang2" => 0x19,
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Outside Windows every extra key but Execute comes from a winit key
+    /// of its own, each to the code the list gives it.
+    #[test]
+    fn every_extra_key_but_execute_has_a_winit_key() {
+        let names = [
+            "Pause", "CapsLock", "PrintScreen", "ScrollLock", "NumLock", "ContextMenu",
+            "Numpad0", "Numpad1", "Numpad2", "Numpad3", "Numpad4", "Numpad5", "Numpad6",
+            "Numpad7", "Numpad8", "Numpad9", "NumpadMultiply", "NumpadAdd", "NumpadSubtract",
+            "NumpadDecimal", "NumpadDivide", "NumpadClear", "Help", "Select", "Sleep",
+            "BrowserForward", "BrowserRefresh", "BrowserStop", "BrowserSearch",
+            "BrowserFavorites", "BrowserHome", "AudioVolumeMute", "AudioVolumeDown",
+            "AudioVolumeUp", "MediaTrackNext", "MediaTrackPrevious", "MediaStop",
+            "MediaPlayPause", "LaunchMail", "MediaSelect", "LaunchApp1", "LaunchApp2",
+            "Convert", "NonConvert", "KanaMode", "Lang2",
+        ];
+        let mut codes: Vec<u8> = names.iter().map(|n| vk_of(n).expect(n)).collect();
+        codes.sort();
+        codes.dedup();
+        assert_eq!(codes.len(), names.len(), "two names share a code");
+        let mut missing: Vec<Extra> = Extra::ALL
+            .iter()
+            .filter(|(_, vk)| !codes.contains(vk))
+            .map(|(e, _)| *e)
+            .collect();
+        missing.retain(|e| *e != Extra::Execute);
+        assert!(missing.is_empty(), "{missing:?}");
+        assert!(codes.iter().all(|c| Extra::ALL.iter().any(|(_, vk)| vk == c)));
+        assert_eq!(vk_of("KeyA"), None);
+        assert_eq!(vk_of("Numpad10"), None);
+    }
 
     fn key(key: Key, pressed: bool, modifiers: Modifiers) -> Event {
         Event::Key {

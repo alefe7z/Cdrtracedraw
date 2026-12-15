@@ -152,6 +152,14 @@ change marked `TraceDraw:` in a comment.
   TraceDraw's tests include and run the key test
   (`clipboard::eframe_paste_gate::tests`). When moving to a newer egui,
   check whether egui-winit still reads the text this way.
+- Change: the window's key events are kept by their physical key
+  (`native/raw_keys.rs`, noted in `epi_integration.rs`'s
+  `on_window_event`) and handed to the application by
+  `eframe::take_raw_keys` (each key's winit `KeyCode` name and whether
+  it went down). egui-winit drops the keys egui has no name for (Pause,
+  Print Screen, Scroll Lock, the keypad's own keys, media and browser
+  keys), so outside Windows, where TraceDraw reads them from the system,
+  they could not be shortcuts (`extra_keys.rs`).
 - Change: a window started `centered` is centred where the primary
   monitor lies on the desktop, and the primary monitor's rectangle is
   kept for the application (#1800). `epi_integration::viewport_builder`

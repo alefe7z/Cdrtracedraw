@@ -20,6 +20,10 @@ mod window_start;
 // clipboard text read (see vendor/README.md, #1488).
 pub(crate) mod paste_gate;
 
+// TraceDraw: the physical keys of the window's key events, for the
+// application's shortcuts on keys egui has no name for (vendor/README.md).
+pub(crate) mod raw_keys;
+
 // TraceDraw: windows are centred where the primary monitor lies on the
 // desktop (see vendor/README.md, #1800).
 pub(crate) mod monitor_place;

@@ -200,6 +200,11 @@ Requests or warnings for whoever holds a claim, or for the next one.
 
 Newest first, one line per finished task: date, agent, what, commit.
 
+- 2026-12-15, Claude: the extra shortcut keys (Pause, Print Screen,
+  keypad, media and browser keys) work on Linux and macOS too: the
+  patched eframe keeps the window's key events by physical key
+  (`vendor/eframe/src/native/raw_keys.rs`, `eframe::take_raw_keys`) and
+  `extra_keys.rs` reads them outside Windows; checked under X11.
 - 2026-12-15, Claude: new Colours menu (`menu.colors`, between Tools
   and Window; the other menus unchanged) and the Colour hub docker
   (`DockerTab::ColorHub`, `apps/tracedraw/src/ui/color_hub.rs`): RGB /

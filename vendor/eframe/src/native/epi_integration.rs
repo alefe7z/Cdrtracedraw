@@ -297,6 +297,11 @@ impl EpiIntegration {
             self.can_drag_window = true;
         }
 
+        // TraceDraw: every key press and release kept by its physical key
+        // for the application, keys egui has no name for included
+        // (see vendor/README.md).
+        super::raw_keys::note(event);
+
         // TraceDraw: a paste shortcut that the application's gate says
         // must not read the clipboard's text keeps its key press in egui
         // without egui-winit reading it (see vendor/README.md, #1488).
