@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `16e65f0da Document print fixes, video evidence and 56 passing tests`
-- Commits on the branch: 3483
+- Last commit before this one: `5fc82b198 Record published print fixes for Claude integration`
+- Commits on the branch: 3484
 
 ## Last 20 commits
 
+- `5fc82b198` 2026-12-15 14:17 Alefe Miranda Silveira: Record published print fixes for Claude integration
 - `16e65f0da` 2026-12-15 14:14 Alefe Miranda Silveira: Document print fixes, video evidence and 56 passing tests
 - `fa45e3147` 2026-12-15 13:42 Alefe Miranda Silveira: Update agent status after claim
 - `f25e518e6` 2026-12-15 13:41 Alefe Miranda Silveira: Include bitmap plate detection and print messages in claim
@@ -28,25 +29,23 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `0c727b520` 2026-12-15 14:07 Claude: Handoff report: check of the Codex branches
 - `588dfc5d2` 2026-12-15 10:58 Alefe Miranda Silveira: Claim Tools calculator work
 - `ef2c0eb97` 2026-12-15 13:50 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
-- `b6f738e70` 2026-12-15 13:50 Claude: Handoff report: ruler guidelines while guidelines are hidden
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (3)
-- `docs/agents/handoffs/README.md` (2)
+- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-15-upstream-pos-0610.md` (1)
 - `docs/agents/handoffs/2026-12-15-impressao-cmyk.md` (1)
+- `docs/agents/handoffs/2026-12-15-impressao-cmyk-publicada.md` (1)
 - `docs/agents/handoffs/2026-12-15-fusao-upstream-0610.md` (1)
-- `crates/io/src/eps_import.rs` (1)
-- `CHANGELOG.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | contour_tool.rs, canvas.rs, effect_drag_preview.rs | 2026-12-15 | Contour offset |
 
 ## Uncommitted when generated
 
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-15-impressao-cmyk-publicada.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

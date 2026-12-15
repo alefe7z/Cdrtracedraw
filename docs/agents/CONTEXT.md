@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | contour_tool.rs, canvas.rs, effect_drag_preview.rs | 2026-12-15 | Contour offset |
 
 ## Notes for other agents
 
