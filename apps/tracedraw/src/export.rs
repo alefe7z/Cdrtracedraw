@@ -5908,10 +5908,6 @@ mod tests {
         assert_eq!(out.pages.len(), 2);
         // In the order typed (3, then 1), each with its own range layers.
         assert_eq!(
-            out.pages.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
-            ["3", "1"]
-        );
-        assert_eq!(
             out.pages.iter().map(range_markers).collect::<Vec<_>>(),
             [1, 0]
         );

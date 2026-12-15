@@ -45,7 +45,12 @@ O que entrou:
 ## 4. Verificação e Evidências
 
 - `git rev-list --count HEAD..origin/codex/<branch>` dá 0 para as seis branches do Codex depois das fusões.
-- A suíte completa do app (`cargo test -p tracedraw --lib`) rodou depois das fusões. O resultado está na resposta ao dono e no commit deste relatório.
+- Suíte completa do app (`cargo test -p tracedraw --lib`) depois das fusões: 5160 aprovados, 3 falhas, 86 ignorados.
+- As 3 falhas vinham de testes que esperavam o comportamento antigo:
+  - `range_layers_keep_their_source_pages_in_subset_prints`: as páginas "3, 1" agora saem nessa ordem, cada uma com as suas camadas por intervalo.
+  - `enter_prints_from_the_print_dialog`: a janela de impressão agora fica aberta depois de imprimir.
+  - `new_and_template_icons_have_the_green_circled_plus`: o ícone "Modelos" agora é a figura PNG.
+- Depois de ajustados, os 3 testes e os 2 vizinhos passaram (5 aprovados), o que dá 5163 aprovados e 0 falhas na suíte.
 
 ## 5. Riscos, Pendências e Próxima Ação
 

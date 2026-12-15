@@ -1417,17 +1417,15 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
         };
-        // (New is drawn from the owner's reference picture in CD Draw.)
-        for a in [Action::Template] {
-            let c = circles(a, Tokens::icon());
-            assert_eq!(c.len(), 1, "{a:?}: one badge");
-            assert_eq!(c[0].fill, NEW_GREEN, "{a:?}: the badge is green");
-            assert!(r.expand(0.5).contains(c[0].center), "{a:?}: in the box");
-            // In the Welcome screen's accent too; dimmed, the badge
-            // takes the dimmed colour.
-            assert_eq!(circles(a, Tokens::ACCENT)[0].fill, NEW_GREEN, "{a:?}");
-            let off = Tokens::icon_off();
-            assert_eq!(circles(a, off)[0].fill, off, "{a:?} dimmed");
+        // New and Template are drawn from the owner's reference pictures
+        // in CD Draw (Codex, toolbar PNG icons): a picture, not a vector
+        // badge.
+        for a in [Action::New, Action::Template] {
+            assert!(circles(a, Tokens::icon()).is_empty(), "{a:?}: a picture");
+            let out = ctx.run_ui(Default::default(), |ui| {
+                draw_action(ui.painter(), r, a, Tokens::icon());
+            });
+            assert!(!out.shapes.is_empty(), "{a:?}: drawn");
         }
 
     }
