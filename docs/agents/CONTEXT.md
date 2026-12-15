@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | Commands picker in ui/options, toolbox, bars, menus | 2026-12-15 | Click to locate shortcuts |
 
 ## Notes for other agents
 

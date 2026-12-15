@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `954a5aac2 Report signed rectangle bows and V profiles with a geometry comparison`
-- Commits on the branch: 3356
+- Last commit before this one: `44b1c483b Record published rectangle bow branch and integration steps`
+- Commits on the branch: 3357
 
 ## Last 20 commits
 
+- `44b1c483b` 2026-12-15 10:03 Alefe Miranda Silveira: Record published rectangle bow branch and integration steps
 - `954a5aac2` 2026-12-15 09:43 Alefe Miranda Silveira: Report signed rectangle bows and V profiles with a geometry comparison
 - `d6be0daba` 2026-12-15 12:31 Claude: Handoff index: keep the list in one block
 - `53cbe06a2` 2026-12-15 12:31 Claude: Regenerate agent status
@@ -28,48 +29,47 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `c819a8711` 2026-12-15 10:01 Claude: Request installers [exe]
 - `32f1263eb` 2026-12-15 08:38 Claude: Shortcuts on Pause, keypad and media keys on Linux and macOS
 - `5bcfbfc2c` 2026-12-15 01:26 Claude: Colours menu and the Colour hub docker
-- `3ec015514` 2026-12-14 19:57 Claude: Request installers [exe]
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (5)
-- `docs/agents/CONTEXT.md` (2)
-- `apps/tracedraw/src/ui/color_hub.rs` (2)
-- `apps/tracedraw/lang/zh-TW.toml` (2)
-- `apps/tracedraw/lang/zh-CN.toml` (2)
-- `apps/tracedraw/lang/vi.toml` (2)
-- `apps/tracedraw/lang/uk.toml` (2)
-- `apps/tracedraw/lang/tr.toml` (2)
-- `apps/tracedraw/lang/ru.toml` (2)
-- `apps/tracedraw/lang/pt-BR.toml` (2)
-- `apps/tracedraw/lang/pl.toml` (2)
-- `apps/tracedraw/lang/nl.toml` (2)
-- `apps/tracedraw/lang/lo.toml` (2)
-- `apps/tracedraw/lang/ko.toml` (2)
-- `apps/tracedraw/lang/ja.toml` (2)
-- `apps/tracedraw/lang/it.toml` (2)
-- `apps/tracedraw/lang/id.toml` (2)
-- `apps/tracedraw/lang/hi.toml` (2)
-- `apps/tracedraw/lang/fr.toml` (2)
-- `apps/tracedraw/lang/es.toml` (2)
-- `apps/tracedraw/lang/eo.toml` (2)
-- `apps/tracedraw/lang/en.toml` (2)
-- `apps/tracedraw/lang/de.toml` (2)
-- `apps/tracedraw/lang/cs.toml` (2)
-- `apps/tracedraw/lang/bn.toml` (2)
-- `apps/tracedraw/lang/ar.toml` (2)
+- `docs/agents/handoffs/README.md` (6)
+- `docs/agents/CONTEXT.md` (3)
 - `docs/features.md` (1)
 - `docs/agents/handoffs/bojo-formatos.png` (1)
 - `docs/agents/handoffs/2026-12-15-integracao-hub-ao-vivo.md` (1)
 - `docs/agents/handoffs/2026-12-15-hub-publicado.md` (1)
+- `docs/agents/handoffs/2026-12-15-curvatura-interna.md` (1)
+- `docs/agents/handoffs/2026-12-15-bojo.md` (1)
+- `docs/agents/handoffs/2026-12-15-bojo-publicado.md` (1)
+- `apps/tracedraw/src/ui/color_hub.rs` (1)
+- `apps/tracedraw/lang/zh-TW.toml` (1)
+- `apps/tracedraw/lang/zh-CN.toml` (1)
+- `apps/tracedraw/lang/vi.toml` (1)
+- `apps/tracedraw/lang/uk.toml` (1)
+- `apps/tracedraw/lang/tr.toml` (1)
+- `apps/tracedraw/lang/ru.toml` (1)
+- `apps/tracedraw/lang/pt-BR.toml` (1)
+- `apps/tracedraw/lang/pl.toml` (1)
+- `apps/tracedraw/lang/nl.toml` (1)
+- `apps/tracedraw/lang/lo.toml` (1)
+- `apps/tracedraw/lang/ko.toml` (1)
+- `apps/tracedraw/lang/ja.toml` (1)
+- `apps/tracedraw/lang/it.toml` (1)
+- `apps/tracedraw/lang/id.toml` (1)
+- `apps/tracedraw/lang/hi.toml` (1)
+- `apps/tracedraw/lang/fr.toml` (1)
+- `apps/tracedraw/lang/es.toml` (1)
+- `apps/tracedraw/lang/eo.toml` (1)
+- `apps/tracedraw/lang/en.toml` (1)
+- `apps/tracedraw/lang/de.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | Commands picker in ui/options, toolbox, bars, menus | 2026-12-15 | Click to locate shortcuts |
 
 ## Uncommitted when generated
 
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-15-bojo-publicado.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
