@@ -4,6 +4,8 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
+- 2026-12-15 · [Impressão CMYK, página atual e janela aberta](2026-12-15-impressao-cmyk.md) · código local
+
 - 2026-12-15 · [Fusão do TraceDraw v0.61.0 + 12 commits no CD Draw](2026-12-15-fusao-upstream-0610.md)
 - 2026-12-15 · [Novidades do TraceDraw original depois da v0.61.0](2026-12-15-upstream-pos-0610.md)
 - 2026-12-15 · [Integração do bojo e da localização de comandos (Codex)](2026-12-15-integracao-bojo-localizar.md)

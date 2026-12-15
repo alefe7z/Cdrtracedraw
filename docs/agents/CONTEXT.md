@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | export.rs, picture_plates.rs, lang, ui/print_dialog.rs, ui/dialogs.rs, ui/print_preview.rs | 2026-12-15 | Print range and plates |
 
 ## Notes for other agents
 
@@ -200,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-15 Codex [Impressão CMYK](handoffs/2026-12-15-impressao-cmyk.md) · codex/print-pages local 41ccd8271 · 56 testes aprovados. Pendente validação física.
 - 2026-12-15 Claude: [upstream v0.61.0 plus 12 commits merged](handoffs/2026-12-15-fusao-upstream-0610.md) on claude/dazzling-gauss-f5ilgt. CD Draw's Options, menus, Hub de cores and units kept; the thanks card (GitHub links) left out; the 10 new options are in CD Draw's Options pages; Hungarian added (CD Draw keys in English until translated).
 - 2026-12-15 Codex: [Command lookup published](handoffs/2026-12-15-localizar-comando-publicado.md) on codex/localizar-comando at b08266b75.
 - 2026-12-15 Codex: [Click to find a command](handoffs/2026-12-15-localizar-comando.md), local b08266b75.

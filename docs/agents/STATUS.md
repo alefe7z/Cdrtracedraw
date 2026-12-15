@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `17de915c9 Update the agents' status file`
+- Last commit before this one: `fa45e3147 Update agent status after claim`
 - Commits on the branch: 3482
 
 ## Last 20 commits
 
+- `fa45e3147` 2026-12-15 13:42 Alefe Miranda Silveira: Update agent status after claim
 - `f25e518e6` 2026-12-15 13:41 Alefe Miranda Silveira: Include bitmap plate detection and print messages in claim
 - `f3e7197f7` 2026-12-15 16:38 Claude: Regenerate agent status
 - `c54eeed6a` 2026-12-15 16:38 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
@@ -41,10 +42,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | export.rs, picture_plates.rs, lang, ui/print_dialog.rs, ui/dialogs.rs, ui/print_preview.rs | 2026-12-15 | Print range and plates |
+None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-15-impressao-cmyk.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
