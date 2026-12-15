@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `e962d25e5 Merge branch 'claude/dazzling-gauss-f5ilgt' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 2878
+- Last commit before this one: `53cbe06a2 Regenerate agent status`
+- Commits on the branch: 2879
 
 ## Last 20 commits
 
+- `53cbe06a2` 2026-12-15 12:31 Claude: Regenerate agent status
 - `e962d25e5` 2026-12-15 12:31 Claude: Merge branch 'claude/dazzling-gauss-f5ilgt' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `db953f35c` 2026-12-15 12:31 Claude: Colour hub: tips for Live updates and Apply changes
 - `43ccc3378` 2026-12-15 12:31 Claude: Merge the live colour hub from codex/live-color-hub
@@ -28,11 +29,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `3ec015514` 2026-12-14 19:57 Claude: Request installers [exe]
 - `7cd0f06c7` 2026-12-14 19:02 Claude: Commands page: export shortcuts to a file and import them back
 - `a6f1fefd9` 2026-12-14 18:28 Claude: Gradient fill along a path: colours follow a curve through the object
-- `fce07a400` 2026-12-14 17:13 Claude: Shape tool corner rings on again, with their boxes in Nodes and Handles
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (6)
+- `docs/agents/handoffs/README.md` (5)
 - `apps/tracedraw/src/ui/color_hub.rs` (2)
 - `apps/tracedraw/lang/zh-TW.toml` (2)
 - `apps/tracedraw/lang/zh-CN.toml` (2)
@@ -60,8 +60,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/features.md` (1)
 - `docs/agents/handoffs/2026-12-15-integracao-hub-ao-vivo.md` (1)
 - `docs/agents/handoffs/2026-12-15-hub-publicado.md` (1)
-- `docs/agents/handoffs/2026-12-15-hub-arrastar-imagens.md` (1)
 - `docs/agents/handoffs/2026-12-15-curvatura-interna.md` (1)
+- `docs/agents/handoffs/2026-12-15-conflito-codex-hub.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -71,4 +71,5 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
