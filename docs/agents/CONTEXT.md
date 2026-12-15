@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | crates/core/src/document.rs, kind_nodes.rs, propbar.rs, rectangle edge tests | 2026-12-15 | Inward rectangle bows |
 
 ## Notes for other agents
 
@@ -200,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-15 Codex: [Bidirectional rectangle bows and V edges](handoffs/2026-12-15-bojo.md), local code 4b8781599.
 
 - 2026-12-15 Codex: [Handoff archive](handoffs/README.md) and local Colour hub implementation report. No application changes in this documentation commit.
 
