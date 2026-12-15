@@ -18,7 +18,7 @@ use crate::app::App;
 use crate::i18n::{tr, trf};
 use egui::{pos2, vec2, Color32, Pos2, Rect, Sense, Stroke, Ui};
 use serde::{Deserialize, Serialize};
-use tracedraw_core::Color;
+use tracedraw_core::{Color, Fill};
 
 /// How many colours History keeps.
 pub const HISTORY: usize = 16;
@@ -168,6 +168,8 @@ pub struct HubState {
     /// Colours changed with Edit, by place; cleared when the harmony moves.
     pub edits: Vec<Option<Color>>,
     pub editing: bool,
+    pub live_updates: bool,
+    pending_history: Option<(u64, Color)>,
     /// The mark a drag holds.
     pub drag: Option<usize>,
     /// The eyedropper was pressed: the next sampled colour is the base.
@@ -195,6 +197,8 @@ impl Default for HubState {
             chosen: 0,
             edits: Vec::new(),
             editing: false,
+            live_updates: false,
+            pending_history: None,
             drag: None,
             sampling: None,
             image: None,
@@ -598,9 +602,28 @@ pub fn color_hub(app: &mut App, ui: &mut Ui) {
     }
     ui.add_space(6.0);
     slider(app, ui, w);
+    if !ui.input(|i| i.pointer.any_down()) {
+        finish_history(app);
+    }
     ui.add_space(10.0);
     swatches(app, ui, w);
     ui.add_space(10.0);
+    if app.color_hub.mode != Mode::Image {
+        ui.checkbox(
+            &mut app.color_hub.live_updates,
+            tr("color_hub.live_updates"),
+        );
+        if ui
+            .add_enabled(
+                can_apply(app),
+                egui::Button::new(tr("color_hub.apply_changes")).min_size(vec2(w, 24.0)),
+            )
+            .clicked()
+        {
+            apply_chosen(app, false);
+        }
+        ui.add_space(6.0);
+    }
     edit_save(app, ui, w);
     if app.color_hub.editing {
         editor(app, ui);
@@ -811,7 +834,10 @@ fn wheel(app: &mut App, ui: &mut Ui, w: f32) {
     let marks = app.color_hub.marks();
     let pts: Vec<Pos2> = marks.iter().map(|(h, r)| place(*h, *r)).collect();
     if resp.drag_started() || resp.clicked() {
-        let at = resp.interact_pointer_pos().unwrap_or(c);
+        let at = ui
+            .input(|i| i.pointer.press_origin())
+            .or_else(|| resp.interact_pointer_pos())
+            .unwrap_or(c);
         let hit = pts
             .iter()
             .enumerate()
@@ -820,9 +846,7 @@ fn wheel(app: &mut App, ui: &mut Ui, w: f32) {
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(i, _)| i);
         app.color_hub.drag = Some(hit.unwrap_or(0));
-        if hit.is_some() && resp.clicked() {
-            app.color_hub.chosen = hit.unwrap_or(0);
-        }
+        app.color_hub.chosen = hit.unwrap_or(0);
     }
     if let (Some(i), Some(at)) = (app.color_hub.drag, resp.interact_pointer_pos()) {
         if resp.dragged() || resp.clicked() || resp.drag_started() {
@@ -844,6 +868,7 @@ fn wheel(app: &mut App, ui: &mut Ui, w: f32) {
                     st.radius = (r / k.max(0.05)).clamp(0.0, 1.0);
                 }
                 st.moved();
+                apply_chosen(app, true);
             }
         }
     }
@@ -899,6 +924,7 @@ fn wheel(app: &mut App, ui: &mut Ui, w: f32) {
     ) {
         app.color_hub.hue = (app.color_hub.hue + 180.0).rem_euclid(360.0);
         app.color_hub.moved();
+        apply_chosen(app, true);
     }
     let er = Rect::from_center_size(
         pos2(outer.right() - corner - 6.0, outer.top() + 12.0),
@@ -1059,6 +1085,7 @@ fn slider(app: &mut App, ui: &mut Ui, w: f32) {
             app.color_hub.value = t;
         }
         app.color_hub.moved();
+        apply_chosen(app, true);
     }
 }
 
@@ -1134,6 +1161,39 @@ fn give(app: &mut App, c: Color, outline: bool) {
     } else if !app.selection.is_empty() || app.pixel_edit.is_some() {
         app.palette_fill(c);
     }
+    remember(app, c);
+}
+
+fn can_apply(app: &App) -> bool {
+    !app.selection.is_empty() && app.pixel_edit.is_none()
+}
+
+fn apply_chosen(app: &mut App, live: bool) {
+    if !can_apply(app) || (live && !app.color_hub.live_updates) {
+        return;
+    }
+    let Some(c) = app.color_hub.colors().get(app.color_hub.chosen).copied() else {
+        return;
+    };
+    if live {
+        // The frame loop ends the shared live fill on pointer release.
+        app.apply_fill_live(Fill::Solid(c));
+        app.color_hub.pending_history = app.live_fill.map(|(rev, _)| (rev, c));
+    } else {
+        app.apply_fill(Fill::Solid(c));
+        remember(app, c);
+    }
+}
+
+fn finish_history(app: &mut App) {
+    if let Some((rev, c)) = app.color_hub.pending_history.take() {
+        if rev == app.engine.revision() {
+            remember(app, c);
+        }
+    }
+}
+
+fn remember(app: &mut App, c: Color) {
     let h = &mut app.settings.color_hub_history;
     h.retain(|x| *x != c);
     h.insert(0, c);
@@ -1649,6 +1709,103 @@ fn cards(app: &mut App, ui: &mut Ui, w: f32, colors: &[Color], k: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wheel_updates_only_the_selection_and_groups_a_drag() {
+        let mut app = App::headless();
+        app.color_hub.live_updates = true;
+        let empty = app.engine.undo_len();
+        apply_chosen(&mut app, true);
+        apply_chosen(&mut app, false);
+        assert_eq!(app.engine.undo_len(), empty);
+        assert!(app.color_hub.pending_history.is_none());
+
+        let id = app
+            .new_shape(tracedraw_core::ShapeKind::Rect {
+                rect: tracedraw_core::geometry::Rect::new(0.0, 0.0, 20.0, 20.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .unwrap();
+        app.select(vec![id]);
+        app.color_hub = HubState::default();
+        app.color_hub.rule = 0;
+        app.color_hub.chosen = 1;
+        let before = app.engine.undo_len();
+        apply_chosen(&mut app, true);
+        assert_eq!(app.engine.undo_len(), before);
+        apply_chosen(&mut app, false);
+        let manual = app.color_hub.colors()[1];
+        assert_eq!(app.doc().find_shape(id).unwrap().fill, Fill::Solid(manual));
+
+        let steps = app.engine.undo_len();
+        app.color_hub.live_updates = true;
+        for hue in [80.0, 170.0, 280.0] {
+            app.color_hub.hue = hue;
+            apply_chosen(&mut app, true);
+            assert_eq!(
+                app.doc().find_shape(id).unwrap().fill,
+                Fill::Solid(app.color_hub.colors()[1])
+            );
+        }
+        finish_history(&mut app);
+        app.end_live_fill();
+        assert_eq!(app.engine.undo_len(), steps + 1);
+        assert_eq!(
+            app.settings.color_hub_history,
+            vec![app.color_hub.colors()[1], manual]
+        );
+        let _ = app.engine.undo();
+        assert_eq!(app.doc().find_shape(id).unwrap().fill, Fill::Solid(manual));
+    }
+
+    #[test]
+    fn dragging_the_wheel_recolours_before_release() {
+        use egui::{Event, Modifiers, PointerButton, RawInput};
+        let mut app = App::headless();
+        let id = app
+            .new_shape(tracedraw_core::ShapeKind::Rect {
+                rect: tracedraw_core::geometry::Rect::new(0.0, 0.0, 20.0, 20.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .unwrap();
+        app.select(vec![id]);
+        app.color_hub.live_updates = true;
+        let ctx = egui::Context::default();
+        let frame = |app: &mut App, events| {
+            let mut output = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(300.0, 400.0))),
+                    events,
+                    ..Default::default()
+                },
+                |ui| wheel(app, ui, 300.0),
+            );
+            output.textures_delta.clear();
+        };
+        frame(&mut app, vec![]);
+        let start = pos2(150.0, 154.0);
+        frame(
+            &mut app,
+            vec![
+                Event::PointerMoved(start),
+                Event::PointerButton {
+                    pos: start,
+                    button: PointerButton::Primary,
+                    pressed: true,
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+        );
+        for at in [pos2(230.0, 154.0), pos2(150.0, 80.0)] {
+            let old = app.doc().find_shape(id).unwrap().fill.clone();
+            frame(&mut app, vec![Event::PointerMoved(at)]);
+            let fill = &app.doc().find_shape(id).unwrap().fill;
+            assert_ne!(*fill, old);
+            assert_eq!(*fill, Fill::Solid(app.color_hub.colors()[0]));
+        }
+    }
 
     #[test]
     fn the_harmonies_place_their_colours_round_the_wheel() {
