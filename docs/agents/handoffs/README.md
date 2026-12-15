@@ -4,6 +4,8 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
+- 2026-12-15 · [Deslocamento de contorno](2026-12-15-deslocamento-contorno.md) · código local `fc65af771`
+
 - 2026-12-15 · [Impressão CMYK publicada para integração](2026-12-15-impressao-cmyk-publicada.md) · `codex/print-pages` · `41ccd8271`
 
 - 2026-12-15 · [Impressão CMYK, página atual e janela aberta](2026-12-15-impressao-cmyk.md) · registro inicial, código publicado
