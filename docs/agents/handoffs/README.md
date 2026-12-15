@@ -4,7 +4,8 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
-- 2026-12-15 · [Bojo interno e externo em arco ou V](2026-12-15-bojo.md) · código local
+- 2026-12-15 · [Bojo publicado para integração pelo Claude](2026-12-15-bojo-publicado.md)
+- 2026-12-15 · [Bojo interno e externo em arco ou V](2026-12-15-bojo.md) · implementação e testes
 - 2026-12-15 · [Integração do Hub ao vivo (Codex) com o arraste de imagens](2026-12-15-integracao-hub-ao-vivo.md)
 - 2026-12-15 · [Curvatura interna dos lados do retângulo](2026-12-15-curvatura-interna.md)
 - 2026-12-15 · [Código do Hub publicado para integração pelo Claude](2026-12-15-hub-publicado.md)
