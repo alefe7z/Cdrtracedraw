@@ -101,7 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | export.rs, ui/print_dialog.rs, ui/dialogs.rs, ui/print_preview.rs | 2026-12-15 | Print range and plates |
+| Codex | export.rs, picture_plates.rs, lang, ui/print_dialog.rs, ui/dialogs.rs, ui/print_preview.rs | 2026-12-15 | Print range and plates |
 
 ## Notes for other agents
 

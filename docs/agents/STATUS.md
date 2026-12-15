@@ -3,12 +3,14 @@
 Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
-- Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `c54eeed6a Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 3004
+- Branch: `(detached)`
+- Last commit before this one: `e0d626584 Include bitmap plate detection and print messages in claim`
+- Commits on the branch: 3481
 
 ## Last 20 commits
 
+- `e0d626584` 2026-12-15 13:40 Alefe Miranda Silveira: Include bitmap plate detection and print messages in claim
+- `f3e7197f7` 2026-12-15 16:38 Claude: Regenerate agent status
 - `c54eeed6a` 2026-12-15 16:38 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `23b500508` 2026-12-15 16:38 Claude: Handoff: full test run after the v0.61.0 merge passes
 - `a73b1a94a` 2026-12-15 13:30 Alefe Miranda Silveira: Claim print fixes and pause calculator
@@ -27,27 +29,23 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `b6f738e70` 2026-12-15 13:50 Claude: Handoff report: ruler guidelines while guidelines are hidden
 - `fd8698a7f` 2026-12-15 13:50 Claude: Guidelines pulled out of a ruler show while guidelines are hidden
 - `9167b8ec1` 2026-12-15 10:40 Alefe Miranda Silveira: Record command lookup publication and integration checks
-- `540b586f7` 2026-12-15 13:38 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
-- `28c5295fd` 2026-12-15 13:38 Claude: Handoff report: wider Units list
 
 ## Files changed in the last 10 commits
 
-- `CHANGELOG.md` (3)
 - `docs/agents/handoffs/README.md` (2)
+- `docs/agents/CONTEXT.md` (2)
 - `docs/features.md` (1)
 - `docs/agents/handoffs/2026-12-15-upstream-pos-0610.md` (1)
 - `docs/agents/handoffs/2026-12-15-integracao-bojo-localizar.md` (1)
 - `docs/agents/handoffs/2026-12-15-fusao-upstream-0610.md` (1)
-- `docs/agents/CONTEXT.md` (1)
 - `crates/io/src/eps_import.rs` (1)
-- `crates/io/src/dxf.rs` (1)
-- `apps/tracedraw/src/object_clone.rs` (1)
+- `CHANGELOG.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | export.rs, ui/print_dialog.rs, ui/dialogs.rs, ui/print_preview.rs | 2026-12-15 | Print range and plates |
+| Codex | export.rs, picture_plates.rs, lang, ui/print_dialog.rs, ui/dialogs.rs, ui/print_preview.rs | 2026-12-15 | Print range and plates |
 
 ## Uncommitted when generated
 
