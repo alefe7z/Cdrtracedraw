@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `0d9747fc8 Claim contour offset work`
-- Commits on the branch: 3485
+- Last commit before this one: `6411e47da Document contour offset interaction and test results`
+- Commits on the branch: 3486
 
 ## Last 20 commits
 
+- `6411e47da` 2026-12-15 15:35 Alefe Miranda Silveira: Document contour offset interaction and test results
 - `0d9747fc8` 2026-12-15 15:21 Alefe Miranda Silveira: Claim contour offset work
 - `5fc82b198` 2026-12-15 14:17 Alefe Miranda Silveira: Record published print fixes for Claude integration
 - `16e65f0da` 2026-12-15 14:14 Alefe Miranda Silveira: Document print fixes, video evidence and 56 passing tests
@@ -28,15 +29,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `c87dd66b4` 2026-12-15 14:10 Claude: Merge command lookup by clicking from codex/localizar-comando
 - `dcba0ea64` 2026-12-15 14:10 Claude: Merge the inward and outward rectangle edge bulges from codex/bojo-bidirecional
 - `0c727b520` 2026-12-15 14:07 Claude: Handoff report: check of the Codex branches
-- `588dfc5d2` 2026-12-15 10:58 Alefe Miranda Silveira: Claim Tools calculator work
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (2)
+- `docs/agents/CONTEXT.md` (6)
+- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-15-impressao-cmyk.md` (1)
 - `docs/agents/handoffs/2026-12-15-impressao-cmyk-publicada.md` (1)
 - `docs/agents/handoffs/2026-12-15-fusao-upstream-0610.md` (1)
+- `docs/agents/handoffs/2026-12-15-deslocamento-contorno.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -44,7 +45,7 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-15-deslocamento-contorno.md
+    A  docs/agents/handoffs/2026-12-15-contorno-previa.md
     M  docs/agents/handoffs/README.md
+    A  docs/agents/handoffs/contorno-previa.png
     ?? docs/agents/STATUS.md.tmp
