@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `fc3fc835c Units: 65 more, under a heading each`
-- Commits on the branch: 2883
+- Last commit before this one: `28c5295fd Handoff report: wider Units list`
+- Commits on the branch: 2884
 
 ## Last 20 commits
 
+- `28c5295fd` 2026-12-15 13:38 Claude: Handoff report: wider Units list
 - `fc3fc835c` 2026-12-15 13:37 Claude: Units: 65 more, under a heading each
 - `73705c148` 2026-12-15 13:37 Claude: Colour hub: signs every bundled font has, text buttons as in the references
 - `954a5aac2` 2026-12-15 09:43 Alefe Miranda Silveira: Report signed rectangle bows and V profiles with a geometry comparison
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `31b9c58d7` 2026-12-15 08:41 Alefe Miranda Silveira: Document agent handoffs and archive the local Colour hub report
 - `28eca0ed7` 2026-12-15 11:41 Claude: Colour hub takes dragged pictures; Attributes Eyedropper reads pictures
 - `c819a8711` 2026-12-15 10:01 Claude: Request installers [exe]
-- `32f1263eb` 2026-12-15 08:38 Claude: Shortcuts on Pause, keypad and media keys on Linux and macOS
 
 ## Files changed in the last 10 commits
 
@@ -61,7 +61,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/ar.toml` (2)
 - `docs/behavior/rulers-grid-guidelines.md` (1)
 - `docs/agents/handoffs/bojo-formatos.png` (1)
-- `docs/agents/handoffs/2026-12-15-integracao-hub-ao-vivo.md` (1)
+- `docs/agents/handoffs/2026-12-15-unidades-ampliadas.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,6 +69,8 @@ None.
 
 ## Uncommitted when generated
 
-    A  docs/agents/handoffs/2026-12-15-unidades-ampliadas.md
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-15-bojo-publicado.md
+    A  docs/agents/handoffs/2026-12-15-localizar-comando.md
     M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
