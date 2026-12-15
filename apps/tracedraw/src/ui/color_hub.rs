@@ -612,12 +612,15 @@ pub fn color_hub(app: &mut App, ui: &mut Ui) {
         ui.checkbox(
             &mut app.color_hub.live_updates,
             tr("color_hub.live_updates"),
-        );
+        )
+        .on_hover_text(tr("color_hub.live_updates_tip"));
         if ui
             .add_enabled(
                 can_apply(app),
                 egui::Button::new(tr("color_hub.apply_changes")).min_size(vec2(w, 24.0)),
             )
+            .on_hover_text(tr("color_hub.apply_changes_tip"))
+            .on_disabled_hover_text(tr("color_hub.apply_changes_tip"))
             .clicked()
         {
             apply_chosen(app, false);

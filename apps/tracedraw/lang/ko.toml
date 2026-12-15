@@ -15198,3 +15198,5 @@ color_hub.wheel_tip = "표시를 끌어 배색을 돌립니다(빈 표시는 안
 color_hub.slider_tip = "밝기(RGB) 또는 어둡게·밝게(RYB)" # mt
 color_hub.image_tip = "표시를 끌어 그 아래 색을 가져옵니다" # mt
 color_hub.drop_hint = "또는 그림이나 폴더에서 이미지를 여기로 끌어오기" # mt
+color_hub.live_updates_tip = "휠이나 슬라이더를 움직이는 동안 선택 영역을 고른 색으로 채우기" # mt
+color_hub.apply_changes_tip = "선택 영역을 고른 색으로 채우기" # mt

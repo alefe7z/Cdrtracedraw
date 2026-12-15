@@ -15112,3 +15112,5 @@ color_hub.wheel_tip = "Faites glisser une marque pour tourner l'harmonie (la cre
 color_hub.slider_tip = "Luminosité (RVB) ou plus sombre et plus clair (RYB)" # mt
 color_hub.image_tip = "Faites glisser une marque pour prendre la couleur dessous" # mt
 color_hub.drop_hint = "ou glissez ici une image du dessin ou d'un dossier" # mt
+color_hub.live_updates_tip = "Remplir la sélection avec la couleur choisie pendant que vous bougez la roue ou le curseur" # mt
+color_hub.apply_changes_tip = "Remplir la sélection avec la couleur choisie" # mt

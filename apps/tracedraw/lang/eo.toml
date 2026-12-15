@@ -15191,3 +15191,5 @@ color_hub.wheel_tip = "Trenu markon por turni la harmonion (la kava ankaŭ movi�
 color_hub.slider_tip = "Brilo (RGB) aŭ pli malhela kaj pli hela (RYB)" # mt
 color_hub.image_tip = "Trenu markon por preni la koloron sub ĝi" # mt
 color_hub.drop_hint = "aŭ trenu bildon ĉi tien el la desegno aŭ dosierujo" # mt
+color_hub.live_updates_tip = "Plenigi la elekton per la elektita koloro dum vi movas la radon aŭ la ŝovilon" # mt
+color_hub.apply_changes_tip = "Plenigi la elekton per la elektita koloro" # mt

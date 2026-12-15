@@ -15100,3 +15100,5 @@ color_hub.wheel_tip = "Arrastre una marca para girar la armonía (la hueca tambi
 color_hub.slider_tip = "Brillo (RGB) o más oscuro y más claro (RYB)" # mt
 color_hub.image_tip = "Arrastre una marca para tomar el color que tiene debajo" # mt
 color_hub.drop_hint = "o arrastre aquí una imagen del dibujo o de una carpeta" # mt
+color_hub.live_updates_tip = "Rellenar la selección con el color elegido mientras mueves la rueda o el control" # mt
+color_hub.apply_changes_tip = "Rellenar la selección con el color elegido" # mt

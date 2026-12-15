@@ -15101,3 +15101,5 @@ color_hub.wheel_tip = "拖曳標記旋轉配色（空心標記也可向內外移
 color_hub.slider_tip = "亮度 (RGB) 或更暗與更亮 (RYB)" # mt
 color_hub.image_tip = "拖曳標記取其下方的色彩" # mt
 color_hub.drop_hint = "或從繪圖或資料夾將影像拖到這裡" # mt
+color_hub.live_updates_tip = "移動色輪或滑桿時以所選顏色填滿選取範圍" # mt
+color_hub.apply_changes_tip = "以所選顏色填滿選取範圍" # mt

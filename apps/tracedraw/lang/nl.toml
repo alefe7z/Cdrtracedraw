@@ -15121,3 +15121,5 @@ color_hub.wheel_tip = "Sleep een markering om de harmonie te draaien (de holle g
 color_hub.slider_tip = "Helderheid (RGB) of donkerder en lichter (RYB)" # mt
 color_hub.image_tip = "Sleep een markering om de kleur eronder te nemen" # mt
 color_hub.drop_hint = "of sleep hier een afbeelding uit de tekening of een map" # mt
+color_hub.live_updates_tip = "De selectie met de gekozen kleur vullen terwijl u het wiel of de schuif beweegt" # mt
+color_hub.apply_changes_tip = "De selectie met de gekozen kleur vullen" # mt

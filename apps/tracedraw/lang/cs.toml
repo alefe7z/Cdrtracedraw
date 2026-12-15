@@ -15101,3 +15101,5 @@ color_hub.wheel_tip = "Tažením značky otočíte harmonii (dutá se posouvá i
 color_hub.slider_tip = "Jas (RGB) nebo tmavší a světlejší (RYB)" # mt
 color_hub.image_tip = "Tažením značky vezmete barvu pod ní" # mt
 color_hub.drop_hint = "nebo sem přetáhněte obrázek z kresby nebo ze složky" # mt
+color_hub.live_updates_tip = "Vyplňovat výběr zvolenou barvou při pohybu kolem nebo posuvníkem" # mt
+color_hub.apply_changes_tip = "Vyplnit výběr zvolenou barvou" # mt

@@ -15101,3 +15101,5 @@ color_hub.wheel_tip = "Seret tanda untuk memutar harmoni (yang berlubang juga be
 color_hub.slider_tip = "Kecerahan (RGB) atau lebih gelap dan lebih terang (RYB)" # mt
 color_hub.image_tip = "Seret tanda untuk mengambil warna di bawahnya" # mt
 color_hub.drop_hint = "atau seret gambar ke sini dari gambar kerja atau folder" # mt
+color_hub.live_updates_tip = "Isi pilihan dengan warna terpilih saat Anda menggeser roda atau penggeser" # mt
+color_hub.apply_changes_tip = "Isi pilihan dengan warna terpilih" # mt

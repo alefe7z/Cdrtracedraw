@@ -15197,3 +15197,5 @@ color_hub.wheel_tip = "ລາກເຄື່ອງໝາຍເພື່ອໝຸ
 color_hub.slider_tip = "ຄວາມສະຫວ່າງ (RGB) ຫຼື ມືດລົງ ແລະ ແຈ້ງຂຶ້ນ (RYB)" # mt
 color_hub.image_tip = "ລາກເຄື່ອງໝາຍເພື່ອເອົາສີທີ່ຢູ່ລຸ່ມມັນ" # mt
 color_hub.drop_hint = "ຫຼື ລາກຮູບຈາກຮູບແຕ້ມ ຫຼື ໂຟນເດີມາທີ່ນີ້" # mt
+color_hub.live_updates_tip = "ຕື່ມສີທີ່ເລືອກໃສ່ສິ່ງທີ່ເລືອກໃນຂະນະທີ່ເລື່ອນວົງລໍ້ ຫຼື ແຖບເລື່ອນ" # mt
+color_hub.apply_changes_tip = "ຕື່ມສີທີ່ເລືອກໃສ່ສິ່ງທີ່ເລືອກ" # mt

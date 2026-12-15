@@ -15089,3 +15089,5 @@ color_hub.wheel_tip = "Drag a mark to turn the harmony (the hollow one also move
 color_hub.slider_tip = "Brightness (RGB) or darker and lighter (RYB)"
 color_hub.image_tip = "Drag a mark to take the colour under it"
 color_hub.drop_hint = "or drag a picture here, from the drawing or a folder"
+color_hub.live_updates_tip = "Fill the selection with the chosen colour while you move the wheel or the slider"
+color_hub.apply_changes_tip = "Fill the selection with the chosen colour"

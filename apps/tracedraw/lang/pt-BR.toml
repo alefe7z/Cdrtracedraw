@@ -15100,3 +15100,5 @@ color_hub.wheel_tip = "Arraste uma marca para girar a harmonia (a vazada também
 color_hub.slider_tip = "Brilho (RGB) ou mais escuro e mais claro (RYB)"
 color_hub.image_tip = "Arraste uma marca para pegar a cor embaixo dela"
 color_hub.drop_hint = "ou arraste uma imagem do desenho ou de uma pasta para cá"
+color_hub.live_updates_tip = "Preencher a seleção com a cor escolhida enquanto você mexe na roda ou na barra"
+color_hub.apply_changes_tip = "Preencher a seleção com a cor escolhida"

@@ -15101,3 +15101,5 @@ color_hub.wheel_tip = "Przeciągnij znacznik, aby obrócić harmonię (pusty prz
 color_hub.slider_tip = "Jasność (RGB) lub ciemniej i jaśniej (RYB)" # mt
 color_hub.image_tip = "Przeciągnij znacznik, aby pobrać kolor pod nim" # mt
 color_hub.drop_hint = "lub przeciągnij tu obraz z rysunku lub folderu" # mt
+color_hub.live_updates_tip = "Wypełniaj zaznaczenie wybranym kolorem podczas przesuwania koła lub suwaka" # mt
+color_hub.apply_changes_tip = "Wypełnij zaznaczenie wybranym kolorem" # mt

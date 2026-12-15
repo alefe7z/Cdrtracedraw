@@ -15101,3 +15101,5 @@ color_hub.wheel_tip = "Ziehen Sie eine Marke, um die Harmonie zu drehen (die hoh
 color_hub.slider_tip = "Helligkeit (RGB) oder dunkler und heller (RYB)" # mt
 color_hub.image_tip = "Ziehen Sie eine Marke, um die Farbe darunter zu nehmen" # mt
 color_hub.drop_hint = "oder ziehen Sie ein Bild aus der Zeichnung oder einem Ordner hierher" # mt
+color_hub.live_updates_tip = "Die Auswahl beim Bewegen von Rad oder Regler mit der gewählten Farbe füllen" # mt
+color_hub.apply_changes_tip = "Die Auswahl mit der gewählten Farbe füllen" # mt

@@ -15193,3 +15193,5 @@ color_hub.wheel_tip = "Kéo một dấu để xoay phối màu (dấu rỗng cũ
 color_hub.slider_tip = "Độ sáng (RGB) hoặc tối hơn và sáng hơn (RYB)" # mt
 color_hub.image_tip = "Kéo một dấu để lấy màu bên dưới" # mt
 color_hub.drop_hint = "hoặc kéo một ảnh từ bản vẽ hay thư mục vào đây" # mt
+color_hub.live_updates_tip = "Tô vùng chọn bằng màu đã chọn khi bạn di chuyển bánh xe hoặc thanh trượt" # mt
+color_hub.apply_changes_tip = "Tô vùng chọn bằng màu đã chọn" # mt

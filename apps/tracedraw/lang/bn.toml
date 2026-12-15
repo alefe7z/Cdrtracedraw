@@ -15101,3 +15101,5 @@ color_hub.wheel_tip = "সমন্বয় ঘোরাতে একটি চ
 color_hub.slider_tip = "উজ্জ্বলতা (RGB) বা গাঢ় ও হালকা (RYB)" # mt
 color_hub.image_tip = "নিচের রং নিতে একটি চিহ্ন টানুন" # mt
 color_hub.drop_hint = "অথবা আঁকা বা ফোল্ডার থেকে একটি ছবি এখানে টেনে আনুন" # mt
+color_hub.live_updates_tip = "চাকা বা স্লাইডার নাড়ানোর সময় নির্বাচনটি বেছে নেওয়া রঙে ভরাট করুন" # mt
+color_hub.apply_changes_tip = "নির্বাচনটি বেছে নেওয়া রঙে ভরাট করুন" # mt
