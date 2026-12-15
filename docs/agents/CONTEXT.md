@@ -101,7 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | ui/calculator, tools_menu, dialogs, help, lang | 2026-12-15 | Tools > Calculations |
+| Codex | export.rs, ui/print_dialog.rs, ui/dialogs.rs, ui/print_preview.rs | 2026-12-15 | Print range and plates |
 
 ## Notes for other agents
 
