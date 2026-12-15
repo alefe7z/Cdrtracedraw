@@ -4,11 +4,14 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `588dfc5d2 Claim Tools calculator work`
-- Commits on the branch: 2893
+- Last commit before this one: `c87dd66b4 Merge command lookup by clicking from codex/localizar-comando`
+- Commits on the branch: 2898
 
 ## Last 20 commits
 
+- `c87dd66b4` 2026-12-15 14:10 Claude: Merge command lookup by clicking from codex/localizar-comando
+- `dcba0ea64` 2026-12-15 14:10 Claude: Merge the inward and outward rectangle edge bulges from codex/bojo-bidirecional
+- `0c727b520` 2026-12-15 14:07 Claude: Handoff report: check of the Codex branches
 - `588dfc5d2` 2026-12-15 10:58 Alefe Miranda Silveira: Claim Tools calculator work
 - `ef2c0eb97` 2026-12-15 13:50 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `b6f738e70` 2026-12-15 13:50 Claude: Handoff report: ruler guidelines while guidelines are hidden
@@ -19,49 +22,24 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `fc3fc835c` 2026-12-15 13:37 Claude: Units: 65 more, under a heading each
 - `73705c148` 2026-12-15 13:37 Claude: Colour hub: signs every bundled font has, text buttons as in the references
 - `c817a9e0c` 2026-12-15 10:32 Alefe Miranda Silveira: Record command lookup by clicking tools and toolbar buttons
+- `b08266b75` 2026-12-15 10:32 Alefe Miranda Silveira: Locate commands from tools, menu rows and toolbar buttons without executing them
 - `92d45269f` 2026-12-15 10:16 Alefe Miranda Silveira: Claim command lookup by clicking a tool
 - `44b1c483b` 2026-12-15 10:03 Alefe Miranda Silveira: Record published rectangle bow branch and integration steps
 - `954a5aac2` 2026-12-15 09:43 Alefe Miranda Silveira: Report signed rectangle bows and V profiles with a geometry comparison
+- `4b8781599` 2026-12-15 09:42 Alefe Miranda Silveira: Draw inward and outward rectangle edges as arcs or straight V segments
 - `d6be0daba` 2026-12-15 12:31 Claude: Handoff index: keep the list in one block
 - `53cbe06a2` 2026-12-15 12:31 Claude: Regenerate agent status
-- `e962d25e5` 2026-12-15 12:31 Claude: Merge branch 'claude/dazzling-gauss-f5ilgt' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
-- `db953f35c` 2026-12-15 12:31 Claude: Colour hub: tips for Live updates and Apply changes
-- `43ccc3378` 2026-12-15 12:31 Claude: Merge the live colour hub from codex/live-color-hub
-- `b4a27525c` 2026-12-15 09:23 Alefe Miranda Silveira: Claim inward rectangle edge work
-- `693b3de1c` 2026-12-15 09:18 Alefe Miranda Silveira: Document inward rectangle edge drag limits
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/handoffs/README.md` (4)
-- `docs/agents/CONTEXT.md` (3)
-- `docs/features.md` (1)
-- `docs/behavior/rulers-grid-guidelines.md` (1)
+- `docs/agents/CONTEXT.md` (2)
 - `docs/agents/handoffs/2026-12-15-unidades-ampliadas.md` (1)
-- `docs/agents/handoffs/2026-12-15-localizar-comando.md` (1)
 - `docs/agents/handoffs/2026-12-15-localizar-comando-publicado.md` (1)
 - `docs/agents/handoffs/2026-12-15-guias-ocultas.md` (1)
-- `apps/tracedraw/src/ui/propbar.rs` (1)
-- `apps/tracedraw/src/ui/options_pages.rs` (1)
-- `apps/tracedraw/src/ui/layout_options.rs` (1)
-- `apps/tracedraw/src/ui/field.rs` (1)
-- `apps/tracedraw/src/ui/dialogs.rs` (1)
-- `apps/tracedraw/src/ui/color_hub.rs` (1)
-- `apps/tracedraw/src/ui/btn_icons.rs` (1)
-- `apps/tracedraw/src/new_document.rs` (1)
+- `docs/agents/handoffs/2026-12-15-conferencia-codex.md` (1)
 - `apps/tracedraw/src/guides.rs` (1)
 - `apps/tracedraw/src/canvas.rs` (1)
-- `apps/tracedraw/src/app.rs` (1)
-- `apps/tracedraw/lang/zh-TW.toml` (1)
-- `apps/tracedraw/lang/zh-CN.toml` (1)
-- `apps/tracedraw/lang/vi.toml` (1)
-- `apps/tracedraw/lang/uk.toml` (1)
-- `apps/tracedraw/lang/tr.toml` (1)
-- `apps/tracedraw/lang/ru.toml` (1)
-- `apps/tracedraw/lang/pt-BR.toml` (1)
-- `apps/tracedraw/lang/pl.toml` (1)
-- `apps/tracedraw/lang/nl.toml` (1)
-- `apps/tracedraw/lang/lo.toml` (1)
-- `apps/tracedraw/lang/ko.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -71,6 +49,5 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    A  docs/agents/handoffs/2026-12-15-conferencia-codex.md
-    M  docs/agents/handoffs/README.md
+    M  docs/features.md
     ?? docs/agents/STATUS.md.tmp
