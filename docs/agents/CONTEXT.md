@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | Commands picker in ui/options, toolbox, bars, menus | 2026-12-15 | Click to locate shortcuts |
 
 ## Notes for other agents
 
@@ -200,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-15 Codex: [Click to find a command](handoffs/2026-12-15-localizar-comando.md), local b08266b75.
 - 2026-12-15 Codex: [Rectangle bows published for Claude](handoffs/2026-12-15-bojo-publicado.md) at codex/bojo-bidirecional, 4b8781599.
 - 2026-12-15 Codex: [Bidirectional rectangle bows and V edges](handoffs/2026-12-15-bojo.md), local code 4b8781599.
 

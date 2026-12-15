@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `44b1c483b Record published rectangle bow branch and integration steps`
-- Commits on the branch: 3357
+- Last commit before this one: `92d45269f Claim command lookup by clicking a tool`
+- Commits on the branch: 3358
 
 ## Last 20 commits
 
+- `92d45269f` 2026-12-15 10:16 Alefe Miranda Silveira: Claim command lookup by clicking a tool
 - `44b1c483b` 2026-12-15 10:03 Alefe Miranda Silveira: Record published rectangle bow branch and integration steps
 - `954a5aac2` 2026-12-15 09:43 Alefe Miranda Silveira: Report signed rectangle bows and V profiles with a geometry comparison
 - `d6be0daba` 2026-12-15 12:31 Claude: Handoff index: keep the list in one block
@@ -28,16 +29,14 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `28eca0ed7` 2026-12-15 11:41 Claude: Colour hub takes dragged pictures; Attributes Eyedropper reads pictures
 - `c819a8711` 2026-12-15 10:01 Claude: Request installers [exe]
 - `32f1263eb` 2026-12-15 08:38 Claude: Shortcuts on Pause, keypad and media keys on Linux and macOS
-- `5bcfbfc2c` 2026-12-15 01:26 Claude: Colours menu and the Colour hub docker
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (6)
-- `docs/agents/CONTEXT.md` (3)
+- `docs/agents/handoffs/README.md` (5)
+- `docs/agents/CONTEXT.md` (4)
 - `docs/features.md` (1)
 - `docs/agents/handoffs/bojo-formatos.png` (1)
 - `docs/agents/handoffs/2026-12-15-integracao-hub-ao-vivo.md` (1)
-- `docs/agents/handoffs/2026-12-15-hub-publicado.md` (1)
 - `docs/agents/handoffs/2026-12-15-curvatura-interna.md` (1)
 - `docs/agents/handoffs/2026-12-15-bojo.md` (1)
 - `docs/agents/handoffs/2026-12-15-bojo-publicado.md` (1)
@@ -62,14 +61,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/eo.toml` (1)
 - `apps/tracedraw/lang/en.toml` (1)
 - `apps/tracedraw/lang/de.toml` (1)
+- `apps/tracedraw/lang/cs.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | Commands picker in ui/options, toolbox, bars, menus | 2026-12-15 | Click to locate shortcuts |
+None.
 
 ## Uncommitted when generated
 
     M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-15-localizar-comando.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
