@@ -1,0 +1,20 @@
+# Relatórios de handoff do CD Draw
+
+Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
+
+## Índice
+
+- 2026-12-15 · [Publicação dos relatórios e protocolo entre agentes](2026-12-15-protocolo.md)
+- 2026-12-15 · [Hub de cores com atualização ao vivo](2026-12-15-hub-de-cores.md) · código local
+
+## Como registrar cada tarefa
+
+Crie um Markdown por tarefa em `docs/agents/handoffs/AAAA-MM-DD-assunto.md`. Use um sufixo numérico em caso de colisão. Preserve o histórico. Adicione o link no topo do índice, publique na branch compartilhada e confirme a presença no remoto. Inclua também o relatório no fim da resposta em português. Se a publicação falhar, preserve a cópia local e informe o bloqueio. A autorização para publicar relatórios não inclui alterações pendentes de código.
+
+Use o título “RELATÓRIO DE HANDOFF” e as cinco seções abaixo. Registre somente fatos verificáveis, sem segredos ou credenciais. Use N/A quando um campo não se aplicar.
+
+1. **Metadados** — Status (CONCLUÍDO, PARCIAL ou BLOQUEADO), objetivo em uma frase, escopo, branch e revisão base.
+2. **Alterações Executadas (Diff Lógico)** — Para cada item, alvo com caminho ou símbolo exato, ação (CRIADO, MODIFICADO, REMOVIDO ou REFATORADO) e mudança de antes para depois.
+3. **Decisões Técnicas e Invariantes (Não Quebrar)** — Por que esta abordagem, alternativas descartadas e motivos, invariantes e restrições.
+4. **Verificação e Evidências** — Validado com comandos, resultados e limitações das evidências. Separar o que não foi validado.
+5. **Riscos, Pendências e Próxima Ação** — Efeitos colaterais potenciais, pendências ou bloqueios e próximo passo acionável.

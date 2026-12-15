@@ -8,6 +8,8 @@ The product name is **CD Draw** in prose; machine names are `tracedraw`
 
 ## Several agents on one branch
 
+Read [the handoff index](docs/agents/handoffs/README.md) before starting. For every task, publish the five-section report there and include it in the final response. Follow the index instructions even for partial or blocked work.
+
 Other AI agents may be working on the same branch right now. Before
 anything else run `scripts/agent-setup.sh` and `scripts/agent-sync.sh`,
 then read `docs/agents/CONTEXT.md` (claims, the owner's standing orders,

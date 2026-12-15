@@ -4,11 +4,13 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `32f1263eb Shortcuts on Pause, keypad and media keys on Linux and macOS`
-- Commits on the branch: 2864
+- Last commit before this one: `89697fb8d Document agent handoffs and archive the local Colour hub report`
+- Commits on the branch: 3341
 
 ## Last 20 commits
 
+- `89697fb8d` 2026-12-15 08:40 Alefe Miranda Silveira: Document agent handoffs and archive the local Colour hub report
+- `c819a8711` 2026-12-15 10:01 Claude: Request installers [exe]
 - `32f1263eb` 2026-12-15 08:38 Claude: Shortcuts on Pause, keypad and media keys on Linux and macOS
 - `5bcfbfc2c` 2026-12-15 01:26 Claude: Colours menu and the Colour hub docker
 - `3ec015514` 2026-12-14 19:57 Claude: Request installers [exe]
@@ -27,39 +29,37 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `30ae775d3` 2026-12-13 22:31 Claude: Thumbnailer: skip the Preview Pane and property handler setup tests, as the thumbnail one
 - `32dd462c0` 2026-12-13 22:10 Claude: Menus keep 0.60.2's behaviour inside CD Draw's layout; replaced-screen tests skipped with a reason
 - `b71482e02` 2026-12-13 21:44 Claude: Keep CD Draw's menus and add upstream's new commands to them; fix tests and languages after the 0.60.2 merge
-- `8a6e1d3af` 2026-12-13 21:08 Claude: Merge upstream v0.60.2: tool and feature updates, CD Draw look kept, offline
-- `d7eea2d62` 2026-12-13 20:32 Claude: CONTEXT: claim the upstream v0.60.2 merge
 
 ## Files changed in the last 10 commits
 
-- `apps/tracedraw/lang/zh-TW.toml` (6)
-- `apps/tracedraw/lang/zh-CN.toml` (6)
-- `apps/tracedraw/lang/vi.toml` (6)
-- `apps/tracedraw/lang/uk.toml` (6)
-- `apps/tracedraw/lang/tr.toml` (6)
-- `apps/tracedraw/lang/ru.toml` (6)
-- `apps/tracedraw/lang/pt-BR.toml` (6)
-- `apps/tracedraw/lang/pl.toml` (6)
-- `apps/tracedraw/lang/nl.toml` (6)
-- `apps/tracedraw/lang/lo.toml` (6)
-- `apps/tracedraw/lang/ko.toml` (6)
-- `apps/tracedraw/lang/ja.toml` (6)
-- `apps/tracedraw/lang/it.toml` (6)
-- `apps/tracedraw/lang/id.toml` (6)
-- `apps/tracedraw/lang/hi.toml` (6)
-- `apps/tracedraw/lang/fr.toml` (6)
-- `apps/tracedraw/lang/es.toml` (6)
-- `apps/tracedraw/lang/eo.toml` (6)
-- `apps/tracedraw/lang/en.toml` (6)
-- `apps/tracedraw/lang/de.toml` (6)
-- `apps/tracedraw/lang/cs.toml` (6)
-- `apps/tracedraw/lang/bn.toml` (6)
-- `apps/tracedraw/lang/ar.toml` (6)
+- `apps/tracedraw/lang/zh-TW.toml` (5)
+- `apps/tracedraw/lang/zh-CN.toml` (5)
+- `apps/tracedraw/lang/vi.toml` (5)
+- `apps/tracedraw/lang/uk.toml` (5)
+- `apps/tracedraw/lang/tr.toml` (5)
+- `apps/tracedraw/lang/ru.toml` (5)
+- `apps/tracedraw/lang/pt-BR.toml` (5)
+- `apps/tracedraw/lang/pl.toml` (5)
+- `apps/tracedraw/lang/nl.toml` (5)
+- `apps/tracedraw/lang/lo.toml` (5)
+- `apps/tracedraw/lang/ko.toml` (5)
+- `apps/tracedraw/lang/ja.toml` (5)
+- `apps/tracedraw/lang/it.toml` (5)
+- `apps/tracedraw/lang/id.toml` (5)
+- `apps/tracedraw/lang/hi.toml` (5)
+- `apps/tracedraw/lang/fr.toml` (5)
+- `apps/tracedraw/lang/es.toml` (5)
+- `apps/tracedraw/lang/eo.toml` (5)
+- `apps/tracedraw/lang/en.toml` (5)
+- `apps/tracedraw/lang/de.toml` (5)
+- `apps/tracedraw/lang/cs.toml` (5)
+- `apps/tracedraw/lang/bn.toml` (5)
+- `apps/tracedraw/lang/ar.toml` (5)
+- `docs/agents/CONTEXT.md` (4)
 - `apps/tracedraw/src/ui/options.rs` (4)
 - `docs/features.md` (3)
-- `docs/agents/CONTEXT.md` (3)
-- `apps/tracedraw/src/ui/docker_catalog.rs` (3)
 - `apps/tracedraw/src/ui/dockers.rs` (2)
+- `apps/tracedraw/src/ui/docker_catalog.rs` (2)
 - `apps/tracedraw/src/settings.rs` (2)
 - `apps/tracedraw/src/lib.rs` (2)
 
@@ -69,4 +69,5 @@ None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/handoffs/2026-12-15-protocolo.md
     ?? docs/agents/STATUS.md.tmp
