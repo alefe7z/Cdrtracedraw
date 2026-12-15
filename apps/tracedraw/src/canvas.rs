@@ -5598,8 +5598,31 @@ fn draw_guide_line(
 /// Guidelines across the drawing window in their colour and style; the
 /// selected ones red, one being dragged where it would go, the rotation
 /// handles of a guideline in rotate mode.
+/// The guideline being pulled out of a ruler, even while guidelines are
+/// hidden: it turns them on when let go.
+fn draw_new_guide(app: &App, painter: &Painter, rect: ERect) {
+    if let Drag::NewGuide { horizontal, pos } = &app.drag {
+        use tracedraw_core::document::GuideLine;
+        let line = if *horizontal {
+            GuideLine::Horizontal { y: pos.y }
+        } else {
+            GuideLine::Vertical { x: pos.x }
+        };
+        let color = to_color32(app.doc().metadata.guides.color);
+        draw_guide_line(
+            app,
+            painter,
+            rect,
+            line,
+            color,
+            tracedraw_core::document::GuideStyle::default().pattern(),
+        );
+    }
+}
+
 pub fn draw_guides(app: &App, painter: &Painter, rect: ERect) {
     if !app.show_guides || app.symbol_clean_sheet() {
+        draw_new_guide(app, painter, rect);
         return;
     }
     if app.doc().page(app.page).is_err() {
@@ -5670,23 +5693,7 @@ pub fn draw_guides(app: &App, painter: &Painter, rect: ERect) {
             );
         }
     }
-    if let Drag::NewGuide { horizontal, pos } = &app.drag {
-        use tracedraw_core::document::GuideLine;
-        let line = if *horizontal {
-            GuideLine::Horizontal { y: pos.y }
-        } else {
-            GuideLine::Vertical { x: pos.x }
-        };
-        let color = to_color32(app.doc().metadata.guides.color);
-        draw_guide_line(
-            app,
-            painter,
-            rect,
-            line,
-            color,
-            tracedraw_core::document::GuideStyle::default().pattern(),
-        );
-    }
+    draw_new_guide(app, painter, rect);
     if let Some((_, pivot, handles)) = app.guide_rotate_handles() {
         let c = app.view.to_screen(pivot);
         let s = EStroke::new(1.0, Tokens::HANDLE);

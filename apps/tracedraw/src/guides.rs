@@ -1342,6 +1342,15 @@ impl App {
                 };
                 self.add_guide(guide);
                 self.selected_guides = vec![self.page_guides().len().saturating_sub(1)];
+                // A guideline pulled out of a ruler shows: with guidelines
+                // off (View) or their set's eye closed (Objects docker) it
+                // was made and selected but nothing showed, as if the
+                // drag did nothing (the owner's report).
+                if !self.edited_guides_shown() {
+                    let set = (!self.edit_master_guides).then_some(self.page);
+                    self.set_guides_shown(set, true);
+                    self.show_guides = true;
+                }
             }
             self.drag = Drag::None;
         }
@@ -1880,6 +1889,31 @@ mod tests {
         app.set_guides_shown(None, false);
         app.set_guides_shown(None, true);
         assert!(app.show_guides && app.doc().guides_shown(None));
+    }
+
+    /// A guideline pulled out of a ruler while guidelines are hidden
+    /// (View > Guidelines off, or their set's eye closed in the Objects
+    /// docker) shows them again: it was made and selected but nothing
+    /// showed (the owner's report, with kilometres as the unit).
+    #[test]
+    fn a_ruler_guideline_shows_hidden_guidelines() {
+        let mut app = app();
+        app.units = crate::app::Units::Kilometers;
+        let c = app.canvas_rect.center();
+        let at = app.view.to_page(c);
+        app.show_guides = false;
+        app.drag = Drag::NewGuide { horizontal: false, pos: at };
+        app.finish_guide_drag();
+        assert_eq!(app.page_guides().len(), 1);
+        assert!(app.show_guides && app.edited_guides_shown());
+        // The set's eye closed.
+        let set = (!app.edit_master_guides).then_some(app.page);
+        app.set_guides_shown(set, false);
+        assert!(!app.edited_guides_shown());
+        app.drag = Drag::NewGuide { horizontal: true, pos: at };
+        app.finish_guide_drag();
+        assert_eq!(app.page_guides().len(), 2);
+        assert!(app.edited_guides_shown());
     }
 
     /// #5848: with facing pages, a guideline dragged out of a ruler goes
