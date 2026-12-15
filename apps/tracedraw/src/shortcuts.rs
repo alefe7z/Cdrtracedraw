@@ -1,5 +1,5 @@
 //! Keyboard shortcuts as text ("Ctrl+Shift+E", "F5", "Alt+Enter"), the
-//! way the menus show them and the preferences keep them
+//! way the preferences keep them
 //! (`Settings::shortcuts`: a tool id or a menu item's key, and its
 //! shortcut). Menu commands with a shortcut of the user's run through
 //! `ui::menus::run_command`.
@@ -513,23 +513,23 @@ const EXIT_KEY: &str = "Alt+F4";
 
 #[cfg(test)]
 thread_local! {
-    /// Tests switch the macOS desktop app's shortcuts on elsewhere.
-    static MAC_KEYS_FOR_TEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Tests can choose either desktop shortcut scheme on any host.
+    static MAC_KEYS_FOR_TEST: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
 /// Whether the macOS desktop app's shortcuts apply: in the desktop build
 /// for macOS, and in tests that ask for them.
 pub fn mac_keys() -> bool {
     #[cfg(test)]
-    if MAC_KEYS_FOR_TEST.with(|w| w.get()) {
-        return true;
+    if let Some(on) = MAC_KEYS_FOR_TEST.with(|w| w.get()) {
+        return on;
     }
     cfg!(target_os = "macos") && !crate::files::WEB
 }
 
 #[cfg(test)]
 pub fn set_mac_keys_for_test(on: bool) {
-    MAC_KEYS_FOR_TEST.with(|w| w.set(on));
+    MAC_KEYS_FOR_TEST.with(|w| w.set(Some(on)));
 }
 
 /// Whether `shortcut` is one of the Command keys macOS keeps
@@ -576,13 +576,33 @@ pub fn shown(shortcut: String) -> String {
             .map(str::to_string)
             .unwrap_or(shortcut);
     }
-    mac_shown(shortcut)
+    display(mac_shown(shortcut))
+}
+
+/// Label of an already resolved binding. On the Mac, the stored Ctrl
+/// means Command. Use the key names supported by the bundled UI fonts.
+/// The label is for display only; settings and key matching use the
+/// original shortcut text.
+pub fn display(shortcut: String) -> String {
+    if web_keys() || !mac_keys() {
+        return shortcut;
+    }
+    let Some((mods, key)) = parse(&shortcut) else {
+        return shortcut;
+    };
+    let names = egui::ModifierNames::NAMES;
+    let mut label = names.format(&mods, true);
+    if !label.is_empty() {
+        label.push_str(names.concat);
+    }
+    label.push_str(&key_name(key));
+    label
 }
 
 /// The key a command's built-in `shortcut` stands for in the macOS
 /// desktop app: the alternative of a key macOS keeps, Exit's Command+Q
 /// ([`MAC_QUIT`]), else `shortcut` itself. Other builds keep `shortcut`.
-/// The menus and Options > Customization > Commands show it there.
+/// This still uses the stored shortcut notation for key matching.
 pub fn mac_shown(shortcut: String) -> String {
     if !mac_keys() {
         return shortcut;
@@ -597,8 +617,8 @@ pub fn mac_shown(shortcut: String) -> String {
 
 /// A tip that names its shortcut in brackets ("New (Ctrl+N)", "(Ctrl+Q
 /// converts to curves)"): in the browser version the alternative of a
-/// key the browser keeps takes its place ("New (Alt+Shift+N)"), in the
-/// macOS desktop app the alternative of a key macOS keeps.
+/// key the browser keeps takes its place ("New (Alt+Shift+N)"). The
+/// macOS desktop app shows the resolved key with Mac modifier names.
 pub fn shown_in(text: String) -> String {
     let swap = |t: String, k: &str, alt: &str| {
         t.replace(&format!("({k})"), &format!("({alt})"))
@@ -610,11 +630,29 @@ pub fn shown_in(text: String) -> String {
             None => t,
         });
     }
-    if mac_keys() {
-        let text = swap(text, EXIT_KEY, MAC_QUIT);
-        return MAC_KEYS.iter().fold(text, |t, (k, alt)| swap(t, k, alt));
+    if !mac_keys() {
+        return text;
     }
-    text
+    let mut parts = text.split('(');
+    let mut label = String::with_capacity(text.len());
+    label.push_str(parts.next().unwrap_or_default());
+    for part in parts {
+        label.push('(');
+        let end = part
+            .find(|c: char| c == ')' || c.is_whitespace())
+            .unwrap_or(part.len());
+        let (key, tail) = part.split_at(end);
+        if let Some(rest) = key.strip_prefix("Strg+") {
+            // German toolbar titles name Ctrl as Strg.
+            label.push_str(&shown(format!("Ctrl+{rest}")));
+        } else if key.contains('+') {
+            label.push_str(&shown(key.to_string()));
+        } else {
+            label.push_str(key);
+        }
+        label.push_str(tail);
+    }
+    label
 }
 
 /// The editor shortcut a key press stands for in the browser version: the

@@ -429,6 +429,8 @@ pub(crate) const CATALOG: &[MenuDefinition] = &[
             "menu.window.workspace_export",
             "menu.window.workspace_import",
             "bars.customize_options",
+            "bars.item_properties",
+            "bars.tool_options",
             "bars.lock",
             "bars.reset",
         ],
@@ -795,6 +797,7 @@ mod tests {
             ("cs", include_str!("../../lang/cs.toml")),
             ("lo", include_str!("../../lang/lo.toml")),
             ("ko", include_str!("../../lang/ko.toml")),
+            ("hu", include_str!("../../lang/hu.toml")),
         ] {
             let translations = crate::i18n::parse(source);
             for key in [

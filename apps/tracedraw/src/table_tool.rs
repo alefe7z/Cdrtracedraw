@@ -309,6 +309,49 @@ impl App {
         self.set_table_cells(id, cells);
     }
 
+    /// Options > Tools > Table: the row or column pointer (or the corner)
+    /// of any table on the page at `p`, selected or not (#6359): the arrow
+    /// that shows just outside a table's left or top edge. None while the
+    /// option is off, as at first: only the selected table has them.
+    pub fn any_table_header_at(&self, p: Point) -> Option<(ShapeId, TableHit)> {
+        if !self.settings.table_arrows_any {
+            return None;
+        }
+        let tol = REACH_PX / self.view.zoom().max(1e-3) as f64;
+        fn walk(
+            s: &tracedraw_core::document::Shape,
+            above: Affine,
+            p: Point,
+            tol: f64,
+        ) -> Option<(ShapeId, TableHit)> {
+            if !s.visible {
+                return None;
+            }
+            let tf = above * s.transform;
+            match &s.kind {
+                ShapeKind::Table(t) => {
+                    let h = t.hit(tf.inverse() * p, tol / scale_of(&tf))?;
+                    matches!(h, TableHit::RowHeader(_) | TableHit::ColHeader(_) | TableHit::Corner)
+                        .then_some((s.id, h))
+                }
+                ShapeKind::Group { children } => {
+                    children.iter().rev().find_map(|c| walk(c, tf, p, tol))
+                }
+                _ => None,
+            }
+        }
+        self.page_layers()
+            .into_iter()
+            .rev()
+            .filter(|l| l.visible && !l.locked)
+            .find_map(|l| {
+                l.shapes
+                    .iter()
+                    .rev()
+                    .find_map(|s| walk(s, Affine::IDENTITY, p, tol))
+            })
+    }
+
     /// A click on the corner or on a row or column pointer: every cell, the
     /// row or the column (with `extend`, the rows or columns from the
     /// active one to it).
@@ -573,6 +616,8 @@ impl App {
             let s = self.table_shape(id)?;
             matches!(s.kind, ShapeKind::Table(_)).then_some((id, s.transform))
         });
+        // Any table's pointers when Options asks (#6359).
+        let hit = hit.or_else(|| self.any_table_header_at(p));
         if response.clicked_by(PointerButton::Primary) {
             if let Some((id, h)) = hit {
                 if !matches!(h, TableHit::ColLine(_) | TableHit::RowLine(_)) {
@@ -701,6 +746,12 @@ impl App {
                 Some(TableHit::Corner) => return ToolCursor::TableArrow { down: true },
                 None => {}
             }
+        }
+        // Any table's pointers when Options asks (#6359).
+        match self.any_table_header_at(p).map(|(_, h)| h) {
+            Some(TableHit::RowHeader(_)) => return ToolCursor::TableArrow { down: false },
+            Some(_) => return ToolCursor::TableArrow { down: true },
+            None => {}
         }
         let over = self.table_under(p).is_some();
         if over {
@@ -1119,6 +1170,30 @@ impl App {
         }
     }
 
+    /// Line the text up left, centred, right or justified in the cells
+    /// being edited, as the alignment buttons do in a text (#6172). One
+    /// undo step; nothing when they are already so.
+    pub fn set_cells_align(&mut self, align: tracedraw_core::TextAlign) {
+        let Some(e) = self.table_edit.clone() else {
+            return;
+        };
+        let Some(mut t) = self.table_of(e.shape) else {
+            return;
+        };
+        let mut changed = false;
+        for (r, c) in &e.cells {
+            if let Some(cell) = t.cell_index(*r, *c).and_then(|i| t.cells.get_mut(i)) {
+                if cell.align != align {
+                    cell.align = align;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.set_table_as(e.shape, t, "Cell Text");
+        }
+    }
+
     /// Where the text sits in the cells being edited, top to bottom
     /// (#3859: Align within Frame did nothing in a table). One undo step.
     pub fn set_cells_vertical_align(&mut self, v: tracedraw_core::VerticalAlign) {
@@ -1346,6 +1421,63 @@ mod tests {
         assert_eq!(cells(&app), vec![(2, 3)]);
         // Off the table: nothing.
         assert!(!app.pick_table_cell(Point::new(500.0, 500.0), CellPick::One));
+    }
+
+    /// A palette colour on a whole table selected with the Pick tool
+    /// fills its cells and colours its borders, as on any other object;
+    /// it went to the object's own fill and outline, which a table does
+    /// not show, so nothing changed (#6373). A cell with a fill or a
+    /// border of its own keeps it; one undo gives each back.
+    #[test]
+    fn a_palette_colour_on_a_whole_table_fills_its_cells_and_colours_its_borders() {
+        use tracedraw_core::table::EdgeBorder;
+        use tracedraw_core::Color;
+        let (mut app, id) = app_with_table();
+        app.tool = Tool::Pick;
+        app.table_edit = None;
+        app.select(vec![id]);
+        let shown = |app: &App| {
+            let s = app.doc().find_shape(id).expect("table").clone();
+            s.expand(&app.doc().symbols)
+        };
+        let (green, red, blue) = (
+            Color::rgb8(0, 160, 0),
+            Color::rgb8(200, 0, 0),
+            Color::rgb8(0, 0, 200),
+        );
+        let mut t = table(&app);
+        t.cells[5].fill = Some(Fill::Solid(blue));
+        t.cells[5].borders.top = EdgeBorder::Stroke(Box::new(Stroke::hairline(blue)));
+        app.set_table_as(id, t, "test");
+        app.apply_fill(Fill::Solid(green));
+        let fills: Vec<Fill> = shown(&app)
+            .iter()
+            .filter(|s| matches!(s.kind, ShapeKind::Rect { .. }))
+            .map(|s| s.fill.clone())
+            .collect();
+        assert_eq!(fills.len(), 12, "{fills:?}");
+        assert_eq!(
+            fills.iter().filter(|f| **f == Fill::Solid(green)).count(),
+            11,
+            "{fills:?}"
+        );
+        assert_eq!(table(&app).cells[5].fill, Some(Fill::Solid(blue)));
+        let width = table(&app).border.as_ref().map(|b| b.width);
+        app.apply_outline_color(Some(red));
+        let t = table(&app);
+        assert_eq!(t.border.as_ref().map(|b| b.color), Some(red));
+        assert_eq!(t.border.as_ref().map(|b| b.width), width, "the width stays");
+        assert!(matches!(&t.cells[5].borders.top, EdgeBorder::Stroke(s) if s.color == blue));
+        let lines: Vec<_> = shown(&app).into_iter().filter_map(|s| s.stroke).collect();
+        assert!(lines.iter().any(|s| s.color == red), "{lines:?}");
+        // No Color on the right takes the table's border away.
+        app.apply_outline_color(None);
+        assert!(table(&app).border.is_none());
+        app.undo();
+        app.undo();
+        assert_eq!(table(&app).border.as_ref().map(|b| b.color), Some(Color::BLACK));
+        app.undo();
+        assert_eq!(table(&app).cell_fill, Fill::None);
     }
 
     /// A palette click goes to the cells chosen with the Pick tool
@@ -1776,6 +1908,36 @@ mod tests {
             .filter(|c| !c.text.is_empty())
             .all(|c| c.text.iter().all(|s| s.italic)));
         assert!(app.active_cell_text_shape().is_some());
+    }
+
+    /// #6172: the alignment buttons of the text bar line the text up in
+    /// the cells being edited (centred, right, justified), and the table
+    /// draws it so; one undo step takes it back.
+    #[test]
+    fn alignment_buttons_line_up_the_text_of_the_edited_cells() {
+        use tracedraw_core::TextAlign;
+        let (mut app, id) = app_with_table();
+        app.table_click(id, at(0, 0), false);
+        app.cell_insert("one");
+        assert!(app.has_text_target());
+        let drawn = |app: &App| {
+            let s = app.doc().find_shape(id).expect("table");
+            s.expand(&[])
+                .into_iter()
+                .find_map(|s| match &s.kind {
+                    ShapeKind::Text { align, .. } => Some(*align),
+                    _ => None,
+                })
+        };
+        assert_eq!(drawn(&app), Some(TextAlign::Left));
+        app.apply_text_align(TextAlign::Center);
+        let t = table(&app);
+        assert_eq!(t.cells[t.cell_index(0, 0).unwrap()].align, TextAlign::Center);
+        assert_eq!(drawn(&app), Some(TextAlign::Center));
+        app.apply_text_align(TextAlign::Right);
+        assert_eq!(drawn(&app), Some(TextAlign::Right));
+        app.undo();
+        assert_eq!(drawn(&app), Some(TextAlign::Center));
     }
 
     /// #3859: the text of a table cell centres from top to bottom with

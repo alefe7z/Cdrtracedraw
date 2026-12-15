@@ -25,7 +25,11 @@ impl App {
     /// nodes snap to the lines too (#5092).
     pub fn snap_guides_on_page(&self) -> tracedraw_core::Result<Vec<tracedraw_core::document::Guide>> {
         let mut guides = self.doc().guides_on_page(self.page)?;
-        guides.extend(self.symmetry_snap_lines());
+        // The lines being dragged are not there to catch themselves: with
+        // guidelines pulling from farther away, they held the drag back.
+        if !matches!(self.drag, crate::app::Drag::SymmetryLines { .. }) {
+            guides.extend(self.symmetry_snap_lines());
+        }
         Ok(guides)
     }
 

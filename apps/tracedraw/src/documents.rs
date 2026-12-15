@@ -285,6 +285,7 @@ impl App {
         self.dimension_labels_seen.clear();
         self.table_edit = None;
         self.three_point_base = None;
+        self.three_point_first = None;
         self.dimension_points.clear();
         self.node_selection.clear();
         self.selected_guides.clear();

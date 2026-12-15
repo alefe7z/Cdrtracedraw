@@ -1961,15 +1961,19 @@ impl HostInner {
                                 }
                             }
                         }
+                        // A group or frame in the range has all it holds
+                        // in it (#6439: the texts of a group named were
+                        // skipped, their own ids not being in the range).
+                        let inner: &Option<Vec<ShapeId>> = if wanted { &None } else { only };
                         match &s.kind {
                             ShapeKind::Group { children } => children
                                 .iter()
-                                .for_each(|c| go(c, only, needle, mc, ww, out)),
+                                .for_each(|c| go(c, inner, needle, mc, ww, out)),
                             ShapeKind::ClipFrame { frame, contents } => {
-                                go(frame, only, needle, mc, ww, out);
+                                go(frame, inner, needle, mc, ww, out);
                                 contents
                                     .iter()
-                                    .for_each(|c| go(c, only, needle, mc, ww, out));
+                                    .for_each(|c| go(c, inner, needle, mc, ww, out));
                             }
                             _ => {}
                         }
@@ -3644,6 +3648,33 @@ mod tests {
             })
             .collect();
         assert_eq!(texts, vec!["um".to_string(), "two".to_string()]);
+    }
+
+    /// A range holding a group replaces in the texts the group holds
+    /// (#6439: both were skipped).
+    #[test]
+    fn replace_text_in_a_range_reaches_into_its_groups() {
+        let mut a = app();
+        run(
+            &mut a,
+            "const a = ActiveLayer.CreateArtisticText(0, 0, 'one', 'Arial', 12);\n\
+             const b = ActiveLayer.CreateArtisticText(0, 40, 'done', 'Arial', 12);\n\
+             new ShapeRange([a.id, b.id]).Group();\n\
+             ActiveLayer.CreateArtisticText(0, 80, 'one', 'Arial', 12);\n\
+             const g = ActiveLayer.Shapes.Item(1);\n\
+             print(new ShapeRange([g.id]).ReplaceText('one', 'um'));",
+        )
+        .map(|out| assert_eq!(out[0], "2", "both texts of the group"))
+        .unwrap();
+        let shapes = &a.doc().pages[0].layers[0].shapes;
+        let loose = shapes
+            .iter()
+            .find_map(|s| match &s.kind {
+                ShapeKind::Text { spans, .. } => Some(spans[0].text.clone()),
+                _ => None,
+            })
+            .expect("the loose text");
+        assert_eq!(loose, "one", "outside the range");
     }
 
     /// A range replaces only what it holds.

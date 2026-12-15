@@ -200,6 +200,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-15 Claude: [upstream v0.61.0 plus 12 commits merged](handoffs/2026-12-15-fusao-upstream-0610.md) on claude/dazzling-gauss-f5ilgt. CD Draw's Options, menus, Hub de cores and units kept; the thanks card (GitHub links) left out; the 10 new options are in CD Draw's Options pages; Hungarian added (CD Draw keys in English until translated).
 - 2026-12-15 Codex: [Command lookup published](handoffs/2026-12-15-localizar-comando-publicado.md) on codex/localizar-comando at b08266b75.
 - 2026-12-15 Codex: [Click to find a command](handoffs/2026-12-15-localizar-comando.md), local b08266b75.
 - 2026-12-15 Codex: [Rectangle bows published for Claude](handoffs/2026-12-15-bojo-publicado.md) at codex/bojo-bidirecional, 4b8781599.

@@ -414,6 +414,7 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
     crate::pixel_edit_app::draw(app, painter);
     let doc: &Document = app.doc();
     draw_text_frames(app, painter, preview);
+    draw_typed_measure(app, painter);
 
     // The objects drawn where the drag takes them: a dashed frame stays
     // at the selection's box as it was, to judge the change by (#3949).
@@ -489,6 +490,16 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
             draw_text_tool_path_hover(app, painter, p);
         }
     }
+    // 3-Point Curve by clicks (#6287): the chord from its first click to
+    // the pointer, until the second click.
+    if let (Some(a), Some(b), Drag::None) = (app.three_point_first, app.pointer_page, &app.drag) {
+        haloed_polyline(
+            painter,
+            &[view.to_screen(a), view.to_screen(b)],
+            false,
+            Color32::BLACK,
+        );
+    }
     // 3-point tools: base segment waiting for the third click, previewed to the pointer.
     if let (Some((a, b)), Some(c)) = (app.three_point_base, app.pointer_page) {
         // On a white line, as while it was dragged (#672).
@@ -500,7 +511,8 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
         );
         let mods = painter.ctx().input(|i| i.modifiers);
         let arc = match app.tool {
-            Tool::ThreePointCurve => app.constrain_held(&mods),
+            // The constrain key or Ctrl at the third point: a bow (#6242).
+            Tool::ThreePointCurve => app.constrain_held(&mods) || mods.ctrl || mods.command,
             // Ctrl at the third point: the circle on the base (#4086).
             Tool::ThreePointEllipse => mods.ctrl || mods.command,
             _ => false,
@@ -1363,6 +1375,11 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
     // Wireframe in the layers' own colours (#5799).
     if tracedraw_render::wire_layer_colors() != app.settings.wire_layer_colors {
         tracedraw_render::set_wire_layer_colors(app.settings.wire_layer_colors);
+        app.raster.borrow_mut().invalidate();
+    }
+    // Wireframe without the steps of blends and contours (#6180).
+    if tracedraw_render::simple_wireframe() != app.settings.simple_wireframe {
+        tracedraw_render::set_simple_wireframe(app.settings.simple_wireframe);
         app.raster.borrow_mut().invalidate();
     }
     // Long curves drawn simplified while the view moves (#4925).
@@ -3956,6 +3973,33 @@ fn draw_pending_text_link(app: &App, painter: &Painter, pointer: Option<Pos2>) {
     painter.circle_filled(from, 2.5, Tokens::SELECTION);
 }
 
+/// A measure being typed while drawing (#6290), in a small box beside
+/// the pointer, with the drawing's unit when none was typed.
+fn draw_typed_measure(app: &App, painter: &Painter) {
+    if !app.typing_measure() {
+        return;
+    }
+    let Some(at) = app.pointer_page.map(|p| app.view.to_screen(p)) else {
+        return;
+    };
+    let text = format!("{} ({})", app.typed_measure.replace('\t', "; "), app.units.id());
+    let galley = painter.layout_no_wrap(
+        text,
+        egui::FontId::proportional(12.0),
+        Color32::BLACK,
+    );
+    let pos = at + egui::vec2(16.0, 16.0);
+    let r = ERect::from_min_size(pos, galley.size()).expand2(egui::vec2(5.0, 3.0));
+    painter.rect(
+        r,
+        3.0,
+        Color32::from_rgb(255, 255, 225),
+        EStroke::new(1.0, Color32::from_gray(90)),
+        epaint::StrokeKind::Inside,
+    );
+    painter.galley(pos, galley, Color32::BLACK);
+}
+
 /// The hint an empty paragraph text frame shows on screen, in grey in
 /// the middle of the frame: what to do with it. Only where the frame is
 /// large enough on screen to hold it; never printed or exported, as the
@@ -3996,12 +4040,26 @@ fn draw_text_frames(app: &App, painter: &Painter, preview: Option<Affine>) {
         let mut pts: Vec<Pos2> = f.corners.iter().map(|p| app.view.to_screen(*p)).collect();
         pts.push(pts[0]);
         let color = text_frame_color(&f);
-        painter.extend(egui::Shape::dashed_line(
-            &pts,
-            EStroke::new(1.0, color),
-            4.0,
-            3.0,
-        ));
+        match &f.outline {
+            // Along the shape the lines stay inside (#6381).
+            Some(parts) => {
+                for part in parts {
+                    let line: Vec<Pos2> = part.iter().map(|p| app.view.to_screen(*p)).collect();
+                    painter.extend(egui::Shape::dashed_line(
+                        &line,
+                        EStroke::new(1.0, color),
+                        4.0,
+                        3.0,
+                    ));
+                }
+            }
+            None => painter.extend(egui::Shape::dashed_line(
+                &pts,
+                EStroke::new(1.0, color),
+                4.0,
+                3.0,
+            )),
+        }
         if f.empty_hint {
             draw_empty_frame_hint(painter, &pts);
         }
@@ -5638,6 +5696,23 @@ pub fn draw_guides(app: &App, painter: &Painter, rect: ERect) {
     for g in others.iter().filter(|g| !g.hidden) {
         let color = to_color32(app.guide_color(g));
         draw_guide_line(app, painter, rect, g.line, color, g.style.pattern());
+    }
+    // The objects on the guides layers, in the guideline colour (#5810).
+    let guide_paths = app.guide_object_paths();
+    if !guide_paths.is_empty() {
+        let color = to_color32(app.doc().metadata.guides.color);
+        for path in &guide_paths {
+            for (pts, closed) in flatten(path, &app.view) {
+                if pts.len() < 2 {
+                    continue;
+                }
+                let mut pts = pts;
+                if closed {
+                    pts.push(pts[0]);
+                }
+                painter.add(egui::Shape::line(pts, EStroke::new(1.0, color)));
+            }
+        }
     }
     let moving = app.guide_drag_moves();
     // Each set of guidelines has its own eye in the Objects docker (#1775).

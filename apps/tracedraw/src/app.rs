@@ -928,6 +928,10 @@ pub enum Drag {
         /// The rectangle corners the drag changes along with the one
         /// dragged (the chosen ones, when it is among them).
         chosen: [bool; 4],
+        /// Other rectangles with chosen corners, as they were when the
+        /// drag began: a chosen corner dragged changes theirs by the same
+        /// amount (#6163).
+        others: Vec<tracedraw_core::Shape>,
         begun: bool,
         /// Degrees an ellipse's node has turned through.
         turn: f64,
@@ -1950,6 +1954,18 @@ pub struct App {
     pub balloon_tip_drag: Option<ShapeId>,
     /// 3-point tools: the base segment already dragged, waiting for the third click.
     pub three_point_base: Option<(Point, Point)>,
+    /// 3-Point Curve by clicks (#6287): the chord's first click, waiting
+    /// for the second.
+    pub three_point_first: Option<Point>,
+    /// The Objects panel was clicked after the drawing: with Options >
+    /// Edit > Arrow keys in the Objects panel, the arrows move among its
+    /// rows (#6239).
+    pub objects_panel_focus: bool,
+    /// Options > Tools > Type measures while drawing (#6290): what has
+    /// been typed so far, and the corner a Rectangle or Ellipse tool
+    /// click left for a typed size.
+    pub typed_measure: String,
+    pub measure_anchor: Option<Point>,
     /// The first line of the 3-Point Ellipse is being dragged with Ctrl
     /// held: it is the radius of a circle round the press point, drawn
     /// when the button is let go (#2550).
@@ -2368,10 +2384,11 @@ pub struct App {
     /// segment straight, so the step is 45 degrees (#5774).
     pub constrain_straight: std::cell::Cell<bool>,
     /// The misspelled-word underlines of every text on the page (#5822),
-    /// kept for the drawing, revision, page and text being typed.
+    /// kept for the drawing, revision, page, text being typed and fonts'
+    /// generation.
     #[allow(clippy::type_complexity)]
     pub page_spelling_marks: std::cell::RefCell<
-        Option<((u64, u64, tracedraw_core::PageId, Option<ShapeId>), std::rc::Rc<Vec<(Point, Point, f64)>>)>,
+        Option<((u64, u64, tracedraw_core::PageId, Option<ShapeId>, u64), std::rc::Rc<Vec<(Point, Point, f64)>>)>,
     >,
     /// Bitmaps > Edit Inside: the picture whose pixels are being edited
     /// in place (see pixel_edit_app.rs).
@@ -2433,6 +2450,10 @@ pub struct App {
     /// a printer's spooler can take minutes and the window stays usable
     /// meanwhile (#810). The status it ends with.
     pub print_job: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
+    /// Prints sent before the last one and still on their way, each to
+    /// its own printer: how each ends still goes to the status bar
+    /// (#6114).
+    pub print_jobs_before: Vec<std::sync::mpsc::Receiver<Result<String, String>>>,
     /// How far the print on its way has come, for the status bar.
     pub print_progress: std::sync::Arc<crate::printers::PrintProgress>,
     /// A large `.tdraw` being read off the interface's thread, with its
@@ -2501,6 +2522,9 @@ pub struct App {
     pub benchmark: crate::ui::benchmark::Bench,
     /// The pan's slide after a flick (#831).
     pub pan_inertia: crate::view_motion::PanInertia,
+    /// Where the view last panned to under a middle-button drag: the
+    /// next move pans from there (#6394).
+    pub middle_pan_at: Option<egui::Pos2>,
     /// The Font Sampler docker.
     pub font_sampler: crate::ui::font_sampler::FontSampler,
     /// View > Draw in Perspective.
@@ -3403,6 +3427,9 @@ pub enum EffectKind {
 pub enum Workspace {
     Default,
     Lite,
+    /// The fewest things: no standard bar, panels or rulers, and the
+    /// menus and toolbox of the Simple interface.
+    Essential,
     Classic,
     Illustration,
     PageLayout,
@@ -3413,9 +3440,10 @@ pub enum Workspace {
 
 impl Workspace {
     /// Every built-in workspace, in the order the menus list them.
-    pub const ALL: [Workspace; 6] = [
+    pub const ALL: [Workspace; 7] = [
         Workspace::Default,
         Workspace::Lite,
+        Workspace::Essential,
         Workspace::Classic,
         Workspace::Illustration,
         Workspace::PageLayout,
@@ -3426,6 +3454,7 @@ impl Workspace {
         match self {
             Workspace::Default => "default",
             Workspace::Lite => "lite",
+            Workspace::Essential => "essential",
             Workspace::Classic => "classic",
             Workspace::Illustration => "illustration",
             Workspace::PageLayout => "page_layout",
@@ -3435,6 +3464,7 @@ impl Workspace {
     pub fn from_id(id: &str) -> Self {
         match id {
             "lite" => Workspace::Lite,
+            "essential" => Workspace::Essential,
             "classic" => Workspace::Classic,
             "illustration" => Workspace::Illustration,
             "page_layout" => Workspace::PageLayout,
@@ -4377,6 +4407,10 @@ impl App {
             balloon_bend: 0.0,
             balloon_tip_drag: None,
             three_point_base: None,
+            three_point_first: None,
+            objects_panel_focus: false,
+            typed_measure: String::new(),
+            measure_anchor: None,
             three_point_circle: false,
             media_width: 3.0,
             media_angle: 45.0,
@@ -4574,6 +4608,7 @@ impl App {
             print_tiles: None,
             printer_fetch: None,
             print_job: None,
+            print_jobs_before: Vec::new(),
             print_progress: Default::default(),
             opening: None,
             opening_next: Vec::new(),
@@ -4599,6 +4634,7 @@ impl App {
             wheel_warp: None,
             benchmark: Default::default(),
             pan_inertia: Default::default(),
+            middle_pan_at: None,
             font_sampler: Default::default(),
             perspective: None,
             effect_picker: Default::default(),
@@ -7003,6 +7039,14 @@ impl App {
                 self.show_dockers = false;
                 self.show_rulers = false;
             }
+            Workspace::Essential => {
+                self.show_standard_toolbar = false;
+                self.show_property_bar = true;
+                self.show_toolbox = true;
+                self.show_status_bar = true;
+                self.show_dockers = false;
+                self.show_rulers = false;
+            }
             Workspace::Illustration => {
                 self.show_standard_toolbar = true;
                 self.show_property_bar = true;
@@ -8377,6 +8421,11 @@ impl App {
     }
 
     pub fn choose_tool(&mut self, tool: Tool) {
+        // A tool chosen in the toolbox or by its key ends choosing pages
+        // in the Multipage View, so clicks reach objects again (#6324).
+        if self.page_batch.picking {
+            self.set_page_picking(false);
+        }
         // An eyedropper chosen again (toolbox, its key, Space back to it)
         // starts out sampling, with the pipette: it stayed in Apply mode
         // with the colour taken last, so a new colour needed Ctrl+click
@@ -8408,6 +8457,9 @@ impl App {
             self.finish_text();
             self.table_edit = None;
             self.three_point_base = None;
+            self.three_point_first = None;
+            self.measure_anchor = None;
+            self.typed_measure.clear();
             // A shape being drawn never outlives its tool (#1923).
             if matches!(self.drag, Drag::Box { .. }) {
                 self.drag = Drag::None;
@@ -9990,15 +10042,31 @@ impl App {
         if shapes.len() < 2 {
             return;
         }
+        // Objects inside a group are grouped there (#6237): the new group
+        // is found among that group's objects.
+        let first = shapes.first().copied();
+        let parent = first.and_then(|id| self.doc().ancestors(id).last().copied());
         self.selection.clear();
         self.run(Command::Group { shapes });
-        let group = self
-            .page_layers()
-            .into_iter()
-            .flat_map(|l| &l.shapes)
-            .filter(|s| matches!(s.kind, ShapeKind::Group { .. }))
-            .max_by_key(|s| s.id)
-            .map(|g| g.id);
+        let inner = parent.and_then(|p| match &self.doc().find_shape(p)?.kind {
+            ShapeKind::Group { children } => children
+                .iter()
+                .filter(|s| match &s.kind {
+                    ShapeKind::Group { children } => children.iter().any(|c| Some(c.id) == first),
+                    _ => false,
+                })
+                .map(|g| g.id)
+                .next(),
+            _ => None,
+        });
+        let group = inner.or_else(|| {
+            self.page_layers()
+                .into_iter()
+                .flat_map(|l| &l.shapes)
+                .filter(|s| matches!(s.kind, ShapeKind::Group { .. }))
+                .max_by_key(|s| s.id)
+                .map(|g| g.id)
+        });
         if let Some(g) = group {
             self.selection = vec![g];
         }
@@ -13111,7 +13179,11 @@ impl App {
         }
         #[cfg(target_arch = "wasm32")]
         let _ = tx.send(job());
-        self.print_job = Some(rx);
+        // A print still on its way (another drawing to another printer)
+        // goes on; its outcome is still told (#6114).
+        if let Some(before) = self.print_job.replace(rx) {
+            self.print_jobs_before.push(before);
+        }
     }
 
     /// A large drawing read off the interface's thread (#2849): once it
@@ -13149,8 +13221,29 @@ impl App {
     /// The outcome of the print on its way, once there is one, into the
     /// status bar. Returns whether a print is still on its way.
     pub fn poll_print_job(&mut self) -> bool {
+        // The prints sent before the last one: each says how it ended
+        // once it has (#6114).
+        let mut i = 0;
+        while i < self.print_jobs_before.len() {
+            let r = match self.print_jobs_before[i].try_recv() {
+                Ok(r) => r,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    i += 1;
+                    continue;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    Err(crate::i18n::tr("dialog.print_failed"))
+                }
+            };
+            self.print_jobs_before.remove(i);
+            self.status = match r {
+                Ok(msg) => msg,
+                Err(e) => format!("{}: {e}", crate::i18n::tr("dialog.print_failed")),
+            };
+        }
+        let earlier = !self.print_jobs_before.is_empty();
         let Some(rx) = &self.print_job else {
-            return false;
+            return earlier;
         };
         let done = match rx.try_recv() {
             Ok(r) => r,
@@ -13179,7 +13272,7 @@ impl App {
             Err(e) => format!("{}: {e}", crate::i18n::tr("dialog.print_failed")),
         };
         self.print_job = None;
-        false
+        earlier
     }
 
     /// The printer list once it has been read: into the Print dialog's
@@ -17244,6 +17337,7 @@ mod tests {
         for ws in [
             Workspace::Default,
             Workspace::Lite,
+            Workspace::Essential,
             Workspace::Classic,
             Workspace::Touch,
         ] {
@@ -17286,6 +17380,37 @@ mod tests {
         assert_eq!(app.workspace, Workspace::Default);
         assert!(app.show_status_bar && app.show_page_border && app.show_dockers);
         assert_eq!(app.toolbox_last[0], crate::tools::GROUPS[0].tools[0]);
+    }
+
+    /// #6237: Ctrl+G on objects picked inside a group groups them there,
+    /// the new group selected, and one undo takes it back.
+    #[test]
+    fn grouping_objects_inside_a_group_selects_the_new_group() {
+        let mut app = App::headless();
+        let ids: Vec<ShapeId> = (0..5)
+            .map(|k| {
+                let x = k as f64 * 20.0;
+                rect_shape(&mut app, Rect::new(x, 0.0, x + 10.0, 10.0), true)
+            })
+            .collect();
+        app.selection = ids.clone();
+        app.group_selection();
+        let outer = app.selection[0];
+        app.selection = vec![ids[1], ids[2], ids[3]];
+        app.group_selection();
+        let [inner] = app.selection.as_slice() else {
+            panic!("one group selected: {:?}", app.selection);
+        };
+        assert_eq!(app.doc().ancestors(*inner), vec![outer]);
+        let ShapeKind::Group { children } = &app.doc().find_shape(*inner).unwrap().kind else {
+            panic!("a group");
+        };
+        assert_eq!(children.len(), 3);
+        app.undo();
+        let ShapeKind::Group { children } = &app.doc().find_shape(outer).unwrap().kind else {
+            panic!("the outer group");
+        };
+        assert_eq!(children.len(), 5);
     }
 
     fn rect_shape(app: &mut App, r: Rect, filled: bool) -> ShapeId {

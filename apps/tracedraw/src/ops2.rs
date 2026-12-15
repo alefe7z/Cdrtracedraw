@@ -1198,7 +1198,13 @@ impl App {
                     .map(|o| o.id)
                     .find(|id| !selected.contains(id))
             });
-            let parts = tracedraw_core::live::break_apart(&s, || self.engine.new_shape_id());
+            let mut parts =
+                tracedraw_core::live::break_apart(&s, || self.engine.new_shape_id());
+            // Options > Edit: a rectangle's or ellipse's contour steps
+            // come out as rectangles or ellipses (#6331).
+            if self.settings.contour_keep_shapes {
+                keep_contour_shapes(&s, &mut parts);
+            }
             cmds.push(Command::DeleteShapes { shapes: vec![s.id] });
             let mut steps = Vec::new();
             let mut added = Vec::new();
@@ -4583,6 +4589,12 @@ impl App {
     /// text object. One undo step.
     pub fn apply_text_align(&mut self, a: tracedraw_core::TextAlign) {
         self.text_align = a;
+        // Table cells being edited: their text lines up in the cells
+        // (#6172); the buttons left them as they were.
+        if self.table_edit.is_some() {
+            self.set_cells_align(a);
+            return;
+        }
         let doc = self.doc();
         let mut cmds: Vec<Command> = Vec::new();
         for s in self
@@ -12476,4 +12488,60 @@ fn smooth_silhouette(png: &[u8], rect: tracedraw_core::geometry::Rect) -> Option
         }
     }
     (!path.elements().is_empty()).then_some(path)
+}
+
+/// The steps of a rectangle's or ellipse's contour, broken apart, made
+/// rectangles and ellipses again (#6331): each step that is a path gets
+/// the object's own kind, as large as the step's box, a rectangle's
+/// corners rounded by the step's distance where the contour's corners
+/// are round. Only for an object whose one effect is a contour; a
+/// bevelled contour, a rectangle with corners of its own and an arc keep
+/// their paths. `parts` are what Break Apart gives, the object among
+/// them.
+pub(crate) fn keep_contour_shapes(object: &Shape, parts: &mut [Shape]) {
+    use tracedraw_core::live::Effect;
+    let [Effect::Contour { corners, .. }] = object.effects.as_slice() else {
+        return;
+    };
+    let round = !matches!(corners, Some(tracedraw_core::shaping::Join::Miter)
+        | Some(tracedraw_core::shaping::Join::Bevel));
+    let bevel = matches!(corners, Some(tracedraw_core::shaping::Join::Bevel));
+    for p in parts.iter_mut().filter(|p| p.id != object.id) {
+        let ShapeKind::Path { path, .. } = &p.kind else {
+            continue;
+        };
+        let b = path.bounding_box();
+        if !(b.width() > 1e-9 && b.height() > 1e-9) {
+            continue;
+        }
+        p.kind = match &object.kind {
+            ShapeKind::Ellipse { rect, arc: None } if rect.width() > 1e-9 => {
+                ShapeKind::Ellipse { rect: b, arc: None }
+            }
+            ShapeKind::Rect {
+                rect,
+                radius,
+                corners: None,
+            } if !bevel => {
+                // The step's distance from the rectangle, + outside.
+                let d = (b.width() - rect.width()) / 2.0;
+                // A rounded corner moves out or in by the distance
+                // whatever the joins; a sharp one is rounded only by
+                // round joins going outward.
+                let r = if *radius > 0.0 {
+                    (radius + d).max(0.0)
+                } else if round && d > 0.0 {
+                    d
+                } else {
+                    0.0
+                };
+                ShapeKind::Rect {
+                    rect: b,
+                    radius: r.min(b.width().min(b.height()) / 2.0),
+                    corners: None,
+                }
+            }
+            _ => continue,
+        };
+    }
 }

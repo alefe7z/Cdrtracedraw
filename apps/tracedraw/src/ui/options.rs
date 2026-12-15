@@ -29,7 +29,7 @@ pub enum OptionsSet {
     Workspaces,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum OptionsPage {
     // CD Draw.
     #[default]
@@ -167,6 +167,7 @@ impl OptionsSet {
         }
     }
 }
+
 
 impl OptionsPage {
     pub fn set(self) -> OptionsSet {
@@ -1055,6 +1056,9 @@ fn general_page(app: &mut App, ui: &mut Ui) {
         tr("opt.show_new_document_dialog"),
     );
     ui.checkbox(&mut app.settings.show_splash, tr("options.show_splash"));
+    // The recent documents as large thumbnails (TraceDraw 0.61, #5496).
+    ui.checkbox(&mut app.settings.recent_as_tiles, tr("options.recent_as_tiles"))
+        .rich_tip(crate::ui::tips::pair("options.recent_as_tiles", "options.recent_as_tiles_tip"));
     sep(ui);
     heading(ui, &tr("opt.undo_levels"));
     grid("undo_grid").show(ui, |ui| {
@@ -1083,6 +1087,9 @@ fn display_page(app: &mut App, ui: &mut Ui) {
         );
         off_check(&mut c[1], false, &tr("opt.highlight_selected_outline"));
     });
+    // Wireframe without the steps of blends, contours and extrusions (#6180).
+    ui.checkbox(&mut app.settings.simple_wireframe, tr("options.simple_wireframe"))
+        .rich_tip(crate::ui::tips::pair("options.simple_wireframe", "options.simple_wireframe_tip"));
     sep(ui);
     heading(ui, &tr("options.full_screen_preview"));
     off_radio(ui, false, &tr("opt.use_normal_view"));
@@ -1091,6 +1098,9 @@ fn display_page(app: &mut App, ui: &mut Ui) {
         &mut app.settings.preview_page_border,
         tr("options.show_page_border"),
     );
+    // The middle button moves the drawing in Full-Screen Preview (#6273).
+    ui.checkbox(&mut app.settings.preview_middle_pan, tr("options.preview_middle_pan"))
+        .rich_tip(crate::ui::tips::pair("options.preview_middle_pan", "options.preview_middle_pan_tip"));
     sep(ui);
     heading(ui, &tr("opt.navigation"));
     grid("display_wheel").show(ui, |ui| {
@@ -1265,6 +1275,30 @@ fn edit_page(app: &mut App, ui: &mut Ui) {
                 "options.trim_last_cuts_tip",
             ));
         ui.end_row();
+        // A rectangle's or ellipse's contour, broken apart, stays
+        // rectangles or ellipses (#6331).
+        ui.label("");
+        ui.checkbox(
+            &mut app.settings.contour_keep_shapes,
+            tr("options.contour_keep_shapes"),
+        )
+        .rich_tip(crate::ui::tips::pair(
+            "options.contour_keep_shapes",
+            "options.contour_keep_shapes_tip",
+        ));
+        ui.end_row();
+        // Bitmap effect dialogs open with the settings given last time
+        // with OK (#6104).
+        ui.label("");
+        ui.checkbox(
+            &mut app.settings.fx_remember_last,
+            tr("options.fx_remember_last"),
+        )
+        .rich_tip(crate::ui::tips::pair(
+            "options.fx_remember_last",
+            "options.fx_remember_last_tip",
+        ));
+        ui.end_row();
         // Area Fill with Live: each area an object of its own, the lines
         // left ungrouped (#5064).
         ui.label("");
@@ -1389,6 +1423,19 @@ fn edit_page(app: &mut App, ui: &mut Ui) {
         &mut app.settings.focus_double_click,
         tr("opt.focus_double_click"),
     );
+    // TraceDraw 0.61's new options, off at first: contour steps that stay
+    // rectangles and ellipses (#6331), effect windows with the last
+    // values (#6104), arrow keys in the Objects panel (#6239) and row and
+    // column arrows on any table (#6359).
+    sep(ui);
+    ui.checkbox(&mut app.settings.contour_keep_shapes, tr("options.contour_keep_shapes"))
+        .rich_tip(crate::ui::tips::pair("options.contour_keep_shapes", "options.contour_keep_shapes_tip"));
+    ui.checkbox(&mut app.settings.fx_remember_last, tr("options.fx_remember_last"))
+        .rich_tip(crate::ui::tips::pair("options.fx_remember_last", "options.fx_remember_last_tip"));
+    ui.checkbox(&mut app.settings.objects_arrow_keys, tr("options.objects_arrow_keys"))
+        .rich_tip(crate::ui::tips::pair("options.objects_arrow_keys", "options.objects_arrow_keys_tip"));
+    ui.checkbox(&mut app.settings.table_arrows_any, tr("options.table_arrows_any"))
+        .rich_tip(crate::ui::tips::pair("options.table_arrows_any", "options.table_arrows_any_tip"));
 }
 
 fn shape_label(s: NodeShape) -> String {
@@ -1974,6 +2021,9 @@ fn text_page(app: &mut App, ui: &mut Ui) {
                 &mut app.settings.show_text_frames,
                 tr("menu.text.show_text_frames"),
             );
+            // A frame made from a shape shows the shape (#6381).
+            ui.checkbox(&mut app.settings.frame_follows_shape, tr("options.frame_follows_shape"))
+                .rich_tip(crate::ui::tips::pair("options.frame_follows_shape", "options.frame_follows_shape_tip"));
             ui.checkbox(&mut app.text_hyphenation, tr("menu.text.use_hyphenation"));
             ui.checkbox(
                 &mut app.show_non_printing,
@@ -2869,10 +2919,11 @@ fn command_keys(app: &mut App, ui: &mut Ui, c: &CommandItem) {
     }
     // Keys another command has wait for an answer (#4974).
     if let Some((id, keys, others)) = app.shortcut_editor.pending.clone() {
+        let label = crate::shortcuts::display(keys.clone());
         ui.label(
             egui::RichText::new(trf(
                 "options.shortcut_in_use",
-                &[("keys", &keys), ("others", &others)],
+                &[("keys", &label), ("others", &others)],
             ))
             .color(Tokens::ACCENT),
         );
@@ -3430,6 +3481,9 @@ fn curves_page(app: &mut App, ui: &mut Ui) {
         &mut c.pen_auto_add_delete,
         tr("options.pen_auto_add_delete"),
     );
+    // The 3-Point Curve by three clicks (#6287).
+    ui.checkbox(&mut c.three_point_clicks, tr("options.three_point_clicks"))
+        .rich_tip(crate::ui::tips::pair("options.three_point_clicks", "options.three_point_clicks_tip"));
     ui.horizontal(|ui| {
         ui.label(tr("options.constrain_key"));
         for k in crate::prefs::ConstrainKey::ALL {
@@ -3439,6 +3493,9 @@ fn curves_page(app: &mut App, ui: &mut Ui) {
     // Shift keeps segments straight, Ctrl steps on a base line (#5774).
     ui.checkbox(&mut c.shift_straight, tr("options.shift_straight"))
         .rich_tip(crate::ui::tips::pair("options.shift_straight", "options.shift_straight_tip"));
+    // Sizes and lengths typed while drawing (#6290).
+    ui.checkbox(&mut app.settings.type_measures, tr("options.type_measures"))
+        .rich_tip(crate::ui::tips::pair("options.type_measures", "options.type_measures_tip"));
 }
 
 /// The interface size shown as a percentage (upstream).

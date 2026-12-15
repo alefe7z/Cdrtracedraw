@@ -348,6 +348,10 @@ pub struct Settings {
     /// File > Open Recent the first 10.
     #[serde(default = "default_recent_documents")]
     pub recent_documents: usize,
+    /// Options > General: the Welcome Screen shows the recent documents
+    /// as large thumbnails in a grid instead of the list. Off by default.
+    #[serde(default)]
+    pub recent_as_tiles: bool,
     pub workspace: String,
     /// Window > Workspace > Simple Interface: the menus and the toolbox
     /// leave out the specialist commands and tools (#4569, ui/simple.rs).
@@ -369,6 +373,10 @@ pub struct Settings {
     /// The Find Functions field at the end of the menu bar (#4574).
     #[serde(default = "default_true")]
     pub search_field: bool,
+    /// Find Functions: the box's width and list height, as the user left
+    /// them with its corner; none keeps the usual size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_box_size: Option<[f32; 2]>,
     pub show_welcome_on_start: bool,
     /// Help > Mark New Features, kept across starts and updates (#4325).
     pub mark_new_features: bool,
@@ -381,6 +389,9 @@ pub struct Settings {
     /// The Welcome Screen tab was closed: it shows as its house alone
     /// until the Welcome Screen is shown again (#677).
     pub welcome_tab_closed: bool,
+    /// The Special thanks card was shown on the Welcome Screen once; it
+    /// does not come back (`ui::thanks`).
+    pub thanks_card_seen: bool,
     /// The Crop tool cuts an upright picture's pixels instead of putting
     /// it in a clip frame (#1913).
     pub crop_picture_pixels: bool,
@@ -887,6 +898,11 @@ pub struct Settings {
     /// first: all black.
     #[serde(default)]
     pub wire_layer_colors: bool,
+    /// Options > Display: Wireframe shows only the objects a blend,
+    /// contour or extrusion is made from, without its steps or body
+    /// (#6180). Off at first: everything as outlines.
+    #[serde(default)]
+    pub simple_wireframe: bool,
     /// Guidelines panel: the types side by side and every guideline
     /// listed under a heading for its type (#5838). Off at first: a list
     /// of types, and the guidelines of the type chosen.
@@ -986,6 +1002,11 @@ pub struct Settings {
     /// the window (#4239). Off at first.
     #[serde(default)]
     pub preview_fit_page: bool,
+    /// Options > Display > Full-screen preview: dragging with the middle
+    /// button moves the drawing in the full-screen preview (F9), as it
+    /// does in the window (#6273). Off at first: any click closes it.
+    #[serde(default)]
+    pub preview_middle_pan: bool,
     /// Document Setup > Layout > Margins: the four page margins linked,
     /// so changing one sets all four to it (#4030).
     #[serde(default)]
@@ -1172,6 +1193,12 @@ pub struct Settings {
     /// Off by default: the object picked last is the one cut (#3898).
     #[serde(default)]
     pub trim_last_cuts: bool,
+    /// Tools > Options: Advanced mode shows every setting; off, the
+    /// Options show only the everyday ones. Hiding a setting never
+    /// changes it. A new installation starts with it off; preferences
+    /// from a version without the box get it on, once (upgrade 15).
+    #[serde(default)]
+    pub options_advanced: bool,
     /// Options > Edit > Area Fill: live fills as objects of their own
     /// (#5064): with Live on the Area Fill bar, each area becomes an
     /// object listed in the Objects panel, its lines left ungrouped, and
@@ -1179,6 +1206,16 @@ pub struct Settings {
     /// default): live fills belong to the group of their lines.
     #[serde(default)]
     pub live_fills_as_objects: bool,
+    /// Options > Edit: Break Apart of a rectangle's or ellipse's contour
+    /// gives rectangles and ellipses, which turn into curves only with
+    /// Convert to Curves (#6331). Off at first: the steps are curves.
+    #[serde(default)]
+    pub contour_keep_shapes: bool,
+    /// Options > Text: the dashed edge of a paragraph frame put inside a
+    /// shape follows the shape's outline instead of its box (#6381).
+    /// Off at first: the box.
+    #[serde(default)]
+    pub frame_follows_shape: bool,
     /// Options > Edit: Text > Fit Text to Path groups the text with its
     /// path, so they move, turn and scale together (#4826); Ctrl+click
     /// still reaches the text, whose path bar works in the group. Off by
@@ -1325,6 +1362,23 @@ pub struct Settings {
     /// Off at first.
     #[serde(default)]
     pub table_style_many: bool,
+    /// Options > Edit: the row and column arrows just outside a table's
+    /// left and top edges work on any table, selected or not, with the
+    /// Table tool and the Pick tool; a click selects the row or column
+    /// (#6359). Off at first: only the selected table, Table tool.
+    #[serde(default)]
+    pub table_arrows_any: bool,
+    /// Options > Edit: after a click in the Objects panel, Up and Down
+    /// select the row above or below and Ctrl+Up and Ctrl+Down move the
+    /// object up or down the stack, until the drawing is clicked (#6239).
+    /// Off at first: the arrows always nudge the selection.
+    #[serde(default)]
+    pub objects_arrow_keys: bool,
+    /// Options > Tools: sizes and lengths typed while a rectangle,
+    /// ellipse or line is drawn, Enter making it that size (#6290). Off
+    /// at first: the keys do what they always did.
+    #[serde(default)]
+    pub type_measures: bool,
     /// Options > Edit: Combine keeps texts as text also when they are
     /// sized apart or carry the same effects (#5574). Off at first.
     #[serde(default)]
@@ -1784,6 +1838,14 @@ pub struct Settings {
     /// The settings saved in a bitmap effect's dialog, by effect (#1129).
     #[serde(default)]
     pub fx_presets: Vec<crate::ui::effect_dialog::FxPreset>,
+    /// Options > Edit > Effect dialogs open with the last settings
+    /// (#6104): a bitmap effect's dialog opens with the settings it was
+    /// last given with OK, kept below by effect. Off at first: each
+    /// dialog opens with the effect's defaults.
+    #[serde(default)]
+    pub fx_remember_last: bool,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub fx_last: std::collections::BTreeMap<String, std::collections::BTreeMap<String, f64>>,
     /// The bitmap effect dialogs show their settings alone, the effect
     /// seen on the drawing instead of in Before and After panes (#2799).
     #[serde(default)]
@@ -2940,6 +3002,11 @@ pub struct SnapPrefs {
     /// object can meet its own mirror image or another's (#5901). Off at
     /// first: only the objects themselves.
     pub symmetry_copies: bool,
+    /// Options > Snapping: guidelines pull the pointer from farther away
+    /// than objects do, `guides_threshold_px` instead of `threshold_px`
+    /// (the larger of the two), so they feel like magnets. On at first.
+    pub guides_farther: bool,
+    pub guides_threshold_px: f64,
 }
 
 impl Default for SnapPrefs {
@@ -2962,6 +3029,8 @@ impl Default for SnapPrefs {
             align: Default::default(),
             dynamic: Default::default(),
             symmetry_copies: false,
+            guides_farther: true,
+            guides_threshold_px: 16.0,
         }
     }
 }
@@ -3600,6 +3669,7 @@ impl Default for Settings {
             saved_views: Vec::new(),
             fit_path: FitPathPrefs::default(),
             recent_documents: default_recent_documents(),
+            recent_as_tiles: false,
             workspace: "default".into(),
             custom_workspace: None,
             custom_workspace_on: false,
@@ -3607,11 +3677,13 @@ impl Default for Settings {
             search_recent: Vec::new(),
             search_favorites: Vec::new(),
             search_field: true,
+            search_box_size: None,
             show_welcome_on_start: true,
             mark_new_features: false,
             mark_own_features: false,
             last_run_version: String::new(),
             welcome_tab_closed: false,
+            thanks_card_seen: false,
             crop_picture_pixels: true,
             table: Default::default(),
             units: "mm".into(),
@@ -3677,6 +3749,7 @@ impl Default for Settings {
             transform_outline_over_objects: true,
             clip_contents_outline: false,
             wire_layer_colors: false,
+            simple_wireframe: false,
             guides_grouped: false,
             progress_every_file: false,
             close_quit_keys: false,
@@ -3698,6 +3771,7 @@ impl Default for Settings {
             bleed_above: false,
             preview_background: default_preview_background(),
             preview_fit_page: false,
+            preview_middle_pan: false,
             preview_background_custom: false,
             page_margins_linked: false,
             page_look: PageLook::default(),
@@ -3742,6 +3816,9 @@ impl Default for Settings {
             custom_miter_limit: false,
             new_miter_limit: default_new_miter_limit(),
             trim_last_cuts: false,
+            options_advanced: false,
+            contour_keep_shapes: false,
+            frame_follows_shape: false,
             live_fills_as_objects: false,
             group_text_on_path: false,
             opentype_near_selection: false,
@@ -3771,6 +3848,9 @@ impl Default for Settings {
             butt_shapes: false,
             watch_fonts: false,
             table_style_many: false,
+            table_arrows_any: false,
+            objects_arrow_keys: false,
+            type_measures: false,
             combine_text_loose: false,
             paste_equations: false,
             upscale_simple: false,
@@ -3944,6 +4024,8 @@ impl Default for Settings {
             sprayer_presets: Vec::new(),
             outline_presets: Vec::new(),
             fx_presets: Vec::new(),
+            fx_remember_last: false,
+            fx_last: std::collections::BTreeMap::new(),
             fx_settings_only: false,
             fx_blur_previews: false,
             resample_last: None,
@@ -4214,6 +4296,11 @@ impl Settings {
         if self.upgrades < 15 {
             self.nodes.corner_widgets = true;
             self.nodes.corners_follow_edits = true;
+        }
+        // Tools > Options opens in Advanced mode for whoever had the
+        // program before the box was there, so nothing they knew is gone.
+        if self.upgrades < 15 {
+            self.options_advanced = true;
         }
         self.upgrades = self.upgrades.max(UPGRADES);
         migrate_command_keys(&mut self.shortcuts);
@@ -4635,6 +4722,23 @@ mod tests {
             effective_theme_with(&s, SystemPrefs::default()),
             "medium_dark"
         );
+    }
+
+    /// A new installation opens the Options in the everyday view;
+    /// preferences from a version without Advanced mode get it on, once,
+    /// and the choice saved after that stays (also when it is off).
+    #[test]
+    fn advanced_options_on_for_older_preferences_only_once() {
+        assert!(!Settings::default().options_advanced);
+        assert!(!Settings::default().upgrade().options_advanced);
+        let old: Settings =
+            serde_json::from_str(r#"{"upgrades": 13}"#).expect("old preferences");
+        let mut s = old.upgrade();
+        assert!(s.options_advanced, "an upgrade keeps every setting in sight");
+        s.options_advanced = false;
+        let saved = serde_json::to_string(&s).expect("saved");
+        let again: Settings = serde_json::from_str(&saved).expect("read back");
+        assert!(!again.upgrade().options_advanced, "turned off, it stays off");
     }
 
     #[test]
