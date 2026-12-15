@@ -4085,6 +4085,7 @@ print.show_strip = "Bande des feuilles" # mt
 print.show_strip_tip = "Toutes les feuilles en petit en bas, avec la ligne d'état ; un clic affiche cette feuille." # mt
 print.show_options = "Panneau des options" # mt
 print.show_options_tip = "Les options d'impression à gauche. Désactivé, la feuille occupe la fenêtre." # mt
+print.no_output = "Aucune page ni plaque sélectionnée pour l’impression"
 print.print_sheet = "Imprimer cette feuille" # mt
 print.print_sheet_tip = "Imprimer seulement la feuille affichée (avec ses plaques si les séparations sont activées)." # mt
 print.print_and_close = "Imprimer et fermer" # mt

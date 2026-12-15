@@ -4354,6 +4354,7 @@ print.show_strip = "Dải tấm"
 print.show_strip_tip = "Mỗi tờ nhỏ dọc phía dưới, có dòng trạng thái; một cú nhấp chuột sẽ hiển thị trang tính đó."
 print.show_options = "Bảng tùy chọn"
 print.show_options_tip = "Các tùy chọn in ở bên trái. Tắt, tấm có cửa sổ."
+print.no_output = "Chưa chọn trang hoặc bản kẽm để in"
 print.print_sheet = "In tờ này"
 print.print_sheet_tip = "Chỉ in tờ được hiển thị (với các tấm của nó khi bật tính năng phân tách)."
 print.print_and_close = "In và đóng" # mt

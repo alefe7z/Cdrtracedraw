@@ -2468,6 +2468,9 @@ pub fn print_duplex_side(app: &mut App, st: &PrintState, back: bool) -> Result<S
 pub fn print_sheet(app: &mut App, st: &PrintState, only: Option<usize>) -> Result<String, String> {
     let mut doc = print_sheets(app, st);
     if let Some(n) = only {
+        if n >= doc.pages.len() {
+            return Err(tr("print.no_output"));
+        }
         keep_one_sheet(&mut doc, n);
     }
     print_doc(app, st, doc)
@@ -2488,17 +2491,25 @@ fn print_picked(
 /// The sheets `doc` printed as `st` asks: separations, copies, and the
 /// destination.
 fn print_doc(app: &mut App, st: &PrintState, mut doc: Document) -> Result<String, String> {
-    // Each plate in a file of its own, named after its ink, beside the
-    // name chosen.
-    if st.separations && st.plate_files && matches!(st.destination, 1 | 2) {
+    if doc.pages.is_empty() {
+        return Err(tr("print.no_output"));
+    }
+    let destination = if st.ex.to_file { 2 } else { st.destination };
+    let split = if st.ex.to_file {
+        st.ex.file_mode == 2
+    } else {
+        st.plate_files
+    };
+    if st.separations && split && matches!(destination, 1 | 2) {
         return print_plate_files(app, st, &doc);
     }
     let plate_names: Vec<String> = plates(&doc).into_iter().map(|(_, n)| n).collect();
     if st.separations {
-        doc = separations_doc_without(&doc, &st.plates_off, st.skip_empty_plates);
+        doc = job_separations(&doc, st);
+        if doc.pages.is_empty() {
+            return Err(tr("print.no_output"));
+        }
     }
-    // Print to File writes a PostScript file.
-    let destination = if st.ex.to_file { 2 } else { st.destination };
     let stem = app.document_title().trim_end_matches('*').to_string();
     // Files get their copies inside; the printer (lp) or the system
     // viewer handles the count.
@@ -2606,7 +2617,7 @@ fn on_white_paper(doc: &mut Document) {
 /// the file name chosen gives each its name, the ink's name after it
 /// ("poster - Cyan.pdf").
 fn print_plate_files(app: &mut App, st: &PrintState, sheets: &Document) -> Result<String, String> {
-    let ps = st.destination == 2;
+    let ps = st.ex.to_file || st.destination == 2;
     let (ext, filter) = if ps {
         ("ps", "PostScript")
     } else {
@@ -2631,6 +2642,9 @@ fn print_plate_files(app: &mut App, st: &PrintState, sheets: &Document) -> Resul
             (name, bytes)
         })
         .collect();
+    if files.is_empty() {
+        return Err(tr("print.no_output"));
+    }
     let stem = app.document_title().trim_end_matches('*').to_string();
     crate::files::Dialog::new()
         .add_filter(filter, &[ext])
@@ -2658,17 +2672,11 @@ fn print_plate_files(app: &mut App, st: &PrintState, sheets: &Document) -> Resul
 pub fn plate_files(sheets: &Document, st: &PrintState) -> Vec<(String, Document)> {
     let all = plates(sheets);
     let mut out = Vec::new();
-    for (i, (plate, name)) in all.iter().enumerate() {
-        if st.plates_off.contains(&i) {
-            continue;
-        }
-        if st.skip_empty_plates && !sheets.pages.iter().any(|p| plate_has_ink(p, *plate)) {
-            continue;
-        }
+    for (i, _, name) in job_plates(sheets, st) {
         let others: Vec<usize> = (0..all.len()).filter(|&j| j != i).collect();
         let mut doc = separations_doc_without(sheets, &others, false);
         doc.title = format!("{} {name}", sheets.title);
-        out.push((name.clone(), doc));
+        out.push((name, doc));
     }
     out
 }
@@ -3320,7 +3328,14 @@ fn selection_as_page(
 /// ones, so the counts match what prints (#788).
 pub fn printed_pages(app: &App, st: &PrintState) -> Vec<usize> {
     let doc = app.engine.document();
-    let current = doc.pages.iter().position(|p| p.id == app.page).unwrap_or(0);
+    if st.range == 3 && app.selection.is_empty() {
+        return Vec::new();
+    }
+    let current = doc
+        .pages
+        .iter()
+        .position(|p| p.id == app.page)
+        .unwrap_or(doc.pages.len());
     st.page_indexes(doc.pages.len(), current)
 }
 
@@ -3337,14 +3352,16 @@ pub fn print_sheets(app: &App, st: &PrintState) -> Document {
     };
     let keep = printed_pages(app, st);
     if doc.master.iter().any(|l| l.page_range.is_some()) {
-        let indexes: Vec<_> = (0..doc.pages.len()).filter(|i| keep.contains(i)).collect();
-        doc = doc.with_master_layers_on_pages(&indexes);
+        doc = doc.with_master_layers_on_pages(&keep);
     } else {
-        let mut i = 0;
-        doc.pages.retain(|_| {
-            i += 1;
-            keep.contains(&(i - 1))
-        });
+        let mut pages: Vec<_> = std::mem::take(&mut doc.pages)
+            .into_iter()
+            .map(Some)
+            .collect();
+        doc.pages = keep
+            .into_iter()
+            .filter_map(|i| pages.get_mut(i).and_then(Option::take))
+            .collect();
     }
     // Selection: only the selected objects of the current page (none of
     // the master layers' others, no page background), and the area they
@@ -3465,16 +3482,20 @@ pub fn print_sheets(app: &App, st: &PrintState) -> Document {
     if st.grayscale && !st.separations {
         grayscale_doc(&mut doc);
     }
-    // The printer's colour profile (#3374): composite colours and
-    // pictures as the printer needs them, for printers whose colour the
-    // driver does not manage (sublimation, for one).
-    if !st.grayscale && !st.separations {
-        if let Some(t) = st
-            .output_profile
-            .as_deref()
-            .and_then(|p| printer_transform(p, st.output_intent))
-        {
-            printer_profile_doc(&mut doc, &t);
+    // Do not round-trip native CMYK separations or spot inks through RGB.
+    if st.separations || !st.grayscale {
+        if let Some(t) = job_transform(app, st) {
+            if st.separations {
+                if t.output_space() == tracedraw_core::icc::ColorSpace::Cmyk {
+                    convert_plate_vectors(&mut doc, &t, st);
+                }
+            } else {
+                printer_profile_doc(&mut doc, &t);
+            }
+        } else if st.output_profile.is_some() || st.use_document_profile {
+            // Never spool with an unrelated profile if the requested file disappeared.
+            doc.pages.clear();
+            return doc;
         }
     }
     // Tile: each sheet (fitted to the pages, mirrored or inverted as a
@@ -3594,6 +3615,60 @@ pub fn map_doc_colors(
         map(page, (color, picture));
     }
     map(&mut doc.master, (color, picture));
+}
+
+fn job_transform(app: &App, st: &PrintState) -> Option<tracedraw_core::icc::Transform> {
+    use tracedraw_core::icc::{Profile, Transform};
+    if st.use_document_profile {
+        let dst = crate::app::carried_cmyk_profile(app.doc())?;
+        return Transform::new(&Profile::srgb(), &dst, st.output_intent, true);
+    }
+    let path = st
+        .output_profile
+        .as_deref()
+        .unwrap_or(&app.settings.color.cmyk_profile_path);
+    if path.is_empty() || (st.output_profile.is_none() && !st.separations) {
+        return None;
+    }
+    printer_transform(path, st.output_intent)
+}
+
+fn convert_plate_vectors(doc: &mut Document, t: &tracedraw_core::icc::Transform, st: &PrintState) {
+    use tracedraw_core::Color;
+    let convert = |color: Color| {
+        match color {
+            Color::Spot { .. } | Color::Registration => return color,
+            Color::Cmyk { c, m, y, .. }
+                if st.ex.preserve_cmyk || st.ex.preserve_black && c == 0. && m == 0. && y == 0. =>
+            {
+                return color
+            }
+            _ => {}
+        }
+        let rgb = color.to_rgb8();
+        if st.ex.preserve_black && rgb == [0; 3] {
+            return Color::Cmyk {
+                c: 0.,
+                m: 0.,
+                y: 0.,
+                k: 1.,
+            };
+        }
+        let Some([c, m, y, k]) = t.rgb_to_cmyk(rgb.map(|v| f32::from(v) / 255.)) else {
+            return color;
+        };
+        Color::Cmyk { c, m, y, k }
+    };
+    for page in &mut doc.pages {
+        if let Some(bg) = &mut page.background {
+            map_fill_colors(bg, &convert);
+        }
+        for layer in &mut page.layers {
+            for shape in &mut layer.shapes {
+                map_colors(shape, &convert);
+            }
+        }
+    }
 }
 
 /// The colour profile of the printer the composite output is converted
@@ -3852,29 +3927,9 @@ pub fn ink_coverage(plate: Plate, c: tracedraw_core::Color) -> f32 {
 /// For each plate of [`plates`], whether some colour of `doc` puts its
 /// ink down (registration colour left aside).
 pub fn plates_used(doc: &Document) -> Vec<bool> {
-    use std::cell::Cell;
     plates(doc)
-        .iter()
-        .map(|(plate, _)| {
-            let used = Cell::new(false);
-            let probe = |c: tracedraw_core::Color| {
-                if !matches!(c, tracedraw_core::Color::Registration)
-                    && ink_coverage(*plate, c) > 0.0
-                {
-                    used.set(true);
-                }
-                c
-            };
-            for page in &doc.pages {
-                for layer in &page.layers {
-                    for s in &layer.shapes {
-                        let mut s = s.clone();
-                        map_colors(&mut s, &probe);
-                    }
-                }
-            }
-            used.get()
-        })
+        .into_iter()
+        .map(|(plate, _)| doc.pages.iter().any(|page| plate_has_ink(page, plate)))
         .collect()
 }
 
@@ -3892,6 +3947,9 @@ pub fn plate_page(
         ink_coverage(plate, c)
     };
     let coverage = move |c: Color| -> Color { Color::Gray { v: 1.0 - ink_of(c) } };
+    if let Some(bg) = &mut p.background {
+        map_fill_colors(bg, &coverage);
+    }
     for layer in p.layers.iter_mut() {
         for s in layer.shapes.iter_mut() {
             drop_overprints_without_ink(s, &|c| ink_of(c) > 0.0);
@@ -4296,41 +4354,35 @@ fn separations_doc(doc: &Document) -> Document {
     separations_doc_without(doc, &[], false)
 }
 
-/// Whether `plate` of `page` takes any ink: a colour with coverage on
-/// that plate, or a picture (its inks not looked into, so it counts on
-/// every plate); the registration colour the marks are drawn in does not
-/// count.
+/// Ink in artwork or visible picture channels, ignoring registration marks.
 pub fn plate_has_ink(page: &tracedraw_core::document::Page, plate: Plate) -> bool {
     use tracedraw_core::{Color, Fill};
     let inked = std::cell::Cell::new(false);
     let look = |c: Color| -> Color {
-        let v = match (plate, c) {
-            (_, Color::Registration) => 0.0,
-            (Plate::Spot(id), Color::Spot { ink, tint, .. }) if ink == id => tint,
-            (Plate::Spot(_), _) | (Plate::Process(_), Color::Spot { .. }) => 0.0,
-            (Plate::Process(i), _) => match c.convert_to("CMYK") {
-                Color::Cmyk { c, m, y, k } => [c, m, y, k].get(i).copied().unwrap_or(0.0),
-                _ => 0.0,
-            },
-        };
-        if v > 1e-6 {
+        if !matches!(c, Color::Registration) && ink_coverage(plate, c) > 1e-6 {
             inked.set(true);
         }
         c
     };
-    fn has_picture(s: &tracedraw_core::Shape) -> bool {
+    fn has_picture(s: &tracedraw_core::Shape, plate: Plate) -> bool {
         match &s.kind {
-            ShapeKind::Bitmap { .. } => true,
-            ShapeKind::Group { children } => children.iter().any(has_picture),
+            ShapeKind::Bitmap { .. } => crate::picture_plates::picture_has_ink(s, plate),
+            ShapeKind::Group { children } => children.iter().any(|s| has_picture(s, plate)),
             ShapeKind::ClipFrame { frame, contents } => {
-                has_picture(frame) || contents.iter().any(has_picture)
+                has_picture(frame, plate) || contents.iter().any(|s| has_picture(s, plate))
             }
             _ => false,
         }
     }
+    if let Some(mut bg) = page.background.clone() {
+        map_fill_colors(&mut bg, &look);
+        if inked.get() {
+            return true;
+        }
+    }
     for layer in &page.layers {
         for s in &layer.shapes {
-            if has_picture(s) {
+            if has_picture(s, plate) {
                 return true;
             }
             let mut s = s.clone();
@@ -4359,6 +4411,43 @@ pub fn plate_has_ink(page: &tracedraw_core::document::Page, plate: Plate) -> boo
 /// sheet's plate that takes no ink ([`plate_has_ink`]), a sheet with no
 /// ink at all keeping its first plate.
 fn separations_doc_without(doc: &Document, off: &[usize], skip_empty: bool) -> Document {
+    build_separations(doc, |_, i, _| !off.contains(&i), skip_empty)
+}
+
+/// The range determines the available inks. Keep their order on every
+/// sheet unless the job explicitly skips individual empty plates.
+pub(crate) fn job_plates(doc: &Document, st: &PrintState) -> Vec<(usize, Plate, String)> {
+    plates(doc)
+        .into_iter()
+        .enumerate()
+        .filter(|(i, (_, name))| {
+            !st.plates_off.contains(i) && !st.ex.excluded_plates.contains(name)
+        })
+        .filter(|(_, (plate, _))| {
+            (st.ex.show_empty_plates && !st.skip_empty_plates)
+                || doc.pages.iter().any(|page| plate_has_ink(page, *plate))
+        })
+        .map(|(i, (plate, name))| (i, plate, name))
+        .collect()
+}
+
+fn job_separations(doc: &Document, st: &PrintState) -> Document {
+    let enabled = job_plates(doc, st);
+    build_separations(
+        doc,
+        |page, i, (plate, _)| {
+            enabled.iter().any(|(index, _, _)| *index == i)
+                && (!st.skip_empty_plates || plate_has_ink(page, *plate))
+        },
+        false,
+    )
+}
+
+fn build_separations(
+    doc: &Document,
+    include: impl Fn(&tracedraw_core::document::Page, usize, &(Plate, String)) -> bool,
+    skip_empty: bool,
+) -> Document {
     let size = doc
         .pages
         .first()
@@ -4367,19 +4456,20 @@ fn separations_doc_without(doc: &Document, off: &[usize], skip_empty: bool) -> D
     let mut sep = Document::new(format!("{} (separations)", doc.title), size);
     sep.pages.clear();
     sep.symbols = doc.symbols.clone();
-    let plates: Vec<(Plate, String)> = plates(doc)
-        .into_iter()
-        .enumerate()
-        .filter(|(i, _)| !off.contains(i))
-        .map(|(_, p)| p)
-        .collect();
+    let all = plates(doc);
     for page in &doc.pages {
+        let plates: Vec<_> = all
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| include(page, *i, p))
+            .map(|(_, p)| p)
+            .collect();
         let inked: Vec<bool> = plates
             .iter()
             .map(|(plate, _)| !skip_empty || plate_has_ink(page, *plate))
             .collect();
         let any = inked.iter().any(|i| *i);
-        for (n, (plate, name)) in plates.iter().enumerate() {
+        for (n, (plate, name)) in plates.into_iter().enumerate() {
             if !inked[n] && (any || n > 0) {
                 continue;
             }
@@ -5869,6 +5959,7 @@ mod tests {
             plate_files: true,
             ..PrintState::default()
         };
+        st.ex.show_empty_plates = true;
         let sheets = print_sheets(&app, &st);
         let names = |files: &[(String, Document)]| -> Vec<String> {
             files.iter().map(|(n, _)| n.clone()).collect()
@@ -7506,6 +7597,125 @@ mod tests {
     }
 
     #[test]
+    fn print_profile_preserves_process_inks_and_converts_rgb() {
+        use tracedraw_core::icc::{test_profiles::mba_cmyk_profile, Intent, Profile, Transform};
+        use tracedraw_core::{Color, Fill};
+        let dst = Profile::parse(&mba_cmyk_profile()).expect("CMYK");
+        let t = Transform::new(&Profile::srgb(), &dst, Intent::RelativeColorimetric, false)
+            .expect("ICC");
+        let cyan = Color::Cmyk {
+            c: 1.,
+            m: 0.,
+            y: 0.,
+            k: 0.,
+        };
+        let app = print_app(&|doc| {
+            for color in [cyan, Color::rgb8(0, 0, 0), Color::rgb8(145, 125, 110)] {
+                let shape = square(doc, color);
+                doc.pages[0].layers[0].shapes.push(shape);
+            }
+        });
+        let mut doc = app.doc().clone();
+        convert_plate_vectors(&mut doc, &t, &PrintState::default());
+        let shapes = &doc.pages[0].layers[0].shapes;
+        assert_eq!(shapes[0].fill, Fill::Solid(cyan));
+        assert_eq!(
+            shapes[1].fill,
+            Fill::Solid(Color::Cmyk {
+                c: 0.,
+                m: 0.,
+                y: 0.,
+                k: 1.
+            })
+        );
+        assert!(matches!(shapes[2].fill, Fill::Solid(Color::Cmyk { .. })));
+        let mut st = PrintState {
+            separations: true,
+            ..Default::default()
+        };
+        st.ex.show_empty_plates = true;
+        let page = doc.pages[0].clone();
+        doc.pages = vec![page; 3];
+        assert_eq!(job_separations(&doc, &st).pages.len(), 12);
+        assert_eq!(crate::ui::print_preview::tabs(&doc, &st).len(), 12);
+    }
+
+    #[test]
+    fn print_current_cyan_page_excludes_other_pages_and_empty_plates() {
+        use tracedraw_core::Color;
+        let mut app = print_app(&|doc| {
+            let magenta = square(
+                doc,
+                Color::Cmyk {
+                    c: 0.,
+                    m: 1.,
+                    y: 0.,
+                    k: 0.,
+                },
+            );
+            doc.pages[0].layers[0].shapes.push(magenta);
+            let mut page = doc.pages[0].clone();
+            page.id = doc.ids_mut().page();
+            page.layers[0].id = doc.ids_mut().layer();
+            page.layers[0].shapes = vec![square(
+                doc,
+                Color::Cmyk {
+                    c: 1.,
+                    m: 0.,
+                    y: 0.,
+                    k: 0.,
+                },
+            )];
+            doc.pages.push(page);
+        });
+        app.page = app.doc().pages[1].id;
+        let mut st = PrintState {
+            range: 1,
+            separations: true,
+            ..Default::default()
+        };
+        let sheets = print_sheets(&app, &st);
+        assert_eq!(sheets.pages.len(), 1);
+        assert_eq!(plates_used(&sheets), [true, false, false, false]);
+        let job = job_separations(&sheets, &st);
+        assert_eq!(job.pages.len(), 1);
+        assert!(job.pages[0].name.ends_with(" Cyan"));
+        assert_eq!(
+            ink_coverage(
+                Plate::Process(0),
+                Color::Cmyk {
+                    c: 1.,
+                    m: 0.,
+                    y: 0.,
+                    k: 0.
+                }
+            ),
+            1.
+        );
+        st.ex.excluded_plates.push("Cyan".into());
+        assert!(job_separations(&sheets, &st).pages.is_empty());
+        assert!(plate_files(&sheets, &st).is_empty());
+        st.ex.excluded_plates.clear();
+        st.range = 2;
+        st.pages = "2, 1, 2".into();
+        let sheets = print_sheets(&app, &st);
+        let job = job_separations(&sheets, &st);
+        assert_eq!(job.pages.len(), 4);
+        assert_eq!(crate::ui::print_preview::tabs(&sheets, &st).len(), 4);
+        assert!(plate_has_ink(&sheets.pages[0], Plate::Process(0)));
+        assert!(plate_has_ink(&sheets.pages[1], Plate::Process(1)));
+        st.skip_empty_plates = true;
+        let compact = job_separations(&sheets, &st);
+        assert_eq!(compact.pages.len(), 2);
+        assert!(compact.pages[0].name.ends_with(" Cyan"));
+        assert!(compact.pages[1].name.ends_with(" Magenta"));
+        for invalid in ["", "x", "1-x", "3", "1,99", "0", "-"] {
+            st.pages = invalid.into();
+            assert!(print_sheets(&app, &st).pages.is_empty(), "{invalid}");
+        }
+    }
+
+    #[test]
     fn page_lists_and_ranges_pick_pages() {
         use crate::ui::dialogs::parse_page_list;
         assert_eq!(parse_page_list("1-3, 5", 6), vec![0, 1, 2, 4]);
@@ -7519,7 +7729,7 @@ mod tests {
         st.pages = "3".into();
         assert_eq!(st.page_indexes(3, 0), vec![2]);
         // Odd or even pages of the document or the list (#951); the
-        // current page stays, and a choice leaving no page is let go.
+        // current page stays, and an empty choice blocks the job.
         st.parity = 1;
         assert_eq!(st.page_indexes(3, 0), vec![2]);
         st.pages = "1-6".into();
@@ -7527,7 +7737,7 @@ mod tests {
         st.parity = 2;
         assert_eq!(st.page_indexes(6, 0), vec![1, 3, 5]);
         st.pages = "3".into();
-        assert_eq!(st.page_indexes(6, 0), vec![2], "nothing left: as listed");
+        assert!(st.page_indexes(6, 0).is_empty());
         st.range = 0;
         assert_eq!(st.page_indexes(5, 0), vec![1, 3]);
         st.range = 1;

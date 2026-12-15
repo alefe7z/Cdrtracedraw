@@ -4085,6 +4085,7 @@ print.show_strip = "Tira de hojas" # mt
 print.show_strip_tip = "Todas las hojas en pequeño abajo, con la línea de estado; un clic muestra esa hoja." # mt
 print.show_options = "Panel de opciones" # mt
 print.show_options_tip = "Las opciones de impresión a la izquierda. Desactivado, la hoja ocupa la ventana." # mt
+print.no_output = "No hay páginas ni planchas seleccionadas para imprimir"
 print.print_sheet = "Imprimir esta hoja" # mt
 print.print_sheet_tip = "Imprimir solo la hoja mostrada (con sus planchas si las separaciones están activadas)." # mt
 print.print_and_close = "Imprimir y cerrar" # mt

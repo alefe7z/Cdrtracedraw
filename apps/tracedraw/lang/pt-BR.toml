@@ -4085,6 +4085,7 @@ print.show_strip = "Faixa de folhas" # mt
 print.show_strip_tip = "Todas as folhas em miniatura embaixo, com a linha de status; um clique mostra a folha." # mt
 print.show_options = "Painel de opções" # mt
 print.show_options_tip = "As opções de impressão à esquerda. Desligado, a folha ocupa a janela." # mt
+print.no_output = "Nenhuma página ou chapa selecionada para impressão"
 print.print_sheet = "Imprimir Esta Folha" # mt
 print.print_sheet_tip = "Imprimir só a folha mostrada (com as chapas dela quando as separações estão ligadas)." # mt
 print.print_and_close = "Imprimir e fechar" # mt

@@ -3757,6 +3757,7 @@ print.show_strip = "Смуга аркуша" # mt
 print.show_strip_tip = "Every sheet small along the bottom, with the status line; a click shows that sheet." # review
 print.show_options = "Панель налаштувань" # mt
 print.show_options_tip = "The print options at the left. Off, the sheet takes the window." # review
+print.no_output = "Не вибрано сторінок або форм для друку"
 print.print_sheet = "Друкувати цей аркуш" # mt
 print.print_sheet_tip = "Print only the sheet shown (with its plates when separations are on)." # review
 print.tool_pick_tip = "Pick: drag the artwork on its page, the margins' lines and, with Transform on, the handles." # review

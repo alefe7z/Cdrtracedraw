@@ -4074,6 +4074,7 @@ print.show_strip = "Pasek arkuszy" # mt
 print.show_strip_tip = "Wszystkie arkusze w miniaturze na dole, z wierszem stanu; kliknięcie pokazuje ten arkusz." # mt
 print.show_options = "Panel opcji" # mt
 print.show_options_tip = "Opcje drukowania po lewej. Wyłączony: arkusz zajmuje okno." # mt
+print.no_output = "Nie wybrano stron ani płyt do druku"
 print.print_sheet = "Drukuj ten arkusz" # mt
 print.print_sheet_tip = "Drukuj tylko pokazany arkusz (z jego płytami, gdy separacje są włączone)." # mt
 print.print_and_close = "Drukuj i zamknij" # mt

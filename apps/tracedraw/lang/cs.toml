@@ -4074,6 +4074,7 @@ print.show_strip = "Pás archů" # mt
 print.show_strip_tip = "Všechny archy zmenšené dole, se stavovým řádkem; klepnutí ukáže ten arch." # mt
 print.show_options = "Panel možností" # mt
 print.show_options_tip = "Možnosti tisku vlevo. Vypnuto: arch zaplní okno." # mt
+print.no_output = "K tisku nejsou vybrány žádné stránky ani desky"
 print.print_sheet = "Tisknout tento arch" # mt
 print.print_sheet_tip = "Tisknout jen zobrazený arch (s jeho výtažky, jsou-li separace zapnuté)." # mt
 print.print_and_close = "Tisknout a zavřít" # mt

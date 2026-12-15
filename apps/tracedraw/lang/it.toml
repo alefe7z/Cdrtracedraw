@@ -4085,6 +4085,7 @@ print.show_strip = "Striscia dei fogli" # mt
 print.show_strip_tip = "Tutti i fogli in piccolo in basso, con la riga di stato; un clic mostra quel foglio." # mt
 print.show_options = "Pannello delle opzioni" # mt
 print.show_options_tip = "Le opzioni di stampa a sinistra. Disattivato, il foglio occupa la finestra." # mt
+print.no_output = "Nessuna pagina o lastra selezionata per la stampa"
 print.print_sheet = "Stampa questo foglio" # mt
 print.print_sheet_tip = "Stampare solo il foglio mostrato (con le sue lastre quando le separazioni sono attive)." # mt
 print.print_and_close = "Stampa e chiudi" # mt

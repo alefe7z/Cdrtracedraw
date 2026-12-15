@@ -4074,6 +4074,7 @@ print.show_strip = "شريط الأوراق" # mt
 print.show_strip_tip = "كل الأوراق مصغّرة في الأسفل، مع سطر الحالة؛ النقر يعرض تلك الورقة." # mt
 print.show_options = "لوحة الخيارات" # mt
 print.show_options_tip = "خيارات الطباعة على اليسار. عند إيقافها تملأ الورقة النافذة." # mt
+print.no_output = "لم يتم تحديد صفحات أو ألواح للطباعة"
 print.print_sheet = "طباعة هذه الورقة" # mt
 print.print_sheet_tip = "طباعة الورقة المعروضة فقط (مع ألواحها عند تشغيل الفصل اللوني)." # mt
 print.print_and_close = "طباعة وإغلاق" # mt

@@ -4074,6 +4074,7 @@ print.show_strip = "শিট স্ট্রিপ" # mt
 print.show_strip_tip = "সব শিট নিচে ছোট করে, স্ট্যাটাস লাইনসহ; ক্লিক করলে সেই শিট দেখায়।" # mt
 print.show_options = "অপশন প্যানেল" # mt
 print.show_options_tip = "বাঁ দিকে প্রিন্ট অপশন। বন্ধ থাকলে শিট পুরো উইন্ডো নেয়।" # mt
+print.no_output = "মুদ্রণের জন্য কোনো পৃষ্ঠা বা প্লেট নির্বাচিত নেই"
 print.print_sheet = "এই শিট প্রিন্ট করুন" # mt
 print.print_sheet_tip = "শুধু দেখানো শিট প্রিন্ট করুন (সেপারেশন চালু থাকলে এর প্লেটসহ)।" # mt
 print.print_and_close = "মুদ্রণ ও বন্ধ" # mt

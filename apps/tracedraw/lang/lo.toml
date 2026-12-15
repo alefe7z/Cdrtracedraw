@@ -4222,6 +4222,7 @@ print.show_strip = "ແຖບແຜ່ນ" # mt
 print.show_strip_tip = "ທຸກແຜ່ນນ້ອຍຢູ່ລຸ່ມ, ພ້ອມແຖວສະຖານະ; ຄລິກເພື່ອສະແດງແຜ່ນນັ້ນ." # mt
 print.show_options = "ແຜງຕົວເລືອກ" # mt
 print.show_options_tip = "ຕົວເລືອກການພິມຢູ່ເບື້ອງຊ້າຍ. ປິດແລ້ວແຜ່ນຈະເຕັມໜ້າຕ່າງ." # mt
+print.no_output = "ບໍ່ມີໜ້າ ຫຼື ແຜ່ນພິມທີ່ເລືອກໄວ້"
 print.print_sheet = "ພິມແຜ່ນນີ້" # mt
 print.print_sheet_tip = "ພິມສະເພາະແຜ່ນທີ່ສະແດງ (ພ້ອມແຜ່ນພິມຂອງມັນເມື່ອເປີດການແຍກສີ)." # mt
 print.print_and_close = "ພິມ ແລະ ປິດ" # mt

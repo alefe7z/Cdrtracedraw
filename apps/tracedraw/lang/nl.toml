@@ -4094,6 +4094,7 @@ print.show_strip = "Velstrook" # mt
 print.show_strip_tip = "Alle vellen klein onderaan, met de statusregel; een klik toont dat vel." # mt
 print.show_options = "Optiepaneel" # mt
 print.show_options_tip = "De afdrukopties links. Uit: het vel vult het venster." # mt
+print.no_output = "Geen pagina’s of platen geselecteerd om af te drukken"
 print.print_sheet = "Dit vel afdrukken" # mt
 print.print_sheet_tip = "Alleen het getoonde vel afdrukken (met zijn platen als scheidingen aan staan)." # mt
 print.print_and_close = "Afdrukken en sluiten" # mt

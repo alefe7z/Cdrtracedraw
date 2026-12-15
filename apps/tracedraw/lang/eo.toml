@@ -4288,6 +4288,7 @@ print.show_strip = "Folia strio" # mt
 print.show_strip_tip = "Ĉiu folio malgranda laŭ la malsupro, kun la statolinio; klako montras tiun folion." # mt
 print.show_options = "Opcia panelo" # mt
 print.show_options_tip = "La presaj opcioj maldekstre. Malŝaltite, la folio okupas la fenestron." # mt
+print.no_output = "Neniuj paĝoj aŭ presplatoj elektitaj por presado"
 print.print_sheet = "Presi Ĉi Tiun Folion" # mt
 print.print_sheet_tip = "Presi nur la montritan folion (kun ĝiaj platoj kiam apartigoj estas ŝaltitaj)." # mt
 print.tool_pick_tip = "Elekti: trenu la artaĵon sur ĝia paĝo, la liniojn de la marĝenoj kaj, kun Transformi ŝaltita, la tenilojn." # mt
