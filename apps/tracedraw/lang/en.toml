@@ -15086,3 +15086,4 @@ color_hub.mode_tip = "Lay the harmony on the RGB wheel or the RYB wheel, or take
 color_hub.wheel_tip = "Drag a mark to turn the harmony (the hollow one also moves in and out); click the wheel to put the base there"
 color_hub.slider_tip = "Brightness (RGB) or darker and lighter (RYB)"
 color_hub.image_tip = "Drag a mark to take the colour under it"
+color_hub.drop_hint = "or drag a picture here, from the drawing or a folder"

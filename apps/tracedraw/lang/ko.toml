@@ -15195,3 +15195,4 @@ color_hub.mode_tip = "배색을 RGB 휠이나 RYB 휠에 놓거나 이미지에�
 color_hub.wheel_tip = "표시를 끌어 배색을 돌립니다(빈 표시는 안팎으로도 움직임). 휠을 클릭하면 그곳에 기본 색을 놓습니다" # mt
 color_hub.slider_tip = "밝기(RGB) 또는 어둡게·밝게(RYB)" # mt
 color_hub.image_tip = "표시를 끌어 그 아래 색을 가져옵니다" # mt
+color_hub.drop_hint = "또는 그림이나 폴더에서 이미지를 여기로 끌어오기" # mt

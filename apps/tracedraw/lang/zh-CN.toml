@@ -15097,3 +15097,4 @@ color_hub.mode_tip = "将配色放在 RGB 色轮或 RYB 色轮上，或从图像
 color_hub.wheel_tip = "拖动标记旋转配色（空心标记也可向内外移动）；单击色轮把基色放在那里" # mt
 color_hub.slider_tip = "亮度 (RGB) 或更暗与更亮 (RYB)" # mt
 color_hub.image_tip = "拖动标记取其下方的颜色" # mt
+color_hub.drop_hint = "或从绘图或文件夹将图像拖到这里" # mt

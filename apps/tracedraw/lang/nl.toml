@@ -15118,3 +15118,4 @@ color_hub.mode_tip = "De harmonie op het RGB- of RYB-wiel leggen, of de kleuren 
 color_hub.wheel_tip = "Sleep een markering om de harmonie te draaien (de holle gaat ook in en uit); klik op het wiel om de basis daar te zetten" # mt
 color_hub.slider_tip = "Helderheid (RGB) of donkerder en lichter (RYB)" # mt
 color_hub.image_tip = "Sleep een markering om de kleur eronder te nemen" # mt
+color_hub.drop_hint = "of sleep hier een afbeelding uit de tekening of een map" # mt

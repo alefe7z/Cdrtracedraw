@@ -15188,3 +15188,4 @@ color_hub.mode_tip = "Meti la harmonion sur la RGB- aŭ RYB-radon, aŭ preni la 
 color_hub.wheel_tip = "Trenu markon por turni la harmonion (la kava ankaŭ moviĝas en kaj el); alklaku la radon por meti la bazon tie" # mt
 color_hub.slider_tip = "Brilo (RGB) aŭ pli malhela kaj pli hela (RYB)" # mt
 color_hub.image_tip = "Trenu markon por preni la koloron sub ĝi" # mt
+color_hub.drop_hint = "aŭ trenu bildon ĉi tien el la desegno aŭ dosierujo" # mt

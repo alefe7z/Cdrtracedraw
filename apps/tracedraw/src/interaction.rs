@@ -1937,6 +1937,9 @@ impl App {
             // become styles left the view scrolling away (#6022).
             || (matches!(self.drag, Drag::Move { .. })
                 && self.color_styles_rect.is_some_and(|r| r.contains(p)))
+            // The Colour hub, where a picture is taken for its colours.
+            || (matches!(self.drag, Drag::Move { .. })
+                && self.color_hub.drop_rect.is_some_and(|r| r.contains(p)))
     }
 
     /// The modifier keys as the Pick tool reads them. With the Windows
@@ -5211,6 +5214,14 @@ impl App {
             // Objects let go on the Color Styles docker: a window makes
             // colour styles of their colours, and they stay where they
             // were (#2625).
+            // A picture let go on the Colour hub: its colours are taken
+            // there (Image), and it stays where it was.
+            Drag::Move { .. } if self.color_hub_drop_target() => {
+                self.drag_copy = false;
+                self.drop_frame = None;
+                self.drop_selection_on_color_hub();
+                self.end_page_drag_group();
+            }
             Drag::Move { .. } if self.color_styles_drop_target() => {
                 self.drag_copy = false;
                 self.drop_frame = None;

@@ -15098,3 +15098,4 @@ color_hub.mode_tip = "Umieść harmonię na kole RGB lub RYB albo pobierz kolory
 color_hub.wheel_tip = "Przeciągnij znacznik, aby obrócić harmonię (pusty przesuwa się też do środka); kliknij koło, aby umieścić tam bazę" # mt
 color_hub.slider_tip = "Jasność (RGB) lub ciemniej i jaśniej (RYB)" # mt
 color_hub.image_tip = "Przeciągnij znacznik, aby pobrać kolor pod nim" # mt
+color_hub.drop_hint = "lub przeciągnij tu obraz z rysunku lub folderu" # mt

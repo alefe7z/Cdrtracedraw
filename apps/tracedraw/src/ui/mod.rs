@@ -484,6 +484,7 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
     app.step_preview_shown = false;
     app.doc_palette_rect = None;
     app.color_styles_rect = None;
+    app.color_hub.drop_rect = None;
     app.objects_layer_rows.clear();
     app.objects_docker_rect = None;
     app.palette_strip_rects.clear();

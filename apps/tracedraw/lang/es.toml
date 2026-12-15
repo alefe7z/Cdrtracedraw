@@ -15097,3 +15097,4 @@ color_hub.mode_tip = "Poner la armonía en la rueda RGB o RYB, o tomar los color
 color_hub.wheel_tip = "Arrastre una marca para girar la armonía (la hueca también se acerca y aleja); haga clic en la rueda para poner allí la base" # mt
 color_hub.slider_tip = "Brillo (RGB) o más oscuro y más claro (RYB)" # mt
 color_hub.image_tip = "Arrastre una marca para tomar el color que tiene debajo" # mt
+color_hub.drop_hint = "o arrastre aquí una imagen del dibujo o de una carpeta" # mt

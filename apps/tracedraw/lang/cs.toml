@@ -15098,3 +15098,4 @@ color_hub.mode_tip = "Umístit harmonii na kolo RGB nebo RYB, nebo vzít barvy z
 color_hub.wheel_tip = "Tažením značky otočíte harmonii (dutá se posouvá i ke středu); klepnutím na kolo tam umístíte základ" # mt
 color_hub.slider_tip = "Jas (RGB) nebo tmavší a světlejší (RYB)" # mt
 color_hub.image_tip = "Tažením značky vezmete barvu pod ní" # mt
+color_hub.drop_hint = "nebo sem přetáhněte obrázek z kresby nebo ze složky" # mt

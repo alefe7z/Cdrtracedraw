@@ -15109,3 +15109,4 @@ color_hub.mode_tip = "Metti l'armonia sulla ruota RGB o RYB, o prendi i colori d
 color_hub.wheel_tip = "Trascina un segno per ruotare l'armonia (quello vuoto si sposta anche verso il centro); fai clic sulla ruota per mettere lì la base" # mt
 color_hub.slider_tip = "Luminosità (RGB) o più scuro e più chiaro (RYB)" # mt
 color_hub.image_tip = "Trascina un segno per prendere il colore sotto di esso" # mt
+color_hub.drop_hint = "o trascina qui un'immagine dal disegno o da una cartella" # mt

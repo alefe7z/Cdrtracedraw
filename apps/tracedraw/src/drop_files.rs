@@ -51,6 +51,19 @@ pub enum DropOn {
     NoDrawing,
 }
 
+/// A picture file by its extension, for the Colour hub.
+fn is_picture_file(p: &Path) -> bool {
+    let ext = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(
+        ext.as_str(),
+        "png" | "jpg" | "jpeg" | "bmp" | "gif" | "webp" | "tif" | "tiff"
+    )
+}
+
 impl App {
     /// Files dropped on the window this frame; where they were let go
     /// decides for all of them.
@@ -82,7 +95,17 @@ impl App {
         if dropped.is_empty() || self.file_drag.late_drop(&dropped, now) {
             return;
         }
-        let (on, at) = self.drop_target(drop_pointer(ctx));
+        // A picture file let go on the Colour hub goes to its Image way
+        // (the owner's request), not into the drawing.
+        let pointer = drop_pointer(ctx);
+        if let Some(path) = pointer
+            .filter(|p| self.color_hub.drop_rect.is_some_and(|r| r.contains(*p)))
+            .and_then(|_| dropped.iter().find(|p| is_picture_file(p)))
+        {
+            self.color_hub_take_file(path);
+            return;
+        }
+        let (on, at) = self.drop_target(pointer);
         crate::files::take_dropped(ctx, self, move |app, path| app.drop_file(&path, on, at));
     }
 

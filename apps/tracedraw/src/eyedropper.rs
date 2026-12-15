@@ -1350,10 +1350,18 @@ impl App {
                 .cloned(),
             _ => None,
         };
+        // A picture's fill is the colour of its pixels where it was
+        // clicked (the owner's request): a picture has no fill of its own
+        // to give, and the colour shown there is what is wanted.
+        let picture = matches!(shown.kind, ShapeKind::Bitmap { .. });
+        let fill = match picture.then(|| self.sample_color_at(p, false)).flatten() {
+            Some(c) => Fill::Solid(c),
+            None => crate::copy_props::shown_fill(&shown),
+        };
         Some(SampledAttrs {
-            fill: crate::copy_props::shown_fill(&shown),
+            fill,
             stroke: crate::copy_props::shown_stroke(&shown),
-            fill_source: Some(Box::new(shown.clone())),
+            fill_source: (!picture).then(|| Box::new(shown.clone())),
             text,
             width: b.width(),
             height: b.height(),
@@ -3055,6 +3063,37 @@ mod tests {
 
     /// Pictures give their pixels: placed alone, in a group, inside a clip
     /// frame, and kept as JPEG bytes (#403: pictures gave no colour).
+    /// The owner's request: the Attributes Eyedropper on a picture takes
+    /// the colour of the pixels clicked as the fill it gives.
+    #[test]
+    fn the_attributes_eyedropper_takes_a_pictures_colour_where_clicked() {
+        let mut app = App::headless();
+        app.settings.autocorrect.enabled = false;
+        let img = image::RgbaImage::from_fn(20, 20, |x, _| {
+            if x < 10 {
+                image::Rgba([255, 0, 0, 255])
+            } else {
+                image::Rgba([0, 0, 255, 255])
+            }
+        });
+        let id = app.place_image_at(img, None, None).expect("picture");
+        let b = app.doc().find_shape(id).unwrap().bounds();
+        let target = rect(&mut app, Rect::new(b.x1 + 10.0, b.y0, b.x1 + 20.0, b.y0 + 10.0));
+        app.select(Vec::new());
+        let right = Point::new(b.x0 + b.width() * 0.75, b.center().y);
+        app.eyedropper_click(right, true, false, false);
+        let a = app.eyedropper_attrs.as_ref().expect("sampled");
+        assert_eq!(a.fill, Fill::Solid(Color::rgb8(0, 0, 255)));
+        app.eyedropper_click(Point::new(b.x1 + 15.0, b.y0 + 5.0), true, false, false);
+        let t = app.doc().find_shape(target).expect("target");
+        assert_eq!(t.fill, Fill::Solid(Color::rgb8(0, 0, 255)));
+        // The other half gives its own colour.
+        let left = Point::new(b.x0 + b.width() * 0.25, b.center().y);
+        app.eyedropper_click(left, true, true, false);
+        let a = app.eyedropper_attrs.as_ref().expect("sampled again");
+        assert_eq!(a.fill, Fill::Solid(Color::rgb8(255, 0, 0)));
+    }
+
     #[test]
     fn pictures_give_their_pixels_wherever_they_are() {
         let mut app = App::headless();

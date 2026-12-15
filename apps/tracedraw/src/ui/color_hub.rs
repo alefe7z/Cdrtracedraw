@@ -175,6 +175,9 @@ pub struct HubState {
     pub image: Option<HubImage>,
     /// The marks on the picture, 0..1 across and down.
     pub image_marks: Vec<(f32, f32)>,
+    /// Where the panel is this frame (`None` while hidden): pictures
+    /// dragged from the drawing or files from outside are let go there.
+    pub drop_rect: Option<egui::Rect>,
     pub show_palettes: bool,
     pub cards: bool,
 }
@@ -196,6 +199,7 @@ impl Default for HubState {
             sampling: None,
             image: None,
             image_marks: Vec::new(),
+            drop_rect: None,
             show_palettes: false,
             cards: false,
         }
@@ -383,9 +387,96 @@ fn sample(img: &HubImage, x: f32, y: f32) -> Color {
     Color::rgb8((s[0] / n) as u8, (s[1] / n) as u8, (s[2] / n) as u8)
 }
 
-/// Where the main colours of `pixels` are: `k` places (0..1) found by
-/// grouping the colours (k-means) and taking, for each group, the pixel
-/// nearest its middle.
+/// The main colours of a picture, at most `k`, the most covering first.
+/// The colours are counted in bins (32 steps a channel); bins of a
+/// sliver of the picture (anti-aliased edges, noise) are left out. The
+/// first colour is the most common; each next one is the colour farthest
+/// from those taken, weighted by how much it covers, so a big patch of
+/// one colour does not take two places and a small but distinct patch
+/// (a yellow among beige, red and blue) is not lost. The groups are then
+/// settled by a few rounds of k-means over the bins.
+pub fn main_colors(px: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
+    use std::collections::HashMap;
+    let mut bins: HashMap<u32, (f64, [f64; 3])> = HashMap::new();
+    for p in px {
+        let key = ((p[0] as u32 >> 3) << 10) | ((p[1] as u32 >> 3) << 5) | (p[2] as u32 >> 3);
+        let e = bins.entry(key).or_insert((0.0, [0.0; 3]));
+        e.0 += 1.0;
+        for c in 0..3 {
+            e.1[c] += p[c] as f64;
+        }
+    }
+    let total = px.len().max(1) as f64;
+    let least = (total * 0.004).max(1.0);
+    let mut cand: Vec<(f64, [f64; 3])> = bins
+        .into_values()
+        .filter(|(n, _)| *n >= least)
+        .map(|(n, s)| (n, [s[0] / n, s[1] / n, s[2] / n]))
+        .collect();
+    if cand.is_empty() {
+        return Vec::new();
+    }
+    cand.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let d2 = |a: &[f64; 3], b: &[f64; 3]| (0..3).map(|c| (a[c] - b[c]).powi(2)).sum::<f64>();
+    let mut centres: Vec<[f64; 3]> = vec![cand[0].1];
+    // A colour between two taken ones (on the line from one to the other,
+    // away from both ends) is where they meet, a soft edge, not a colour
+    // of its own.
+    let between = |c: &[f64; 3], centres: &[[f64; 3]]| {
+        centres.iter().enumerate().any(|(i, a)| {
+            centres[i + 1..].iter().any(|b| {
+                let ab: Vec<f64> = (0..3).map(|k| b[k] - a[k]).collect();
+                let len2: f64 = ab.iter().map(|v| v * v).sum();
+                if len2 < 1.0 {
+                    return false;
+                }
+                let t = (0..3).map(|k| (c[k] - a[k]) * ab[k]).sum::<f64>() / len2;
+                let off: f64 = (0..3).map(|k| (c[k] - (a[k] + t * ab[k])).powi(2)).sum();
+                (0.08..=0.92).contains(&t) && off < 18.0 * 18.0
+            })
+        })
+    };
+    while centres.len() < k {
+        let next = cand
+            .iter()
+            .filter(|(_, c)| !between(c, &centres))
+            .map(|(n, c)| {
+                let far = centres.iter().map(|q| d2(c, q)).fold(f64::INFINITY, f64::min);
+                (far * n.sqrt(), *c, far)
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0));
+        // Nothing left that differs (closer than about 24 levels).
+        match next {
+            Some((_, c, far)) if far > 24.0 * 24.0 => centres.push(c),
+            _ => break,
+        }
+    }
+    for _ in 0..8 {
+        let mut sum = vec![(0.0f64, [0.0f64; 3]); centres.len()];
+        for (n, c) in &cand {
+            let j = (0..centres.len())
+                .min_by(|a, b| d2(c, &centres[*a]).total_cmp(&d2(c, &centres[*b])))
+                .unwrap_or(0);
+            sum[j].0 += n;
+            for k in 0..3 {
+                sum[j].1[k] += c[k] * n;
+            }
+        }
+        for (j, (n, s)) in sum.iter().enumerate() {
+            if *n > 0.0 {
+                centres[j] = [s[0] / n, s[1] / n, s[2] / n];
+            }
+        }
+    }
+    centres
+        .into_iter()
+        .map(|c| [c[0] as f32, c[1] as f32, c[2] as f32])
+        .collect()
+}
+
+/// Where the main colours of `pixels` are: up to `k` places (0..1), one
+/// for each colour [`main_colors`] finds, on a pixel of that colour inside
+/// a patch of it.
 pub fn main_color_places(w: usize, h: usize, pixels: &[[u8; 3]], k: usize) -> Vec<(f32, f32)> {
     if w == 0 || h == 0 || pixels.len() < w * h || k == 0 {
         return Vec::new();
@@ -394,45 +485,7 @@ pub fn main_color_places(w: usize, h: usize, pixels: &[[u8; 3]], k: usize) -> Ve
         .iter()
         .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32])
         .collect();
-    // Start from pixels spread by brightness.
-    let mut order: Vec<usize> = (0..px.len()).collect();
-    order.sort_by(|a, b| {
-        let l = |p: &[f32; 3]| p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11;
-        l(&px[*a]).total_cmp(&l(&px[*b]))
-    });
-    let mut centres: Vec<[f32; 3]> = (0..k)
-        .map(|i| px[order[((i as f32 + 0.5) / k as f32 * (px.len() - 1) as f32) as usize]])
-        .collect();
-    let near = |c: &[[f32; 3]], p: &[f32; 3]| {
-        let mut best = (f32::INFINITY, 0);
-        for (j, q) in c.iter().enumerate() {
-            let d = (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2);
-            if d < best.0 {
-                best = (d, j);
-            }
-        }
-        best
-    };
-    for _ in 0..10 {
-        let mut sum = vec![[0.0f32; 3]; k];
-        let mut n = vec![0u32; k];
-        for p in &px {
-            let j = near(&centres, p).1;
-            for c in 0..3 {
-                sum[j][c] += p[c];
-            }
-            n[j] += 1;
-        }
-        for j in 0..k {
-            if n[j] > 0 {
-                centres[j] = [
-                    sum[j][0] / n[j] as f32,
-                    sum[j][1] / n[j] as f32,
-                    sum[j][2] / n[j] as f32,
-                ];
-            }
-        }
-    }
+    let centres = main_colors(&px, k);
     // For each group, of the pixels close to its colour, the one nearest
     // the middle of where they lie (so a mark sits inside a patch of the
     // colour, not on its edge).
@@ -499,6 +552,21 @@ fn dim() -> Color32 {
 /// The panel.
 pub fn color_hub(app: &mut App, ui: &mut Ui) {
     take_sampled(app);
+    // Pictures of the drawing dragged here, or picture files from
+    // outside, are let go anywhere on the panel (the owner's request); a
+    // frame shows it while they are over it.
+    let area = ui.max_rect().intersect(ui.clip_rect());
+    app.color_hub.drop_rect = Some(area);
+    let files_over = ui.ctx().input(|i| !i.raw.hovered_files.is_empty())
+        && app.pointer_screen.is_some_and(|p| area.contains(p));
+    if (app.transforming() && app.color_hub_drop_target()) || files_over {
+        ui.painter().rect_stroke(
+            area.shrink(1.0),
+            3.0,
+            Stroke::new(2.0, crate::theme::Tokens::SELECTION),
+            egui::StrokeKind::Inside,
+        );
+    }
     let w = ui.available_width().min(460.0);
     ui.add_space(4.0);
     ui.horizontal(|ui| {
@@ -1290,6 +1358,13 @@ fn image_area(app: &mut App, ui: &mut Ui, w: f32) {
             egui::FontId::proportional(12.0),
             ink(),
         );
+        p.text(
+            rect.center() + vec2(0.0, 32.0),
+            egui::Align2::CENTER_CENTER,
+            tr("color_hub.drop_hint"),
+            egui::FontId::proportional(10.5),
+            dim(),
+        );
         if resp.clicked() {
             pick_image(app);
         }
@@ -1374,30 +1449,99 @@ fn pick_image(app: &mut App) {
             &["png", "jpg", "jpeg", "bmp", "gif", "webp", "tif", "tiff"],
         )
         .set_title(tr("color_hub.pick_image"))
-        .pick_file(app, |app, path| match load_image(&path) {
-            Ok(img) => {
-                app.color_hub.image_marks = main_color_places(img.w, img.h, &img.pixels, 5);
-                app.color_hub.image = Some(img);
-                app.color_hub.edits.clear();
-                app.color_hub.chosen = 0;
-            }
-            Err(e) => app.status = trf("color_hub.image_failed", &[("error", &e)]),
-        });
+        .pick_file(app, |app, path| app.color_hub_take_file(&path));
+}
+
+impl HubState {
+    /// Take `img` as the Image way's picture: its main colours are
+    /// marked on it, and the panel shows it.
+    pub fn take_picture(&mut self, img: HubImage) {
+        self.image_marks = main_color_places(img.w, img.h, &img.pixels, 5);
+        self.image = Some(img);
+        self.edits.clear();
+        self.chosen = 0;
+        self.mode = Mode::Image;
+        self.show_palettes = false;
+    }
+}
+
+impl App {
+    /// A picture file for the Colour hub's Image way (chosen, or dropped
+    /// on the panel).
+    pub fn color_hub_take_file(&mut self, path: &std::path::Path) {
+        match load_image(path) {
+            Ok(img) => self.color_hub.take_picture(img),
+            Err(e) => self.status = trf("color_hub.image_failed", &[("error", &e)]),
+        }
+    }
+
+    /// Objects of the drawing with a picture among them dragged over the
+    /// Colour hub: let go, the picture goes to its Image way and they
+    /// stay where they were.
+    pub fn color_hub_drop_target(&self) -> bool {
+        self.has_document()
+            && self
+                .color_hub
+                .drop_rect
+                .zip(self.pointer_screen)
+                .is_some_and(|(r, p)| r.contains(p))
+            && self.color_hub_selection_picture().is_some()
+    }
+
+    /// The first picture among the selected objects (in groups and clip
+    /// frames too), as its pixels.
+    pub fn color_hub_selection_picture(&self) -> Option<image::RgbaImage> {
+        fn find(shapes: &[tracedraw_core::Shape]) -> Option<Vec<u8>> {
+            use tracedraw_core::ShapeKind;
+            shapes.iter().find_map(|s| match &s.kind {
+                ShapeKind::Bitmap { png, .. } => Some(png.to_vec()),
+                ShapeKind::Group { children } => find(children),
+                ShapeKind::ClipFrame { contents, .. } => find(contents),
+                _ => None,
+            })
+        }
+        let shapes: Vec<tracedraw_core::Shape> = self
+            .selection
+            .iter()
+            .filter_map(|id| self.doc().find_shape(*id).cloned())
+            .collect();
+        crate::bitmap_fx::decode(&find(&shapes)?)
+    }
+
+    /// The selection's picture let go on the Colour hub.
+    pub fn drop_selection_on_color_hub(&mut self) {
+        if let Some(img) = self.color_hub_selection_picture() {
+            self.color_hub
+                .take_picture(hub_image(image::DynamicImage::ImageRgba8(img)));
+        }
+    }
+}
+
+/// A picture made small for sampling, its see-through parts over white.
+pub fn hub_image(img: image::DynamicImage) -> HubImage {
+    let small = img.thumbnail(320, 320).to_rgba8();
+    let (w, h) = (small.width() as usize, small.height() as usize);
+    let pixels: Vec<[u8; 3]> = small
+        .pixels()
+        .map(|p| {
+            let a = p.0[3] as u32;
+            let over = |c: u8| ((c as u32 * a + 255 * (255 - a)) / 255) as u8;
+            [over(p.0[0]), over(p.0[1]), over(p.0[2])]
+        })
+        .collect();
+    HubImage {
+        w,
+        h,
+        pixels,
+        texture: None,
+    }
 }
 
 /// A picture, made small for sampling and for the texture.
 pub fn load_image(path: &std::path::Path) -> Result<HubImage, String> {
     let bytes = crate::files::read(path).map_err(|e| e.to_string())?;
     let img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
-    let small = img.thumbnail(320, 320).to_rgb8();
-    let (w, h) = (small.width() as usize, small.height() as usize);
-    let pixels: Vec<[u8; 3]> = small.pixels().map(|p| p.0).collect();
-    Ok(HubImage {
-        w,
-        h,
-        pixels,
-        texture: None,
-    })
+    Ok(hub_image(img))
 }
 
 /// Palettes: the harmonies kept with Save, as rows or cards.
@@ -1578,6 +1722,101 @@ mod tests {
         codes.sort();
         assert_eq!(codes, ["#1EC83C", "#E61E1E"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A picture dragged from the drawing and let go on the hub goes to
+    /// its Image way, and stays where it was in the drawing.
+    #[test]
+    fn a_picture_let_go_on_the_hub_gives_its_colours() {
+        use crate::app::Drag;
+        let mut app = App::headless();
+        app.settings.autocorrect.enabled = false;
+        let img = image::RgbaImage::from_fn(40, 20, |x, _| {
+            if x < 20 {
+                image::Rgba([230, 30, 30, 255])
+            } else {
+                image::Rgba([30, 200, 60, 255])
+            }
+        });
+        let id = app.place_image_at(img, None, None).expect("picture");
+        app.select(vec![id]);
+        let before = app.doc().find_shape(id).unwrap().bounds();
+        app.color_hub.drop_rect = Some(egui::Rect::from_min_size(pos2(1000.0, 100.0), vec2(300.0, 600.0)));
+        app.drag = Drag::Move {
+            start: tracedraw_core::geometry::Point::new(20.0, 20.0),
+            last: tracedraw_core::geometry::Point::new(40.0, 60.0),
+            total: tracedraw_core::geometry::Vec2::new(20.0, 40.0),
+            start_bounds: before,
+            source: None,
+            start_geometry: None,
+        };
+        app.pointer_screen = Some(pos2(500.0, 200.0));
+        assert!(!app.color_hub_drop_target());
+        app.pointer_screen = Some(pos2(1100.0, 200.0));
+        assert!(app.color_hub_drop_target());
+        app.end_drag();
+        assert_eq!(app.color_hub.mode, Mode::Image);
+        let mut codes: Vec<String> = app.color_hub.colors().into_iter().map(code).collect();
+        codes.dedup();
+        assert!(codes.contains(&"#E61E1E".to_string()), "{codes:?}");
+        assert!(codes.contains(&"#1EC83C".to_string()), "{codes:?}");
+        let after = app.doc().find_shape(id).unwrap().bounds();
+        assert_eq!(before, after, "the picture stays where it was");
+        // A rectangle alone is no picture to take.
+        let r = app.doc().find_shape(id).map(|_| ());
+        assert!(r.is_some());
+    }
+
+    /// Beige ground, a red, a blue and a smaller yellow patch, soft
+    /// edges between them: the four colours, each once, and no colour of
+    /// the edges.
+    #[test]
+    fn the_main_colours_are_each_patch_once_and_not_the_edges() {
+        let (w, h) = (120usize, 80usize);
+        let beige = [245u8, 240, 230];
+        let red = [220u8, 60, 40];
+        let blue = [20u8, 90, 170];
+        let yellow = [240u8, 190, 30];
+        let mut pixels: Vec<[u8; 3]> = (0..w * h)
+            .map(|i| {
+                let (x, y) = (i % w, i / w);
+                let (dx, dy) = (x as f32 - 30.0, y as f32 - 40.0);
+                if dx * dx / 400.0 + dy * dy / 900.0 < 1.0 {
+                    red
+                } else if (62..112).contains(&x) && (10..38).contains(&y) {
+                    blue
+                } else if (62..112).contains(&x) && (46..70).contains(&y) {
+                    yellow
+                } else {
+                    beige
+                }
+            })
+            .collect();
+        // Soften every edge: a 3 by 3 average.
+        let src = pixels.clone();
+        for y in 1..h - 1 {
+            for x in 1..w - 1 {
+                let mut s = [0u32; 3];
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (0, 2), (2, 1), (1, 2), (2, 2)] {
+                    let q = src[(y + dy - 1) * w + x + dx - 1];
+                    for c in 0..3 {
+                        s[c] += q[c] as u32;
+                    }
+                }
+                pixels[y * w + x] = [(s[0] / 9) as u8, (s[1] / 9) as u8, (s[2] / 9) as u8];
+            }
+        }
+        let px: Vec<[f32; 3]> = pixels.iter().map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]).collect();
+        let found = main_colors(&px, 5);
+        assert_eq!(found.len(), 4, "{found:?}");
+        for want in [beige, red, blue, yellow] {
+            assert!(
+                found.iter().any(|c| (0..3).all(|k| (c[k] - want[k] as f32).abs() < 10.0)),
+                "{want:?} not in {found:?}"
+            );
+        }
+        let marks = main_color_places(w, h, &pixels, 5);
+        assert_eq!(marks.len(), 4);
     }
 
     #[test]

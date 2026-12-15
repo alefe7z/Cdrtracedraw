@@ -15098,3 +15098,4 @@ color_hub.mode_tip = "Letakkan harmoni di roda RGB atau RYB, atau ambil warna da
 color_hub.wheel_tip = "Seret tanda untuk memutar harmoni (yang berlubang juga bergerak masuk-keluar); klik roda untuk menaruh warna dasar di sana" # mt
 color_hub.slider_tip = "Kecerahan (RGB) atau lebih gelap dan lebih terang (RYB)" # mt
 color_hub.image_tip = "Seret tanda untuk mengambil warna di bawahnya" # mt
+color_hub.drop_hint = "atau seret gambar ke sini dari gambar kerja atau folder" # mt

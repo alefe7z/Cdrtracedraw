@@ -200,6 +200,10 @@ Requests or warnings for whoever holds a claim, or for the next one.
 
 Newest first, one line per finished task: date, agent, what, commit.
 
+- 2026-12-15, Claude: Colour hub takes pictures dragged from the
+  drawing (`color_hub_drop_target`, `Drag::Move` arm in `end_drag`) or
+  dropped as files (`drop_files.rs`); `main_colors` finds each patch
+  once; the Attributes Eyedropper gives a picture's pixel colour as fill.
 - 2026-12-15, Claude: the extra shortcut keys (Pause, Print Screen,
   keypad, media and browser keys) work on Linux and macOS too: the
   patched eframe keeps the window's key events by physical key

@@ -166,6 +166,11 @@ ms on the test machine).
   that as its fill (outline). Reading the fill and outline of the group
   itself, which has none, made Apply take them away (#1550,
   `pick_drag_tests::copying_properties_from_a_group_takes_the_object_clicked`).
+  On a picture (a bitmap, also inside a group or clip frame) the fill
+  read is the colour of its pixels where it was clicked, as the Colour
+  Eyedropper reads it, a solid fill the Apply click gives (the owner's
+  request,
+  `eyedropper::tests::the_attributes_eyedropper_takes_a_pictures_colour_where_clicked`).
 - Apply mode, click (Shift+click or Ctrl+click samples again instead): one batch
   "Copy Attributes" with the ticked groups.
   - Fill and Outline: `SetFill`, `SetStroke`. The characters of a text

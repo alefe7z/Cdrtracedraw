@@ -15097,3 +15097,4 @@ color_hub.mode_tip = "Pôr a harmonia na roda RGB ou na roda RYB, ou tirar as co
 color_hub.wheel_tip = "Arraste uma marca para girar a harmonia (a vazada também anda para dentro e para fora); clique na roda para pôr a base ali"
 color_hub.slider_tip = "Brilho (RGB) ou mais escuro e mais claro (RYB)"
 color_hub.image_tip = "Arraste uma marca para pegar a cor embaixo dela"
+color_hub.drop_hint = "ou arraste uma imagem do desenho ou de uma pasta para cá"
