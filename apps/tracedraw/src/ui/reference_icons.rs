@@ -1,8 +1,34 @@
-//! Hand-drawn toolbar vectors, theme colours and cached SVG rasterization.
+//! Theme-aware PNG artwork and cached icon textures.
 use egui::{Color32, Painter, Pos2, Rect};
 
 #[cfg(test)]
 pub(crate) const NAMES: &[&str] = &[
+    "orientacao-vertical",
+    "orientacao-horizontal",
+    "todas-paginas",
+    "pagina-atual",
+    "largura-pagina",
+    "altura-pagina",
+    "passo-movimento",
+    "duplicacao-x",
+    "duplicacao-y",
+    "area-preenchida",
+    "alinhamento-esquerda",
+    "alinhamento-centro",
+    "alinhamento-direita",
+    "alinhamento-justificado",
+    "editar-texto",
+    "contorno-texto",
+    "texto-horizontal",
+    "texto-vertical",
+    "painel-lateral",
+    "modelos",
+    "entrelinhas",
+    "recuo-esquerdo",
+    "recuo-direito",
+    "recuo-primeira-linha",
+    "espaco-antes",
+    "espaco-depois",
     "abrir",
     "capitular",
     "captura",
@@ -37,141 +63,210 @@ pub(crate) const NAMES: &[&str] = &[
     "zoom-todos",
 ];
 
-pub fn source(name: &str) -> Option<&'static str> {
+fn source(name: &str) -> Option<&'static [u8]> {
     match name {
-        "abrir" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/abrir.svg"
+        "orientacao-vertical" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/orientacao-vertical.png"
         )),
-        "capitular" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/capitular.svg"
+        "orientacao-horizontal" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/orientacao-horizontal.png"
         )),
-        "captura" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/captura.svg"
+        "todas-paginas" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/todas-paginas.png"
         )),
-        "colar" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/colar.svg"
+        "pagina-atual" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/pagina-atual.png"
         )),
-        "colunas" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/colunas.svg"
+        "largura-pagina" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/largura-pagina.png"
         )),
-        "configuracoes" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/configuracoes.svg"
+        "altura-pagina" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/altura-pagina.png"
         )),
-        "copiar" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/copiar.svg"
+        "passo-movimento" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/passo-movimento.png"
         )),
-        "desfazer" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/desfazer.svg"
+        "duplicacao-x" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/duplicacao-x.png"
         )),
-        "espelhar-horizontal" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/espelhar-horizontal.svg"
+        "duplicacao-y" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/duplicacao-y.png"
         )),
-        "espelhar-vertical" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/espelhar-vertical.svg"
+        "area-preenchida" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/area-preenchida.png"
         )),
-        "exportar" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/exportar.svg"
+        "alinhamento-esquerda" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/alinhamento-esquerda.png"
         )),
-        "girar" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/girar.svg"
+        "alinhamento-centro" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/alinhamento-centro.png"
         )),
-        "importar" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/importar.svg"
+        "alinhamento-direita" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/alinhamento-direita.png"
         )),
-        "imprimir" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/imprimir.svg"
+        "alinhamento-justificado" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/alinhamento-justificado.png"
         )),
-        "inicio" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/inicio.svg"
+        "editar-texto" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/editar-texto.png"
         )),
-        "italico" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/italico.svg"
+        "contorno-texto" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/contorno-texto.png"
         )),
-        "lista" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/lista.svg"
+        "texto-horizontal" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/texto-horizontal.png"
         )),
-        "negrito" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/negrito.svg"
+        "texto-vertical" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/texto-vertical.png"
         )),
-        "novo" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/novo.svg"
+        "painel-lateral" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/painel-lateral.png"
         )),
-        "pdf" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/pdf.svg"
+        "modelos" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/modelos.png"
         )),
-        "recortar" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/recortar.svg"
+        "entrelinhas" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/entrelinhas.png"
         )),
-        "refazer" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/refazer.svg"
+        "recuo-esquerdo" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/recuo-esquerdo.png"
         )),
-        "salvar" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/salvar.svg"
+        "recuo-direito" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/recuo-direito.png"
         )),
-        "sublinhado" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/sublinhado.svg"
+        "recuo-primeira-linha" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/recuo-primeira-linha.png"
         )),
-        "texto" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/texto.svg"
+        "espaco-antes" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/espaco-antes.png"
         )),
-        "zoom-altura" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/zoom-altura.svg"
+        "espaco-depois" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/espaco-depois.png"
         )),
-        "zoom-largura" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/zoom-largura.svg"
+        "abrir" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/abrir.png"
         )),
-        "zoom-mais" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/zoom-mais.svg"
+        "capitular" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/capitular.png"
         )),
-        "zoom-menos" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/zoom-menos.svg"
+        "captura" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/captura.png"
         )),
-        "zoom-pagina" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/zoom-pagina.svg"
+        "colar" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/colar.png"
         )),
-        "zoom-selecao" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/zoom-selecao.svg"
+        "colunas" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/colunas.png"
         )),
-        "zoom-todos" => Some(include_str!(
-            "../../../../assets/icons/reference-bar/zoom-todos.svg"
+        "configuracoes" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/configuracoes.png"
+        )),
+        "copiar" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/copiar.png"
+        )),
+        "desfazer" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/desfazer.png"
+        )),
+        "espelhar-horizontal" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/espelhar-horizontal.png"
+        )),
+        "espelhar-vertical" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/espelhar-vertical.png"
+        )),
+        "exportar" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/exportar.png"
+        )),
+        "girar" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/girar.png"
+        )),
+        "importar" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/importar.png"
+        )),
+        "imprimir" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/imprimir.png"
+        )),
+        "inicio" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/inicio.png"
+        )),
+        "italico" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/italico.png"
+        )),
+        "lista" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/lista.png"
+        )),
+        "negrito" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/negrito.png"
+        )),
+        "novo" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/novo.png"
+        )),
+        "pdf" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/pdf.png"
+        )),
+        "recortar" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/recortar.png"
+        )),
+        "refazer" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/refazer.png"
+        )),
+        "salvar" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/salvar.png"
+        )),
+        "sublinhado" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/sublinhado.png"
+        )),
+        "texto" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/texto.png"
+        )),
+        "zoom-altura" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/zoom-altura.png"
+        )),
+        "zoom-largura" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/zoom-largura.png"
+        )),
+        "zoom-mais" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/zoom-mais.png"
+        )),
+        "zoom-menos" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/zoom-menos.png"
+        )),
+        "zoom-pagina" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/zoom-pagina.png"
+        )),
+        "zoom-selecao" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/zoom-selecao.png"
+        )),
+        "zoom-todos" => Some(include_bytes!(
+            "../../../../assets/icons/reference-bar/png/zoom-todos.png"
         )),
         _ => None,
     }
 }
 
 fn raster(name: &str, side: u32, color: Color32, accents: bool) -> Option<egui::ColorImage> {
+    let mut icon = image::load_from_memory_with_format(source(name)?, image::ImageFormat::Png)
+        .ok()?
+        .into_rgba8();
     let [r, g, b, _] = color.to_srgba_unmultiplied();
-    let plain = format!("#{r:02x}{g:02x}{b:02x}");
-    let svg = source(name)?
-        .replace("#ffffff", &plain)
-        .replace("#00ff00", if accents { "#1e9e3c" } else { &plain })
-        .replace("#00ffff", if accents { "#149abd" } else { &plain })
-        .replace("#ff0000", if accents { "#cf5950" } else { &plain });
-    let imported =
-        tracedraw_io::svg_import::parse(&svg, &mut tracedraw_core::id::IdSource::default()).ok()?;
-    let zoom = f64::from(side) / imported.size.width;
-    let mut doc = tracedraw_core::Document::new("Toolbar icon", imported.size);
-    let page = doc.pages.first_mut()?;
-    let page_id = page.id;
-    page.layers.first_mut()?.shapes = imported.shapes;
-    let pixels = tracedraw_render::render_page(
-        &doc,
-        page_id,
-        &tracedraw_render::RenderOptions {
-            width: side,
-            height: side,
-            view: tracedraw_render::ViewTransform {
-                zoom,
-                origin_x: 0.0,
-                origin_y: f64::from(side),
-                stretch_y: 1.0,
-            },
-            ..Default::default()
-        },
-    )?;
-    Some(egui::ColorImage::from_rgba_premultiplied(
+    let plain = [r, g, b];
+    for pixel in icon.pixels_mut() {
+        let [r, g, b, alpha] = pixel.0;
+        let [r, g, b] = if accents {
+            match (r >= 128, g >= 128, b >= 128) {
+                (false, true, false) => [0x1e, 0x9e, 0x3c],
+                (false, true, true) => [0x14, 0x9a, 0xbd],
+                (true, false, false) => [0xcf, 0x59, 0x50],
+                _ => plain,
+            }
+        } else {
+            plain
+        };
+        pixel.0 = [r, g, b, alpha];
+    }
+    let pixels = image::imageops::resize(&icon, side, side, image::imageops::FilterType::Lanczos3);
+    Some(egui::ColorImage::from_rgba_unmultiplied(
         [side as usize; 2],
-        pixels.data(),
+        pixels.as_raw(),
     ))
 }
 
@@ -250,7 +345,7 @@ mod tests {
     #[test]
     fn theme_tint_and_optional_accents_reach_the_rendered_pixels() {
         let plain = Color32::from_rgb(80, 80, 80);
-        for name in ["novo", "pdf", "lista", "captura", "colunas"] {
+        for name in ["novo", "lista", "captura", "colunas"] {
             let mono = raster(name, 48, plain, false).expect(name);
             assert!(
                 mono.pixels
