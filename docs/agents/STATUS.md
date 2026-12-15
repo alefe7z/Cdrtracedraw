@@ -4,13 +4,15 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `b6f738e70 Handoff report: ruler guidelines while guidelines are hidden`
-- Commits on the branch: 2890
+- Last commit before this one: `ef2c0eb97 Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt`
+- Commits on the branch: 3367
 
 ## Last 20 commits
 
+- `ef2c0eb97` 2026-12-15 13:50 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `b6f738e70` 2026-12-15 13:50 Claude: Handoff report: ruler guidelines while guidelines are hidden
 - `fd8698a7f` 2026-12-15 13:50 Claude: Guidelines pulled out of a ruler show while guidelines are hidden
+- `9167b8ec1` 2026-12-15 10:40 Alefe Miranda Silveira: Record command lookup publication and integration checks
 - `540b586f7` 2026-12-15 13:38 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `28c5295fd` 2026-12-15 13:38 Claude: Handoff report: wider Units list
 - `fc3fc835c` 2026-12-15 13:37 Claude: Units: 65 more, under a heading each
@@ -27,21 +29,17 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `b4a27525c` 2026-12-15 09:23 Alefe Miranda Silveira: Claim inward rectangle edge work
 - `693b3de1c` 2026-12-15 09:18 Alefe Miranda Silveira: Document inward rectangle edge drag limits
 - `6dbff7aa6` 2026-12-15 09:06 Alefe Miranda Silveira: Hand off the published live colour hub branch to Claude
-- `bb206c17d` 2026-12-15 09:05 Alefe Miranda Silveira: Add live and manual colour wheel fills with one undo step per drag
-- `8758093f8` 2026-12-15 12:03 Claude: Handoff report: expected conflict with the Codex live colour hub
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (5)
-- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/CONTEXT.md` (3)
 - `docs/features.md` (1)
 - `docs/behavior/rulers-grid-guidelines.md` (1)
-- `docs/agents/handoffs/bojo-formatos.png` (1)
 - `docs/agents/handoffs/2026-12-15-unidades-ampliadas.md` (1)
 - `docs/agents/handoffs/2026-12-15-localizar-comando.md` (1)
+- `docs/agents/handoffs/2026-12-15-localizar-comando-publicado.md` (1)
 - `docs/agents/handoffs/2026-12-15-guias-ocultas.md` (1)
-- `docs/agents/handoffs/2026-12-15-bojo.md` (1)
-- `docs/agents/handoffs/2026-12-15-bojo-publicado.md` (1)
 - `apps/tracedraw/src/ui/propbar.rs` (1)
 - `apps/tracedraw/src/ui/options_pages.rs` (1)
 - `apps/tracedraw/src/ui/layout_options.rs` (1)
@@ -62,14 +60,16 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/pt-BR.toml` (1)
 - `apps/tracedraw/lang/pl.toml` (1)
 - `apps/tracedraw/lang/nl.toml` (1)
+- `apps/tracedraw/lang/lo.toml` (1)
+- `apps/tracedraw/lang/ko.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | ui/calculator, tools_menu, dialogs, help, lang | 2026-12-15 | Tools > Calculations |
 
 ## Uncommitted when generated
 
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-15-localizar-comando-publicado.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

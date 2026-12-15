@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | ui/calculator, tools_menu, dialogs, help, lang | 2026-12-15 | Tools > Calculations |
 
 ## Notes for other agents
 
