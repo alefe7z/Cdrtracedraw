@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `f9a6d390d Follow the Codex toolbar pictures and print order in tests`
-- Commits on the branch: 3025
+- Last commit before this one: `7fbc958f0 Request installers [exe]`
+- Commits on the branch: 3026
 
 ## Last 20 commits
 
+- `7fbc958f0` 2026-12-15 19:44 Claude: Request installers [exe]
 - `f9a6d390d` 2026-12-15 19:44 Claude: Follow the Codex toolbar pictures and print order in tests
 - `e0f3ccf48` 2026-12-15 19:21 Claude: Follow the Codex print changes in two tests
 - `b398a9254` 2026-12-15 19:10 Claude: Record the integration of the Codex branches
@@ -28,40 +29,17 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `41ccd8271` 2026-12-15 14:03 Alefe Miranda Silveira: Respect print page and plate selection, connect CMYK profiles and keep print windows open
 - `fa45e3147` 2026-12-15 13:42 Alefe Miranda Silveira: Update agent status after claim
 - `f25e518e6` 2026-12-15 13:41 Alefe Miranda Silveira: Include bitmap plate detection and print messages in claim
-- `f3e7197f7` 2026-12-15 16:38 Claude: Regenerate agent status
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (3)
-- `docs/agents/CONTEXT.md` (3)
+- `docs/agents/handoffs/README.md` (2)
 - `docs/agents/handoffs/2026-12-15-integracao-codex.md` (2)
+- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/export.rs` (2)
-- `vendor/egui/src/response.rs` (1)
-- `vendor/egui/src/lib.rs` (1)
-- `vendor/README.md` (1)
-- `docs/features.md` (1)
 - `docs/agents/handoffs/2026-12-15-deslocamento-contorno.md` (1)
-- `docs/agents/handoffs/2026-12-15-controles-como-comandos.md` (1)
 - `docs/agents/handoffs/2026-12-15-contorno-previa.md` (1)
-- `apps/tracedraw/src/ui/tips.rs` (1)
-- `apps/tracedraw/src/ui/tip_audit.rs` (1)
-- `apps/tracedraw/src/ui/options.rs` (1)
-- `apps/tracedraw/src/ui/mod.rs` (1)
 - `apps/tracedraw/src/ui/icons.rs` (1)
-- `apps/tracedraw/src/ui/control_commands.txt` (1)
-- `apps/tracedraw/src/ui/control_commands.rs` (1)
-- `apps/tracedraw/src/ui/command_search.rs` (1)
-- `apps/tracedraw/src/settings.rs` (1)
-- `apps/tracedraw/src/pick_drag_tests.rs` (1)
-- `apps/tracedraw/src/lib.rs` (1)
-- `apps/tracedraw/src/interaction.rs` (1)
 - `apps/tracedraw/src/field_focus_tests.rs` (1)
-- `apps/tracedraw/src/app.rs` (1)
-- `apps/tracedraw/lang/zh-TW.toml` (1)
-- `apps/tracedraw/lang/zh-CN.toml` (1)
-- `apps/tracedraw/lang/vi.toml` (1)
-- `apps/tracedraw/lang/uk.toml` (1)
-- `apps/tracedraw/lang/tr.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,4 +47,5 @@ None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/handoffs/2026-12-15-integracao-codex.md
     ?? docs/agents/STATUS.md.tmp

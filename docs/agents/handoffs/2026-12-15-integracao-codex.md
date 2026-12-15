@@ -51,6 +51,7 @@ O que entrou:
   - `enter_prints_from_the_print_dialog`: a janela de impressão agora fica aberta depois de imprimir.
   - `new_and_template_icons_have_the_green_circled_plus`: o ícone "Modelos" agora é a figura PNG.
 - Depois de ajustados, os 3 testes e os 2 vizinhos passaram (5 aprovados), o que dá 5163 aprovados e 0 falhas na suíte.
+- .exe publicado: release `build-20261215-1944-7fbc958` (commit 7fbc958f0), com o instalador, o .exe, o .zip portátil e o SHA256SUMS.
 
 ## 5. Riscos, Pendências e Próxima Ação
 
