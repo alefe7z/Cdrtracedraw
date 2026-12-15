@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `786ef6344 Every control is a command, with a box at the pointer for fields`
-- Commits on the branch: 3011
+- Last commit before this one: `1180845ff Update agent status`
+- Commits on the branch: 3012
 
 ## Last 20 commits
 
+- `1180845ff` 2026-12-15 18:57 Claude: Update agent status
 - `786ef6344` 2026-12-15 18:57 Claude: Every control is a command, with a box at the pointer for fields
 - `0d9747fc8` 2026-12-15 15:21 Alefe Miranda Silveira: Claim contour offset work
 - `5fc82b198` 2026-12-15 14:17 Alefe Miranda Silveira: Record published print fixes for Claude integration
@@ -28,11 +29,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `14909f2b4` 2026-12-15 14:05 TraceDraw Maintainers: Clones follow their master into and out of a clip frame (#6454)
 - `c87dd66b4` 2026-12-15 14:10 Claude: Merge command lookup by clicking from codex/localizar-comando
 - `dcba0ea64` 2026-12-15 14:10 Claude: Merge the inward and outward rectangle edge bulges from codex/bojo-bidirecional
-- `0c727b520` 2026-12-15 14:07 Claude: Handoff report: check of the Codex branches
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (6)
+- `docs/agents/CONTEXT.md` (5)
 - `docs/agents/handoffs/README.md` (3)
 - `vendor/egui/src/response.rs` (1)
 - `vendor/egui/src/lib.rs` (1)
@@ -65,10 +65,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | contour_tool.rs, canvas.rs, effect_drag_preview.rs | 2026-12-15 | Contour offset |
+None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-15-contorno-previa.md
+    A  docs/agents/handoffs/2026-12-15-deslocamento-contorno.md
+    M  docs/agents/handoffs/README.md
+    A  docs/agents/handoffs/contorno-previa.png
     ?? docs/agents/STATUS.md.tmp

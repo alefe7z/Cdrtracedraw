@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | contour_tool.rs, canvas.rs, effect_drag_preview.rs | 2026-12-15 | Contour offset |
 
 ## Notes for other agents
 
@@ -200,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-15 Codex [Deslocamento de contorno](handoffs/2026-12-15-deslocamento-contorno.md) · código local fc65af771 · 31 testes passaram
 - 2026-12-15 Codex [Impressão CMYK publicada](handoffs/2026-12-15-impressao-cmyk-publicada.md) · codex/print-pages 41ccd8271 disponível para integração pelo Claude.
 - 2026-12-15 Codex [Impressão CMYK](handoffs/2026-12-15-impressao-cmyk.md) · codex/print-pages local 41ccd8271 · 56 testes aprovados. Pendente validação física.
 - 2026-12-15 Claude: [every control is a command](handoffs/2026-12-15-controles-como-comandos.md): `ui/control_commands.rs`, egui widget hook in `vendor/egui`, `ui/control_commands.txt` written by the ignored test `write_the_control_command_list`.
