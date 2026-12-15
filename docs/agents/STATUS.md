@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `ff4696c6c Note edge bulges and command lookup by clicking in the features list`
-- Commits on the branch: 2899
+- Last commit before this one: `0f41a7f07 Handoff report: edge bulges and command lookup integrated`
+- Commits on the branch: 2900
 
 ## Last 20 commits
 
+- `0f41a7f07` 2026-12-15 14:39 Claude: Handoff report: edge bulges and command lookup integrated
 - `ff4696c6c` 2026-12-15 14:39 Claude: Note edge bulges and command lookup by clicking in the features list
 - `c87dd66b4` 2026-12-15 14:10 Claude: Merge command lookup by clicking from codex/localizar-comando
 - `dcba0ea64` 2026-12-15 14:10 Claude: Merge the inward and outward rectangle edge bulges from codex/bojo-bidirecional
@@ -28,14 +29,14 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `44b1c483b` 2026-12-15 10:03 Alefe Miranda Silveira: Record published rectangle bow branch and integration steps
 - `954a5aac2` 2026-12-15 09:43 Alefe Miranda Silveira: Report signed rectangle bows and V profiles with a geometry comparison
 - `4b8781599` 2026-12-15 09:42 Alefe Miranda Silveira: Draw inward and outward rectangle edges as arcs or straight V segments
-- `d6be0daba` 2026-12-15 12:31 Claude: Handoff index: keep the list in one block
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/handoffs/README.md` (4)
 - `docs/agents/CONTEXT.md` (2)
 - `docs/features.md` (1)
 - `docs/agents/handoffs/2026-12-15-localizar-comando-publicado.md` (1)
+- `docs/agents/handoffs/2026-12-15-integracao-bojo-localizar.md` (1)
 - `docs/agents/handoffs/2026-12-15-guias-ocultas.md` (1)
 - `docs/agents/handoffs/2026-12-15-conferencia-codex.md` (1)
 - `apps/tracedraw/src/guides.rs` (1)
@@ -49,6 +50,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    A  docs/agents/handoffs/2026-12-15-integracao-bojo-localizar.md
+    A  docs/agents/handoffs/2026-12-15-upstream-pos-0610.md
     M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
