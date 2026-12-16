@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `6eb692811 Update the agents' status file`
-- Commits on the branch: 3536
+- Last commit before this one: `0dee66305 Claim reference mirror workflow`
+- Commits on the branch: 3537
 
 ## Last 20 commits
 
+- `0dee66305` 2026-12-16 14:23 Alefe Miranda Silveira: Claim reference mirror workflow
 - `9cc6217de` 2026-12-16 14:03 Alefe Miranda Silveira: Document vector guide output, approved design and test evidence
 - `67dd21e16` 2026-12-16 13:54 Alefe Miranda Silveira: Claim vector guide output
 - `f5803f4cb` 2026-12-16 16:31 Claude: Record the integration of codex/smart-size
@@ -24,14 +25,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `87707a96e` 2026-12-16 12:40 Claude: Let the menu order test pass over the empty Studio and Animation menus
 - `39a4500f9` 2026-12-16 12:13 Claude: Record the integration of the Codex branches of 16/12
 - `e92e685ee` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/studio-animation-menu-bar' into claude/dazzling-gauss-f5ilgt
-- `bcecd7603` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/print-preview-context' into claude/dazzling-gauss-f5ilgt
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (3)
-- `docs/agents/handoffs/2026-12-16-tamanho-objeto.png` (1)
-- `docs/agents/handoffs/2026-12-16-tamanho-objeto.md` (1)
+- `docs/agents/handoffs/README.md` (2)
 - `docs/agents/handoffs/2026-12-16-integracao-codex-tamanho.md` (1)
 - `docs/agents/handoffs/2026-12-16-guias-vetoriais.png` (1)
 - `docs/agents/handoffs/2026-12-16-guias-vetoriais.md` (1)
@@ -50,5 +48,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
