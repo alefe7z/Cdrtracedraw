@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `f5803f4cb Record the integration of codex/smart-size`
-- Commits on the branch: 3532
+- Last commit before this one: `67dd21e16 Claim vector guide output`
+- Commits on the branch: 3533
 
 ## Last 20 commits
 
+- `67dd21e16` 2026-12-16 13:54 Alefe Miranda Silveira: Claim vector guide output
 - `f5803f4cb` 2026-12-16 16:31 Claude: Record the integration of codex/smart-size
 - `d2cdf09d2` 2026-12-16 16:08 Claude: Merge remote-tracking branch 'origin/codex/smart-size' into claude/dazzling-gauss-f5ilgt
 - `d5ed6ad83` 2026-12-16 16:06 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
@@ -26,18 +27,16 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `97517a903` 2026-12-16 09:07 Alefe Miranda Silveira: Document preview commands, separation screens and print validation
 - `28b496923` 2026-12-16 09:05 Alefe Miranda Silveira: Add sheet context commands, preview color modes and editable PostScript separation screens
 - `827d12c38` 2026-12-16 08:54 Alefe Miranda Silveira: Include advanced separation settings in print claim
-- `17895e8f9` 2026-12-16 11:45 Claude: Update agent status
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (4)
-- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (5)
+- `docs/agents/handoffs/README.md` (2)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `docs/agents/handoffs/2026-12-16-tamanho-objeto.png` (1)
 - `docs/agents/handoffs/2026-12-16-tamanho-objeto.md` (1)
 - `docs/agents/handoffs/2026-12-16-integracao-codex-tamanho.md` (1)
 - `docs/agents/handoffs/2026-12-16-encaixe-paletas-nas-linhas.md` (1)
-- `docs/agents/handoffs/2026-12-16-ctrl-t-compacto.md` (1)
 - `apps/tracedraw/src/ui/smart_size.rs` (1)
 - `apps/tracedraw/src/ui/palette_bars.rs` (1)
 - `apps/tracedraw/src/ui/palette.rs` (1)
@@ -60,6 +59,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/it.toml` (1)
 - `apps/tracedraw/lang/id.toml` (1)
 - `apps/tracedraw/lang/hu.toml` (1)
+- `apps/tracedraw/lang/hi.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,5 +69,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
