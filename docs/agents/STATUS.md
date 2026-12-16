@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `d2cdf09d2 Merge remote-tracking branch 'origin/codex/smart-size' into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 3056
+- Last commit before this one: `f5803f4cb Record the integration of codex/smart-size`
+- Commits on the branch: 3532
 
 ## Last 20 commits
 
+- `f5803f4cb` 2026-12-16 16:31 Claude: Record the integration of codex/smart-size
 - `d2cdf09d2` 2026-12-16 16:08 Claude: Merge remote-tracking branch 'origin/codex/smart-size' into claude/dazzling-gauss-f5ilgt
 - `d5ed6ad83` 2026-12-16 16:06 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `c0edbd017` 2026-12-16 16:06 Claude: Palettes dock in the rows of toolbars, beside them
@@ -26,17 +27,16 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `28b496923` 2026-12-16 09:05 Alefe Miranda Silveira: Add sheet context commands, preview color modes and editable PostScript separation screens
 - `827d12c38` 2026-12-16 08:54 Alefe Miranda Silveira: Include advanced separation settings in print claim
 - `17895e8f9` 2026-12-16 11:45 Claude: Update agent status
-- `593bc4ed8` 2026-12-16 11:45 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (4)
-- `docs/agents/CONTEXT.md` (3)
+- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (3)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `docs/agents/handoffs/2026-12-16-tamanho-objeto.png` (1)
 - `docs/agents/handoffs/2026-12-16-tamanho-objeto.md` (1)
+- `docs/agents/handoffs/2026-12-16-integracao-codex-tamanho.md` (1)
 - `docs/agents/handoffs/2026-12-16-encaixe-paletas-nas-linhas.md` (1)
-- `docs/agents/handoffs/2026-12-16-ctrl-t-visual.md` (1)
 - `docs/agents/handoffs/2026-12-16-ctrl-t-compacto.md` (1)
 - `apps/tracedraw/src/ui/smart_size.rs` (1)
 - `apps/tracedraw/src/ui/palette_bars.rs` (1)
@@ -63,10 +63,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | guides.rs, ui/menus.rs, settings.rs, lang | 2026-12-16 | Vector guides |
 
 ## Uncommitted when generated
 
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-16-integracao-codex-tamanho.md
     ?? docs/agents/STATUS.md.tmp

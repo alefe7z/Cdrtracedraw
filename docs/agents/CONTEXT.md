@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | guides.rs, ui/menus.rs, settings.rs, lang | 2026-12-16 | Vector guides |
 
 ## Notes for other agents
 
