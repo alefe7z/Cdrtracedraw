@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/smart-size`
-- Last commit before this one: `46f7846ef Claim smart sizing dialog`
-- Commits on the branch: 3524
+- Last commit before this one: `6954f25cc Implement the compact Object Size dialog with live dimensions and anchored scaling`
+- Commits on the branch: 3525
 
 ## Last 20 commits
 
+- `6954f25cc` 2026-12-16 13:04 Alefe Miranda Silveira: Implement the compact Object Size dialog with live dimensions and anchored scaling
 - `46f7846ef` 2026-12-16 12:47 Alefe Miranda Silveira: Claim smart sizing dialog
 - `673db6f15` 2026-12-16 12:46 Alefe Miranda Silveira: Record compact sizing dialog visual concept
 - `c5593b1cf` 2026-12-16 12:41 Alefe Miranda Silveira: Document the proposed object size dialog concept
@@ -28,14 +29,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `183dfa38e` 2026-12-16 08:30 Alefe Miranda Silveira: Supersede Tools submenu handoff with top-level menu preview
 - `203005da3` 2026-12-16 08:30 Alefe Miranda Silveira: Place Studio and Modules and Animation on the main menu bar
 - `f48dc0d45` 2026-12-16 08:29 Alefe Miranda Silveira: Claim top-level menu correction
-- `5d63cf63b` 2026-12-16 08:27 Alefe Miranda Silveira: Document new Tools sections with illustrative preview
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/handoffs/README.md` (5)
 - `docs/agents/CONTEXT.md` (4)
-- `docs/agents/handoffs/2026-12-16-print-inventario.md` (2)
 - `docs/agents/handoffs/2026-12-16-integracao-codex.md` (2)
+- `apps/tracedraw/src/ui/mod.rs` (2)
 - `apps/tracedraw/src/ui/menus.rs` (2)
 - `apps/tracedraw/lang/zh-TW.toml` (2)
 - `apps/tracedraw/lang/zh-CN.toml` (2)
@@ -71,32 +71,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/ar.toml
-    M  apps/tracedraw/lang/bn.toml
-    M  apps/tracedraw/lang/cs.toml
-    M  apps/tracedraw/lang/de.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/eo.toml
-    M  apps/tracedraw/lang/es.toml
-    M  apps/tracedraw/lang/fr.toml
-    M  apps/tracedraw/lang/hi.toml
-    M  apps/tracedraw/lang/hu.toml
-    M  apps/tracedraw/lang/id.toml
-    M  apps/tracedraw/lang/it.toml
-    M  apps/tracedraw/lang/ja.toml
-    M  apps/tracedraw/lang/ko.toml
-    M  apps/tracedraw/lang/lo.toml
-    M  apps/tracedraw/lang/nl.toml
-    M  apps/tracedraw/lang/pl.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/lang/ru.toml
-    M  apps/tracedraw/lang/tr.toml
-    M  apps/tracedraw/lang/uk.toml
-    M  apps/tracedraw/lang/vi.toml
-    M  apps/tracedraw/lang/zh-CN.toml
-    M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/help_shots.rs
-    M  apps/tracedraw/src/ui/dialogs.rs
-    M  apps/tracedraw/src/ui/mod.rs
-    A  apps/tracedraw/src/ui/smart_size.rs
     ?? docs/agents/STATUS.md.tmp
