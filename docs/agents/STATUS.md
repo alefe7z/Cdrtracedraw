@@ -4,11 +4,19 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `395b5278b Keep one key per menu command whatever is selected`
-- Commits on the branch: 3028
+- Last commit before this one: `593bc4ed8 Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt`
+- Commits on the branch: 3036
 
 ## Last 20 commits
 
+- `593bc4ed8` 2026-12-16 11:45 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
+- `131424675` 2026-12-16 11:45 Claude: Read control names per language without switching the language
+- `0dc2ee019` 2026-12-16 08:41 Alefe Miranda Silveira: Claim print preview context menu
+- `3012be611` 2026-12-16 08:32 Alefe Miranda Silveira: Record publication of top-level Studio and Animation menus
+- `183dfa38e` 2026-12-16 08:30 Alefe Miranda Silveira: Supersede Tools submenu handoff with top-level menu preview
+- `f48dc0d45` 2026-12-16 08:29 Alefe Miranda Silveira: Claim top-level menu correction
+- `5d63cf63b` 2026-12-16 08:27 Alefe Miranda Silveira: Document new Tools sections with illustrative preview
+- `a28f77e68` 2026-12-16 08:26 Alefe Miranda Silveira: Claim Studio and Animation menu sections
 - `395b5278b` 2026-12-16 11:25 Claude: Keep one key per menu command whatever is selected
 - `6667502d0` 2026-12-15 20:19 Claude: Record the published .exe of the Codex integration
 - `7fbc958f0` 2026-12-15 19:44 Claude: Request installers [exe]
@@ -21,35 +29,27 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `34c2548ce` 2026-12-15 16:05 Alefe Miranda Silveira: Record published contour offset branch and integration checks
 - `58b89f8f9` 2026-12-15 18:57 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `1180845ff` 2026-12-15 18:57 Claude: Update agent status
-- `786ef6344` 2026-12-15 18:57 Claude: Every control is a command, with a box at the pointer for fields
-- `e20839710` 2026-12-15 15:41 Alefe Miranda Silveira: Illustrate inside and outside contour previews
-- `6411e47da` 2026-12-15 15:35 Alefe Miranda Silveira: Document contour offset interaction and test results
-- `fc65af771` 2026-12-15 15:34 Alefe Miranda Silveira: Preview contour offsets across outline crossings and edit total distance
-- `0d9747fc8` 2026-12-15 15:21 Alefe Miranda Silveira: Claim contour offset work
-- `5fc82b198` 2026-12-15 14:17 Alefe Miranda Silveira: Record published print fixes for Claude integration
-- `16e65f0da` 2026-12-15 14:14 Alefe Miranda Silveira: Document print fixes, video evidence and 56 passing tests
-- `41ccd8271` 2026-12-15 14:03 Alefe Miranda Silveira: Respect print page and plate selection, connect CMYK profiles and keep print windows open
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (3)
-- `docs/agents/handoffs/2026-12-15-integracao-codex.md` (3)
-- `docs/agents/CONTEXT.md` (3)
-- `apps/tracedraw/src/export.rs` (2)
-- `docs/agents/handoffs/2026-12-16-atalho-separar.md` (1)
-- `docs/agents/handoffs/2026-12-15-deslocamento-contorno.md` (1)
-- `docs/agents/handoffs/2026-12-15-contorno-previa.md` (1)
+- `docs/agents/CONTEXT.md` (7)
+- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/handoffs/2026-12-16-ferramentas.md` (2)
+- `docs/agents/handoffs/2026-12-16-barra.md` (2)
+- `docs/agents/handoffs/2026-12-16-atalho-separar.md` (2)
+- `docs/agents/handoffs/2026-12-16-ferramentas.png` (1)
+- `docs/agents/handoffs/2026-12-16-barra.png` (1)
+- `docs/agents/handoffs/2026-12-15-integracao-codex.md` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
-- `apps/tracedraw/src/ui/icons.rs` (1)
+- `apps/tracedraw/src/ui/control_commands.rs` (1)
 - `apps/tracedraw/src/requests_1214_tests.rs` (1)
-- `apps/tracedraw/src/field_focus_tests.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | print_preview.rs, lang/*.toml | 2026-12-16 | Print sheet context menu |
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/ui/control_commands.rs
-    M  docs/agents/handoffs/2026-12-16-atalho-separar.md
     ?? docs/agents/STATUS.md.tmp
