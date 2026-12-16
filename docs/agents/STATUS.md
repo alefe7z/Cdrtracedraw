@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `593bc4ed8 Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 3036
+- Last commit before this one: `17895e8f9 Update agent status`
+- Commits on the branch: 3512
 
 ## Last 20 commits
 
+- `17895e8f9` 2026-12-16 11:45 Claude: Update agent status
 - `593bc4ed8` 2026-12-16 11:45 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `131424675` 2026-12-16 11:45 Claude: Read control names per language without switching the language
 - `0dc2ee019` 2026-12-16 08:41 Alefe Miranda Silveira: Claim print preview context menu
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `75d201604` 2026-12-15 19:07 Claude: Merge remote-tracking branch 'origin/codex/contour-offset' into claude/dazzling-gauss-f5ilgt
 - `34c2548ce` 2026-12-15 16:05 Alefe Miranda Silveira: Record published contour offset branch and integration checks
 - `58b89f8f9` 2026-12-15 18:57 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
-- `1180845ff` 2026-12-15 18:57 Claude: Update agent status
 
 ## Files changed in the last 10 commits
 
@@ -39,7 +39,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-16-atalho-separar.md` (2)
 - `docs/agents/handoffs/2026-12-16-ferramentas.png` (1)
 - `docs/agents/handoffs/2026-12-16-barra.png` (1)
-- `docs/agents/handoffs/2026-12-15-integracao-codex.md` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/ui/control_commands.rs` (1)
 - `apps/tracedraw/src/requests_1214_tests.rs` (1)
@@ -48,8 +47,9 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | print_preview.rs, lang/*.toml | 2026-12-16 | Print sheet context menu |
+| Codex | print_preview.rs, print_dialog.rs, lang/*.toml | 2026-12-16 | Print sheet context menu |
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
