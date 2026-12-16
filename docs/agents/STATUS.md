@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `b506a9cf9 Search field in every menu`
-- Commits on the branch: 3521
+- Last commit before this one: `c5593b1cf Document the proposed object size dialog concept`
+- Commits on the branch: 3522
 
 ## Last 20 commits
 
+- `c5593b1cf` 2026-12-16 12:41 Alefe Miranda Silveira: Document the proposed object size dialog concept
 - `b506a9cf9` 2026-12-16 13:28 Claude: Search field in every menu
 - `87707a96e` 2026-12-16 12:40 Claude: Let the menu order test pass over the empty Studio and Animation menus
 - `39a4500f9` 2026-12-16 12:13 Claude: Record the integration of the Codex branches of 16/12
@@ -28,12 +29,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `5d63cf63b` 2026-12-16 08:27 Alefe Miranda Silveira: Document new Tools sections with illustrative preview
 - `a28f77e68` 2026-12-16 08:26 Alefe Miranda Silveira: Claim Studio and Animation menu sections
 - `395b5278b` 2026-12-16 11:25 Claude: Keep one key per menu command whatever is selected
-- `6667502d0` 2026-12-15 20:19 Claude: Record the published .exe of the Codex integration
 
 ## Files changed in the last 10 commits
 
+- `docs/agents/handoffs/README.md` (4)
 - `docs/agents/CONTEXT.md` (4)
-- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-16-print-inventario.md` (2)
 - `docs/agents/handoffs/2026-12-16-integracao-codex.md` (2)
 - `apps/tracedraw/src/ui/menus.rs` (2)
@@ -69,6 +69,6 @@ None.
 
 ## Uncommitted when generated
 
-    A  docs/agents/handoffs/2026-12-16-ctrl-t-visual.md
+    A  docs/agents/handoffs/2026-12-16-ctrl-t-compacto.md
     M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
