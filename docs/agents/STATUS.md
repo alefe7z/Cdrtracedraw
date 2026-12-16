@@ -3,12 +3,13 @@
 Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
-- Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `5d63cf63b Document new Tools sections with illustrative preview`
-- Commits on the branch: 3505
+- Branch: `codex/studio-animation-menu-bar`
+- Last commit before this one: `f48dc0d45 Claim top-level menu correction`
+- Commits on the branch: 3506
 
 ## Last 20 commits
 
+- `f48dc0d45` 2026-12-16 08:29 Alefe Miranda Silveira: Claim top-level menu correction
 - `5d63cf63b` 2026-12-16 08:27 Alefe Miranda Silveira: Document new Tools sections with illustrative preview
 - `a28f77e68` 2026-12-16 08:26 Alefe Miranda Silveira: Claim Studio and Animation menu sections
 - `395b5278b` 2026-12-16 11:25 Claude: Keep one key per menu command whatever is selected
@@ -28,11 +29,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `6411e47da` 2026-12-15 15:35 Alefe Miranda Silveira: Document contour offset interaction and test results
 - `fc65af771` 2026-12-15 15:34 Alefe Miranda Silveira: Preview contour offsets across outline crossings and edit total distance
 - `0d9747fc8` 2026-12-15 15:21 Alefe Miranda Silveira: Claim contour offset work
-- `5fc82b198` 2026-12-15 14:17 Alefe Miranda Silveira: Record published print fixes for Claude integration
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/CONTEXT.md` (5)
 - `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-15-integracao-codex.md` (3)
 - `apps/tracedraw/src/export.rs` (2)
@@ -52,5 +52,29 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/hu.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/ui/menus.rs
     ?? docs/agents/STATUS.md.tmp

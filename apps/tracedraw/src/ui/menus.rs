@@ -1520,11 +1520,15 @@ pub(crate) mod invoke {
     }
 }
 
-/// The menus of the menu bar in order, with their title keys: File, Edit,
-/// View, Object, Text (with Table as a submenu), Image, Effects, Page,
-/// Tools, Colours, Window, Help. The keys keep their historical names (`layout`
-/// for Page, `bitmaps` for Image) so saved shortcuts keep working.
-pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 13] {
+// Empty menus must not register placeholder commands in shortcut searches.
+fn empty_menu(_app: &mut App, ui: &mut Ui) {
+    if !invoke::active() {
+        ui.weak(tr("menu.no_commands"));
+    }
+}
+
+/// Top-level menus in display order. Keep existing keys stable for shortcuts.
+pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 15] {
     [
         ("menu.file", file_menu),
         ("menu.edit", edit_menu),
@@ -1536,6 +1540,8 @@ pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 13] {
         ("menu.text", text_menu),
         ("menu.table", table_menu),
         ("menu.tools", tools_menu),
+        ("menu.studio_modules", empty_menu),
+        ("menu.animation", empty_menu),
         ("menu.colors", colors_menu),
         ("menu.window", window_menu),
         ("menu.help", help_menu),
@@ -1543,8 +1549,15 @@ pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 13] {
 }
 
 /// The menus the bar shows with no drawing open.
-const MENUS_WITHOUT_DRAWING: [&str; 5] =
-    ["menu.file", "menu.tools", "menu.colors", "menu.window", "menu.help"];
+const MENUS_WITHOUT_DRAWING: [&str; 7] = [
+    "menu.file",
+    "menu.tools",
+    "menu.studio_modules",
+    "menu.animation",
+    "menu.colors",
+    "menu.window",
+    "menu.help",
+];
 
 /// Walk the menus without showing them, in a Ui of their own far off
 /// the screen, so nothing is drawn, hit or laid out beside the real
@@ -1855,13 +1868,9 @@ mod tests {
         all_menus().to_vec()
     }
 
-    /// The menu bar holds CD Draw's thirteen menus in the order of the
-    /// owner's reference (`docs/reference/ui-reference.md`): File, Edit,
-    /// View, Layout, Object, Effects, Bitmaps, Text, Table, Tools, Colours
-    /// (the owner's request), Window, Help. The trace commands sit under Bitmaps > Trace; the command
-    /// keys stay as they were, so saved shortcuts still work.
+    /// Check top-level order and the paths used by saved shortcuts.
     #[test]
-    fn the_menu_bar_lists_thirteen_menus_in_order() {
+    fn the_menu_bar_lists_fifteen_menus_in_order() {
         let keys: Vec<&str> = all_menus().iter().map(|(k, _)| *k).collect();
         assert_eq!(
             keys,
@@ -1876,6 +1885,8 @@ mod tests {
                 "menu.text",
                 "menu.table",
                 "menu.tools",
+                "menu.studio_modules",
+                "menu.animation",
                 "menu.colors",
                 "menu.window",
                 "menu.help",
@@ -1886,7 +1897,7 @@ mod tests {
             titles,
             [
                 "File", "Edit", "View", "Layout", "Object", "Effects", "Bitmaps", "Text", "Table",
-                "Tools", "Colors", "Window", "Help",
+                "Tools", "Studio and Modules", "Animation", "Colors", "Window", "Help",
             ]
         );
         for key in MENUS_WITHOUT_DRAWING {
