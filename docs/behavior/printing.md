@@ -167,7 +167,10 @@ bleed limit when it has one.
   overprint), Print separations in color, Advanced (the inks' screens),
   Show empty plates, and the plates with their ink and a box each: a
   plate unticked is left out of the separations
-  (`export::separations_doc`).
+  (`export::separations_doc`). Advanced stages inclusion, screen frequency
+  (10–600 lpi) and per-ink angles (0–180 degrees) until OK. Cancel or
+  Escape discards the draft. PostScript separations use these screens
+  through `export::page_screens` and `export::with_screens`.
 - Layout: As in document, Fit to page (with printer's marks) or
   Reposition images to a corner or the centre; the settings for a page
   (position, size, scale and tiles); tiled pages with marks and overlap;
@@ -373,7 +376,17 @@ dialog when it came from there.
   sheet; with the marks placement tool the printer's marks. The tile
   button turns tiled pages on.
 - Left: Pick, Imposition Layout, Marks Placement and Zoom (click zooms
-  in, right click out; Ctrl and the wheel zoom too).
+  in, Shift+click zooms out, Ctrl and the wheel zoom too).
+- Right-click the preview canvas with any tool for General (Ctrl+E),
+  Layout (Ctrl+L), Separations (Ctrl+S), Prepress (Ctrl+M), zoom in
+  (Ctrl++), zoom out (F3), Go to sheet (Ctrl+G), Full Screen (Ctrl+U),
+  View Color, View Separations, Print (Ctrl+P), Print This Sheet Now
+  (Ctrl+T) and Close Preview (Alt+C). Go to uses one-based physical
+  sheet numbers and keeps the selected ink when available.
+- Auto follows the output settings. Color and Grayscale override the
+  view. Viewing a single ink leaves all configured job plates enabled.
+  Ctrl+T in preview prints the current physical sheet with the job's
+  copies and plates. In the Print dialog it selects Current Page.
 - The sheet on the desktop with the printable area dashed, 3.5 mm in.
 - Bottom: first, previous, "n of m", next and last, then a tab per sheet,
   or with separations per plate that prints ("Page 1 - Cyan"; empty

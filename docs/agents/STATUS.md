@@ -3,12 +3,13 @@
 Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
-- Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `3012be611 Record publication of top-level Studio and Animation menus`
-- Commits on the branch: 3508
+- Branch: `codex/print-preview-context`
+- Last commit before this one: `0dc2ee019 Claim print preview context menu`
+- Commits on the branch: 3509
 
 ## Last 20 commits
 
+- `0dc2ee019` 2026-12-16 08:41 Alefe Miranda Silveira: Claim print preview context menu
 - `3012be611` 2026-12-16 08:32 Alefe Miranda Silveira: Record publication of top-level Studio and Animation menus
 - `183dfa38e` 2026-12-16 08:30 Alefe Miranda Silveira: Supersede Tools submenu handoff with top-level menu preview
 - `f48dc0d45` 2026-12-16 08:29 Alefe Miranda Silveira: Claim top-level menu correction
@@ -28,23 +29,21 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `1180845ff` 2026-12-15 18:57 Claude: Update agent status
 - `786ef6344` 2026-12-15 18:57 Claude: Every control is a command, with a box at the pointer for fields
 - `e20839710` 2026-12-15 15:41 Alefe Miranda Silveira: Illustrate inside and outside contour previews
-- `6411e47da` 2026-12-15 15:35 Alefe Miranda Silveira: Document contour offset interaction and test results
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (6)
+- `docs/agents/CONTEXT.md` (7)
 - `docs/agents/handoffs/README.md` (4)
 - `docs/agents/handoffs/2026-12-16-ferramentas.md` (2)
 - `docs/agents/handoffs/2026-12-16-barra.md` (2)
 - `docs/agents/handoffs/2026-12-15-integracao-codex.md` (2)
-- `apps/tracedraw/src/export.rs` (2)
 - `docs/agents/handoffs/2026-12-16-ferramentas.png` (1)
 - `docs/agents/handoffs/2026-12-16-barra.png` (1)
 - `docs/agents/handoffs/2026-12-16-atalho-separar.md` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/ui/icons.rs` (1)
 - `apps/tracedraw/src/requests_1214_tests.rs` (1)
-- `apps/tracedraw/src/field_focus_tests.rs` (1)
+- `apps/tracedraw/src/export.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -54,5 +53,32 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/hu.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/ui/print_dialog.rs
+    M  apps/tracedraw/src/ui/print_preview.rs
+    A  docs/agents/handoffs/2026-12-16-print-inventario.md
+    M  docs/behavior/printing.md
     ?? docs/agents/STATUS.md.tmp
