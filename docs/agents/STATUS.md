@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `f48dc0d45 Claim top-level menu correction`
-- Commits on the branch: 3506
+- Last commit before this one: `183dfa38e Supersede Tools submenu handoff with top-level menu preview`
+- Commits on the branch: 3507
 
 ## Last 20 commits
 
+- `183dfa38e` 2026-12-16 08:30 Alefe Miranda Silveira: Supersede Tools submenu handoff with top-level menu preview
 - `f48dc0d45` 2026-12-16 08:29 Alefe Miranda Silveira: Claim top-level menu correction
 - `5d63cf63b` 2026-12-16 08:27 Alefe Miranda Silveira: Document new Tools sections with illustrative preview
 - `a28f77e68` 2026-12-16 08:26 Alefe Miranda Silveira: Claim Studio and Animation menu sections
@@ -28,16 +29,17 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `e20839710` 2026-12-15 15:41 Alefe Miranda Silveira: Illustrate inside and outside contour previews
 - `6411e47da` 2026-12-15 15:35 Alefe Miranda Silveira: Document contour offset interaction and test results
 - `fc65af771` 2026-12-15 15:34 Alefe Miranda Silveira: Preview contour offsets across outline crossings and edit total distance
-- `0d9747fc8` 2026-12-15 15:21 Alefe Miranda Silveira: Claim contour offset work
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (6)
+- `docs/agents/handoffs/README.md` (4)
 - `docs/agents/handoffs/2026-12-15-integracao-codex.md` (3)
+- `docs/agents/handoffs/2026-12-16-ferramentas.md` (2)
 - `apps/tracedraw/src/export.rs` (2)
 - `docs/agents/handoffs/2026-12-16-ferramentas.png` (1)
-- `docs/agents/handoffs/2026-12-16-ferramentas.md` (1)
+- `docs/agents/handoffs/2026-12-16-barra.png` (1)
+- `docs/agents/handoffs/2026-12-16-barra.md` (1)
 - `docs/agents/handoffs/2026-12-16-atalho-separar.md` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/ui/icons.rs` (1)
@@ -51,8 +53,6 @@ None.
 ## Uncommitted when generated
 
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-16-barra.md
-    A  docs/agents/handoffs/2026-12-16-barra.png
-    M  docs/agents/handoffs/2026-12-16-ferramentas.md
+    M  docs/agents/handoffs/2026-12-16-barra.md
     M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
