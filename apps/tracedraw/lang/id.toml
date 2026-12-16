@@ -15235,3 +15235,4 @@ menu.window.workspace_essential = "Esensial" # mt
 welcome.ws_essential_desc = "Paling sedikit: tanpa bilah standar, panel, atau penggaris, menu pendek" # mt
 command_search.place_controls = "Bilah, panel, dan dialog" # mt
 menu.search_hint = "Cari di menu ini" # mt
+menu.studio.silk_screen = "Silk Screen" # mt

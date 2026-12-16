@@ -15246,3 +15246,4 @@ menu.window.workspace_essential = "Essentiel" # mt
 welcome.ws_essential_desc = "Le strict nécessaire : sans barre standard, panneaux ni règles, menus courts" # mt
 command_search.place_controls = "Barres, menus fixes et boîtes de dialogue" # mt
 menu.search_hint = "Rechercher dans ce menu" # mt
+menu.studio.silk_screen = "Silk Screen" # mt

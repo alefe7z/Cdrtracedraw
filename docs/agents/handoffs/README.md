@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-16 · [Submenu Silk Screen em Studio e Módulos](2026-12-16-menu-silk-screen.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-16 · [Guias vetoriais](2026-12-16-guias-vetoriais.md) · codex/vector-guides · ea34a7376
 - 2026-12-16 · [Tamanho do objeto](2026-12-16-tamanho-objeto.md) · codex/smart-size · 6954f25cc
 - 2026-12-16 · [Ctrl+T compacto](2026-12-16-ctrl-t-compacto.md)

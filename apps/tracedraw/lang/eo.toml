@@ -15325,3 +15325,4 @@ menu.window.workspace_essential = "Esenca" # mt
 welcome.ws_essential_desc = "La plej malmulte: sen norma breto, paneloj kaj liniloj, mallongaj menuoj" # mt
 command_search.place_controls = "Breto, paneloj kaj dialogoj" # mt
 menu.search_hint = "Serĉi en ĉi tiu menuo" # mt
+menu.studio.silk_screen = "Silk Screen" # mt

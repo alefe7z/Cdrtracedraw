@@ -15235,3 +15235,4 @@ menu.window.workspace_essential = "الأساسي" # mt
 welcome.ws_essential_desc = "أقل ما يمكن: بلا شريط قياسي أو لوحات أو مساطر، وقوائم قصيرة" # mt
 command_search.place_controls = "الأشرطة واللوحات ومربعات الحوار" # mt
 menu.search_hint = "البحث في هذه القائمة" # mt
+menu.studio.silk_screen = "Silk Screen" # mt

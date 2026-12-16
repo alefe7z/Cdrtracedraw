@@ -15327,3 +15327,4 @@ menu.window.workspace_essential = "Thiết yếu" # mt
 welcome.ws_essential_desc = "Ít nhất: không thanh chuẩn, bảng hay thước, menu ngắn" # mt
 command_search.place_controls = "Thanh, bảng và hộp thoại" # mt
 menu.search_hint = "Tìm trong menu này" # mt
+menu.studio.silk_screen = "Silk Screen" # mt

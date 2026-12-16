@@ -192,8 +192,10 @@ struct Field {
 
 /// The search field at the top of a menu body: its text, and whether
 /// Enter was pressed in it this frame. The text is forgotten when the
-/// menu closes.
-pub fn field(ui: &mut Ui) -> (String, bool) {
+/// menu closes. The field fits in the `rows` width the menu's rows take,
+/// so it never widens the menu (it took the whole room once: every menu
+/// was drawn some 590 px wide).
+pub fn field(ui: &mut Ui, rows: f32) -> (String, bool) {
     let id = ui.id().with("menu_search");
     let now = ui.ctx().cumulative_pass_nr();
     let mut st: Field = ui.ctx().data(|d| d.get_temp(id)).unwrap_or_default();
@@ -220,7 +222,7 @@ pub fn field(ui: &mut Ui) -> (String, bool) {
         let resp = ui.add(
             egui::TextEdit::singleline(&mut st.text)
                 .hint_text(crate::i18n::tr("menu.search_hint"))
-                .desired_width((ui.available_width() - 6.0).max(120.0)),
+                .desired_width((rows - super::menus::GUTTER - 10.0).max(120.0)),
         );
         if resp.has_focus() || resp.lost_focus() {
             enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -278,5 +280,18 @@ mod tests {
             assert!(!active());
         });
         out.textures_delta.clear();
+    }
+    #[test]
+    fn the_field_does_not_widen_the_menu() {
+        let ctx = egui::Context::default();
+        let mut width = 0.0;
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            egui::Area::new(egui::Id::new("menu_like")).show(ui.ctx(), |ui| {
+                let _ = field(ui, super::super::menus::MENU_WIDTH);
+                width = ui.min_rect().width();
+            });
+        });
+        out.textures_delta.clear();
+        assert!(width <= super::super::menus::MENU_WIDTH, "{width}");
     }
 }

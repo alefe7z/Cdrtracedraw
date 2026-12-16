@@ -15331,3 +15331,4 @@ menu.window.workspace_essential = "ພື້ນຖານ" # mt
 welcome.ws_essential_desc = "ໜ້ອຍທີ່ສຸດ: ບໍ່ມີແຖບມາດຕະຖານ, ແຜງ ຫຼື ໄມ້ບັນທັດ, ເມນູສັ້ນ" # mt
 command_search.place_controls = "ແຖບ, ແຜງ ແລະ ກ່ອງໂຕ້ຕອບ" # mt
 menu.search_hint = "ຊອກຫາໃນເມນູນີ້" # mt
+menu.studio.silk_screen = "Silk Screen" # mt

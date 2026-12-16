@@ -15235,3 +15235,4 @@ menu.window.workspace_essential = "Основное" # mt
 welcome.ws_essential_desc = "Самое необходимое: без стандартной панели, окон и линеек, короткие меню" # mt
 command_search.place_controls = "Панели, окна настройки и диалоги" # mt
 menu.search_hint = "Поиск в этом меню" # mt
+menu.studio.silk_screen = "Silk Screen" # mt

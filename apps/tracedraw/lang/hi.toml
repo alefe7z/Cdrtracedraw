@@ -15235,3 +15235,4 @@ menu.window.workspace_essential = "आवश्यक" # mt
 welcome.ws_essential_desc = "सबसे कम: मानक बार, पैनल और रूलर नहीं, छोटे मेनू" # mt
 command_search.place_controls = "बार, पैनल और संवाद" # mt
 menu.search_hint = "इस मेनू में खोजें" # mt
+menu.studio.silk_screen = "Silk Screen" # mt

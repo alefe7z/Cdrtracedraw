@@ -97,7 +97,7 @@ fn body_within<R>(ui: &mut Ui, max_height: f32, add: impl FnOnce(&mut Ui) -> R) 
     let (query, enter) = if unseen {
         (String::new(), false)
     } else {
-        crate::ui::menu_search::field(ui)
+        crate::ui::menu_search::field(ui, width.unwrap_or(MENU_WIDTH))
     };
     egui::ScrollArea::vertical()
         .id_salt("menu_scroll")
@@ -1570,6 +1570,16 @@ fn empty_menu(_app: &mut App, ui: &mut Ui) {
     }
 }
 
+/// Studio and Modules: the Silk Screen submenu, empty until the owner
+/// says what goes in it.
+fn studio_menu(_app: &mut App, ui: &mut Ui) {
+    sub(ui, "menu.studio.silk_screen", |ui| {
+        if !invoke::active() {
+            ui.weak(tr("menu.no_commands"));
+        }
+    });
+}
+
 /// Top-level menus in display order. Keep existing keys stable for shortcuts.
 pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 15] {
     [
@@ -1583,7 +1593,7 @@ pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 15] {
         ("menu.text", text_menu),
         ("menu.table", table_menu),
         ("menu.tools", tools_menu),
-        ("menu.studio_modules", empty_menu),
+        ("menu.studio_modules", studio_menu),
         ("menu.animation", empty_menu),
         ("menu.colors", colors_menu),
         ("menu.window", window_menu),
@@ -1976,8 +1986,8 @@ mod tests {
         assert!(find("menu.text.grammar").is_some(), "the grammar checker");
         assert!(find("menu.text.grammatik").is_none(), "the old key is gone");
         // The commands come in menu order, as the bar shows the menus.
-        // Studio and Modules and Animation have no commands yet (empty on
-        // purpose): every other menu has some.
+        // Studio and Modules (only the empty Silk Screen submenu) and
+        // Animation have no commands yet: every other menu has some.
         let empty = ["menu.studio_modules", "menu.animation"];
         let first = |menu: &str| {
             entries
@@ -1993,6 +2003,18 @@ mod tests {
             .map(|k| first(k).unwrap_or_else(|| panic!("{k} has no command")))
             .collect();
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
+    }
+
+    #[test]
+    fn studio_and_modules_holds_the_silk_screen_submenu() {
+        assert_eq!(crate::i18n::tr_in("pt-BR", "menu.studio.silk_screen"), "Silk Screen");
+        assert_eq!(crate::i18n::tr_in("en", "menu.studio.silk_screen"), "Silk Screen");
+        let ctx = crate::theme::ui_context();
+        let mut app = mixed_app();
+        super::ROWS.with(|r| r.borrow_mut().clear());
+        run_frame(&ctx, |ui| super::studio_menu(&mut app, ui));
+        let keys: Vec<String> = super::ROWS.with(|r| r.borrow().iter().map(|(k, _)| k.clone()).collect());
+        assert_eq!(keys, ["menu.studio.silk_screen"]);
     }
 
     fn run_frame(ctx: &Context, f: impl FnOnce(&mut Ui)) {

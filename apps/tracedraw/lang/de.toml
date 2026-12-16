@@ -15235,3 +15235,4 @@ menu.window.workspace_essential = "Essenziell" # mt
 welcome.ws_essential_desc = "Das Nötigste: ohne Standardleiste, Fenster und Lineale, kurze Menüs" # mt
 command_search.place_controls = "Leisten, Andockfenster und Dialoge" # mt
 menu.search_hint = "In diesem Menü suchen" # mt
+menu.studio.silk_screen = "Silk Screen" # mt
