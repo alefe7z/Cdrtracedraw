@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `0dee66305 Claim reference mirror workflow`
-- Commits on the branch: 3537
+- Last commit before this one: `0d168c299 Update the agents' status file`
+- Commits on the branch: 3538
 
 ## Last 20 commits
 
@@ -24,7 +24,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `b506a9cf9` 2026-12-16 13:28 Claude: Search field in every menu
 - `87707a96e` 2026-12-16 12:40 Claude: Let the menu order test pass over the empty Studio and Animation menus
 - `39a4500f9` 2026-12-16 12:13 Claude: Record the integration of the Codex branches of 16/12
-- `e92e685ee` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/studio-animation-menu-bar' into claude/dazzling-gauss-f5ilgt
 
 ## Files changed in the last 10 commits
 
@@ -42,10 +41,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | reference_mirror, transform_docker, menus, app, ui, lang | 2026-12-16 | Reference mirror |
+None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-16-simetria.md
+    A  docs/agents/handoffs/2026-12-16-simetria.png
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
