@@ -803,6 +803,7 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
     app.bar_rows.clear();
     app.palette_bands.clear();
     app.side_marks.clear();
+    palette_bars::sync_rows(app);
     bars::docked_rows(app, ui, Dock::Top);
     if app.show_status_bar && status_dock == Dock::Bottom {
         status_panel(app, ui, Panel::bottom("status_bar"));
@@ -820,7 +821,9 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
     let (palette_dock, palette_spot) = bars_layout.palette_place();
     let palette_beside = palette_spot == bars::PaletteSpot::Beside;
     let palette_edge = palette_spot == bars::PaletteSpot::Edge;
-    let show_palette = app.settings.palette.show_palette;
+    // A default palette put among the toolbars lies in their rows.
+    let show_palette =
+        app.settings.palette.show_palette && !app.settings.bars.palette_in_rows();
     // A document palette taken out into a bar of its own shows there, not
     // in the row as well. Hiding the default palette leaves it shown.
     // The image editing mode keeps no colours with the drawing.

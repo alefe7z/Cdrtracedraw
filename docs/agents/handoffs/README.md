@@ -4,6 +4,8 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
+- 2026-12-16 · [Paletas encaixam nas linhas de barras, ao lado delas, como no Corel](2026-12-16-encaixe-paletas-nas-linhas.md) · `claude/dazzling-gauss-f5ilgt`
+
 - 2026-12-16 · [Campo de busca em todos os menus](2026-12-16-busca-nos-menus.md) · `claude/dazzling-gauss-f5ilgt`
 
 - 2026-12-16 · [Integração das atualizações do Codex de 16/12](2026-12-16-integracao-codex.md) · `claude/dazzling-gauss-f5ilgt`

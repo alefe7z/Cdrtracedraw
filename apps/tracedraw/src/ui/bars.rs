@@ -64,6 +64,10 @@ pub enum Bar {
     /// A toolbar the user made (Options > Customization > Command Bars,
     /// New), by its slot in [`CUSTOM_IDS`] (#3264).
     Custom(u8),
+    /// The palette bar `k` (`App::extra_palettes`) lying in a row of
+    /// toolbars along the top, beside them (owner, 2026-12-16: palettes
+    /// dock among the toolbars as freely as the toolbars do).
+    PaletteBar(u8),
 }
 
 /// The most toolbars the user can make (#3264).
@@ -131,6 +135,7 @@ impl Bar {
             Bar::Transform => "menu.window.toolbar_transform",
             Bar::TimeTracker => "menu.window.toolbar_time_tracker",
             Bar::Custom(_) => "bars.custom_bar",
+            Bar::PaletteBar(_) => "palette.bar",
         }
     }
 
@@ -145,6 +150,10 @@ impl Bar {
                 .map(|c| c.name.clone())
                 .filter(|n| !n.trim().is_empty())
                 .unwrap_or_else(|| tr(self.key())),
+            Bar::PaletteBar(k) => crate::ui::palette_bars::bar_title(
+                app,
+                crate::ui::palette::Row::Extra(k as usize),
+            ),
             _ => tr(self.key()),
         }
     }
@@ -162,6 +171,7 @@ impl Bar {
             Bar::Transform => 7,
             Bar::TimeTracker => 8,
             Bar::Custom(n) => 100u8.saturating_add(n),
+            Bar::PaletteBar(k) => 160u8.saturating_add(k),
         }
     }
 
@@ -178,12 +188,45 @@ impl Bar {
             Bar::Transform => "transform",
             Bar::TimeTracker => "time_tracker",
             Bar::Custom(n) => CUSTOM_IDS[(n as usize).min(MAX_CUSTOM - 1)],
+            // Kept in the rows by its palette (`BarLayout::key_of`).
+            Bar::PaletteBar(_) => "palette_bar",
         }
     }
 
     /// The toolbar lies in a row when docked along the top or the bottom.
     pub fn in_rows(self) -> bool {
-        matches!(self, Bar::Custom(_)) || Bar::ROWS.contains(&self)
+        matches!(self, Bar::Custom(_) | Bar::PaletteBar(_)) || Bar::ROWS.contains(&self)
+    }
+
+    /// The bar can be dropped into a row of toolbars: the toolbars, and
+    /// the palettes (the default one and the palette bars), which then
+    /// lie beside them.
+    pub fn joins_rows(self) -> bool {
+        self.in_rows() || self == Bar::Palette
+    }
+
+    /// A palette in a row: it takes the room the toolbars of its row
+    /// leave (see [`share_row_flex`]).
+    pub fn is_palette(self) -> bool {
+        matches!(self, Bar::Palette | Bar::PaletteBar(_))
+    }
+
+    /// The palette strip the bar shows, if it is a palette.
+    pub fn palette_row(self) -> Option<crate::ui::palette::Row> {
+        match self {
+            Bar::Palette => Some(crate::ui::palette::Row::Main),
+            Bar::PaletteBar(k) => Some(crate::ui::palette::Row::Extra(k as usize)),
+            _ => None,
+        }
+    }
+
+    /// The height of the bar's band in a row: a palette's strip, else
+    /// [`Self::row_height`].
+    pub fn row_height_in(self, app: &App) -> f32 {
+        match self.palette_row() {
+            Some(which) => crate::ui::palette::thickness(app, which),
+            None => self.row_height(),
+        }
     }
 
     /// The height of the toolbar's band in a row, its line included, at
@@ -238,7 +281,7 @@ impl Bar {
     /// side, a column of buttons beside the toolbox (#3723).
     pub fn docks(self) -> &'static [Dock] {
         match self {
-            Bar::Toolbox | Bar::Palette | Bar::Custom(_) => &[
+            Bar::Toolbox | Bar::Palette | Bar::Custom(_) | Bar::PaletteBar(_) => &[
                 Dock::Top,
                 Dock::Bottom,
                 Dock::Left,
@@ -266,7 +309,8 @@ impl Bar {
             | Bar::Zoom
             | Bar::Transform
             | Bar::TimeTracker
-            | Bar::Custom(_) => Dock::Top,
+            | Bar::Custom(_)
+            | Bar::PaletteBar(_) => Dock::Top,
         }
     }
 
@@ -286,6 +330,14 @@ impl Bar {
             Bar::Transform => app.show_transform_toolbar,
             Bar::TimeTracker => app.settings.time_tracker.show_bar,
             Bar::Custom(n) => app.settings.bars.custom_bar(n).is_some_and(|c| c.shown),
+            Bar::PaletteBar(k) => {
+                (k as usize) < app.extra_palettes.len()
+                    && app
+                        .settings
+                        .palette_bars
+                        .get(k as usize)
+                        .is_some_and(|b| b.among_toolbars())
+            }
         }
     }
 
@@ -305,6 +357,9 @@ impl Bar {
                     c.shown = on;
                 }
             }
+            // A palette bar is shown while it is open (closed from its
+            // menu).
+            Bar::PaletteBar(_) => {}
         }
     }
 
@@ -341,6 +396,10 @@ impl Bar {
                     36.0 + TITLE_H + 4.0,
                 )
             }
+            Bar::PaletteBar(k) => crate::ui::palette_bars::floating_window_size(
+                app,
+                crate::ui::palette::Row::Extra(k as usize),
+            ),
         }
     }
 }
@@ -532,6 +591,13 @@ pub struct BarLayout {
     /// The toolbars the user made, in the order they were made (#3264).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom: Vec<CustomBar>,
+    /// The keys in [`BarLayout::rows`] of the palette bars, by their
+    /// index (`settings.palette_bars`): kept up to date each frame by
+    /// `palette_bars::sync_rows`. A palette bar lies in the rows of
+    /// toolbars while its key is in `rows`; the default palette while
+    /// "palette" is.
+    #[serde(skip)]
+    pub palette_keys: Vec<String>,
 }
 
 /// Where the docked palette lies on its side, from the window's edge
@@ -582,6 +648,7 @@ impl Default for BarLayout {
             palette_beside: None,
             palette_between: false,
             custom: Vec::new(),
+            palette_keys: Vec::new(),
         }
     }
 }
@@ -643,12 +710,52 @@ impl BarLayout {
         self.floating_pos.remove(id);
     }
 
-    /// Every toolbar that lies in rows: the built-in ones, then those the
-    /// user made.
+    /// Every bar that lies in rows: the built-in toolbars, those the
+    /// user made, then the palettes put among them.
     pub fn row_bars(&self) -> Vec<Bar> {
         let mut out = Bar::ROWS.to_vec();
         out.extend(self.custom.iter().map(|c| Bar::Custom(c.slot)));
+        if self.palette_in_rows() {
+            out.push(Bar::Palette);
+        }
+        out.extend(
+            self.palette_keys
+                .iter()
+                .enumerate()
+                .filter(|(k, key)| *k < 96 && self.rows.contains_key(key.as_str()))
+                .map(|(k, _)| Bar::PaletteBar(k as u8)),
+        );
         out
+    }
+
+    /// The key of `bar`'s place in [`BarLayout::rows`]: a palette bar's
+    /// names its palette, so it keeps its place when another closes.
+    pub fn key_of(&self, bar: Bar) -> String {
+        match bar {
+            Bar::PaletteBar(k) => self
+                .palette_keys
+                .get(k as usize)
+                .cloned()
+                .unwrap_or_else(|| format!("palette:#{k}")),
+            b => b.id().to_string(),
+        }
+    }
+
+    /// The key in [`BarLayout::rows`] of a palette bar showing the
+    /// palette `palette_id`.
+    pub fn palette_key(palette_id: &str) -> String {
+        format!("palette:{palette_id}")
+    }
+
+    /// The default palette lies in a row of toolbars, beside them.
+    pub fn palette_in_rows(&self) -> bool {
+        self.palette.horizontal() && self.rows.contains_key(Bar::Palette.id())
+    }
+
+    /// Take the default palette out of the rows of toolbars (it keeps
+    /// its dock).
+    pub fn palette_out_of_rows(&mut self) {
+        self.rows.remove(Bar::Palette.id());
     }
 
     /// Whether the docked palette lies beside the drawing (see
@@ -683,6 +790,14 @@ impl BarLayout {
             Bar::Transform => self.transform,
             Bar::TimeTracker => self.time_tracker,
             Bar::Custom(n) => self.custom_bar(n).map_or(Dock::Top, |c| c.dock),
+            // Only along the top, while among the toolbars.
+            Bar::PaletteBar(_) => {
+                if self.rows.contains_key(self.key_of(bar).as_str()) {
+                    Dock::Top
+                } else {
+                    Dock::Floating
+                }
+            }
         };
         if bar.docks().contains(&d) {
             d
@@ -710,6 +825,13 @@ impl BarLayout {
                 Some(c) => c.dock = dock,
                 None => return false,
             },
+            // Its place in the rows is set by `place_in_row`; anywhere
+            // else it leaves them (its own preferences say where).
+            Bar::PaletteBar(_) => {
+                if dock != Dock::Top {
+                    self.rows.remove(self.key_of(bar).as_str());
+                }
+            }
         }
         true
     }
@@ -744,7 +866,7 @@ impl BarLayout {
 
     /// The row and place of a toolbar along the top or the bottom.
     pub fn row_place(&self, bar: Bar) -> RowPlace {
-        self.rows.get(bar.id()).copied().unwrap_or_else(|| {
+        self.rows.get(self.key_of(bar).as_str()).copied().unwrap_or_else(|| {
             let first = self.row_bars().iter().position(|b| *b == bar).unwrap_or(0);
             [first as u32, 0]
         })
@@ -758,6 +880,7 @@ impl BarLayout {
             .iter()
             .enumerate()
             .filter(|(_, b)| self.dock(**b) == dock)
+            .filter(|(_, b)| !b.is_palette() || dock.horizontal())
             .map(|(i, b)| (self.row_place(*b), i, *b))
             .collect();
         placed.sort_by_key(|(place, first, _)| (*place, *first));
@@ -778,7 +901,7 @@ impl BarLayout {
     fn set_rows(&mut self, rows: &[Vec<Bar>]) {
         for (r, row) in rows.iter().enumerate() {
             for (k, b) in row.iter().enumerate() {
-                self.rows.insert(b.id().to_string(), [r as u32, k as u32]);
+                self.rows.insert(self.key_of(*b), [r as u32, k as u32]);
             }
         }
     }
@@ -787,7 +910,11 @@ impl BarLayout {
     /// toolbars of that edge keep their order.
     pub fn place_in_row(&mut self, bar: Bar, target: RowTarget) {
         let dock = target.dock();
-        if !bar.in_rows() || !self.set_dock(bar, dock) {
+        // A palette bar lies among the toolbars along the top only.
+        if matches!(bar, Bar::PaletteBar(_)) && dock != Dock::Top {
+            return;
+        }
+        if !bar.joins_rows() || !self.set_dock(bar, dock) {
             return;
         }
         let mut rows: Vec<Vec<Bar>> = self
@@ -859,10 +986,14 @@ pub const ROW_EDGE: f32 = 7.0;
 /// lies right of `p`; near a row's upper or lower line, a new row there.
 /// `None` off every row.
 pub fn row_target(spots: &[RowSpot], bar: Bar, p: Pos2) -> Option<RowTarget> {
-    if !bar.in_rows() {
+    if !bar.joins_rows() {
         return None;
     }
-    let spot = spots.iter().find(|s| s.rect.contains(p))?;
+    // A palette bar lies among the toolbars along the top only.
+    let spot = spots
+        .iter()
+        .filter(|s| !matches!(bar, Bar::PaletteBar(_)) || s.dock == Dock::Top)
+        .find(|s| s.rect.contains(p))?;
     let dock = spot.dock;
     if p.y < spot.rect.top() + ROW_EDGE {
         return Some(RowTarget::NewRow { dock, at: spot.row });
@@ -1545,6 +1676,7 @@ pub const PALETTE_PLACES: [((Dock, PaletteSpot), &str); 11] = [
 /// Put the palette at `dock`, at `spot` on that side (floating at `at`
 /// when given). The place is kept in the preferences.
 pub fn move_palette(app: &mut App, dock: Dock, spot: PaletteSpot, at: Option<Pos2>) {
+    app.settings.bars.palette_out_of_rows();
     move_bar(app, Bar::Palette, dock, at);
     if dock != Dock::Floating && app.settings.bars.dock(Bar::Palette) == dock {
         let between = spot == PaletteSpot::Between && matches!(dock, Dock::Left | Dock::Right);
@@ -1618,6 +1750,65 @@ pub fn move_bar(app: &mut App, bar: Bar, dock: Dock, at: Option<Pos2>) {
     }
 }
 
+/// The ghost of the bar `drag` held at `p`: as long as the bar is in its
+/// row (or its natural length), and as tall as its band.
+fn ghost_rect(app: &App, ctx: &egui::Context, drag: BarDrag, p: Pos2) -> Rect {
+    let len = match drag.bar.palette_row() {
+        Some(which) => crate::ui::palette::natural_len(app, which),
+        None => ctx
+            .data(|d| d.get_temp::<f32>(egui::Id::new(("bar_natural", drag.bar.salt()))))
+            .unwrap_or(320.0),
+    };
+    let tall = match drag.bar {
+        Bar::Toolbox => Tokens::tool_button() + 6.0,
+        b => b.row_height_in(app),
+    };
+    let size = vec2(len.clamp(80.0, 520.0), tall);
+    // Held where it was taken, at most its own length from the pointer.
+    let grab = vec2(drag.grab.x.clamp(0.0, size.x), drag.grab.y.clamp(0.0, size.y));
+    Rect::from_min_size(p - grab, size)
+}
+
+/// What a drop into the rows of toolbars at `t` shows (as CorelDRAW
+/// does): a ghost of the bar following the pointer (`ghost`, its name in
+/// it) and a line where it will lie, between bars of a row or between
+/// two rows.
+pub fn paint_drop(
+    painter: &egui::Painter,
+    spots: &[RowSpot],
+    t: RowTarget,
+    bar: Bar,
+    ghost: Rect,
+    name: &str,
+) {
+    let blue = Color32::from_rgb(0x1E, 0x78, 0xD7);
+    painter.rect(
+        ghost,
+        2.0,
+        Tokens::panel().gamma_multiply(0.55),
+        Stroke::new(1.0, Tokens::text_dim().gamma_multiply(0.8)),
+        egui::StrokeKind::Inside,
+    );
+    // Its grip and its name, faded.
+    for i in 0..4 {
+        let y = ghost.top() + 6.0 + 4.0 * i as f32;
+        if y > ghost.bottom() - 4.0 {
+            break;
+        }
+        painter.circle_filled(pos2(ghost.left() + 5.0, y), 1.0, Tokens::text_dim());
+    }
+    painter.text(
+        pos2(ghost.left() + 12.0, ghost.center().y),
+        egui::Align2::LEFT_CENTER,
+        name,
+        egui::FontId::proportional(11.0),
+        Tokens::text_dim(),
+    );
+    if let Some(mark) = row_mark(spots, t, bar) {
+        painter.rect(mark, 1.0, blue, Stroke::NONE, egui::StrokeKind::Inside);
+    }
+}
+
 /// While a bar is dragged: the place it would go, highlighted; on release
 /// it goes there.
 pub fn drag_overlay(app: &mut App, ctx: &egui::Context, menu_h: f32) {
@@ -1641,17 +1832,19 @@ pub fn drag_overlay(app: &mut App, ctx: &egui::Context, menu_h: f32) {
     let fill = Color32::from_rgba_unmultiplied(0x1E, 0x78, 0xD7, 46);
     let edge = Stroke::new(1.5, Color32::from_rgb(0x1E, 0x78, 0xD7));
     ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
-    // Over a row of toolbars: into it, or a row of its own between two.
+    // Over a row of toolbars: into it, or a row of its own between two
+    // (the palette too, beside the toolbars). The bar follows the pointer
+    // as a ghost.
     if let Some(t) = row_target(&app.bar_rows, drag.bar, p) {
-        if let Some(mark) = row_mark(&app.bar_rows, t, drag.bar) {
-            painter.rect(
-                mark,
-                1.0,
-                edge.color,
-                Stroke::NONE,
-                egui::StrokeKind::Inside,
-            );
-        }
+        let ghost = ghost_rect(app, ctx, drag, p);
+        paint_drop(
+            &painter,
+            &app.bar_rows,
+            t,
+            drag.bar,
+            ghost,
+            &drag.bar.name(app),
+        );
         if !down {
             app.bar_drag = None;
             app.settings.bars.place_in_row(drag.bar, t);
@@ -1867,7 +2060,7 @@ fn toolbar_body(app: &mut App, ui: &mut Ui, bar: Bar) -> f32 {
         Bar::Transform => overflow::row(ui, "transform", |ui| toolbar::transform_toolbar(app, ui)),
         Bar::TimeTracker => overflow::row(ui, "time_tracker", |ui| time_tracker::toolbar(app, ui)),
         Bar::Custom(n) => overflow::row(ui, bar.id(), |ui| toolbar::custom_toolbar(app, ui, n)),
-        Bar::Toolbox | Bar::Palette | Bar::Status => 0.0,
+        Bar::Toolbox | Bar::Palette | Bar::Status | Bar::PaletteBar(_) => 0.0,
     }
 }
 
@@ -1985,29 +2178,16 @@ pub fn docked_rows(app: &mut App, ui: &mut Ui, dock: Dock) {
     if dock == Dock::Bottom {
         order.reverse();
     }
-    // Along the top, palette bars may lie among the rows, each over the
-    // row it was put before (`palette_bars::toolbar_band`).
-    let bands = if dock == Dock::Top {
-        crate::ui::palette_bars::toolbar_bands(app)
-    } else {
-        Vec::new()
-    };
-    let mut next_band = 0;
+    // The palettes put among the toolbars lie in their rows like them
+    // (`Bar::PaletteBar`, the default palette).
     for (index, bars) in order {
-        while let Some(&(row, k)) = bands.get(next_band) {
-            if row as usize > index {
-                break;
-            }
-            crate::ui::palette_bars::toolbar_band(app, ui, k, row);
-            next_band += 1;
-        }
         let height = bars
             .iter()
             .map(|b| {
                 if overlays_rows(app, *b, dock) {
                     b.row_height_at(crate::theme::bar_size())
                 } else {
-                    b.row_height()
+                    b.row_height_in(app)
                 }
             })
             .fold(0.0, f32::max);
@@ -2030,7 +2210,8 @@ pub fn docked_rows(app: &mut App, ui: &mut Ui, dock: Dock) {
                             .unwrap_or(row.width())
                     })
                     .collect();
-                let slots = share_row(row.width(), &widths);
+                let flex: Vec<bool> = bars.iter().map(|b| b.is_palette()).collect();
+                let slots = share_row_flex(row.width(), &widths, &flex);
                 let mut x = row.left();
                 let mut spots = Vec::new();
                 for (bar, w) in bars.iter().zip(slots) {
@@ -2060,6 +2241,27 @@ pub fn docked_rows(app: &mut App, ui: &mut Ui, dock: Dock) {
                                 ui.set_min_size(full.size());
                                 draw_slot(app, ui, bar, full);
                             });
+                    } else if let Some(which) = bar.palette_row() {
+                        // A palette: its strip (with its own grip and
+                        // menu), in the middle of the row's height.
+                        spots.push((*bar, slot));
+                        let thick = crate::ui::palette::thickness(app, which).min(slot.height());
+                        let strip =
+                            Rect::from_center_size(slot.center(), vec2(slot.width(), thick));
+                        let mut child = ui.new_child(
+                            egui::UiBuilder::new()
+                                .max_rect(strip)
+                                .layout(egui::Layout::left_to_right(egui::Align::Center))
+                                .id_salt(("bar_slot", bar.salt())),
+                        );
+                        child.set_clip_rect(strip.intersect(ui.clip_rect()));
+                        crate::ui::palette::strip(app, &mut child, which, false);
+                        let natural = crate::ui::palette::natural_len(app, which);
+                        let key = egui::Id::new(("bar_natural", bar.salt()));
+                        if ui.data(|d| d.get_temp::<f32>(key)) != Some(natural) {
+                            ui.data_mut(|d| d.insert_temp(key, natural));
+                            ui.ctx().request_repaint();
+                        }
                     } else {
                         spots.push((*bar, slot));
                         draw_slot(app, ui, *bar, slot);
@@ -2072,10 +2274,6 @@ pub fn docked_rows(app: &mut App, ui: &mut Ui, dock: Dock) {
                     slots: spots,
                 });
             });
-    }
-    // Under every row of toolbars.
-    for &(row, k) in bands.get(next_band..).unwrap_or_default() {
-        crate::ui::palette_bars::toolbar_band(app, ui, k, row);
     }
 }
 
@@ -2141,6 +2339,119 @@ pub fn share_row(room: f32, want: &[f32]) -> Vec<f32> {
     }
     out
 }
+
+/// The lengths of bars side by side in a row `room` long, wanting `want`
+/// each, left to right, where the `flex` ones (palettes) take the room
+/// the others leave: the others get what [`share_row`] gives them with
+/// each flexible bar asking [`MIN_FLEX`] at first; the room left over then
+/// goes to the flexible bars, shared by what they want. With no flexible
+/// bar it is [`share_row`].
+pub fn share_row_flex(room: f32, want: &[f32], flex: &[bool]) -> Vec<f32> {
+    if !flex.iter().any(|f| *f) {
+        return share_row(room, want);
+    }
+    let asked: Vec<f32> = want
+        .iter()
+        .zip(flex)
+        .map(|(w, f)| if *f { w.min(MIN_FLEX) } else { *w })
+        .collect();
+    // The last bar of `share_row` takes the rest: measure what the others
+    // need by giving every bar what it asks while it fits.
+    let fixed: f32 = asked
+        .iter()
+        .zip(flex)
+        .filter(|(_, f)| !**f)
+        .map(|(w, _)| if w.is_finite() { w.max(1.0) } else { room })
+        .sum();
+    let flex_min: f32 = asked.iter().zip(flex).filter(|(_, f)| **f).map(|(w, _)| *w).sum();
+    if fixed + flex_min > room {
+        // The toolbars do not fit: each palette keeps its least, and the
+        // toolbars share the rest as before (cut short, they slide).
+        let flex_room = flex_min.min(room * 0.5);
+        let rest = (room - flex_room).max(0.0);
+        let fixed_want: Vec<f32> = asked
+            .iter()
+            .zip(flex)
+            .filter(|(_, f)| !**f)
+            .map(|(w, _)| *w)
+            .collect();
+        let mut fixed_w = share_row(rest, &fixed_want).into_iter();
+        let scale = if flex_min > 0.0 { flex_room / flex_min } else { 0.0 };
+        return asked
+            .iter()
+            .zip(flex)
+            .map(|(a, f)| {
+                if *f {
+                    a * scale
+                } else {
+                    fixed_w.next().unwrap_or(0.0)
+                }
+            })
+            .collect();
+    }
+    let spare = room - fixed - flex_min;
+    let flex_want: f32 = want
+        .iter()
+        .zip(&asked)
+        .zip(flex)
+        .filter(|(_, f)| **f)
+        .map(|((w, a), _)| (w - a).max(0.0))
+        .sum();
+    let n_flex = flex.iter().filter(|f| **f).count() as f32;
+    let mut out: Vec<f32> = want
+        .iter()
+        .zip(&asked)
+        .zip(flex)
+        .map(|((w, a), f)| {
+            if !*f {
+                if a.is_finite() {
+                    a.max(1.0)
+                } else {
+                    room
+                }
+            } else if flex_want > 0.0 {
+                a + spare * (w - a).max(0.0) / flex_want
+            } else {
+                a + spare / n_flex
+            }
+        })
+        .collect();
+    // Rounding: the row is filled exactly, the last bar evening it out.
+    let sum: f32 = out.iter().sum();
+    if let Some(last) = out.last_mut() {
+        *last = (*last + room - sum).max(1.0);
+    }
+    out
+}
+
+#[cfg(test)]
+#[test]
+fn a_palette_takes_the_room_its_toolbars_leave() {
+    // A toolbar of 300, a palette wanting 3000, a toolbar of 200, in 1200:
+    // the toolbars whole, the palette the rest.
+    let w = share_row_flex(1200.0, &[300.0, 3000.0, 200.0], &[false, true, false]);
+    assert_eq!(w.len(), 3);
+    assert!((w[0] - 300.0).abs() < 0.5 && (w[2] - 200.0).abs() < 0.5, "{w:?}");
+    assert!((w[1] - 700.0).abs() < 0.5, "{w:?}");
+    // A short palette keeps to its length when the row has room: the
+    // last bar takes what is left.
+    let w = share_row_flex(1200.0, &[300.0, 500.0], &[false, true]);
+    assert!((w[0] - 300.0).abs() < 0.5 && (w[1] - 900.0).abs() < 0.5, "{w:?}");
+    // Toolbars longer than the row: the palette keeps its least, they
+    // share the rest.
+    let w = share_row_flex(1000.0, &[900.0, 1400.0, 3000.0], &[false, false, true]);
+    assert!((w[2] - MIN_FLEX).abs() < 0.5, "{w:?}");
+    assert!((w.iter().sum::<f32>() - 1000.0).abs() < 0.5, "{w:?}");
+    // No palette: as before.
+    assert_eq!(
+        share_row_flex(1000.0, &[300.0, 200.0], &[false, false]),
+        share_row(1000.0, &[300.0, 200.0])
+    );
+}
+
+/// The least a palette asks of a row it shares with toolbars, before the
+/// room they leave is shared out.
+pub const MIN_FLEX: f32 = 160.0;
 
 /// Whether the window is too small for a property bar on several rows (a
 /// window made small, a phone or a small tablet): the docked property bar
@@ -2610,6 +2921,8 @@ fn floating_body(app: &mut App, ui: &mut Ui, bar: Bar, size: Vec2) {
             ui.set_width(size.x);
             crate::ui::palette::palette_row(app, ui);
         }
+        // A palette bar floats in a window of its own (`palette_bars`).
+        Bar::PaletteBar(_) => {}
         Bar::Standard => {
             egui::Frame::new()
                 .inner_margin(egui::Margin::symmetric(4, 2))

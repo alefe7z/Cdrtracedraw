@@ -704,6 +704,17 @@ pub fn thickness(app: &App, which: Row) -> f32 {
     thickness_for(swatch_side_of(app, which), lines_of(app, which))
 }
 
+/// The length the docked strip of `which` takes to show every colour at
+/// its rows: its grip and buttons at the start (76 px), the swatches, the
+/// arrows at the end (52 px). A palette in a row of toolbars asks this
+/// (see `bars::share_row_flex`).
+pub fn natural_len(app: &App, which: Row) -> f32 {
+    let count = swatch_count(app, which);
+    let lines = lines_of(app, which).max(1);
+    let along = count.div_ceil(lines) as f32 * stride_of(app, which);
+    (76.0 + along + 52.0).ceil()
+}
+
 /// Rows of swatches in the strip of `which` (the document palette row
 /// has one): a floating strip's flow from its size, a docked one's
 /// setting, "Fit" as many as show every colour in the length it had
