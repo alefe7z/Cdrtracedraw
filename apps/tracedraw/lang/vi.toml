@@ -15322,3 +15322,4 @@ options.recent_as_tiles_tip = "Màn hình Chào mừng hiện tài liệu gần 
 menu.window.workspace_essential = "Thiết yếu" # mt
 welcome.ws_essential_desc = "Ít nhất: không thanh chuẩn, bảng hay thước, menu ngắn" # mt
 command_search.place_controls = "Thanh, bảng và hộp thoại" # mt
+menu.search_hint = "Tìm trong menu này" # mt

@@ -15230,3 +15230,4 @@ options.recent_as_tiles_tip = "Hoş geldiniz ekranı son belgeleri liste yerine 
 menu.window.workspace_essential = "Temel" # mt
 welcome.ws_essential_desc = "En az şey: standart çubuk, paneller ve cetveller yok, kısa menüler" # mt
 command_search.place_controls = "Çubuklar, paneller ve iletişim kutuları" # mt
+menu.search_hint = "Bu menüde ara" # mt

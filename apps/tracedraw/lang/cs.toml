@@ -15230,3 +15230,4 @@ options.recent_as_tiles_tip = "Úvodní obrazovka ukazuje nedávné dokumenty ja
 menu.window.workspace_essential = "Základní" # mt
 welcome.ws_essential_desc = "Jen to nejnutnější: bez standardního panelu, panelů a pravítek, krátké nabídky" # mt
 command_search.place_controls = "Panely, ukotvené panely a dialogy" # mt
+menu.search_hint = "Hledat v této nabídce" # mt

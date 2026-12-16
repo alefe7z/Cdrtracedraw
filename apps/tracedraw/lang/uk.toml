@@ -15324,3 +15324,4 @@ options.recent_as_tiles_tip = "Екран привітання показує н
 menu.window.workspace_essential = "Основне" # mt
 welcome.ws_essential_desc = "Найнеобхідніше: без стандартної панелі, панелей і лінійок, короткі меню" # mt
 command_search.place_controls = "Панелі, вікна та діалоги" # mt
+menu.search_hint = "Пошук у цьому меню" # mt

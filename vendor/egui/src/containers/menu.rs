@@ -543,6 +543,8 @@ impl SubMenu {
             let clicked_inside = is_deepest_submenu
                 && !submenu_button_clicked
                 && response.ctx.input(|i| i.pointer.any_click())
+                // CD Draw: a click the menu's search field took.
+                && !crate::keep_menu_open::get(&response.ctx)
                 && hover_pos.is_some_and(|pos| popup_response.response.interact_rect.contains(pos));
 
             let click_close = match menu_config.close_behavior {

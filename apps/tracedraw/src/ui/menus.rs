@@ -14,7 +14,7 @@ pub(crate) const MENU_WIDTH: f32 = 250.0;
 /// for icons and check marks, labels from 38 px, shortcuts right-aligned
 /// 28 px from the edge, 13 px text.
 const ROW_HEIGHT: f32 = 26.0;
-const GUTTER: f32 = 30.0;
+pub(crate) const GUTTER: f32 = 30.0;
 const LABEL_X: f32 = 38.0;
 const SHORTCUT_PAD: f32 = 28.0;
 const FONT: f32 = 13.0;
@@ -88,6 +88,17 @@ fn body_within<R>(ui: &mut Ui, max_height: f32, add: impl FnOnce(&mut Ui) -> R) 
     // The pop-up's room is last frame's size (or a default on its first
     // frame); the rows may need more, up to the limit.
     ui.set_max_height(max_height);
+    // The search field over the rows (owner, 2026-12-16); not while the
+    // menus are walked unseen for the commands and their keys.
+    #[cfg(test)]
+    let unseen = invoke::active() || replay::active();
+    #[cfg(not(test))]
+    let unseen = invoke::active();
+    let (query, enter) = if unseen {
+        (String::new(), false)
+    } else {
+        crate::ui::menu_search::field(ui)
+    };
     egui::ScrollArea::vertical()
         .id_salt("menu_scroll")
         .max_height(max_height)
@@ -95,7 +106,7 @@ fn body_within<R>(ui: &mut Ui, max_height: f32, add: impl FnOnce(&mut Ui) -> R) 
             if let Some(w) = width {
                 ui.set_min_width(w);
             }
-            body_rows(ui, width_id, add)
+            crate::ui::menu_search::with(Some(&query), enter, || body_rows(ui, width_id, add))
         })
         .inner
 }
@@ -189,6 +200,12 @@ fn menu_row_at(
             resp.flags
                 .insert(egui::response::Flags::FAKE_PRIMARY_CLICKED);
         }
+    }
+    // Enter in the menu's search field: the first row found that can
+    // run runs.
+    if enabled && mark != Mark::Submenu && crate::ui::menu_search::take_enter() {
+        resp.flags
+            .insert(egui::response::Flags::FAKE_PRIMARY_CLICKED);
     }
     // The keyboard's row (#1839) is lit like the row under the pointer;
     // while the keys move the highlight, the pointer's row is not lit.
@@ -295,7 +312,7 @@ enum Mark {
 
 /// A separator: a light line from the gutter to the right edge.
 pub(crate) fn sep(ui: &mut Ui) {
-    if invoke::active() {
+    if invoke::active() || crate::ui::menu_search::active() {
         return;
     }
     if !crate::ui::context_menu_filter::defer_separator(ui) {
@@ -574,7 +591,9 @@ fn item_text_tip(
     if invoke::active() {
         return invoke::hit(id, shortcut, enabled);
     }
-    if !crate::ui::context_menu_filter::show_item(ui, id) {
+    if !crate::ui::context_menu_filter::show_item(ui, id)
+        || !crate::ui::menu_search::shows(ui, label)
+    {
         return false;
     }
     let shortcut = invoke::shown_shortcut(id, shortcut);
@@ -624,6 +643,9 @@ pub(crate) fn item_drawn(
     if invoke::active() {
         return invoke::hit(id, shortcut, enabled);
     }
+    if !crate::ui::menu_search::shows(ui, label) {
+        return false;
+    }
     let shortcut = invoke::shown_shortcut(id, shortcut);
     let (r, _) = menu_row(ui, label, &shortcut, enabled, Mark::None);
     #[cfg(test)]
@@ -657,7 +679,9 @@ fn item_picture(
     if invoke::active() {
         return invoke::hit(label, shortcut, enabled);
     }
-    if !crate::ui::context_menu_filter::show_item(ui, label) {
+    if !crate::ui::context_menu_filter::show_item(ui, label)
+        || !crate::ui::menu_search::shows(ui, label)
+    {
         return false;
     }
     let shortcut = invoke::shown_shortcut(label, shortcut);
@@ -928,7 +952,9 @@ pub(crate) fn check_label(ui: &mut Ui, label: &str, id: &str, on: bool) -> bool 
     if invoke::active() {
         return invoke::hit(id, "", true);
     }
-    if !crate::ui::context_menu_filter::show_item(ui, id) {
+    if !crate::ui::context_menu_filter::show_item(ui, id)
+        || !crate::ui::menu_search::shows(ui, label)
+    {
         return false;
     }
     let (r, _) = menu_row(ui, label, "", true, Mark::Check(on));
@@ -965,7 +991,9 @@ pub(crate) fn check_pic(
         invoke::note_state(key, on);
         return invoke::hit(key, shortcut, true);
     }
-    if !crate::ui::context_menu_filter::show_item(ui, key) {
+    if !crate::ui::context_menu_filter::show_item(ui, key)
+        || !crate::ui::menu_search::shows(ui, &tr(key))
+    {
         return false;
     }
     #[cfg(test)]
@@ -1029,7 +1057,9 @@ fn mark_item_if(ui: &mut Ui, key: &str, shortcut: &str, mark: Mark, enabled: boo
         }
         return invoke::hit(key, shortcut, enabled);
     }
-    if !crate::ui::context_menu_filter::show_item(ui, key) {
+    if !crate::ui::context_menu_filter::show_item(ui, key)
+        || !crate::ui::menu_search::shows(ui, &tr(key))
+    {
         return false;
     }
     let shortcut = invoke::shown_shortcut(key, shortcut);
@@ -1052,7 +1082,9 @@ fn todo_sub(ui: &mut Ui, key: &str) {
     if invoke::active() {
         return;
     }
-    if !crate::ui::context_menu_filter::show_item(ui, key) {
+    if !crate::ui::context_menu_filter::show_item(ui, key)
+        || !crate::ui::menu_search::shows(ui, &tr(key))
+    {
         return;
     }
     let (r, _) = menu_row(ui, &tr(key), "", false, Mark::Submenu);
@@ -1086,6 +1118,7 @@ pub(crate) fn sub_if<R>(ui: &mut Ui, key: &str, enabled: bool, add: impl FnOnce(
         sub(ui, key, add);
     } else if crate::ui::context_menu_filter::submenu_visible(key, false)
         && crate::ui::context_menu_filter::show_item(ui, key)
+        && crate::ui::menu_search::shows(ui, &tr(key))
     {
         let (r, _) = menu_row(ui, &tr(key), "", false, Mark::Submenu);
         #[cfg(test)]
@@ -1141,6 +1174,12 @@ fn sub_row_dynamic<R>(
     if replay::active() {
         // Replaying: submenus are laid out inline so their items count.
         let _ = add(ui);
+        return None;
+    }
+    // A search typed in the menu: the submenu's rows found show in
+    // place, under its name.
+    if crate::ui::menu_search::active() {
+        let _ = crate::ui::menu_search::in_place(ui, &tr(key), add);
         return None;
     }
     let (resp, slot) = menu_row(ui, &tr(key), "", true, Mark::Submenu);
@@ -1252,6 +1291,10 @@ pub(crate) mod access {
         let Some(key) = key_of(c) else {
             return false;
         };
+        // Letters typed in a field of the menu (its search) are text.
+        if ui.ctx().text_edit_focused() {
+            return false;
+        }
         let hit = ui.input(|i| {
             i.events.iter().any(|e| {
                 matches!(e, egui::Event::Key { key: k, pressed: true, modifiers, .. }
@@ -3225,6 +3268,7 @@ fn file_menu(app: &mut App, ui: &mut Ui) {
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default();
             if !PICK_ROWS.with(std::cell::Cell::get)
+                && crate::ui::menu_search::shows(ui, &name)
                 && menu_row(ui, &name, "", true, Mark::None)
                     .0
                     .rich_tip(p.display().to_string())
@@ -6231,6 +6275,7 @@ fn window_menu(app: &mut App, ui: &mut Ui) {
         let title = app.document_tab_title(i);
         let on = !app.show_welcome && i == app.active_doc;
         if !PICK_ROWS.with(std::cell::Cell::get)
+            && crate::ui::menu_search::shows(ui, &title)
             && menu_row(ui, &title, "", true, Mark::Radio(on)).0.clicked()
         {
             ui.close();

@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `39a4500f9 Record the integration of the Codex branches of 16/12`
-- Commits on the branch: 3044
+- Last commit before this one: `87707a96e Let the menu order test pass over the empty Studio and Animation menus`
+- Commits on the branch: 3045
 
 ## Last 20 commits
 
+- `87707a96e` 2026-12-16 12:40 Claude: Let the menu order test pass over the empty Studio and Animation menus
 - `39a4500f9` 2026-12-16 12:13 Claude: Record the integration of the Codex branches of 16/12
 - `e92e685ee` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/studio-animation-menu-bar' into claude/dazzling-gauss-f5ilgt
 - `bcecd7603` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/print-preview-context' into claude/dazzling-gauss-f5ilgt
@@ -28,19 +29,19 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `395b5278b` 2026-12-16 11:25 Claude: Keep one key per menu command whatever is selected
 - `6667502d0` 2026-12-15 20:19 Claude: Record the published .exe of the Codex integration
 - `7fbc958f0` 2026-12-15 19:44 Claude: Request installers [exe]
-- `f9a6d390d` 2026-12-15 19:44 Claude: Follow the Codex toolbar pictures and print order in tests
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/CONTEXT.md` (3)
 - `docs/agents/handoffs/README.md` (2)
 - `docs/agents/handoffs/2026-12-16-print-inventario.md` (2)
+- `docs/agents/handoffs/2026-12-16-integracao-codex.md` (2)
 - `docs/behavior/printing.md` (1)
 - `docs/agents/handoffs/2026-12-16-print-contexto.md` (1)
-- `docs/agents/handoffs/2026-12-16-integracao-codex.md` (1)
 - `docs/agents/handoffs/2026-12-16-atalho-separar.md` (1)
 - `apps/tracedraw/src/ui/print_preview.rs` (1)
 - `apps/tracedraw/src/ui/print_dialog.rs` (1)
+- `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/ui/control_commands.rs` (1)
 - `apps/tracedraw/lang/zh-TW.toml` (1)
 - `apps/tracedraw/lang/zh-CN.toml` (1)
@@ -61,7 +62,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/fr.toml` (1)
 - `apps/tracedraw/lang/es.toml` (1)
 - `apps/tracedraw/lang/eo.toml` (1)
-- `apps/tracedraw/lang/en.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,6 +69,37 @@ None.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/hu.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    A  apps/tracedraw/src/ui/menu_search.rs
     M  apps/tracedraw/src/ui/menus.rs
-    M  docs/agents/handoffs/2026-12-16-integracao-codex.md
+    M  apps/tracedraw/src/ui/mod.rs
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-16-busca-nos-menus.md
+    M  docs/agents/handoffs/README.md
+    M  vendor/egui/src/containers/menu.rs
+    M  vendor/egui/src/containers/popup.rs
+    M  vendor/egui/src/lib.rs
     ?? docs/agents/STATUS.md.tmp

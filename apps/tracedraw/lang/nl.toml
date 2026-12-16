@@ -15250,3 +15250,4 @@ options.recent_as_tiles_tip = "Het welkomstscherm toont de recente documenten al
 menu.window.workspace_essential = "Essentieel" # mt
 welcome.ws_essential_desc = "Het minste: geen standaardbalk, panelen of linialen, korte menu's" # mt
 command_search.place_controls = "Balken, vensters en dialoogvensters" # mt
+menu.search_hint = "Zoeken in dit menu" # mt

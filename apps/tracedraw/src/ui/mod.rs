@@ -94,6 +94,7 @@ pub mod macros_ui;
 pub mod menu_glyphs;
 pub mod menu_pics;
 pub mod menus;
+pub mod menu_search;
 pub mod missing_fonts;
 pub mod fx_panel;
 pub mod objects_docker;

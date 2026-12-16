@@ -15229,3 +15229,4 @@ options.recent_as_tiles_tip = "A tela de boas-vindas mostra os documentos recent
 menu.window.workspace_essential = "Essencial" # mt
 welcome.ws_essential_desc = "O mínimo: sem barra padrão, painéis nem réguas, menus curtos" # mt
 command_search.place_controls = "Barras, painéis e janelas"
+menu.search_hint = "Buscar neste menu"

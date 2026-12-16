@@ -15229,3 +15229,4 @@ options.recent_as_tiles_tip = "欢迎屏幕以网格中的大缩略图显示最�
 menu.window.workspace_essential = "精简" # mt
 welcome.ws_essential_desc = "最少内容：无标准栏、面板和标尺，菜单精简" # mt
 command_search.place_controls = "栏、面板和对话框" # mt
+menu.search_hint = "搜索此菜单" # mt

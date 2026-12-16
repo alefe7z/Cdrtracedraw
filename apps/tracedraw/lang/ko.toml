@@ -15327,3 +15327,4 @@ options.recent_as_tiles_tip = "시작 화면에서 최근 문서를 목록 대�
 menu.window.workspace_essential = "기본 필수" # mt
 welcome.ws_essential_desc = "최소 구성: 표준 막대, 패널, 눈금자 없음, 짧은 메뉴" # mt
 command_search.place_controls = "막대, 패널 및 대화 상자" # mt
+menu.search_hint = "이 메뉴에서 검색" # mt

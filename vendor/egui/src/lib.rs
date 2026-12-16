@@ -425,6 +425,26 @@ pub mod viewport;
 mod widget_rect;
 pub mod widget_style;
 pub mod widget_text;
+/// CD Draw: a click the application takes for itself inside a menu (the
+/// menu's search field) does not close that menu.
+pub mod keep_menu_open {
+    use crate::{Context, Id};
+
+    fn id() -> Id {
+        Id::new("cd_draw_keep_menu_open")
+    }
+
+    /// The click of this pass stays inside the menu.
+    pub fn set(ctx: &Context) {
+        let nr = ctx.cumulative_pass_nr();
+        ctx.data_mut(|d| d.insert_temp(id(), nr));
+    }
+
+    /// Whether [`set`] was called in this pass.
+    pub fn get(ctx: &Context) -> bool {
+        ctx.data(|d| d.get_temp::<u64>(id())) == Some(ctx.cumulative_pass_nr())
+    }
+}
 /// CD Draw: a hook the application sets to hear of every widget that
 /// describes itself (a button, a check box, a field...), so that each can
 /// be a command with a shortcut of its own.

@@ -15230,3 +15230,4 @@ options.recent_as_tiles_tip = "স্বাগত পর্দা সাম্�
 menu.window.workspace_essential = "প্রয়োজনীয়" # mt
 welcome.ws_essential_desc = "সবচেয়ে কম: মানক বার, প্যানেল ও রুলার নেই, ছোট মেনু" # mt
 command_search.place_controls = "বার, প্যানেল ও ডায়ালগ" # mt
+menu.search_hint = "এই মেনুতে খুঁজুন" # mt

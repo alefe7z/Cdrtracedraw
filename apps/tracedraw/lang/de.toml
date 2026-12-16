@@ -15230,3 +15230,4 @@ options.recent_as_tiles_tip = "Der Startbildschirm zeigt die zuletzt verwendeten
 menu.window.workspace_essential = "Essenziell" # mt
 welcome.ws_essential_desc = "Das Nötigste: ohne Standardleiste, Fenster und Lineale, kurze Menüs" # mt
 command_search.place_controls = "Leisten, Andockfenster und Dialoge" # mt
+menu.search_hint = "In diesem Menü suchen" # mt

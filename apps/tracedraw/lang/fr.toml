@@ -15241,3 +15241,4 @@ options.recent_as_tiles_tip = "L'écran d'accueil montre les documents récents 
 menu.window.workspace_essential = "Essentiel" # mt
 welcome.ws_essential_desc = "Le strict nécessaire : sans barre standard, panneaux ni règles, menus courts" # mt
 command_search.place_controls = "Barres, menus fixes et boîtes de dialogue" # mt
+menu.search_hint = "Rechercher dans ce menu" # mt
