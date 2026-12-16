@@ -1,3 +1,5 @@
+> **Substituído.** Não integrar 694d91b35. Ver [menus principais](2026-12-16-barra.md).
+
 ## RELATÓRIO DE HANDOFF
 
 ### 1. Metadados
