@@ -2928,6 +2928,28 @@ impl ObjectGuides {
         matches!(self, ObjectGuides::CircleCross | ObjectGuides::CircleStar)
     }
 
+    /// Finite marks span the box, including corner-to-corner diagonals.
+    fn segments(self, b: Rect) -> Vec<(Point, Point)> {
+        let mut segments = Vec::new();
+        for line in self.lines(b) {
+            let pair = match line {
+                GuideLine::Vertical { x } => (Point::new(x, b.y0), Point::new(x, b.y1)),
+                GuideLine::Horizontal { y } => (Point::new(b.x0, y), Point::new(b.x1, y)),
+                GuideLine::Angled { angle, .. } if angle < 90.0 => {
+                    (Point::new(b.x0, b.y0), Point::new(b.x1, b.y1))
+                }
+                GuideLine::Angled { .. } => (Point::new(b.x0, b.y1), Point::new(b.x1, b.y0)),
+            };
+            if pair.0 != pair.1
+                && !segments.contains(&pair)
+                && !segments.contains(&(pair.1, pair.0))
+            {
+                segments.push(pair);
+            }
+        }
+        segments
+    }
+
     /// The guidelines over objects whose box is `b`.
     pub fn lines(self, b: Rect) -> Vec<GuideLine> {
         let c = b.center();
@@ -2973,6 +2995,7 @@ impl App {
     /// Whether Tools > Insert Guides and Rulers has objects to work on.
     pub fn can_insert_object_guides(&self) -> bool {
         self.has_document() && self.selection_bounds().is_some()
+            && (!self.settings.object_vector_lines || self.active_layer().is_some())
     }
 
     /// Puts `kind`'s guidelines (and its circle) over the selected
@@ -2981,9 +3004,17 @@ impl App {
         let Some(b) = self.selection_bounds() else {
             return;
         };
+        let vectors = self.settings.object_vector_lines;
+        if vectors && self.active_layer().is_none() {
+            return;
+        }
         let have = self.page_guides();
         let mut added: Vec<GuideLine> = Vec::new();
-        for line in kind.lines(b) {
+        for line in kind
+            .lines(b)
+            .into_iter()
+            .filter(|_| self.settings.object_guide_lines)
+        {
             let known = have.iter().any(|g| same_line(&g.line, &line))
                 || added.iter().any(|g| same_line(g, &line));
             if !known {
@@ -3003,6 +3034,29 @@ impl App {
                 page,
                 guide: Guide::from(line),
             }));
+        }
+        if vectors {
+            let Some(layer) = self.active_layer() else {
+                return;
+            };
+            for (a, z) in kind.segments(b) {
+                let mut path = tracedraw_core::BezPath::new();
+                path.move_to(a);
+                path.line_to(z);
+                let mut shape = tracedraw_core::document::Shape::new(
+                    self.engine.new_shape_id(),
+                    tracedraw_core::ShapeKind::Path {
+                        path,
+                        closed: false,
+                    },
+                );
+                shape.fill = tracedraw_core::Fill::None;
+                shape.stroke = Some(tracedraw_core::style::Stroke::new(
+                    Color::rgb8(255, 0, 0),
+                    0.0762,
+                ));
+                cmds.push(Command::AddShape { layer, shape });
+            }
         }
         if kind.circle() {
             if let Some(layer) = self.active_layer() {
@@ -3097,6 +3151,47 @@ mod object_guides_tests {
         let before = app.page_guides().len();
         app.insert_object_guides(ObjectGuides::Star);
         assert_eq!(app.page_guides().len(), before);
+    }
+
+    #[test]
+    fn vector_patterns_use_finite_paths_and_undo_together() {
+        for (kind, count) in ObjectGuides::ALL.into_iter().zip([2, 2, 4, 4, 6, 10, 2, 4]) {
+            let (mut app, b) = app_with_rect();
+            app.settings.object_vector_lines = true;
+            app.settings.object_guide_lines = false;
+            let layer = app.active_layer().unwrap();
+            let n = |a: &App| a.doc().layer(layer).unwrap().shapes.len();
+            let original = n(&app);
+            let guides = app.page_guides().len();
+            let selection = app.selection.clone();
+            assert_eq!(kind.segments(b).len(), count);
+            app.insert_object_guides(kind);
+            assert_eq!(app.selection, selection);
+            assert_eq!(app.page_guides().len(), guides);
+            assert_eq!(n(&app), original + count + usize::from(kind.circle()));
+            app.undo();
+            assert_eq!(n(&app), original);
+        }
+    }
+
+    #[test]
+    fn combined_output_uses_one_circle_and_one_undo() {
+        let (mut app, b) = app_with_rect();
+        assert_eq!(
+            ObjectGuides::Diagonals.segments(b)[0],
+            (Point::new(b.x0, b.y0), Point::new(b.x1, b.y1))
+        );
+        let layer = app.active_layer().unwrap();
+        let n = |a: &App| a.doc().layer(layer).unwrap().shapes.len();
+        let original = n(&app);
+        let guides = app.page_guides().len();
+        app.settings.object_vector_lines = true;
+        app.insert_object_guides(ObjectGuides::CircleStar);
+        assert_eq!(n(&app), original + 5);
+        assert_eq!(app.page_guides().len(), guides + 4);
+        app.undo();
+        assert_eq!(n(&app), original);
+        assert_eq!(app.page_guides().len(), guides);
     }
 
     #[test]

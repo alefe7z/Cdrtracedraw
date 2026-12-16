@@ -13274,6 +13274,9 @@ paper.photo = "Foto {size}"
 paper.square = "Vierkant {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.generate_as = "Genereren als"
+menu.tools.native_guides = "Hulplijnen"
+menu.tools.vector_lines = "Vectorlijnen"
 menu.tools.object_guides = "Hulplijnen en linialen invoegen" # mt
 menu.tools.object_guides_cross = "Kruis door het midden" # mt
 menu.tools.object_guides_diagonals = "Diagonaal kruis" # mt
