@@ -55,10 +55,12 @@ pub struct PrintPreview {
     pub plate: usize,
     pub zoom: Zoom,
     pub tool: PvTool,
-    /// Plates show in their ink's colour (else grey).
-    pub color: bool,
     /// Only the sheet, over the whole window.
     pub fullscreen: bool,
+    // Soft proof controls never change what the printer receives.
+    view_separations: Option<bool>,
+    color_override: Option<bool>,
+    go_to: Option<String>,
     /// Opened from the Print dialog: closing goes back to it.
     pub from_dialog: bool,
     /// Print Options open, with the settings being changed.
@@ -72,13 +74,15 @@ pub struct PrintPreview {
 impl PrintPreview {
     pub fn new(st: PrintState) -> Self {
         PrintPreview {
-            color: st.ex.color_separations,
             st,
             sheet: 0,
             plate: 0,
             zoom: Zoom::Page,
             tool: PvTool::Pick,
             fullscreen: false,
+            view_separations: None,
+            color_override: None,
+            go_to: None,
             from_dialog: false,
             options: None,
             units: 0,
@@ -102,9 +106,14 @@ fn settings_key(st: &PrintState) -> String {
 /// The sheets for the settings, built again only when they changed, and
 /// which plates they use.
 fn sheets<'a>(app: &App, pv: &'a mut PrintPreview) -> (&'a Document, &'a [(usize, usize, String)]) {
-    let key = settings_key(&pv.st);
+    let mut view = pv.st.clone();
+    view.separations = pv.showing_plates();
+    if view.separations || pv.color_override == Some(true) {
+        view.grayscale = false;
+    }
+    let key = settings_key(&view);
     if pv.built.as_ref().map(|(k, _, _)| k != &key).unwrap_or(true) {
-        let mut doc = print_sheets(app, &pv.st);
+        let mut doc = print_sheets(app, &view);
         // Only the preview uses source names. Spool and screen names
         // retain the physical sheet number from imposition.
         if matches!(pv.st.layout(), crate::imposition::Layout::AsIs)
@@ -122,7 +131,7 @@ fn sheets<'a>(app: &App, pv: &'a mut PrintPreview) -> (&'a Document, &'a [(usize
                 }
             }
         }
-        let list = tabs(&doc, &pv.st);
+        let list = tabs(&doc, &view);
         pv.built = Some((key, doc, list));
         pv.texture = None;
     }
@@ -245,6 +254,197 @@ fn tint(img: &mut egui::ColorImage, ink: [u8; 3]) {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SheetAction {
+    Options(usize),
+    ZoomIn,
+    ZoomOut,
+    GoTo,
+    FullScreen,
+    Color(Option<bool>),
+    Plate(usize),
+    Print,
+    PrintSheet,
+    Close,
+}
+
+const SHEET_COMMANDS: [(SheetAction, &str, &str, egui::Key); 11] = {
+    use egui::Key;
+    use SheetAction::*;
+    [
+        (Options(0), "ppv.basics", "Ctrl+E", Key::E),
+        (Options(3), "ppv.layout", "Ctrl+L", Key::L),
+        (Options(2), "ppv.separations", "Ctrl+S", Key::S),
+        (Options(4), "ppv.prepress", "Ctrl+M", Key::M),
+        (ZoomIn, "menu.view.zoom_in", "Ctrl++", Key::Plus),
+        (ZoomOut, "menu.view.zoom_out", "F3", Key::F3),
+        (GoTo, "ppv.go_to", "Ctrl+G", Key::G),
+        (FullScreen, "ppv.full", "Ctrl+U", Key::U),
+        (Print, "ppv.print", "Ctrl+P", Key::P),
+        (PrintSheet, "ppv.print_now", "Ctrl+T", Key::T),
+        (Close, "ppv.close", "Alt+C", Key::C),
+    ]
+};
+
+fn sheet_shortcut(event: &egui::Event) -> Option<SheetAction> {
+    use egui::Key;
+    let egui::Event::Key {
+        key,
+        modifiers: m,
+        pressed: true,
+        repeat: false,
+        ..
+    } = event
+    else {
+        return None;
+    };
+    let key = if *key == Key::Equals { Key::Plus } else { *key };
+    let allowed = match key {
+        Key::C => m.alt && !m.command && !m.ctrl && !m.shift && !m.mac_cmd,
+        Key::F3 => m.is_none(),
+        _ => (m.command || m.ctrl) && !m.alt && (!m.shift || key == Key::Plus),
+    };
+    SHEET_COMMANDS
+        .iter()
+        .find(|row| allowed && row.3 == key)
+        .map(|row| row.0)
+}
+
+impl PrintPreview {
+    fn showing_plates(&self) -> bool {
+        self.view_separations.unwrap_or(self.st.separations)
+    }
+
+    fn view_color(&self) -> bool {
+        self.color_override.unwrap_or(if self.showing_plates() {
+            self.st.ex.color_separations
+        } else {
+            !self.st.grayscale
+        })
+    }
+
+    fn sheet_menu(&self, ui: &mut Ui, action: &mut Option<SheetAction>, available: bool) {
+        use crate::ui::menus::{item_label, sep};
+        use SheetAction::*;
+        ui.set_min_width(275.0);
+        for (cmd, label, binding, _) in SHEET_COMMANDS {
+            if cmd == ZoomIn || cmd == Print {
+                sep(ui);
+            }
+            if cmd == Print {
+                ui.menu_button(tr("ppv.view_color"), |ui| {
+                    for (color, key) in [
+                        (None, "ppv.auto_color"),
+                        (Some(true), "prt.tab_color"),
+                        (Some(false), "print.grayscale"),
+                    ] {
+                        if ui.radio(self.color_override == color, tr(key)).clicked() {
+                            *action = Some(Color(color));
+                            ui.close();
+                        }
+                    }
+                });
+                ui.menu_button(tr("ppv.view_plates"), |ui| {
+                    if ui
+                        .selectable_label(!self.showing_plates(), tr("ppv.composite"))
+                        .clicked()
+                    {
+                        *action = Some(Plate(0));
+                        ui.close();
+                    }
+                    if let Some((_, doc, _)) = &self.built {
+                        for (i, ink, name) in crate::export::job_plates(doc, &self.st) {
+                            if self.st.skip_empty_plates
+                                && !doc
+                                    .pages
+                                    .get(self.sheet)
+                                    .is_some_and(|page| crate::export::plate_has_ink(page, ink))
+                            {
+                                continue;
+                            }
+                            if ui
+                                .selectable_label(self.plate == i + 1, plate_name(i, &name))
+                                .clicked()
+                            {
+                                *action = Some(Plate(i + 1));
+                                ui.close();
+                            }
+                        }
+                    }
+                });
+                sep(ui);
+            }
+            let enabled = available || !matches!(cmd, ZoomIn | ZoomOut | GoTo | PrintSheet | Print);
+            let clicked = match cmd {
+                FullScreen | Print => crate::ui::menus::item_drawn(
+                    ui,
+                    &tr(label),
+                    binding,
+                    enabled,
+                    label,
+                    if cmd == Print {
+                        &printer_icon
+                    } else {
+                        &fullscreen_icon
+                    },
+                ),
+                _ => item_label(ui, &tr(label), binding, enabled),
+            };
+            if clicked {
+                *action = Some(cmd);
+            }
+        }
+    }
+
+    fn go_to_sheet(&mut self, ctx: &egui::Context, tabs: &[(usize, usize, String)]) {
+        let Some(ref mut input) = self.go_to else {
+            return;
+        };
+        let mut chosen = None;
+        let mut cancel = false;
+        let modal = egui::Modal::new(egui::Id::new("ppv_go_to")).show(ctx, |ui| {
+            ui.heading(tr("ppv.go_to"));
+            let response = ui
+                .horizontal(|ui| {
+                    ui.label(tr("print.sheet"));
+                    ui.add(egui::TextEdit::singleline(input).desired_width(100.0))
+                })
+                .inner;
+            response.request_focus();
+            let target = input
+                .trim()
+                .parse::<usize>()
+                .ok()
+                .and_then(|n| n.checked_sub(1))
+                .and_then(|n| {
+                    tabs.iter()
+                        .filter(|row| row.0 == n)
+                        .min_by_key(|row| row.1 != self.plate)
+                });
+            if let Some(row) = target {
+                ui.label(&row.2);
+            }
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled(target.is_some(), egui::Button::new(tr("dialog.ok")))
+                    .clicked()
+                    || ui.input(|i| i.key_pressed(egui::Key::Enter))
+                {
+                    chosen = target;
+                }
+                cancel = ui.button(tr("dialog.cancel")).clicked();
+            });
+        });
+        if let Some((s, p, _)) = chosen {
+            self.sheet = *s;
+            self.plate = *p;
+        }
+        if cancel || chosen.is_some() || modal.should_close() {
+            self.go_to = None;
+        }
+    }
+}
+
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(mut pv) = app.print_preview.take() else {
         return;
@@ -253,11 +453,27 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let mut print = false;
     let mut only_sheet = false;
     let ctx = ui.ctx().clone();
+    let popup_open = egui::Popup::is_any_open(&ctx);
+    let style_open = ctx.data(|d| {
+        d.get_temp::<Option<String>>(egui::Id::new("prt_style_name"))
+            .flatten()
+            .is_some()
+    });
+    let active = pv.options.is_none() && pv.go_to.is_none() && !style_open;
+    let mut action = if active {
+        ctx.input(|i| i.events.iter().find_map(sheet_shortcut))
+    } else {
+        None
+    };
+    if popup_open && action.is_some() {
+        egui::Popup::close_all(&ctx);
+    }
     // Keep the shown tab among the tabs there are.
     let list = sheets(app, &mut pv).1.to_vec();
     let mut at = list
         .iter()
         .position(|(s, p, _)| *s == pv.sheet && *p == pv.plate)
+        .or_else(|| list.iter().position(|row| row.0 == pv.sheet))
         .unwrap_or(0);
     if let Some((s, p, _)) = list.get(at) {
         pv.sheet = *s;
@@ -306,58 +522,75 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
     egui::CentralPanel::default()
         .frame(egui::Frame::new().fill(Tokens::desktop()))
-        .show(ui, |ui| sheet_view(app, ui, &mut pv));
+        .show(ui, |ui| sheet_view(app, ui, &mut pv, &mut action, active));
 
-    // Print Options.
+    if let Some(cmd) = action {
+        use SheetAction::*;
+        match cmd {
+            Options(tab) => {
+                let mut settings = pv.st.clone();
+                settings.tab = tab;
+                pv.options = Some(settings);
+            }
+            FullScreen => pv.fullscreen = !pv.fullscreen,
+            GoTo if !list.is_empty() => pv.go_to = Some((pv.sheet + 1).to_string()),
+            Color(color) => pv.color_override = color,
+            Plate(plate) => {
+                pv.view_separations = Some(plate != 0);
+                pv.plate = plate;
+            }
+            Print if !list.is_empty() => print = true,
+            PrintSheet if !list.is_empty() => only_sheet = true,
+            Close => close = true,
+            _ => {}
+        }
+    }
+
+    // A dialog owns the keyboard until dismissed.
     if let Some(mut st) = pv.options.take() {
         let mut done = false;
-        match crate::ui::print_dialog::show(app, &ctx, &mut st, Kind::PreviewOptions, &mut done) {
-            Some(Outcome::Ok) => {
-                pv.st = st.clone();
+        let outcome =
+            crate::ui::print_dialog::show(app, &ctx, &mut st, Kind::PreviewOptions, &mut done);
+        if matches!(outcome, Some(Outcome::Ok | Outcome::Apply)) {
+            pv.view_separations = None;
+            pv.st = st.clone();
+            if matches!(outcome, Some(Outcome::Ok)) {
                 done = true;
             }
-            Some(Outcome::Apply) => pv.st = st.clone(),
-            _ => {}
         }
         if !done {
             pv.options = Some(st);
         }
+    } else if pv.go_to.is_some() {
+        pv.go_to_sheet(&ctx, &list);
     } else {
         crate::ui::print_dialog::save_style_window(app, &ctx, &mut pv.st);
-        let (prev, next, esc, ctrl_p) = ctx.input(|i| {
-            (
-                i.key_pressed(egui::Key::PageUp),
-                i.key_pressed(egui::Key::PageDown),
-                i.key_pressed(egui::Key::Escape),
-                i.modifiers.command && i.events.iter().any(|event| matches!(event,
-                    egui::Event::Key { key: egui::Key::P, pressed: true, repeat: false, .. }
-                )),
-            )
-        });
-        let mut at2 = at;
-        if prev {
-            at2 = at.saturating_sub(1);
-        }
-        if next && at + 1 < list.len() {
-            at2 = at + 1;
-        }
-        if let Some((s, p, _)) = list.get(at2) {
-            pv.sheet = *s;
-            pv.plate = *p;
-        }
-        if esc {
-            if pv.fullscreen {
-                pv.fullscreen = false;
-            } else {
-                close = true;
+        if active && !popup_open && action.is_none() {
+            let (prev, next, esc) = ctx.input(|i| {
+                (
+                    i.key_pressed(egui::Key::PageUp),
+                    i.key_pressed(egui::Key::PageDown),
+                    i.key_pressed(egui::Key::Escape),
+                )
+            });
+            if prev || next {
+                let index = if prev { at.saturating_sub(1) } else { at + 1 };
+                if let Some((s, p, _)) = list.get(index) {
+                    pv.sheet = *s;
+                    pv.plate = *p;
+                }
             }
-        }
-        if ctrl_p {
-            print = true;
+            if esc {
+                if pv.fullscreen {
+                    pv.fullscreen = false;
+                } else {
+                    close = true;
+                }
+            }
         }
     }
 
-    if print || only_sheet {
+    if (print || only_sheet) && !list.is_empty() {
         let result = if only_sheet {
             crate::export::print_sheet(app, &pv.st, Some(pv.sheet))
         } else {
@@ -430,7 +663,7 @@ fn menu_bar(
                         if item_label(ui, &tr("ppv.print"), "Ctrl+P", true) {
                             *print = true;
                         }
-                        if item_label(ui, &tr("print.print_sheet"), "", true) {
+                        if item_label(ui, &tr("ppv.print_now"), "Ctrl+T", true) {
                             *only_sheet = true;
                         }
                         sep(ui);
@@ -451,11 +684,11 @@ fn menu_bar(
                         }
                     });
                     menu(ui, "ppv.menu_view", &mut |ui| {
-                        if item_label(ui, &tr("ppv.full_screen"), "", true) {
+                        if item_label(ui, &tr("ppv.full_screen"), "Ctrl+U", true) {
                             pv.fullscreen = true;
                         }
-                        if item_label(ui, &tr("ppv.enable_color"), "", pv.st.separations) {
-                            pv.color = !pv.color;
+                        if item_label(ui, &tr("ppv.enable_color"), "", pv.showing_plates()) {
+                            pv.color_override = Some(!pv.view_color());
                         }
                         sep(ui);
                         for (z, key) in [
@@ -481,6 +714,7 @@ fn menu_bar(
                         };
                         if item_label(ui, &seps, "", true) {
                             pv.st.separations = !pv.st.separations;
+                            pv.view_separations = None;
                         }
                         if item_label(ui, &tr("ppv.invert"), "", true) {
                             pv.st.invert = !pv.st.invert;
@@ -641,25 +875,21 @@ fn main_bar(app: &mut App, ui: &mut Ui, pv: &mut PrintPreview, print: &mut bool,
             &tr("ppv.full_screen"),
             false,
             true,
-            |p, r, c| {
-                let b = r.shrink(1.0);
-                p.rect_stroke(b, 0.0, Stroke::new(1.3, c), egui::StrokeKind::Inside);
-                p.rect_filled(b.shrink(3.0), 0.0, c);
-            },
+            fullscreen_icon,
         ) {
             pv.fullscreen = true;
         }
         bar_sep(ui);
-        let seps = pv.st.separations;
+        let seps = pv.showing_plates();
         if icon_button(
             ui,
             "ppv_color",
             &tr("ppv.enable_color"),
-            seps && pv.color,
+            seps && pv.view_color(),
             seps,
             |p, r, _| color_icon(p, r),
         ) {
-            pv.color = !pv.color;
+            pv.color_override = Some(!pv.view_color());
         }
         if icon_button(
             ui,
@@ -1050,7 +1280,7 @@ fn status_bar(ui: &mut Ui, pv: &PrintPreview) {
         let name = pv.st.printer.clone().unwrap_or_else(|| tr("prt.viewer"));
         ui.label(egui::RichText::new(trf("ppv.printer", &[("name", &name)])).size(11.5));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let mode = if pv.st.separations {
+            let mode = if pv.showing_plates() {
                 tr("ppv.cmyk_seps")
             } else {
                 tr("ppv.composite")
@@ -1065,11 +1295,21 @@ fn status_bar(ui: &mut Ui, pv: &PrintPreview) {
 
 // ----- the sheet ----------------------------------------------------------------
 
-fn sheet_view(app: &App, ui: &mut Ui, pv: &mut PrintPreview) {
+fn sheet_view(
+    app: &App,
+    ui: &mut Ui,
+    pv: &mut PrintPreview,
+    action: &mut Option<SheetAction>,
+    active: bool,
+) {
     let area = ui.available_rect_before_wrap();
     let ctx = ui.ctx().clone();
-    let (separations, sheet, plate) = (pv.st.separations, pv.sheet, pv.plate);
-    if separations && plate == 0 {
+    let (separations, sheet, plate) = (pv.showing_plates(), pv.sheet, pv.plate);
+    if separations && plate == 0 || pv.built.as_ref().is_some_and(|b| b.2.is_empty()) {
+        if active {
+            ui.interact(area, ui.id().with("empty_sheet"), Sense::click())
+                .context_menu(|ui| pv.sheet_menu(ui, action, false));
+        }
         ui.centered_and_justified(|ui| ui.label(tr("print.no_output")));
         return;
     }
@@ -1106,7 +1346,7 @@ fn sheet_view(app: &App, ui: &mut Ui, pv: &mut PrintPreview) {
         (pw * px_scale).ceil().max(1.0) as u32,
         (ph * px_scale).ceil().max(1.0) as u32,
     );
-    let color = pv.color && ink.is_some();
+    let color = pv.view_color();
     let key = format!(
         "{}|{sheet}|{plate}|{w}x{h}|{color}",
         pv.built.as_ref().map(|(k, _, _)| k.as_str()).unwrap_or("")
@@ -1115,6 +1355,15 @@ fn sheet_view(app: &App, ui: &mut Ui, pv: &mut PrintPreview) {
         if let Some(mut img) = render_sheet(&page, w, h, px_scale as f64) {
             if let (true, Some(ink)) = (color, ink) {
                 tint(&mut img, ink);
+            } else if !color && !separations {
+                for px in &mut img.pixels {
+                    let y = (299 * u32::from(px.r())
+                        + 587 * u32::from(px.g())
+                        + 114 * u32::from(px.b())
+                        + 500)
+                        / 1000;
+                    *px = Color32::from_gray(y as u8);
+                }
             }
             let tex = ctx.load_texture("print_preview", img, egui::TextureOptions::LINEAR);
             pv.texture = Some((key, tex));
@@ -1152,12 +1401,15 @@ fn sheet_view(app: &App, ui: &mut Ui, pv: &mut PrintPreview) {
                 Stroke::new(1.0, Color32::from_gray(20)),
                 egui::StrokeKind::Outside,
             );
-            if pv.tool == PvTool::Zoom {
-                if resp.clicked() {
-                    zoom_by = Some(2.0);
-                } else if resp.secondary_clicked() {
-                    zoom_by = Some(0.5);
-                }
+            if active {
+                resp.context_menu(|ui| pv.sheet_menu(ui, action, true));
+            }
+            if pv.tool == PvTool::Zoom && resp.clicked() {
+                zoom_by = Some(if ui.input(|i| i.modifiers.shift) {
+                    0.5
+                } else {
+                    2.0
+                });
             }
             if resp.hovered() {
                 let z = ui.input(|i| i.zoom_delta());
@@ -1166,6 +1418,11 @@ fn sheet_view(app: &App, ui: &mut Ui, pv: &mut PrintPreview) {
                 }
             }
         });
+    match action {
+        Some(SheetAction::ZoomIn) => zoom_by = Some(2.0),
+        Some(SheetAction::ZoomOut) => zoom_by = Some(0.5),
+        _ => {}
+    }
     if let Some(f) = zoom_by {
         let now = scale / PT_PER_MM * 100.0;
         pv.zoom = Zoom::Percent((now * f).clamp(5.0, 1600.0).round());
@@ -1206,6 +1463,12 @@ fn gear_icon(p: &egui::Painter, c: Pos2, ink: Color32) {
     }
     p.circle_filled(c, 5.8, ink);
     p.circle_filled(c, 2.4, Tokens::panel());
+}
+
+fn fullscreen_icon(p: &egui::Painter, r: Rect, c: Color32) {
+    let b = r.shrink(1.0);
+    p.rect_stroke(b, 0.0, Stroke::new(1.3, c), egui::StrokeKind::Inside);
+    p.rect_filled(b.shrink(3.0), 0.0, c);
 }
 
 fn printer_icon(p: &egui::Painter, r: Rect, ink: Color32) {
@@ -1532,6 +1795,130 @@ pub fn inline_preview(app: &mut App, ui: &mut Ui, st: &PrintState) {
 mod tests {
     use super::*;
     use tracedraw_core::{Color, Fill, Shape, ShapeKind};
+
+    fn key_event(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
+        egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }
+    }
+
+    #[test]
+    fn sheet_menu_shortcuts_are_distinct_and_ignore_auto_repeat() {
+        use egui::{Key, Modifiers};
+        for (action, _, _, key) in SHEET_COMMANDS {
+            let mods = match key {
+                Key::F3 => Modifiers::NONE,
+                Key::C => Modifiers::ALT,
+                _ => Modifiers::CTRL,
+            };
+            let mut event = key_event(key, mods);
+            assert_eq!(sheet_shortcut(&event), Some(action));
+            if let egui::Event::Key { repeat, .. } = &mut event {
+                *repeat = true;
+            }
+            assert_eq!(sheet_shortcut(&event), None);
+        }
+        assert_eq!(
+            sheet_shortcut(&key_event(Key::T, Modifiers::CTRL)),
+            Some(SheetAction::PrintSheet)
+        );
+        assert_eq!(
+            sheet_shortcut(&key_event(Key::P, Modifiers::CTRL)),
+            Some(SheetAction::Print)
+        );
+        assert_eq!(sheet_shortcut(&key_event(Key::T, Modifiers::NONE)), None);
+        assert_eq!(sheet_shortcut(&key_event(Key::C, Modifiers::CTRL)), None);
+        assert_eq!(
+            sheet_shortcut(&key_event(Key::Equals, Modifiers::CTRL)),
+            Some(SheetAction::ZoomIn)
+        );
+    }
+
+    fn preview_frame(ctx: &egui::Context, app: &mut App, events: Vec<egui::Event>) {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1024.0, 768.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| show(app, ui));
+        out.textures_delta.clear();
+    }
+
+    #[test]
+    fn secondary_click_opens_menu_in_zoom_tool_without_zooming_out() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        let mut pv = PrintPreview::new(PrintState::default());
+        pv.tool = PvTool::Zoom;
+        app.print_preview = Some(pv);
+        let pos = egui::pos2(500.0, 400.0);
+        preview_frame(&ctx, &mut app, vec![egui::Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            preview_frame(
+                &ctx,
+                &mut app,
+                vec![egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Secondary,
+                    pressed,
+                    modifiers: Default::default(),
+                }],
+            );
+        }
+        assert!(egui::Popup::is_any_open(&ctx));
+        assert_eq!(app.print_preview.as_ref().unwrap().zoom, Zoom::Page);
+    }
+
+    #[test]
+    fn preview_full_screen_and_close_shortcuts() {
+        use egui::{Key, Modifiers};
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        app.print_preview = Some(PrintPreview::new(PrintState::default()));
+        preview_frame(&ctx, &mut app, vec![key_event(Key::U, Modifiers::CTRL)]);
+        assert!(app.print_preview.as_ref().unwrap().fullscreen);
+        preview_frame(&ctx, &mut app, vec![key_event(Key::C, Modifiers::ALT)]);
+        assert!(app.print_preview.is_none());
+    }
+
+    #[test]
+    fn preview_options_shortcuts_and_view_overrides() {
+        use egui::{Key, Modifiers};
+        for (key, tab) in [(Key::E, 0), (Key::L, 3), (Key::S, 2), (Key::M, 4)] {
+            let ctx = crate::theme::ui_context();
+            let mut app = App::headless();
+            app.print_preview = Some(PrintPreview::new(PrintState::default()));
+            preview_frame(&ctx, &mut app, vec![key_event(key, Modifiers::CTRL)]);
+            assert_eq!(
+                app.print_preview
+                    .as_ref()
+                    .unwrap()
+                    .options
+                    .as_ref()
+                    .unwrap()
+                    .tab,
+                tab
+            );
+        }
+        let mut pv = PrintPreview::new(PrintState {
+            separations: true,
+            ..Default::default()
+        });
+        pv.view_separations = Some(false);
+        pv.color_override = Some(false);
+        assert!(!pv.showing_plates() && !pv.view_color());
+        assert!(pv.st.separations);
+        pv.color_override = None;
+        assert!(pv.view_color());
+        pv.st.grayscale = true;
+        assert!(!pv.view_color());
+        pv.color_override = Some(true);
+        assert!(pv.view_color() && pv.st.grayscale);
+    }
 
     fn doc_with_cmyk() -> Document {
         let mut doc = Document::new("t", tracedraw_core::geometry::Size::new(100.0, 100.0));

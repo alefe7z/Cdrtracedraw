@@ -176,7 +176,7 @@ impl Default for PrintExtra {
 }
 
 /// Screen frequencies offered after Default, in lines per inch.
-pub const SCREENS: [u32; 6] = [60, 85, 100, 133, 150, 175];
+pub const SCREENS: [u32; 7] = [60, 85, 100, 133, 150, 175, 80];
 /// Every density a densitometer scale can show, in percent.
 const ALL_DENSITIES: [u8; 7] = [0, 5, 25, 50, 75, 95, 100];
 
@@ -277,7 +277,10 @@ pub fn show(
     };
     // Ctrl+T picks Current page, the key people coming from other drawing
     // programs press for it.
-    if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::T)) {
+    let advanced_id = egui::Id::new("prt_advanced_open");
+    let editing_screens = ctx.data(|d| d.get_temp::<PrintState>(advanced_id).is_some());
+    if !editing_screens && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::T))
+    {
         st.range = 1;
         st.all_pages = false;
     }
@@ -309,6 +312,10 @@ pub fn show(
         }
         out = button_row(app, ui, o, st, kind, size.x);
     });
+    // Enter in a numeric field must never submit a job behind the modal.
+    if editing_screens || ctx.data(|d| d.get_temp::<PrintState>(advanced_id).is_some()) {
+        return None;
+    }
     if x_closed || chrome::take_close_request(ctx) {
         out = Some(Outcome::Cancel);
     }
@@ -1138,11 +1145,29 @@ fn tab_separations(app: &mut App, ui: &mut Ui, o: Pos2, st: &mut PrintState) {
         "prt_screen",
         o,
         rect(299.0, 40.0, 418.0, 64.0),
-        screen_name(st.ex.screen),
+        if st.screens {
+            st.screen_lpi.to_string()
+        } else {
+            screen_name(0)
+        },
         true,
         |ui| {
-            for i in 0..=SCREENS.len() {
-                ui.selectable_value(&mut st.ex.screen, i, screen_name(i));
+            // Keep stored preset indices stable and display them in LPI order.
+            let mut indices: Vec<_> = (0..=SCREENS.len()).collect();
+            indices.sort_by_key(|&i| if i == 0 { 0 } else { SCREENS[i - 1] });
+            for i in indices {
+                let selected = if i == 0 {
+                    !st.screens
+                } else {
+                    st.screens && st.screen_lpi == SCREENS[i - 1] as f64
+                };
+                if ui.selectable_label(selected, screen_name(i)).clicked() {
+                    st.screens = i != 0;
+                    st.ex.screen = i;
+                    if i != 0 {
+                        st.screen_lpi = SCREENS[i - 1] as f64;
+                    }
+                }
             }
         },
     );
@@ -1235,9 +1260,9 @@ fn tab_separations(app: &mut App, ui: &mut Ui, o: Pos2, st: &mut PrintState) {
         true,
     ) {
         ui.ctx()
-            .data_mut(|d| d.insert_temp(egui::Id::new("prt_advanced_open"), true));
+            .data_mut(|d| d.insert_temp(egui::Id::new("prt_advanced_open"), st.clone()));
     }
-    advanced_window(app, ui.ctx());
+    advanced_window(app, ui.ctx(), st);
     chk(
         ui,
         "prt_empty",
@@ -1389,49 +1414,111 @@ pub fn plate_rows(
     out
 }
 
-/// Separations > Advanced: the screen of each process ink.
-fn advanced_window(_app: &mut App, ctx: &Context) {
+// Commit only the fields owned by the modal, leaving the job and page range intact.
+fn apply_screens(st: &mut PrintState, draft: PrintState) {
+    st.screens = draft.screens;
+    st.screen_lpi = draft.screen_lpi.clamp(10.0, 600.0);
+    st.screen_angles = draft.screen_angles;
+    st.ex.excluded_plates = draft.ex.excluded_plates;
+    st.plates_off = draft.plates_off;
+    st.ex.screen = if st.screens {
+        SCREENS
+            .iter()
+            .position(|&n| n as f64 == st.screen_lpi)
+            .map_or(0, |i| i + 1)
+    } else {
+        0
+    };
+}
+
+fn advanced_window(app: &App, ctx: &Context, st: &mut PrintState) {
     let id = egui::Id::new("prt_advanced_open");
-    if !ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) {
+    let Some(mut draft) = ctx.data(|d| d.get_temp::<PrintState>(id)) else {
         return;
-    }
-    let mut keep = true;
-    let closed = chrome::dialog(
-        ctx,
-        "prt_advanced_dialog",
-        &tr("prt.advanced_title"),
-        Vec2::new(420.0, 250.0),
-        |ui| {
-            let o = ui.max_rect().min;
-            lbl(ui, o, 20.0, 24.0, &tr("prt.col_color"), true);
-            lbl(ui, o, 170.0, 24.0, &tr("prt.frequency"), true);
-            lbl(ui, o, 290.0, 24.0, &tr("prt.angle"), true);
-            let inks = [
-                ("fxp.cyan", 15.0),
-                ("fxp.magenta", 75.0),
-                ("fxp.yellow", 0.0),
-                ("fxp.black", 45.0),
-            ];
-            for (i, (key, angle)) in inks.iter().enumerate() {
-                let y = 52.0 + i as f32 * 26.0;
-                lbl(ui, o, 20.0, y, &tr(key), true);
-                lbl(ui, o, 170.0, y, "60,0", true);
-                lbl(ui, o, 290.0, y, &format!("{angle:.1}"), true);
+    };
+    let mut done = false;
+    let mut accept = false;
+    let modal = egui::Modal::new(egui::Id::new("prt_advanced_dialog")).show(ctx, |ui| {
+        ui.heading(tr("prt.advanced_title"));
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut draft.screens, tr("print.screens_set"));
+            ui.add_enabled(
+                draft.screens,
+                egui::DragValue::new(&mut draft.screen_lpi)
+                    .range(10.0..=600.0)
+                    .suffix(" lpi"),
+            );
+        });
+        egui::ScrollArea::vertical()
+            .max_height(260.0)
+            .show(ui, |ui| {
+                egui::Grid::new("prt_screen_grid")
+                    .striped(true)
+                    .show(ui, |ui| {
+                        for key in ["prt.include", "prt.col_color", "prt.frequency", "prt.angle"] {
+                            ui.label(tr(key));
+                        }
+                        ui.end_row();
+                        for (i, (name, shown, color)) in
+                            plate_rows(app.doc(), &[], true).into_iter().enumerate()
+                        {
+                            let mut on = !draft.ex.excluded_plates.contains(&name)
+                                && !draft.plates_off.contains(&i);
+                            if ui.checkbox(&mut on, "").changed() {
+                                draft.plates_off.retain(|&n| n != i);
+                                draft.ex.excluded_plates.retain(|n| n != &name);
+                                if !on {
+                                    draft.ex.excluded_plates.push(name.clone());
+                                }
+                            }
+                            ui.horizontal(|ui| {
+                                let (r, _) = ui.allocate_exact_size(
+                                    Vec2::new(22.0, 14.0),
+                                    egui::Sense::hover(),
+                                );
+                                ui.painter().rect_filled(r, 0.0, color);
+                                ui.label(shown);
+                            });
+                            ui.label(if draft.screens {
+                                format!("{:.2}", draft.screen_lpi)
+                            } else {
+                                tr("prt.screen_default")
+                            });
+                            let mut angle = crate::export::screen_angle(&draft, i, &name);
+                            if ui
+                                .add_enabled(
+                                    on && draft.screens,
+                                    egui::DragValue::new(&mut angle)
+                                        .range(0.0..=180.0)
+                                        .suffix("°"),
+                                )
+                                .changed()
+                            {
+                                draft.screen_angles.retain(|(n, _)| n != &name);
+                                draft.screen_angles.push((name, angle));
+                            }
+                            ui.end_row();
+                        }
+                    });
+            });
+        ui.horizontal(|ui| {
+            if ui.button(tr("dialog.reset")).clicked() {
+                draft.screens = false;
+                draft.screen_lpi = PrintState::default().screen_lpi;
+                draft.screen_angles.clear();
             }
-            let ok = Rect::from_min_max(o + Vec2::new(214.0, 175.0), o + Vec2::new(304.0, 201.0));
-            let cancel =
-                Rect::from_min_max(o + Vec2::new(310.0, 175.0), o + Vec2::new(400.0, 201.0));
-            if chrome::button_at(ui, ok, &tr("prt.ok")).clicked()
-                || chrome::button_at(ui, cancel, &tr("prt.cancel")).clicked()
-            {
-                keep = false;
-            }
-        },
-    );
-    if closed {
-        keep = false;
+            accept = ui.button(tr("prt.ok")).clicked();
+            done = accept || ui.button(tr("prt.cancel")).clicked();
+        });
+    });
+    if done || modal.should_close() {
+        ctx.data_mut(|d| d.remove::<PrintState>(id));
+        if accept {
+            apply_screens(st, draft);
+        }
+    } else {
+        ctx.data_mut(|d| d.insert_temp(id, draft));
     }
-    ctx.data_mut(|d| d.insert_temp(id, keep));
 }
 
 fn tab_layout(app: &mut App, ui: &mut Ui, o: Pos2, st: &mut PrintState) {
@@ -3007,6 +3094,67 @@ fn popout_icon(ui: &Ui, r: Rect, lit: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn advanced_print_screen_draft_is_isolated_until_applied() {
+        let mut st = PrintState::default();
+        let mut draft = st.clone();
+        draft.screens = true;
+        draft.screen_lpi = 80.0;
+        draft.screen_angles.push(("Cyan".into(), 22.5));
+        draft.ex.excluded_plates.push("Yellow".into());
+        assert!(!st.screens);
+        assert_eq!(crate::export::screen_angle(&st, 0, "Cyan"), 15.0);
+        st.range = 1;
+        apply_screens(&mut st, draft);
+        assert_eq!(st.range, 1);
+        assert!(st.screens);
+        assert_eq!(SCREENS[st.ex.screen - 1], 80);
+        assert_eq!(crate::export::screen_angle(&st, 0, "Cyan"), 22.5);
+        assert_eq!(st.ex.excluded_plates, ["Yellow"]);
+    }
+
+    #[test]
+    fn escape_cancels_advanced_print_changes_only() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        let mut st = PrintState {
+            tab: 2,
+            separations: true,
+            ..Default::default()
+        };
+        let id = egui::Id::new("prt_advanced_open");
+        let mut draft = st.clone();
+        draft.screens = true;
+        draft.screen_lpi = 80.0;
+        ctx.data_mut(|d| d.insert_temp(id, draft));
+        for key in [None, Some(egui::Key::Enter), Some(egui::Key::Escape)] {
+            let mut input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1400.0, 900.0))),
+                ..Default::default()
+            };
+            if let Some(key) = key {
+                input.events.push(egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            let mut close = false;
+            let mut out = ctx.run_ui(input, |ui| {
+                assert!(show(&mut app, ui.ctx(), &mut st, Kind::Print, &mut close).is_none());
+            });
+            out.textures_delta.clear();
+            assert!(!close);
+            assert!(!st.screens);
+            assert_eq!(
+                ctx.data(|d| d.get_temp::<PrintState>(id).is_none()),
+                key == Some(egui::Key::Escape)
+            );
+        }
+    }
 
     #[test]
     fn ampersands_underline_the_next_letter() {
