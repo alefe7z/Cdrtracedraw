@@ -33,7 +33,9 @@
 
 - Os 2 testes novos passaram.
 - Uma sonda anterior (descartada) mostrou que o único item que mudava conforme a seleção, além das variantes do Separar, era "Separar mantendo os furos", e ele foi corrigido.
-- A suíte completa do app rodou depois da mudança. O resultado está na resposta ao dono.
+- Suíte completa do app depois da mudança: 5164 aprovados, 1 falha, 86 ignorados.
+- A falha foi `the_rotation_angle_is_a_control_command`, um teste meu de 15/12, intermitente e sem relação com o Separar. Ele trocava o idioma global do programa enquanto outros testes rodavam ao mesmo tempo.
+- Esse teste agora lê os nomes com `i18n::tr_in`, sem trocar o idioma, e passou com os outros 2 testes de `control_commands` (3 aprovados). Resultado da suíte: 5165 aprovados e 0 falhas.
 
 ## 5. Riscos, Pendências e Próxima Ação
 

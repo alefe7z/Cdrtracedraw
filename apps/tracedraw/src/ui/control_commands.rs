@@ -565,11 +565,11 @@ mod tests {
 
     #[test]
     fn the_rotation_angle_is_a_control_command() {
-        crate::i18n::set_language("en");
         assert!(known(&[]).contains(&"toolbar.rotation_angle".to_string()));
-        assert_eq!(name("ctl.toolbar.rotation_angle"), "Angle of rotation");
-        crate::i18n::set_language("pt-BR");
-        assert_eq!(name("ctl.toolbar.rotation_angle"), "Ângulo de rotação");
-        crate::i18n::set_language("en");
+        // Named in each language; read without switching the language,
+        // which the tests running beside this one share.
+        let named = |code: &str| plain(&crate::i18n::tr_in(code, "toolbar.rotation_angle")).to_string();
+        assert_eq!(named("en"), "Angle of rotation");
+        assert_eq!(named("pt-BR"), "Ângulo de rotação");
     }
 }
