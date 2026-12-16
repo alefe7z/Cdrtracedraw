@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `9cc6217de Document vector guide output, approved design and test evidence`
-- Commits on the branch: 3535
+- Last commit before this one: `6eb692811 Update the agents' status file`
+- Commits on the branch: 3536
 
 ## Last 20 commits
 
@@ -25,7 +25,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `39a4500f9` 2026-12-16 12:13 Claude: Record the integration of the Codex branches of 16/12
 - `e92e685ee` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/studio-animation-menu-bar' into claude/dazzling-gauss-f5ilgt
 - `bcecd7603` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/print-preview-context' into claude/dazzling-gauss-f5ilgt
-- `97517a903` 2026-12-16 09:07 Alefe Miranda Silveira: Document preview commands, separation screens and print validation
 
 ## Files changed in the last 10 commits
 
@@ -45,8 +44,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | reference_mirror, transform_docker, menus, app, ui, lang | 2026-12-16 | Reference mirror |
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp

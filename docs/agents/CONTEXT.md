@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | reference_mirror, transform_docker, menus, app, ui, lang | 2026-12-16 | Reference mirror |
 
 ## Notes for other agents
 
