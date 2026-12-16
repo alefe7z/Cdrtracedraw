@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-16 · [Ctrl+T, proposta visual](2026-12-16-ctrl-t-visual.md)
 
 - 2026-12-16 · [Campo de busca em todos os menus](2026-12-16-busca-nos-menus.md) · `claude/dazzling-gauss-f5ilgt`
 
