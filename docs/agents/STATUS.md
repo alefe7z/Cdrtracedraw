@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `6667502d0 Record the published .exe of the Codex integration`
-- Commits on the branch: 3027
+- Last commit before this one: `395b5278b Keep one key per menu command whatever is selected`
+- Commits on the branch: 3503
 
 ## Last 20 commits
 
+- `395b5278b` 2026-12-16 11:25 Claude: Keep one key per menu command whatever is selected
 - `6667502d0` 2026-12-15 20:19 Claude: Record the published .exe of the Codex integration
 - `7fbc958f0` 2026-12-15 19:44 Claude: Request installers [exe]
 - `f9a6d390d` 2026-12-15 19:44 Claude: Follow the Codex toolbar pictures and print order in tests
@@ -28,28 +29,28 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `5fc82b198` 2026-12-15 14:17 Alefe Miranda Silveira: Record published print fixes for Claude integration
 - `16e65f0da` 2026-12-15 14:14 Alefe Miranda Silveira: Document print fixes, video evidence and 56 passing tests
 - `41ccd8271` 2026-12-15 14:03 Alefe Miranda Silveira: Respect print page and plate selection, connect CMYK profiles and keep print windows open
-- `fa45e3147` 2026-12-15 13:42 Alefe Miranda Silveira: Update agent status after claim
 
 ## Files changed in the last 10 commits
 
+- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-15-integracao-codex.md` (3)
-- `docs/agents/handoffs/README.md` (2)
-- `docs/agents/CONTEXT.md` (2)
+- `docs/agents/CONTEXT.md` (3)
 - `apps/tracedraw/src/export.rs` (2)
+- `docs/agents/handoffs/2026-12-16-atalho-separar.md` (1)
 - `docs/agents/handoffs/2026-12-15-deslocamento-contorno.md` (1)
 - `docs/agents/handoffs/2026-12-15-contorno-previa.md` (1)
+- `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/ui/icons.rs` (1)
+- `apps/tracedraw/src/requests_1214_tests.rs` (1)
 - `apps/tracedraw/src/field_focus_tests.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | apps/tracedraw/src/ui/menus.rs, apps/tracedraw/lang/*.toml | 2026-12-16 | Studio and Animation submenus |
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/requests_1214_tests.rs
-    M  apps/tracedraw/src/ui/menus.rs
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-16-atalho-separar.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | apps/tracedraw/src/ui/menus.rs, apps/tracedraw/lang/*.toml | 2026-12-16 | Studio and Animation submenus |
 
 ## Notes for other agents
 
