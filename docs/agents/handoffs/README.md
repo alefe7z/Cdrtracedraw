@@ -3,6 +3,9 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-16 · [Tamanho do objeto](2026-12-16-tamanho-objeto.md) · codex/smart-size · 6954f25cc
+- 2026-12-16 · [Ctrl+T compacto](2026-12-16-ctrl-t-compacto.md)
+- 2026-12-16 · [Ctrl+T, proposta visual](2026-12-16-ctrl-t-visual.md)
 
 - 2026-12-16 · [Paletas encaixam nas linhas de barras, ao lado delas, como no Corel](2026-12-16-encaixe-paletas-nas-linhas.md) · `claude/dazzling-gauss-f5ilgt`
 

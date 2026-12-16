@@ -200,6 +200,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
 
 ## Log
 - 2026-12-16 Claude: [palettes dock in toolbar rows beside toolbars](handoffs/2026-12-16-encaixe-paletas-nas-linhas.md): `Bar::PaletteBar`, default palette in rows, `share_row_flex`, translucent drag ghost (`paint_drop`).
+- 2026-12-16 Codex [Tamanho do objeto](handoffs/2026-12-16-tamanho-objeto.md) · codex/smart-size · 6954f25cc
 - 2026-12-16 Claude: [search field in every menu](handoffs/2026-12-16-busca-nos-menus.md): `ui/menu_search.rs`; rows filtered by name, submenus laid out in place, Enter runs the first; egui hook `keep_menu_open`.
 - 2026-12-16 Claude: [Codex updates of 16/12 integrated](handoffs/2026-12-16-integracao-codex.md): codex/print-preview-context and codex/studio-animation-menu-bar merged into claude/dazzling-gauss-f5ilgt.
 - 2026-12-16 Codex [Menu de impressão e retícula](handoffs/2026-12-16-print-contexto.md) · publicado em codex/print-preview-context · 28b496923 · integração pendente
