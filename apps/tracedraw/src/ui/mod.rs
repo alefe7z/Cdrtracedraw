@@ -177,6 +177,7 @@ mod tip_audit;
 pub mod tips;
 pub mod toolbar;
 pub mod toolbox;
+pub mod reference_mirror;
 pub mod transform_docker;
 pub mod transform_each;
 pub mod transparency_docker;
@@ -587,6 +588,7 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
     }
     if !app.fullscreen_preview {
         keynav::frame(&ctx, app.shortcut_editor.capture.is_some());
+        reference_mirror::keys(app, &ctx);
         app.keyboard(&ctx);
     }
     // A menu command run by a shortcut of the user's.
@@ -1580,6 +1582,7 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
     }
     if two_fingers.is_none()
         && !rulers::ruler_drag(app, ui)
+        && !reference_mirror::input(app, &response)
         && !app.comments_pointer(&response)
         && !app.perspective_pointer(&response)
         && !app.page_pick_pointer(&response, mods)
@@ -1597,6 +1600,8 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
 
     canvas::draw_canvas(app, &painter, canvas_rect);
     canvas::draw_guides(app, &painter, canvas_rect);
+    reference_mirror::paint(app, &painter);
+    reference_mirror::overlay(app, ui, canvas_rect);
     rulers::draw_origin_drag(app, &painter, canvas_rect);
     canvas::draw_effect_nodes(app, &painter);
     envelope_ui::draw_envelopes(app, &painter);

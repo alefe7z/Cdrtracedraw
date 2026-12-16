@@ -2215,6 +2215,7 @@ pub struct App {
     pub gray_gain_key: f32,
     /// The Transformations docker's page and fields.
     pub transform: crate::ui::transform_docker::TransformForm,
+    pub reference_mirror: crate::ui::reference_mirror::Mirror,
     /// Selected nodes: (shape, element index).
     pub node_selection: Vec<(ShapeId, usize)>,
     /// The Shape tool's spot on a segment (a click there): the curve, the
@@ -4521,6 +4522,7 @@ impl App {
             color_profile_key: None,
             gray_gain_key: 0.0,
             transform: Default::default(),
+            reference_mirror: Default::default(),
             node_selection: Vec::new(),
             segment_spot: None,
             chosen_handle: None,
@@ -7302,6 +7304,11 @@ impl App {
         self.duplicate();
         self.duplicate_offset = saved;
         let pairs = std::mem::take(&mut self.last_duplicate);
+        // A rejected duplicate must never transform the source instead.
+        if pairs.is_empty() {
+            self.engine.end_group(mark, "Duplicate");
+            return;
+        }
         self.transform_selection(t);
         self.engine.end_group(mark, "Duplicate");
         // The copies are a Duplicate moved (turned, scaled) by `t`: while

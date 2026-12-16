@@ -4408,6 +4408,12 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
                 crate::ui::transform_docker::open(app, tab, false);
             }
         }
+        if item(ui, "mirror.reference", "", app.has_document()) {
+            super::reference_mirror::open(app);
+        }
+        if item(ui, "mirror.repeat", "", has && app.reference_mirror.ready(app)) {
+            super::reference_mirror::apply(app);
+        }
         // The property bar's two mirror buttons as commands, so a
         // shortcut can be given to them (#2622).
         sep(ui);

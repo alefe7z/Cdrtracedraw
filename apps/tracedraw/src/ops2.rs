@@ -1303,7 +1303,7 @@ impl App {
     /// together and each can still be picked inside it with Ctrl+click.
     /// One undo step.
     pub fn create_symmetry(&mut self) {
-        let mut shapes = self.selected_shapes();
+        let shapes = self.selected_shapes();
         if shapes.is_empty() {
             // Nothing selected: an empty symmetry, its mirror line down
             // the middle of the page, straight into editing it; what is
@@ -1314,7 +1314,11 @@ impl App {
         let Some(b) = self.selection_bounds() else {
             return;
         };
-        let center = Point::new(b.x1, b.center().y);
+        self.symmetry_at(Point::new(b.x1, b.center().y), 90.0, 1, false);
+    }
+
+    pub(crate) fn symmetry_at(&mut self, center: Point, angle: f64, lines: u8, rotate: bool) {
+        let mut shapes = self.selected_shapes();
         let mut first = true;
         if shapes.len() > 1 {
             let ids: Vec<ShapeId> = shapes.iter().map(|s| s.id).collect();
@@ -1337,9 +1341,9 @@ impl App {
             effects.retain(|e| !matches!(e, Effect::Symmetry { .. }));
             effects.push(Effect::Symmetry {
                 center,
-                angle: 90.0,
-                lines: 1,
-                rotate: false,
+                angle,
+                lines,
+                rotate,
             });
             let cmd = Command::SetEffects {
                 shape: s.id,
