@@ -341,3 +341,72 @@ fn the_essential_workspace_shows_the_fewest_things() {
     assert!(menu_scope(&app).is_none());
     assert!(!app.settings.simple_interface);
 }
+
+/// Object > Break Apart is named after what it breaks (here "Break
+/// Contour Group Apart"), and a shortcut of the user's on Break Apart
+/// still runs it: the command is one, whatever its label (owner,
+/// 2026-12-16).
+#[test]
+fn a_user_shortcut_on_break_apart_breaks_an_effect_group_apart() {
+    let mut app = App::headless();
+    let r = Rect::new(10.0, 10.0, 30.0, 20.0);
+    let id = contoured(&mut app, ShapeKind::Rect { rect: r, radius: 0.0, corners: None });
+    assert_eq!(app.break_apart_label(), "menu.object.break_contour_apart");
+    let ctx = egui::Context::default();
+    // The Commands page lists Break Apart once, under its plain name.
+    let keys = menu_keys(&mut app, &ctx);
+    assert!(keys.contains("menu.object.break_apart"));
+    assert!(!keys.contains("menu.object.break_contour_apart"));
+    let mut ran = false;
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        ran = crate::ui::menus::run_command(&mut app, ui.ctx(), "menu.object.break_apart");
+    });
+    out.textures_delta.clear();
+    assert!(ran);
+    assert_eq!(others(&app, id).len(), 2, "the contour's steps are objects of their own");
+}
+
+/// The keys of the menu commands, as Options > Commands lists them now.
+fn menu_keys(app: &mut App, ctx: &egui::Context) -> std::collections::BTreeSet<String> {
+    let mut keys = Default::default();
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        keys = crate::ui::menus::commands(app, ui.ctx())
+            .into_iter()
+            .map(|e| e.key)
+            .collect();
+    });
+    out.textures_delta.clear();
+    keys
+}
+
+/// A shortcut of the user's runs a menu command by its key, so a menu
+/// row keeps its key whatever is selected: a row named after what it
+/// acts on (Break Contour Group Apart) counts as its command
+/// (`invoke::command_of`), and a row that does not apply is greyed, not
+/// left out. Otherwise a shortcut of the user's stops working where the
+/// built-in one (Ctrl+K) still works (owner, 2026-12-16).
+#[test]
+fn menu_commands_keep_their_keys_whatever_is_selected() {
+    let ctx = egui::Context::default();
+    let mut app = App::headless();
+    let r = Rect::new(10.0, 10.0, 30.0, 20.0);
+    let base = menu_keys(&mut app, &ctx);
+    let a = app.new_shape(ShapeKind::Rect { rect: r, radius: 0.0, corners: None }).expect("a");
+    app.select(vec![a]);
+    let one = menu_keys(&mut app, &ctx);
+    let b = app.new_shape(ShapeKind::Ellipse { rect: r, arc: None }).expect("b");
+    app.select(vec![a, b]);
+    let two = menu_keys(&mut app, &ctx);
+    app.group_selection();
+    let group = menu_keys(&mut app, &ctx);
+    let c = contoured(&mut app, ShapeKind::Rect { rect: r, radius: 0.0, corners: None });
+    app.select(vec![c]);
+    let contour = menu_keys(&mut app, &ctx);
+    for (name, keys) in [("one", one), ("two", two), ("group", group), ("contour", contour)] {
+        assert_eq!(
+            keys.symmetric_difference(&base).collect::<Vec<_>>(),
+            Vec::<&String>::new(),
+            "with {name} selected the menus have other keys than with nothing selected"
+        );
+    }
+}

@@ -1371,7 +1371,22 @@ pub(crate) mod invoke {
         MODE.with(|m| m.borrow().is_some())
     }
 
+    /// The command a row runs whatever its label: Object > Break Apart
+    /// is named after what it breaks (a drop shadow, a blend, a
+    /// contour...), and is one command with one shortcut.
+    pub fn command_of(key: &str) -> &str {
+        match key {
+            "menu.object.break_shadow_apart"
+            | "menu.object.break_shadows_apart"
+            | "menu.object.break_contour_apart"
+            | "menu.object.break_blend_apart"
+            | "menu.object.break_extrude_apart" => "menu.object.break_apart",
+            _ => key,
+        }
+    }
+
     pub fn hit(key: &str, shortcut: &str, enabled: bool) -> bool {
+        let key = command_of(key);
         MODE.with(|m| match m.borrow_mut().as_mut() {
             Some(Mode::Collect { path, out }) => {
                 if key.starts_with("menu.") && !out.iter().any(|e| e.key == key) {
@@ -1450,7 +1465,7 @@ pub(crate) mod invoke {
     pub(super) fn start_trigger(key: &str) {
         MODE.with(|m| {
             *m.borrow_mut() = Some(Mode::Trigger {
-                key: key.to_string(),
+                key: command_of(key).to_string(),
                 fired: false,
             })
         });
@@ -4690,10 +4705,15 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, label, "Ctrl+K", has) {
         app.break_apart();
     }
-    // The holes stay in the parts around them (#3700).
-    if label == "menu.object.break_apart"
-        && item(ui, "menu.object.break_apart_keep_holes", "", has)
-    {
+    // The holes stay in the parts around them (#3700). Always a row,
+    // greyed for a shadow or an effect group: a shortcut of the user's on
+    // it finds it whatever is selected.
+    if item(
+        ui,
+        "menu.object.break_apart_keep_holes",
+        "",
+        has && label == "menu.object.break_apart",
+    ) {
         app.break_apart_keep_holes();
     }
     sub(ui, "menu.object.perspective", |ui| {
