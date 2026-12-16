@@ -3264,45 +3264,7 @@ pub fn show(app: &mut App, ctx: &Context) {
             locked,
             fresh,
         } => {
-            window(ctx, tr("dialog.object_size")).show(ctx, |ui| {
-                let u = app.units;
-                let (w0, h0) = (*width, *height);
-                let tip = crate::ui::tips::pair("dialog.width", "toolbar.object_width_desc");
-                let focus = std::mem::take(fresh);
-                if unit_value_focus(ui, &tr("dialog.width"), &tip, width, u, focus)
-                    && *locked
-                    && w0 > 1e-9
-                {
-                    *height = h0 * *width / w0;
-                }
-                let tip = crate::ui::tips::pair("dialog.height", "toolbar.object_height_desc");
-                if unit_value(ui, &tr("dialog.height"), &tip, height, u) && *locked && h0 > 1e-9 {
-                    *width = w0 * *height / h0;
-                }
-                ui.checkbox(locked, tr("toolbar.lock_ratio"))
-                    .rich_tip(crate::ui::tips::pair(
-                        "toolbar.lock_ratio",
-                        "toolbar.lock_ratio_desc",
-                    ));
-                // The size shown on the selection as it is typed (#3799).
-                let mut live = app.settings.object_size_live;
-                if ui
-                    .checkbox(&mut live, tr("dialog.object_size_live"))
-                    .rich_tip(crate::ui::tips::pair(
-                        "dialog.object_size_live",
-                        "dialog.object_size_live_tip",
-                    ))
-                    .changed()
-                {
-                    app.settings.object_size_live = live;
-                    app.save_settings();
-                }
-                if ok_cancel(ui, &mut close) {
-                    object_size_ok(app, *width, *height, *locked);
-                } else if !close {
-                    object_size_live(app, *width, *height, live);
-                }
-            });
+            close = super::smart_size::show(app, ctx, width, height, locked, fresh);
         }
         Dialog::RenameLayer { layer, name } => {
             window(ctx, tr("dialog.rename_layer")).show(ctx, |ui| {

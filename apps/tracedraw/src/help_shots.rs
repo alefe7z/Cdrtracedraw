@@ -871,3 +871,44 @@ fn reference_icon_matrix_shots() {
     }
 }
 
+#[test]
+#[ignore = "Manual rendering of the object size window"]
+fn smart_size_shot() {
+    use tracedraw_core::{geometry::Rect, Color, Fill, ShapeKind};
+    let mut app = App::headless();
+    crate::i18n::set_language("pt-BR");
+    let mut circle = |r: f64, color: Color| {
+        app.new_shape_styled(
+            ShapeKind::Ellipse {
+                rect: Rect::new(100. - r, 100. - r, 100. + r, 100. + r),
+                arc: None,
+            },
+            |s| {
+                s.stroke = None;
+                s.fill = Fill::Solid(color);
+            },
+        )
+        .unwrap()
+    };
+    let id = circle(2.5, Color::rgb8(34, 30, 31));
+    circle(0.875, Color::rgb8(204, 37, 44));
+    app.select(vec![id]);
+    app.object_origin = (1, 1);
+    app.view = crate::view::View::new(36., egui::pos2(205. - 3600., 220. + 3600.));
+    app.scale_locked = true;
+    app.units = crate::app::Units::Millimeters;
+    app.dialog = crate::ui::dialogs::object_size_dialog(&app).unwrap();
+    let mut shooter = Shooter::new();
+    app.settings.language = "pt-BR".into();
+    crate::i18n::set_language("pt-BR");
+    for _ in 0..6 {
+        let shot = shooter.frame_sized(&mut app, [800, 440], |app, ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            crate::canvas::draw_canvas(app, &painter, ctx.content_rect());
+            crate::ui::dialogs::show(app, ctx);
+        });
+        if let Some(file) = std::env::var_os("SIZE_SHOT") {
+            shot.save(std::path::Path::new(&file), (0, 0, 800, 440));
+        }
+    }
+}
