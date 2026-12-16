@@ -4,6 +4,8 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
+- 2026-12-16 · [Studio e Módulos e Animação na barra principal](2026-12-16-barra.md) · código publicado em codex/studio-animation-menu-bar · 203005da3
+
 - 2026-12-16 · [Atalho do usuário em "Separar" funciona em misturas e efeitos, com trava](2026-12-16-atalho-separar.md) · `claude/dazzling-gauss-f5ilgt`
 
 - 2026-12-15 · [Integração de todas as atualizações do Codex e novo .exe](2026-12-15-integracao-codex.md) · `claude/dazzling-gauss-f5ilgt`
