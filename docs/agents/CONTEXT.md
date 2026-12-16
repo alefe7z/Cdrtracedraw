@@ -199,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-16 Claude: [codex/smart-size integrated](handoffs/2026-12-16-integracao-codex-tamanho.md): Object Size dialog merged; full suite 5180 ok.
 - 2026-12-16 Claude: [palettes dock in toolbar rows beside toolbars](handoffs/2026-12-16-encaixe-paletas-nas-linhas.md): `Bar::PaletteBar`, default palette in rows, `share_row_flex`, translucent drag ghost (`paint_drop`).
 - 2026-12-16 Codex [Tamanho do objeto](handoffs/2026-12-16-tamanho-objeto.md) · codex/smart-size · 6954f25cc
 - 2026-12-16 Claude: [search field in every menu](handoffs/2026-12-16-busca-nos-menus.md): `ui/menu_search.rs`; rows filtered by name, submenus laid out in place, Enter runs the first; egui hook `keep_menu_open`.
