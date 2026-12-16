@@ -1933,13 +1933,22 @@ mod tests {
         assert!(find("menu.text.grammar").is_some(), "the grammar checker");
         assert!(find("menu.text.grammatik").is_none(), "the old key is gone");
         // The commands come in menu order, as the bar shows the menus.
+        // Studio and Modules and Animation have no commands yet (empty on
+        // purpose): every other menu has some.
+        let empty = ["menu.studio_modules", "menu.animation"];
         let first = |menu: &str| {
             entries
                 .iter()
                 .position(|e| e.path.first().map(String::as_str) == Some(menu))
-                .unwrap_or_else(|| panic!("{menu} has no command"))
         };
-        let order: Vec<usize> = keys.iter().map(|k| first(k)).collect();
+        for k in &empty {
+            assert!(first(k).is_none(), "{k} lists no placeholder command");
+        }
+        let order: Vec<usize> = keys
+            .iter()
+            .filter(|k| !empty.contains(k))
+            .map(|k| first(k).unwrap_or_else(|| panic!("{k} has no command")))
+            .collect();
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
     }
 

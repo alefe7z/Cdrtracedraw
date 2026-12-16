@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `e92e685ee Merge remote-tracking branch 'origin/codex/studio-animation-menu-bar' into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 3043
+- Last commit before this one: `39a4500f9 Record the integration of the Codex branches of 16/12`
+- Commits on the branch: 3044
 
 ## Last 20 commits
 
+- `39a4500f9` 2026-12-16 12:13 Claude: Record the integration of the Codex branches of 16/12
 - `e92e685ee` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/studio-animation-menu-bar' into claude/dazzling-gauss-f5ilgt
 - `bcecd7603` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/print-preview-context' into claude/dazzling-gauss-f5ilgt
 - `97517a903` 2026-12-16 09:07 Alefe Miranda Silveira: Document preview commands, separation screens and print validation
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `6667502d0` 2026-12-15 20:19 Claude: Record the published .exe of the Codex integration
 - `7fbc958f0` 2026-12-15 19:44 Claude: Request installers [exe]
 - `f9a6d390d` 2026-12-15 19:44 Claude: Follow the Codex toolbar pictures and print order in tests
-- `e0f3ccf48` 2026-12-15 19:21 Claude: Follow the Codex print changes in two tests
 
 ## Files changed in the last 10 commits
 
@@ -37,7 +37,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-16-print-inventario.md` (2)
 - `docs/behavior/printing.md` (1)
 - `docs/agents/handoffs/2026-12-16-print-contexto.md` (1)
-- `docs/agents/handoffs/2026-12-16-barra.md` (1)
+- `docs/agents/handoffs/2026-12-16-integracao-codex.md` (1)
 - `docs/agents/handoffs/2026-12-16-atalho-separar.md` (1)
 - `apps/tracedraw/src/ui/print_preview.rs` (1)
 - `apps/tracedraw/src/ui/print_dialog.rs` (1)
@@ -69,7 +69,6 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-16-integracao-codex.md
-    M  docs/agents/handoffs/README.md
+    M  apps/tracedraw/src/ui/menus.rs
+    M  docs/agents/handoffs/2026-12-16-integracao-codex.md
     ?? docs/agents/STATUS.md.tmp

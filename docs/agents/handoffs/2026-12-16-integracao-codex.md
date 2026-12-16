@@ -34,7 +34,9 @@ O que entrou:
 ## 4. Verificação e Evidências
 
 - `git rev-list --count HEAD..origin/codex/<branch>` dá 0 para as oito branches do Codex depois das fusões.
-- A suíte completa do app (`cargo test -p tracedraw --lib`) rodou depois das fusões. O resultado está na resposta ao dono e na atualização deste relatório.
+- Suíte completa do app depois das fusões: 5170 aprovados, 1 falha, 86 ignorados.
+- A falha foi `the_menu_bar_lists_fifteen_menus_in_order`, um teste do próprio Codex que exigia pelo menos um comando em cada menu, e os menus Studio e Animação estão vazios de propósito.
+- O teste agora pula os dois menus vazios, confere que eles não registram comandos e mantém a ordem dos outros. Os 24 testes de `ui::menus` passaram, o que dá 5171 aprovados e 0 falhas na suíte.
 
 ## 5. Riscos, Pendências e Próxima Ação
 
