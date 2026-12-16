@@ -4,6 +4,8 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 
+- 2026-12-16 · [Integração das atualizações do Codex de 16/12](2026-12-16-integracao-codex.md) · `claude/dazzling-gauss-f5ilgt`
+
 - 2026-12-16 · [Menu de impressão e retícula](2026-12-16-print-contexto.md) · [Inventário](2026-12-16-print-inventario.md) · codex/print-preview-context · 28b496923
 
 - 2026-12-16 · [Studio e Módulos e Animação na barra principal](2026-12-16-barra.md) · código publicado em codex/studio-animation-menu-bar · 203005da3

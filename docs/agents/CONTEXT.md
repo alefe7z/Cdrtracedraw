@@ -199,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-16 Claude: [Codex updates of 16/12 integrated](handoffs/2026-12-16-integracao-codex.md): codex/print-preview-context and codex/studio-animation-menu-bar merged into claude/dazzling-gauss-f5ilgt.
 - 2026-12-16 Codex [Menu de impressão e retícula](handoffs/2026-12-16-print-contexto.md) · publicado em codex/print-preview-context · 28b496923 · integração pendente
 - 2026-12-16 Codex [Menus principais](handoffs/2026-12-16-barra.md) · publicado em codex/studio-animation-menu-bar · 203005da3 substitui 694d91b35
 - 2026-12-16 Claude: [user shortcut on Break Apart works on blends and effects](handoffs/2026-12-16-atalho-separar.md): menu rows keep one key whatever is selected (`invoke::command_of`); guard test `menu_commands_keep_their_keys_whatever_is_selected`.
