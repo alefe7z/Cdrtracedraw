@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/reference-mirror`
-- Last commit before this one: `0d168c299 Update the agents' status file`
-- Commits on the branch: 3538
+- Last commit before this one: `7c58bb4da Mirror selected details about a reusable external reference in Transformations`
+- Commits on the branch: 3539
 
 ## Last 20 commits
 
+- `7c58bb4da` 2026-12-16 14:44 Alefe Miranda Silveira: Mirror selected details about a reusable external reference in Transformations
 - `0dee66305` 2026-12-16 14:23 Alefe Miranda Silveira: Claim reference mirror workflow
 - `9cc6217de` 2026-12-16 14:03 Alefe Miranda Silveira: Document vector guide output, approved design and test evidence
 - `67dd21e16` 2026-12-16 13:54 Alefe Miranda Silveira: Claim vector guide output
@@ -23,21 +24,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `c5593b1cf` 2026-12-16 12:41 Alefe Miranda Silveira: Document the proposed object size dialog concept
 - `b506a9cf9` 2026-12-16 13:28 Claude: Search field in every menu
 - `87707a96e` 2026-12-16 12:40 Claude: Let the menu order test pass over the empty Studio and Animation menus
-- `39a4500f9` 2026-12-16 12:13 Claude: Record the integration of the Codex branches of 16/12
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (2)
+- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (1)
 - `docs/agents/handoffs/2026-12-16-integracao-codex-tamanho.md` (1)
 - `docs/agents/handoffs/2026-12-16-guias-vetoriais.png` (1)
 - `docs/agents/handoffs/2026-12-16-guias-vetoriais.md` (1)
-- `docs/agents/handoffs/2026-12-16-encaixe-paletas-nas-linhas.md` (1)
-- `apps/tracedraw/src/ui/palette_bars.rs` (1)
-- `apps/tracedraw/src/ui/palette.rs` (1)
+- `apps/tracedraw/src/ui/transform_docker.rs` (1)
+- `apps/tracedraw/src/ui/toolbar.rs` (1)
+- `apps/tracedraw/src/ui/reference_mirror.rs` (1)
 - `apps/tracedraw/src/ui/mod.rs` (1)
-- `apps/tracedraw/src/ui/bars.rs` (1)
-- `apps/tracedraw/src/pick_drag_tests.rs` (1)
+- `apps/tracedraw/src/ui/menus.rs` (1)
+- `apps/tracedraw/src/ops2.rs` (1)
+- `apps/tracedraw/src/help_shots.rs` (1)
+- `apps/tracedraw/src/app.rs` (1)
+- `apps/tracedraw/lang/zh-TW.toml` (1)
+- `apps/tracedraw/lang/zh-CN.toml` (1)
+- `apps/tracedraw/lang/vi.toml` (1)
+- `apps/tracedraw/lang/uk.toml` (1)
+- `apps/tracedraw/lang/tr.toml` (1)
+- `apps/tracedraw/lang/ru.toml` (1)
+- `apps/tracedraw/lang/pt-BR.toml` (1)
+- `apps/tracedraw/lang/pl.toml` (1)
+- `apps/tracedraw/lang/nl.toml` (1)
+- `apps/tracedraw/lang/lo.toml` (1)
+- `apps/tracedraw/lang/ko.toml` (1)
+- `apps/tracedraw/lang/ja.toml` (1)
+- `apps/tracedraw/lang/it.toml` (1)
+- `apps/tracedraw/lang/id.toml` (1)
+- `apps/tracedraw/lang/hu.toml` (1)
+- `apps/tracedraw/lang/hi.toml` (1)
+- `apps/tracedraw/lang/fr.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -47,36 +66,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/ar.toml
-    M  apps/tracedraw/lang/bn.toml
-    M  apps/tracedraw/lang/cs.toml
-    M  apps/tracedraw/lang/de.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/eo.toml
-    M  apps/tracedraw/lang/es.toml
-    M  apps/tracedraw/lang/fr.toml
-    M  apps/tracedraw/lang/hi.toml
-    M  apps/tracedraw/lang/hu.toml
-    M  apps/tracedraw/lang/id.toml
-    M  apps/tracedraw/lang/it.toml
-    M  apps/tracedraw/lang/ja.toml
-    M  apps/tracedraw/lang/ko.toml
-    M  apps/tracedraw/lang/lo.toml
-    M  apps/tracedraw/lang/nl.toml
-    M  apps/tracedraw/lang/pl.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/lang/ru.toml
-    M  apps/tracedraw/lang/tr.toml
-    M  apps/tracedraw/lang/uk.toml
-    M  apps/tracedraw/lang/vi.toml
-    M  apps/tracedraw/lang/zh-CN.toml
-    M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/app.rs
-    M  apps/tracedraw/src/help_shots.rs
-    M  apps/tracedraw/src/ops2.rs
-    M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/mod.rs
-    A  apps/tracedraw/src/ui/reference_mirror.rs
-    M  apps/tracedraw/src/ui/toolbar.rs
-    M  apps/tracedraw/src/ui/transform_docker.rs
     ?? docs/agents/STATUS.md.tmp
