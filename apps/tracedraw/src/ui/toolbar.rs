@@ -1548,6 +1548,10 @@ fn unit_value(ui: &mut Ui, app: &App, label: &str, mm: &mut f64, speed: f64) -> 
 }
 
 pub fn property_bar(app: &mut App, ui: &mut Ui) {
+    if super::reference_mirror::active(app) {
+        bar_row(ui, |ui| super::reference_mirror::controls(app, ui, true));
+        return;
+    }
     if app.pixel_edit.is_some() {
         crate::ui::pixel_mode::property_bar(app, ui);
         return;

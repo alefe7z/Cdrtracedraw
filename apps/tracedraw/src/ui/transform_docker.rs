@@ -515,6 +515,7 @@ pub fn apply(app: &mut App) {
 /// open on that page: a Rotate button put on a bar, or a key given to
 /// it, seemed to do nothing (#5196).
 pub fn open(app: &mut App, tab: TransformTab, toggle: bool) {
+    app.reference_mirror.close();
     let shown =
         app.docker_shown(crate::app::DockerTab::Transformations) && app.transform.tab == tab;
     if shown && toggle {
@@ -749,13 +750,21 @@ pub fn transformations(app: &mut App, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.x = 2.0;
         for tab in TABS {
             let (pic, key, _) = tab_info(tab);
-            if pic_button(ui, pic, &tr(key), true, app.transform.tab == tab).clicked() {
+            if pic_button(ui, pic, &tr(key), true, !app.reference_mirror.enabled && app.transform.tab == tab).clicked() {
+                app.reference_mirror.close();
                 app.transform.tab = tab;
             }
+        }
+        if pic_button(ui, Pic::MirrorH, &tr("mirror.reference"), true, app.reference_mirror.enabled).clicked() {
+            super::reference_mirror::open(app);
         }
     });
     ui.add_space(4.0);
     ui.separator();
+    if app.reference_mirror.enabled {
+        super::reference_mirror::controls(app, ui, false);
+        return;
+    }
     let (_, key, _) = tab_info(app.transform.tab);
     if app.transform.tab != TransformTab::Rotate {
         ui.label(format!("{}:", tr(key)));

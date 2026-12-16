@@ -912,3 +912,85 @@ fn smart_size_shot() {
         }
     }
 }
+
+#[test]
+#[ignore = "Render the reference mirror controls and canvas in Portuguese"]
+fn reference_mirror_shot() {
+    use crate::ui::reference_mirror as mirror;
+    use tracedraw_core::{BezPath, Color, Fill, ShapeKind};
+    let mut shooter = Shooter::new();
+    let mut app = App::headless();
+    app.settings.language = "pt-BR".into();
+    crate::i18n::set_language("pt-BR");
+    app.settings.theme = "dark".into();
+    app.show_welcome = false;
+    let mut add = |path: BezPath, color| {
+        app.new_shape_styled(ShapeKind::Path { path, closed: true }, |s| {
+            s.fill = Fill::Solid(color);
+            s.stroke = Some(tracedraw_core::Stroke::new(Color::rgb8(60, 40, 48), 0.18));
+        })
+        .unwrap()
+    };
+    let mut base = BezPath::new();
+    base.move_to((15., 40.));
+    base.line_to((15., 15.));
+    base.curve_to((45., 17.), (119., 28.), (119., 50.));
+    base.curve_to((119., 72.), (45., 83.), (15., 85.));
+    base.line_to((15., 60.));
+    base.curve_to((30., 78.), (36., 50.), (48., 51.));
+    base.line_to((86., 54.));
+    base.line_to((86., 46.));
+    base.line_to((48., 49.));
+    base.curve_to((36., 50.), (30., 22.), (15., 40.));
+    base.close_path();
+    add(base, Color::rgb8(255, 193, 12));
+    let mut detail = BezPath::new();
+    detail.move_to((16., 16.));
+    detail.line_to((16., 27.));
+    detail.curve_to((29., 29.), (40., 30.), (64., 23.));
+    detail.curve_to((43., 19.), (30., 17.), (16., 16.));
+    detail.close_path();
+    let pink = Color::rgb8(230, 0, 127);
+    let a = add(detail, pink);
+    let mut dot = BezPath::new();
+    dot.move_to((87., 35.));
+    dot.curve_to((84., 29.), (97., 33.), (103., 39.));
+    dot.curve_to((92., 37.), (88., 37.), (87., 35.));
+    dot.close_path();
+    let b = add(dot, pink);
+    app.select(vec![a, b]);
+    app.view = crate::view::View::new(5., egui::pos2(10., 550.));
+    mirror::open(&mut app);
+    mirror::pick_fixture(&mut app);
+    for _ in 0..4 {
+        let shot = shooter.frame_sized(&mut app, [1040, 620], |app, ctx| {
+            let rect = egui::Rect::from_min_max(egui::pos2(0., 42.), egui::pos2(700., 620.));
+            let painter = ctx
+                .layer_painter(egui::LayerId::background())
+                .with_clip_rect(rect);
+            crate::canvas::draw_canvas(app, &painter, rect);
+            mirror::paint(app, &painter);
+            egui::Area::new(egui::Id::new("mirror bar shot"))
+                .fixed_pos(egui::Pos2::ZERO)
+                .show(ctx, |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        ui.set_min_width(1030.);
+                        ui.horizontal(|ui| mirror::controls(app, ui, true));
+                    });
+                    mirror::overlay(app, ui, rect);
+                });
+            egui::Area::new(egui::Id::new("mirror docker shot"))
+                .fixed_pos(egui::pos2(700., 42.))
+                .show(ctx, |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        ui.set_width(324.);
+                        ui.set_min_height(570.);
+                        crate::ui::transform_docker::transformations(app, ui);
+                    });
+                });
+        });
+        if let Some(file) = std::env::var_os("MIRROR_SHOT") {
+            shot.save(std::path::Path::new(&file), (0, 0, 1040, 620));
+        }
+    }
+}
