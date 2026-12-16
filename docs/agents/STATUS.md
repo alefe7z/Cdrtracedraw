@@ -4,12 +4,15 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `bb6e9820b Add the Silk Screen submenu to Studio and Modules`
-- Commits on the branch: 3064
+- Last commit before this one: `de8b02648 Confirm reference mirror publication and update handoff index`
+- Commits on the branch: 3543
 
 ## Last 20 commits
 
+- `de8b02648` 2026-12-16 15:20 Alefe Miranda Silveira: Confirm reference mirror publication and update handoff index
+- `b4be62cec` 2026-12-16 18:00 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `bb6e9820b` 2026-12-16 18:00 Claude: Add the Silk Screen submenu to Studio and Modules
+- `e032522dd` 2026-12-16 14:45 Alefe Miranda Silveira: Record reference mirror implementation, test status and rendered example
 - `0dee66305` 2026-12-16 14:23 Alefe Miranda Silveira: Claim reference mirror workflow
 - `9cc6217de` 2026-12-16 14:03 Alefe Miranda Silveira: Document vector guide output, approved design and test evidence
 - `67dd21e16` 2026-12-16 13:54 Alefe Miranda Silveira: Claim vector guide output
@@ -20,17 +23,14 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `e5b4f7ba9` 2026-12-16 13:05 Alefe Miranda Silveira: Document Object Size workflow and visual validation
 - `6954f25cc` 2026-12-16 13:04 Alefe Miranda Silveira: Implement the compact Object Size dialog with live dimensions and anchored scaling
 - `46f7846ef` 2026-12-16 12:47 Alefe Miranda Silveira: Claim smart sizing dialog
-- `673db6f15` 2026-12-16 12:46 Alefe Miranda Silveira: Record compact sizing dialog visual concept
-- `c5593b1cf` 2026-12-16 12:41 Alefe Miranda Silveira: Document the proposed object size dialog concept
-- `b506a9cf9` 2026-12-16 13:28 Claude: Search field in every menu
-- `87707a96e` 2026-12-16 12:40 Claude: Let the menu order test pass over the empty Studio and Animation menus
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (2)
+- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/handoffs/2026-12-16-simetria.md` (2)
+- `docs/agents/handoffs/2026-12-16-simetria.png` (1)
 - `docs/agents/handoffs/2026-12-16-menu-silk-screen.md` (1)
-- `docs/agents/handoffs/2026-12-16-integracao-codex-tamanho.md` (1)
 - `docs/agents/handoffs/2026-12-16-guias-vetoriais.png` (1)
 - `docs/agents/handoffs/2026-12-16-guias-vetoriais.md` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
@@ -56,7 +56,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/eo.toml` (1)
 - `apps/tracedraw/lang/en.toml` (1)
 - `apps/tracedraw/lang/de.toml` (1)
-- `apps/tracedraw/lang/cs.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -64,8 +63,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-16-simetria.md
-    A  docs/agents/handoffs/2026-12-16-simetria.png
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
