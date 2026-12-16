@@ -5,6 +5,7 @@
 
 pub mod about;
 pub mod hover_open;
+mod smart_size;
 pub mod align_docker;
 pub mod arrowhead_editor;
 pub mod bar_items;
