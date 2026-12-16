@@ -13265,6 +13265,9 @@ paper.photo = "Foto {size}"
 paper.square = "Quadrato {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.generate_as = "Genera come"
+menu.tools.native_guides = "Guide"
+menu.tools.vector_lines = "Linee vettoriali"
 menu.tools.object_guides = "Inserisci guide e righelli" # mt
 menu.tools.object_guides_cross = "Croce al centro" # mt
 menu.tools.object_guides_diagonals = "Croce diagonale" # mt

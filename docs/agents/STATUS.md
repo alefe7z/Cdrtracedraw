@@ -3,9 +3,9 @@
 Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
-- Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `67dd21e16 Claim vector guide output`
-- Commits on the branch: 3533
+- Branch: `codex/vector-guides`
+- Last commit before this one: `99c5a24aa Update the agents' status file`
+- Commits on the branch: 3534
 
 ## Last 20 commits
 
@@ -26,11 +26,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `bcecd7603` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/print-preview-context' into claude/dazzling-gauss-f5ilgt
 - `97517a903` 2026-12-16 09:07 Alefe Miranda Silveira: Document preview commands, separation screens and print validation
 - `28b496923` 2026-12-16 09:05 Alefe Miranda Silveira: Add sheet context commands, preview color modes and editable PostScript separation screens
-- `827d12c38` 2026-12-16 08:54 Alefe Miranda Silveira: Include advanced separation settings in print claim
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
+- `docs/agents/CONTEXT.md` (4)
 - `docs/agents/handoffs/README.md` (2)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `docs/agents/handoffs/2026-12-16-tamanho-objeto.png` (1)
@@ -69,4 +68,31 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/hu.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/guides.rs
+    M  apps/tracedraw/src/settings.rs
+    M  apps/tracedraw/src/ui/menus.rs
     ?? docs/agents/STATUS.md.tmp

@@ -912,6 +912,10 @@ pub struct Settings {
     /// of types, and the guidelines of the type chosen.
     #[serde(default)]
     pub guides_grouped: bool,
+    #[serde(default = "default_true")]
+    pub object_guide_lines: bool,
+    #[serde(default)]
+    pub object_vector_lines: bool,
     /// Every drawing saved or opened shows its progress window at once,
     /// read and written on a worker thread whatever its size (#5781).
     /// Off at first: only large files, after a moment.
@@ -3756,6 +3760,8 @@ impl Default for Settings {
             wire_layer_colors: false,
             simple_wireframe: false,
             guides_grouped: false,
+            object_guide_lines: true,
+            object_vector_lines: false,
             progress_every_file: false,
             close_quit_keys: false,
             size_by_measure: false,

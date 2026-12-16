@@ -13254,6 +13254,9 @@ paper.photo = "Fotografie {size}"
 paper.square = "Čtverec {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.generate_as = "Vytvořit jako"
+menu.tools.native_guides = "Vodítka"
+menu.tools.vector_lines = "Vektorové čáry"
 menu.tools.object_guides = "Vložit vodítka a pravítka" # mt
 menu.tools.object_guides_cross = "Kříž středem" # mt
 menu.tools.object_guides_diagonals = "Úhlopříčný kříž" # mt

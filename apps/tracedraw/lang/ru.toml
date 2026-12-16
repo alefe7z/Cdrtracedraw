@@ -13254,6 +13254,9 @@ paper.photo = "Фото {size}"
 paper.square = "Квадрат {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.generate_as = "Создать как"
+menu.tools.native_guides = "Направляющие"
+menu.tools.vector_lines = "Векторные линии"
 menu.tools.object_guides = "Вставить направляющие и линейки" # mt
 menu.tools.object_guides_cross = "Крест через центр" # mt
 menu.tools.object_guides_diagonals = "Диагональный крест" # mt

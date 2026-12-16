@@ -13254,6 +13254,9 @@ paper.photo = "फ़ोटो {size}"
 paper.square = "वर्ग {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.generate_as = "इस रूप में बनाएँ"
+menu.tools.native_guides = "गाइड रेखाएँ"
+menu.tools.vector_lines = "वेक्टर रेखाएँ"
 menu.tools.object_guides = "गाइड और रूलर डालें" # mt
 menu.tools.object_guides_cross = "केंद्र से क्रॉस" # mt
 menu.tools.object_guides_diagonals = "विकर्ण क्रॉस" # mt

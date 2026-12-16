@@ -1206,7 +1206,15 @@ fn sub_row_dynamic<R>(
     if !view.intersects(resp.rect) || !(open || pointer_in_view) {
         return Some(resp);
     }
-    egui::containers::menu::SubMenu::new().show(ui, &resp, |ui| {
+    let mut submenu = egui::containers::menu::SubMenu::new();
+    if key == "menu.tools.object_guides" {
+        // Allow both output flags to be edited before choosing a pattern.
+        submenu = submenu.config(
+            egui::containers::menu::MenuConfig::find(ui)
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+        );
+    }
+    submenu.show(ui, &resp, |ui| {
         ui.set_min_width(MENU_WIDTH);
         body(ui, add)
     });
@@ -5911,6 +5919,50 @@ fn tools_menu(app: &mut App, ui: &mut Ui) {
     }
     // Guidelines over the selected objects (the owner's request).
     sub(ui, "menu.tools.object_guides", |ui| {
+        if !invoke::active() {
+            ui.label(tr("menu.tools.generate_as"));
+            ui.horizontal(|ui| {
+                let sample = |ui: &mut Ui, dashed: bool| {
+                    let (_, r) = ui.allocate_space(egui::vec2(21.0, 10.0));
+                    let point = |x| egui::pos2(r.left() + x, r.center().y);
+                    if dashed {
+                        for x in [0.0, 8.0, 16.0] {
+                            ui.painter().line_segment(
+                                [point(x), point(x + 5.0)],
+                                (1.5, egui::Color32::from_rgb(60, 165, 255)),
+                            );
+                        }
+                    } else {
+                        ui.painter()
+                            .line_segment([point(0.0), point(21.0)], (1.5, egui::Color32::RED));
+                    }
+                };
+                let settings = &mut app.settings;
+                if ui
+                    .checkbox(
+                        &mut settings.object_guide_lines,
+                        tr("menu.tools.native_guides"),
+                    )
+                    .changed()
+                    && !settings.object_guide_lines
+                {
+                    settings.object_vector_lines = true;
+                }
+                sample(ui, true);
+                if ui
+                    .checkbox(
+                        &mut settings.object_vector_lines,
+                        tr("menu.tools.vector_lines"),
+                    )
+                    .changed()
+                    && !settings.object_vector_lines
+                {
+                    settings.object_guide_lines = true;
+                }
+                sample(ui, false);
+            });
+            ui.separator();
+        }
         let can = app.can_insert_object_guides();
         for kind in crate::guides::ObjectGuides::ALL {
             let pic = |p: &egui::Painter, r: egui::Rect, ink: egui::Color32| {

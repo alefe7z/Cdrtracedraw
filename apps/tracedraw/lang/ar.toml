@@ -13254,6 +13254,9 @@ paper.photo = "صورة {size}"
 paper.square = "مربع {size}"
 
 upscale.model_missing = "The enlarging model is not on this computer; CD Draw downloads nothing. Put the model file here"
+menu.tools.generate_as = "إنشاء كـ"
+menu.tools.native_guides = "خطوط إرشاد"
+menu.tools.vector_lines = "خطوط متجهة"
 menu.tools.object_guides = "إدراج أدلة ومساطر" # mt
 menu.tools.object_guides_cross = "صليب عبر المركز" # mt
 menu.tools.object_guides_diagonals = "صليب قطري" # mt
