@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | apps/tracedraw/src/ui/menus.rs, apps/tracedraw/lang/*.toml | 2026-12-16 | Studio and Animation submenus |
 
 ## Notes for other agents
 
@@ -200,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-16 Codex [Ferramentas](handoffs/2026-12-16-ferramentas.md) · código local 694d91b35
 - 2026-12-16 Claude: [user shortcut on Break Apart works on blends and effects](handoffs/2026-12-16-atalho-separar.md): menu rows keep one key whatever is selected (`invoke::command_of`); guard test `menu_commands_keep_their_keys_whatever_is_selected`.
 - 2026-12-15 Claude: [Codex updates integrated](handoffs/2026-12-15-integracao-codex.md): codex/contour-offset, codex/print-pages and codex/toolbar-png-icons merged into claude/dazzling-gauss-f5ilgt; .exe requested by the owner.
 - 2026-12-15 Codex [Deslocamento de contorno](handoffs/2026-12-15-deslocamento-contorno.md) · publicado em codex/contour-offset · fc65af771 · 31 testes passaram
