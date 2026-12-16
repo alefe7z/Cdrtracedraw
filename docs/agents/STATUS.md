@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `a28f77e68 Claim Studio and Animation menu sections`
-- Commits on the branch: 3504
+- Last commit before this one: `5d63cf63b Document new Tools sections with illustrative preview`
+- Commits on the branch: 3505
 
 ## Last 20 commits
 
+- `5d63cf63b` 2026-12-16 08:27 Alefe Miranda Silveira: Document new Tools sections with illustrative preview
 - `a28f77e68` 2026-12-16 08:26 Alefe Miranda Silveira: Claim Studio and Animation menu sections
 - `395b5278b` 2026-12-16 11:25 Claude: Keep one key per menu command whatever is selected
 - `6667502d0` 2026-12-15 20:19 Claude: Record the published .exe of the Codex integration
@@ -28,14 +29,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `fc65af771` 2026-12-15 15:34 Alefe Miranda Silveira: Preview contour offsets across outline crossings and edit total distance
 - `0d9747fc8` 2026-12-15 15:21 Alefe Miranda Silveira: Claim contour offset work
 - `5fc82b198` 2026-12-15 14:17 Alefe Miranda Silveira: Record published print fixes for Claude integration
-- `16e65f0da` 2026-12-15 14:14 Alefe Miranda Silveira: Document print fixes, video evidence and 56 passing tests
 
 ## Files changed in the last 10 commits
 
+- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-15-integracao-codex.md` (3)
-- `docs/agents/CONTEXT.md` (3)
-- `docs/agents/handoffs/README.md` (2)
 - `apps/tracedraw/src/export.rs` (2)
+- `docs/agents/handoffs/2026-12-16-ferramentas.png` (1)
+- `docs/agents/handoffs/2026-12-16-ferramentas.md` (1)
 - `docs/agents/handoffs/2026-12-16-atalho-separar.md` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/ui/icons.rs` (1)
@@ -44,12 +46,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | apps/tracedraw/src/ui/menus.rs, apps/tracedraw/lang/*.toml | 2026-12-16 | Top-level Studio and Animation menus |
 
 ## Uncommitted when generated
 
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-16-ferramentas.md
-    A  docs/agents/handoffs/2026-12-16-ferramentas.png
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
