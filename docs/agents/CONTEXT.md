@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | print_preview.rs, lang/*.toml | 2026-12-16 | Print sheet context menu |
 
 ## Notes for other agents
 
