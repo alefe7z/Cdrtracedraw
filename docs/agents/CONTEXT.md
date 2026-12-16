@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | ui/dialogs.rs ObjectSize, ui/smart_size.rs, lang | 2026-12-16 | Ctrl+T |
 
 ## Notes for other agents
 
