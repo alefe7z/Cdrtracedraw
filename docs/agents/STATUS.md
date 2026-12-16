@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `673db6f15 Record compact sizing dialog visual concept`
-- Commits on the branch: 3523
+- Last commit before this one: `46f7846ef Claim smart sizing dialog`
+- Commits on the branch: 3524
 
 ## Last 20 commits
 
+- `46f7846ef` 2026-12-16 12:47 Alefe Miranda Silveira: Claim smart sizing dialog
 - `673db6f15` 2026-12-16 12:46 Alefe Miranda Silveira: Record compact sizing dialog visual concept
 - `c5593b1cf` 2026-12-16 12:41 Alefe Miranda Silveira: Document the proposed object size dialog concept
 - `b506a9cf9` 2026-12-16 13:28 Claude: Search field in every menu
@@ -28,7 +29,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `203005da3` 2026-12-16 08:30 Alefe Miranda Silveira: Place Studio and Modules and Animation on the main menu bar
 - `f48dc0d45` 2026-12-16 08:29 Alefe Miranda Silveira: Claim top-level menu correction
 - `5d63cf63b` 2026-12-16 08:27 Alefe Miranda Silveira: Document new Tools sections with illustrative preview
-- `a28f77e68` 2026-12-16 08:26 Alefe Miranda Silveira: Claim Studio and Animation menu sections
 
 ## Files changed in the last 10 commits
 
@@ -65,11 +65,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | ui/dialogs.rs ObjectSize, ui/smart_size.rs, lang | 2026-12-16 | Ctrl+T |
+None.
 
 ## Uncommitted when generated
 
     M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-16-tamanho-objeto.md
+    A  docs/agents/handoffs/2026-12-16-tamanho-objeto.png
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
