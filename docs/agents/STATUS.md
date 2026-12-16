@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `46f7846ef Claim smart sizing dialog`
-- Commits on the branch: 3524
+- Last commit before this one: `e5b4f7ba9 Document Object Size workflow and visual validation`
+- Commits on the branch: 3525
 
 ## Last 20 commits
 
+- `e5b4f7ba9` 2026-12-16 13:05 Alefe Miranda Silveira: Document Object Size workflow and visual validation
 - `46f7846ef` 2026-12-16 12:47 Alefe Miranda Silveira: Claim smart sizing dialog
 - `673db6f15` 2026-12-16 12:46 Alefe Miranda Silveira: Record compact sizing dialog visual concept
 - `c5593b1cf` 2026-12-16 12:41 Alefe Miranda Silveira: Document the proposed object size dialog concept
@@ -28,40 +29,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `183dfa38e` 2026-12-16 08:30 Alefe Miranda Silveira: Supersede Tools submenu handoff with top-level menu preview
 - `203005da3` 2026-12-16 08:30 Alefe Miranda Silveira: Place Studio and Modules and Animation on the main menu bar
 - `f48dc0d45` 2026-12-16 08:29 Alefe Miranda Silveira: Claim top-level menu correction
-- `5d63cf63b` 2026-12-16 08:27 Alefe Miranda Silveira: Document new Tools sections with illustrative preview
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (5)
-- `docs/agents/CONTEXT.md` (4)
-- `docs/agents/handoffs/2026-12-16-print-inventario.md` (2)
+- `docs/agents/handoffs/README.md` (6)
+- `docs/agents/CONTEXT.md` (5)
 - `docs/agents/handoffs/2026-12-16-integracao-codex.md` (2)
 - `apps/tracedraw/src/ui/menus.rs` (2)
-- `apps/tracedraw/lang/zh-TW.toml` (2)
-- `apps/tracedraw/lang/zh-CN.toml` (2)
-- `apps/tracedraw/lang/vi.toml` (2)
-- `apps/tracedraw/lang/uk.toml` (2)
-- `apps/tracedraw/lang/tr.toml` (2)
-- `apps/tracedraw/lang/ru.toml` (2)
-- `apps/tracedraw/lang/pt-BR.toml` (2)
-- `apps/tracedraw/lang/pl.toml` (2)
-- `apps/tracedraw/lang/nl.toml` (2)
-- `apps/tracedraw/lang/lo.toml` (2)
-- `apps/tracedraw/lang/ko.toml` (2)
-- `apps/tracedraw/lang/ja.toml` (2)
-- `apps/tracedraw/lang/it.toml` (2)
-- `apps/tracedraw/lang/id.toml` (2)
-- `apps/tracedraw/lang/hu.toml` (2)
-- `apps/tracedraw/lang/hi.toml` (2)
-- `apps/tracedraw/lang/fr.toml` (2)
-- `apps/tracedraw/lang/es.toml` (2)
-- `apps/tracedraw/lang/eo.toml` (2)
-- `apps/tracedraw/lang/en.toml` (2)
-- `apps/tracedraw/lang/de.toml` (2)
-- `apps/tracedraw/lang/cs.toml` (2)
-- `apps/tracedraw/lang/bn.toml` (2)
-- `apps/tracedraw/lang/ar.toml` (2)
 - `vendor/egui/src/lib.rs` (1)
+- `vendor/egui/src/containers/popup.rs` (1)
+- `vendor/egui/src/containers/menu.rs` (1)
+- `docs/agents/handoffs/2026-12-16-tamanho-objeto.png` (1)
+- `docs/agents/handoffs/2026-12-16-tamanho-objeto.md` (1)
+- `docs/agents/handoffs/2026-12-16-print-inventario.md` (1)
+- `docs/agents/handoffs/2026-12-16-print-contexto.md` (1)
+- `docs/agents/handoffs/2026-12-16-ctrl-t-visual.md` (1)
+- `docs/agents/handoffs/2026-12-16-ctrl-t-compacto.md` (1)
+- `docs/agents/handoffs/2026-12-16-busca-nos-menus.md` (1)
+- `apps/tracedraw/src/ui/mod.rs` (1)
+- `apps/tracedraw/src/ui/menu_search.rs` (1)
+- `apps/tracedraw/lang/zh-TW.toml` (1)
+- `apps/tracedraw/lang/zh-CN.toml` (1)
+- `apps/tracedraw/lang/vi.toml` (1)
+- `apps/tracedraw/lang/uk.toml` (1)
+- `apps/tracedraw/lang/tr.toml` (1)
+- `apps/tracedraw/lang/ru.toml` (1)
+- `apps/tracedraw/lang/pt-BR.toml` (1)
+- `apps/tracedraw/lang/pl.toml` (1)
+- `apps/tracedraw/lang/nl.toml` (1)
+- `apps/tracedraw/lang/lo.toml` (1)
+- `apps/tracedraw/lang/ko.toml` (1)
+- `apps/tracedraw/lang/ja.toml` (1)
+- `apps/tracedraw/lang/it.toml` (1)
+- `apps/tracedraw/lang/id.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,8 +69,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-16-tamanho-objeto.md
-    A  docs/agents/handoffs/2026-12-16-tamanho-objeto.png
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
