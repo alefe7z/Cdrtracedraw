@@ -1838,6 +1838,9 @@ mod tests {
         "ui/print_preview.rs",
         // The Colour hub, made after the owner's references.
         "ui/color_hub.rs",
+        // Codex's Symmetry and Repeat panel keeps its text buttons until
+        // the owner chooses pictures for them (rule 3).
+        "ui/reference_mirror.rs",
     ];
 
     /// Every command button that names its key in the source has a

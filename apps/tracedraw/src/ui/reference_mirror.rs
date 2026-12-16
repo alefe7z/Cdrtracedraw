@@ -758,7 +758,7 @@ pub fn controls(app: &mut App, ui: &mut Ui, bar: bool) {
         match m.tab {
             1 => {
                 ui.horizontal_wrapped(|ui| {
-                    for (i, t) in ["C", "←", "→", "↑", "↓"].iter().enumerate() {
+                    for (i, t) in ["C", "◀", "▶", "\u{23F6}", "\u{23F7}"].iter().enumerate() {
                         if ui.selectable_label(m.edge == i, *t).clicked() {
                             m.edge = i;
                             m.pick = Pick::Object;
