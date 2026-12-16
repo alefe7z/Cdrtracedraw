@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `99c5a24aa Update the agents' status file`
-- Commits on the branch: 3534
+- Last commit before this one: `9cc6217de Document vector guide output, approved design and test evidence`
+- Commits on the branch: 3535
 
 ## Last 20 commits
 
+- `9cc6217de` 2026-12-16 14:03 Alefe Miranda Silveira: Document vector guide output, approved design and test evidence
 - `67dd21e16` 2026-12-16 13:54 Alefe Miranda Silveira: Claim vector guide output
 - `f5803f4cb` 2026-12-16 16:31 Claude: Record the integration of codex/smart-size
 - `d2cdf09d2` 2026-12-16 16:08 Claude: Merge remote-tracking branch 'origin/codex/smart-size' into claude/dazzling-gauss-f5ilgt
@@ -25,40 +26,22 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `e92e685ee` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/studio-animation-menu-bar' into claude/dazzling-gauss-f5ilgt
 - `bcecd7603` 2026-12-16 12:13 Claude: Merge remote-tracking branch 'origin/codex/print-preview-context' into claude/dazzling-gauss-f5ilgt
 - `97517a903` 2026-12-16 09:07 Alefe Miranda Silveira: Document preview commands, separation screens and print validation
-- `28b496923` 2026-12-16 09:05 Alefe Miranda Silveira: Add sheet context commands, preview color modes and editable PostScript separation screens
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (4)
-- `docs/agents/handoffs/README.md` (2)
-- `apps/tracedraw/src/ui/mod.rs` (2)
+- `docs/agents/CONTEXT.md` (5)
+- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-16-tamanho-objeto.png` (1)
 - `docs/agents/handoffs/2026-12-16-tamanho-objeto.md` (1)
 - `docs/agents/handoffs/2026-12-16-integracao-codex-tamanho.md` (1)
+- `docs/agents/handoffs/2026-12-16-guias-vetoriais.png` (1)
+- `docs/agents/handoffs/2026-12-16-guias-vetoriais.md` (1)
 - `docs/agents/handoffs/2026-12-16-encaixe-paletas-nas-linhas.md` (1)
-- `apps/tracedraw/src/ui/smart_size.rs` (1)
 - `apps/tracedraw/src/ui/palette_bars.rs` (1)
 - `apps/tracedraw/src/ui/palette.rs` (1)
-- `apps/tracedraw/src/ui/dialogs.rs` (1)
+- `apps/tracedraw/src/ui/mod.rs` (1)
 - `apps/tracedraw/src/ui/bars.rs` (1)
 - `apps/tracedraw/src/pick_drag_tests.rs` (1)
-- `apps/tracedraw/src/help_shots.rs` (1)
-- `apps/tracedraw/lang/zh-TW.toml` (1)
-- `apps/tracedraw/lang/zh-CN.toml` (1)
-- `apps/tracedraw/lang/vi.toml` (1)
-- `apps/tracedraw/lang/uk.toml` (1)
-- `apps/tracedraw/lang/tr.toml` (1)
-- `apps/tracedraw/lang/ru.toml` (1)
-- `apps/tracedraw/lang/pt-BR.toml` (1)
-- `apps/tracedraw/lang/pl.toml` (1)
-- `apps/tracedraw/lang/nl.toml` (1)
-- `apps/tracedraw/lang/lo.toml` (1)
-- `apps/tracedraw/lang/ko.toml` (1)
-- `apps/tracedraw/lang/ja.toml` (1)
-- `apps/tracedraw/lang/it.toml` (1)
-- `apps/tracedraw/lang/id.toml` (1)
-- `apps/tracedraw/lang/hu.toml` (1)
-- `apps/tracedraw/lang/hi.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -66,8 +49,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-16-guias-vetoriais.md
-    A  docs/agents/handoffs/2026-12-16-guias-vetoriais.png
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
