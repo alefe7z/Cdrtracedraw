@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `17895e8f9 Update agent status`
-- Commits on the branch: 3512
+- Last commit before this one: `827d12c38 Include advanced separation settings in print claim`
+- Commits on the branch: 3513
 
 ## Last 20 commits
 
+- `827d12c38` 2026-12-16 08:54 Alefe Miranda Silveira: Include advanced separation settings in print claim
 - `17895e8f9` 2026-12-16 11:45 Claude: Update agent status
 - `593bc4ed8` 2026-12-16 11:45 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `131424675` 2026-12-16 11:45 Claude: Read control names per language without switching the language
@@ -28,28 +29,26 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `480930a4e` 2026-12-15 19:07 Claude: Merge remote-tracking branch 'origin/codex/print-pages' into claude/dazzling-gauss-f5ilgt
 - `75d201604` 2026-12-15 19:07 Claude: Merge remote-tracking branch 'origin/codex/contour-offset' into claude/dazzling-gauss-f5ilgt
 - `34c2548ce` 2026-12-15 16:05 Alefe Miranda Silveira: Record published contour offset branch and integration checks
-- `58b89f8f9` 2026-12-15 18:57 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (7)
-- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-16-ferramentas.md` (2)
 - `docs/agents/handoffs/2026-12-16-barra.md` (2)
-- `docs/agents/handoffs/2026-12-16-atalho-separar.md` (2)
 - `docs/agents/handoffs/2026-12-16-ferramentas.png` (1)
 - `docs/agents/handoffs/2026-12-16-barra.png` (1)
-- `apps/tracedraw/src/ui/menus.rs` (1)
+- `docs/agents/handoffs/2026-12-16-atalho-separar.md` (1)
 - `apps/tracedraw/src/ui/control_commands.rs` (1)
-- `apps/tracedraw/src/requests_1214_tests.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | print_preview.rs, print_dialog.rs, lang/*.toml | 2026-12-16 | Print sheet context menu |
+None.
 
 ## Uncommitted when generated
 
     M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-16-print-contexto.md
+    A  docs/agents/handoffs/2026-12-16-print-inventario.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
