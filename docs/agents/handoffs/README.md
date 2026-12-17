@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-17 · [Precisão de cores](2026-12-17-precisao-cores.md) · codex/color-precision · local dd1b838f7
 - 2026-12-17 · [Toda função vira comando (clique direito, opções em menus, dicas)](2026-12-17-tudo-vira-comando.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-17 · [Giro livre](2026-12-17-giro-livre.md) · codex/free-rotation · local f27d7e76c
 - 2026-12-17 · [Preenchimento de área](2026-12-17-area-fill.md) · codex/area-fill · local bdd592df1

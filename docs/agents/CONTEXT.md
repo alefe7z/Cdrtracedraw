@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | Color precision | 2026-12-17 | wheel and picker |
 
 ## Notes for other agents
 
@@ -200,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-17 Codex [Precisão de cores](handoffs/2026-12-17-precisao-cores.md) · codex/color-precision · local dd1b838f7
 - 2026-12-17 Claude: [every function is a command](handoffs/2026-12-17-tudo-vira-comando.md): right-click menu rows (`ctl.` + right click at the pointer), options inside menus, controls named by their tip.
 - 2026-12-17 Codex [Giro livre](handoffs/2026-12-17-giro-livre.md) · codex/free-rotation · local f27d7e76c
 - 2026-12-17 Codex [Preenchimento de área](handoffs/2026-12-17-area-fill.md) · codex/area-fill · local bdd592df1
