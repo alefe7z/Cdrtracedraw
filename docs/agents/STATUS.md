@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `0ccee19cd Update the agents' status file`
-- Commits on the branch: 3557
+- Last commit before this one: `b427b8f37 Record shared form geometry, test coverage and screenshots`
+- Commits on the branch: 3558
 
 ## Last 20 commits
 
+- `b427b8f37` 2026-12-16 23:42 Alefe Miranda Silveira: Record shared form geometry, test coverage and screenshots
 - `33e20ecd4` 2026-12-16 23:20 Alefe Miranda Silveira: Document UI alignment tests and theme comparisons
 - `e50bed09f` 2026-12-16 23:06 Alefe Miranda Silveira: Claim shared UI alignment and theme work
 - `3a3c8b99d` 2026-12-16 20:50 Claude: Request installers [exe]
@@ -35,7 +36,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-16-ui/ref-dark.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui/proposta.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui.md` (1)
-- `docs/agents/handoffs/2026-12-16-simetria.md` (1)
+- `docs/agents/handoffs/2026-12-16-ui-forms/toolbar-pt-BR-dark.png` (1)
+- `docs/agents/handoffs/2026-12-16-ui-forms/recolor.png` (1)
+- `docs/agents/handoffs/2026-12-16-ui-forms/objects.png` (1)
+- `docs/agents/handoffs/2026-12-16-ui-forms.md` (1)
 - `docs/agents/handoffs/2026-12-16-integracao-codex-guias-espelho.md` (1)
 - `apps/tracedraw/src/ui/reference_mirror.rs` (1)
 - `apps/tracedraw/src/ui/btn_icons.rs` (1)
@@ -46,10 +50,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-16-ui-forms.md
-    A  docs/agents/handoffs/2026-12-16-ui-forms/objects.png
-    A  docs/agents/handoffs/2026-12-16-ui-forms/recolor.png
-    A  docs/agents/handoffs/2026-12-16-ui-forms/toolbar-pt-BR-dark.png
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
