@@ -36375,3 +36375,47 @@ fn a_shortcut_on_the_angle_of_rotation_field_turns_by_the_number_typed() {
     assert!(app.status.contains(&crate::ui::control_commands::name("toolbar.rotation_angle")), "{}", app.status);
 }
 
+
+
+#[test]
+fn bspline_press_places_before_release_and_drift_does_not_duplicate() {
+    let (ctx, mut app, _) = setup();
+    app.select(vec![]);
+    app.set_tool(Tool::BSpline);
+    let m = Modifiers::NONE;
+    let at = app.view.to_screen(Point::new(100., 150.));
+    frame(&ctx, &mut app, vec![Event::PointerMoved(at)], m);
+    frame(&ctx, &mut app, vec![button(at, true, PointerButton::Primary, m)], m);
+    let first = app.curve.as_ref().expect("on press").nodes[0].0;
+    assert!(app.view.to_screen(first).distance(at) < 0.1);
+    let end = at + egui::vec2(16., 6.);
+    frame(&ctx, &mut app, vec![Event::PointerMoved(end)], m);
+    frame(&ctx, &mut app, vec![button(end, false, PointerButton::Primary, m)], m);
+    assert_eq!(app.curve.as_ref().unwrap().nodes, vec![(first, None)]);
+}
+
+#[test]
+fn bspline_batched_presses_keep_positions_and_separate_undo_steps() {
+    let (ctx, mut app, _) = setup();
+    app.select(vec![]);
+    app.set_tool(Tool::BSpline);
+    let m = Modifiers::NONE;
+    let at = app.view.to_screen(Point::new(100., 150.));
+    frame(&ctx, &mut app, vec![Event::PointerMoved(at)], m);
+    let mut events = vec![];
+    for x in [0., 44., 47., 80.] {
+        let p = at + egui::vec2(x, 0.);
+        events.push(Event::PointerMoved(p));
+        for down in [true, false] {
+            events.push(button(p, down, PointerButton::Primary, m));
+        }
+    }
+    frame(&ctx, &mut app, events, m);
+    let nodes = &app.curve.as_ref().unwrap().nodes;
+    assert_eq!(nodes.len(), 4);
+    for (n, x) in nodes.iter().zip([0., 44., 47., 80.]) {
+        assert!(app.view.to_screen(n.0).distance(at + egui::vec2(x, 0.)) < 0.1);
+    }
+    assert!(app.curve_undo_step());
+    assert_eq!(app.curve.as_ref().unwrap().nodes.len(), 3);
+}

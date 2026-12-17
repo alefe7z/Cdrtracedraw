@@ -731,19 +731,28 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
         let path = c.path(preview);
         if c.bspline && !c.curvature {
             // The control polygon, dashed, as the curve is drawn.
-            let poly: Vec<egui::Pos2> = c
-                .bspline_controls(preview)
-                .into_iter()
-                .map(|p| view.to_screen(p))
-                .collect();
-            for w in poly.windows(2) {
-                painter.extend(egui::Shape::dashed_line(
-                    &[w[0], w[1]],
-                    EStroke::new(1.0, Tokens::SELECTION),
-                    4.0,
-                    3.0,
-                ));
+            // Clip before tessellation: off-screen spans can be millions of
+            // pixels long at high zoom. Submit all visible dashes together.
+            let clip = painter.clip_rect().expand(1.0);
+            let mut dashes = Vec::new();
+            let points = c.nodes.iter().map(|n| n.0)
+                .chain(preview.filter(|p| !c.on_last_control(*p)))
+                .map(|p| view.to_screen(p));
+            let mut prev = None;
+            for point in points {
+                if let Some(start) = prev.replace(point) {
+                    if let Some((a, b)) = clip_segment(start, point, clip) {
+                        egui::Shape::dashed_line_many(
+                            &[a, b],
+                            EStroke::new(1.0, Tokens::SELECTION),
+                            4.0,
+                            3.0,
+                            &mut dashes,
+                        );
+                    }
+                }
             }
+            painter.extend(dashes);
         }
         // A black line on a white one, as for the shapes being drawn, so
         // it shows over any colour (#672).
