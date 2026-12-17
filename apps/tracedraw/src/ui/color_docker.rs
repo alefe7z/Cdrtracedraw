@@ -103,27 +103,35 @@ fn selected_fill(app: &App) -> Option<Color> {
     })
 }
 
-/// Take the new color from the selection when the selection changed, or
-/// when its fill went to another colour model (Tools > Convert Colors). A
-/// CMYK or RGB fill brings the sliders to its own model, so a fill
-/// converted to RGB shows RGB values, not the CMYK ones of the model the
-/// sliders were in (#1254). A fill changed within its model (a colour
-/// applied, an undo) leaves the new colour as it is.
+/// A proof changes the canvas but never the source swatches.
+pub(crate) fn proof_notice(app: &mut App, ui: &mut Ui) {
+    if app.proof_colors
+        && ui.checkbox(&mut app.proof_colors, tr("menu.view.proof_colors"))
+            .on_hover_text(tr("status.proof_turned_on"))
+            .changed()
+    {
+        app.raster.borrow_mut().invalidate();
+        app.status = tr("status.proof_turned_off");
+    }
+}
+
+/// Live editing follows the actual fill. In manual mode keep the mixed
+/// swatch across undo so it can be reused for the outline (#5182).
 fn follow_selection(app: &mut App) {
     let fill = selected_fill(app);
     let same = app.color_docker.synced.as_ref().is_some_and(|(sel, f)| {
         sel.as_slice() == app.selection.as_slice()
-            && f.map(|c| c.model_name()) == fill.map(|c| c.model_name())
+            && (*f == fill
+                || (!app.color_docker.live
+                    && f.map(|c| c.model_name()) == fill.map(|c| c.model_name())))
     });
     app.color_docker.synced = Some((app.selection.clone(), fill));
     if same {
         return;
     }
     if let Some(c) = fill {
-        if matches!(c, Color::Cmyk { .. } | Color::Rgb { .. }) {
-            if let Some(m) = MODELS.iter().position(|m| *m == c.model_name()) {
-                app.color_model = m;
-            }
+        if let Some(m) = MODELS.iter().position(|m| *m == c.model_name()) {
+            app.color_model = m;
         }
         set_color(app, c);
     }
@@ -230,17 +238,12 @@ fn hsb_square(p: &Painter, r: Rect, hue: f32, n: usize) {
 /// saturation and brightness of the hue.
 fn square_colors(hue: f32, model: &str, n: usize) -> Vec<Color32> {
     let n = n.max(1);
-    let cmyk = model == "CMYK";
     let mut out = Vec::with_capacity((n + 1) * (n + 1));
     for j in 0..=n {
         for i in 0..=n {
             let s = i as f32 / n as f32;
             let v = 1.0 - j as f32 / n as f32;
-            out.push(to32(if cmyk {
-                crate::ui::color_picker::from_viewer(hue, s, v, model).to_rgb_f32()
-            } else {
-                tracedraw_core::color::hsb_to_rgb(hue, s, v)
-            }));
+            out.push(viewer_look(hue, s, v, model));
         }
     }
     out
@@ -256,14 +259,11 @@ pub(crate) fn cached_square_colors(
     model: &str,
     n: usize,
 ) -> std::sync::Arc<Vec<Color32>> {
-    let cmyk = model == "CMYK";
-    let engine = if cmyk {
-        tracedraw_core::color::engine::icc().map_or(0usize, |e| std::sync::Arc::as_ptr(&e) as usize)
-    } else {
-        0
-    };
-    let key = (hue.to_bits(), cmyk, n, engine);
-    type Cached = (u32, bool, usize, usize);
+    let engine = tracedraw_core::color::engine::icc()
+        .map_or(0usize, |e| std::sync::Arc::as_ptr(&e) as usize);
+    let gain = tracedraw_core::color::engine::gray_dot_gain().to_bits();
+    let key = (hue.to_bits(), model.to_owned(), n, engine, gain);
+    type Cached = (u32, String, usize, usize, u32);
     let id = id.with("colors");
     if let Some((k, c)) = ui.data(|d| d.get_temp::<(Cached, std::sync::Arc<Vec<Color32>>)>(id)) {
         if k == key {
@@ -311,11 +311,7 @@ fn hue_strip(p: &Painter, r: Rect, model: &str) {
     let n = 36u32;
     for k in 0..=n {
         let t = k as f32 / n as f32;
-        let c = to32(if model == "CMYK" {
-            crate::ui::color_picker::from_viewer(t * 360.0, 1.0, 1.0, model).to_rgb_f32()
-        } else {
-            tracedraw_core::color::hsb_to_rgb(t * 360.0, 1.0, 1.0)
-        });
+        let c = viewer_look(t * 360.0, 1.0, 1.0, model);
         let y = r.top() + r.height() * t;
         mesh.colored_vertex(Pos2::new(r.left(), y), c);
         mesh.colored_vertex(Pos2::new(r.right(), y), c);
@@ -458,12 +454,9 @@ fn triangle_sb(t: [Pos2; 3], p: Pos2) -> (f32, f32) {
 
 /// The screen look of hue `h`, saturation `s`, brightness `b` in
 /// `model`: in CMYK the look of the inks the point gives.
-fn viewer_look(h: f32, s: f32, b: f32, model: &str) -> Color32 {
-    to32(if model == "CMYK" {
-        crate::ui::color_picker::from_viewer(h, s, b, model).to_rgb_f32()
-    } else {
-        tracedraw_core::color::hsb_to_rgb(h, s, b)
-    })
+pub(crate) fn viewer_look(h: f32, s: f32, b: f32, model: &str) -> Color32 {
+    let [r, g, b] = crate::ui::color_picker::from_viewer(h, s, b, model).to_rgb8();
+    Color32::from_rgb(r, g, b)
 }
 
 /// The wheel viewer (gear menu > Color wheel, #5664): drag round the
@@ -1117,6 +1110,9 @@ fn options_menu(app: &mut App, ui: &mut Ui) {
         .changed()
     {
         app.color_docker.live = live;
+        if live {
+            app.color_docker.synced = None;
+        }
     }
     // A wheel viewer and colour harmonies, off at first (#5664).
     let mut wheel = app.color_docker.wheel;
@@ -1229,6 +1225,13 @@ fn hex_row(ui: &mut Ui, c: &mut Color) -> bool {
 
 /// Draw the docker.
 pub fn color(app: &mut App, ui: &mut Ui) {
+    proof_notice(app, ui);
+    if ui.checkbox(&mut app.color_docker.live, tr("docker.apply_while_choosing"))
+        .rich_tip(tr("docker.apply_while_choosing_desc"))
+        .changed() && app.color_docker.live
+    {
+        app.color_docker.synced = None;
+    }
     follow_selection(app);
     top_row(app, ui);
     ui.add_space(4.0);
@@ -2011,6 +2014,51 @@ pub(crate) mod tests {
     /// The docker's viewer makes a colour of the chosen model, and in
     /// CMYK its bottom right corner is the hue's inks over full black.
     #[test]
+    fn viewer_matches_stored_fill_in_all_models() {
+        let mut app = App::headless();
+        let id = app.new_shape(ShapeKind::Rect {
+            rect: tracedraw_core::Rect::new(0.0, 0.0, 10.0, 10.0),
+            radius: 0.0,
+            corners: None,
+        }).expect("rectangle");
+        app.select(vec![id]);
+        app.color_docker.live = true;
+        let render = |app: &App| {
+            let mut opts = tracedraw_render::RenderOptions {
+                width: 10,
+                height: 10,
+                ..Default::default()
+            };
+            opts.view.origin_y = 10.0;
+            let pix = tracedraw_render::render_page(app.doc(), app.page, &opts).expect("render");
+            let pixel = pix.pixels()[55];
+            [pixel.red(), pixel.green(), pixel.blue()]
+        };
+        for (index, model) in MODELS.iter().enumerate() {
+            app.color_model = index;
+            let colors = square_colors(209.0, model, 4);
+            for (i, j) in [(4, 0), (2, 1), (1, 3)] {
+                let c = crate::ui::color_picker::from_viewer(
+                    209.0, i as f32 / 4.0, 1.0 - j as f32 / 4.0, model,
+                );
+                take_pick(&mut app, c, None);
+                app.end_live_fill();
+                follow_selection(&mut app);
+                assert_eq!(selected_fill(&app), Some(c), "{model}");
+                assert_eq!(app.mixer_color, c, "{model}");
+                let [r, g, b] = c.to_rgb8();
+                assert_eq!(render(&app), [r, g, b], "{model}");
+                assert_eq!(colors[j * 5 + i], Color32::from_rgb(r, g, b), "{model}");
+            }
+        }
+        let yellow = Color::rgb8(245, 255, 0);
+        app.apply_fill(Fill::Solid(yellow));
+        follow_selection(&mut app);
+        assert_eq!(app.mixer_color.to_hex(), "#f5ff00");
+        assert_eq!(render(&app), [245, 255, 0]);
+    }
+
+    #[test]
     fn the_docker_viewer_picks_in_the_model() {
         let c = crate::ui::color_picker::from_viewer(240.0, 1.0, 0.0, "CMYK");
         assert_eq!(c, Color::cmyk_pct(100.0, 100.0, 0.0, 100.0));
@@ -2225,7 +2273,7 @@ pub(crate) mod tests {
 
     /// A fill converted to another model under the same selection
     /// (Convert Colors to RGB) is taken again, and the sliders go to its
-    /// model (#1254); a fill changed within its model is not.
+    /// model (#1254); a new fill in the same model is also followed.
     #[test]
     fn the_new_color_follows_a_converted_fill_into_its_model() {
         let mut app = App::headless();
@@ -2254,14 +2302,14 @@ pub(crate) mod tests {
         follow_selection(&mut app);
         assert_eq!(MODELS[app.color_model], "RGB");
         assert_eq!(app.mixer_color.model_name(), "RGB");
-        // Another RGB colour given to it: the new colour stays.
-        let mixed = app.mixer_color;
+        // Live mode follows changes even within RGB.
+        app.color_docker.live = true;
         app.run(Command::SetFill {
             shapes: vec![id],
             fill: Fill::Solid(Color::rgb8(0, 0, 255)),
         });
         follow_selection(&mut app);
-        assert_eq!(app.mixer_color, mixed);
+        assert_eq!(app.mixer_color, Color::rgb8(0, 0, 255));
     }
 
     #[test]

@@ -512,11 +512,7 @@ fn hue_strip(p: &egui::Painter, r: Rect, model: &str) {
     let n = 36u32;
     for k in 0..=n {
         let t = k as f32 / n as f32;
-        let c = crate::ui::color_docker::to32(if model == "CMYK" {
-            crate::ui::color_picker::from_viewer(t * 360.0, 1.0, 1.0, model).to_rgb_f32()
-        } else {
-            tracedraw_core::color::hsb_to_rgb(t * 360.0, 1.0, 1.0)
-        });
+        let c = crate::ui::color_docker::viewer_look(t * 360.0, 1.0, 1.0, model);
         let x = r.left() + r.width() * t;
         mesh.colored_vertex(Pos2::new(x, r.top()), c);
         mesh.colored_vertex(Pos2::new(x, r.bottom()), c);
