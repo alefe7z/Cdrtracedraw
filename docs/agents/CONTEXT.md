@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | Free rotation | 2026-12-17 | arbitrary grab point |
 
 ## Notes for other agents
 
