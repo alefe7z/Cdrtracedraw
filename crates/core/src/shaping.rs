@@ -1101,7 +1101,7 @@ fn gap_bridges(lines: &[Vec<[f64; 2]>], open: &[bool]) -> Vec<Vec<[f64; 2]>> {
 /// ([`recover_curves`]), so the area meets them exactly and has nodes
 /// only where they cross.
 pub fn enclosed_area(paths: &[BezPath], p: Point) -> Enclosed {
-    enclosed_area_within(paths, paths, p)
+    enclosed_area_within(paths, paths.iter(), p)
 }
 
 /// [`enclosed_area`] among what shows of a drawing: `parts` bottom to
@@ -1110,9 +1110,65 @@ pub fn enclosed_area(paths: &[BezPath], p: Point) -> Enclosed {
 /// area is cut only by the lines that show; outlines under an object
 /// without a fill all count (#1281).
 pub fn enclosed_visible_area(parts: &[(BezPath, bool)], p: Point) -> Enclosed {
+    if let Some(local) = local_parts(parts, p) {
+        if local.is_empty() {
+            return Enclosed::Open;
+        }
+        return visible_area_full(&local, p);
+    }
+    visible_area_full(parts, p)
+}
+
+fn visible_area_full(parts: &[(BezPath, bool)], p: Point) -> Enclosed {
     let walls = visible_walls(parts);
-    let sources: Vec<BezPath> = parts.iter().map(|(path, _)| path.clone()).collect();
-    enclosed_area_within(&walls, &sources, p)
+    enclosed_area_within(&walls, parts.iter().map(|(path, _)| path), p)
+}
+
+/// Discard only components separated from the click by an empty strip.
+/// A wall need not contain the click: even four independent open lines
+/// can enclose it. Keep nested holes and opaque covers in stacking order.
+fn local_parts(parts: &[(BezPath, bool)], p: Point) -> Option<Vec<(BezPath, bool)>> {
+    use kurbo::Shape as _;
+    if parts.len() < 16 || !p.is_finite() {
+        return None;
+    }
+    let mut boxes: Vec<_> = parts.iter().enumerate()
+        .map(|(i, (path, _))| (i, path.bounding_box())).collect();
+    if boxes.iter().any(|(_, r)| !r.is_finite()) {
+        return None;
+    }
+    let bounds = boxes.iter().map(|(_, r)| *r).reduce(|a, b| a.union(b))?;
+    // Leave space for gap bridges and the rounding grid of the full drawing.
+    let pad = 2. * GAP + 2. * CROSS * bounds.width().max(bounds.height());
+    for vertical in [false, true] {
+        let interval = |r: kurbo::Rect| if vertical { (r.y0, r.y1) } else { (r.x0, r.x1) };
+        let q = if vertical { p.y } else { p.x };
+        boxes.sort_unstable_by(|a, b| interval(a.1).0.total_cmp(&interval(b.1).0));
+        let mut start = 0;
+        let mut end = 0;
+        let mut right = f64::NEG_INFINITY;
+        for (j, (_, r)) in boxes.iter().enumerate() {
+            let (lo, hi) = interval(*r);
+            if lo - pad > right {
+                if right >= q || lo - pad > q {
+                    break;
+                }
+                start = j;
+            }
+            right = right.max(hi + pad);
+            end = j + 1;
+        }
+        if right < q {
+            return Some(Vec::new());
+        }
+        boxes.truncate(end);
+        boxes.drain(..start);
+    }
+    if boxes.len() == parts.len() {
+        return None;
+    }
+    boxes.sort_unstable_by_key(|(i, _)| *i);
+    Some(boxes.into_iter().map(|(i, _)| parts[i].clone()).collect())
 }
 
 /// The outlines of `parts` (bottom to top, each with whether its fill
@@ -1139,8 +1195,9 @@ pub fn visible_walls(parts: &[(BezPath, bool)]) -> Vec<BezPath> {
                 .reduce(|a, b| a.union(b))
             {
                 // Only the lines that reach into the fill's box are cut.
-                let mut kept = Vec::with_capacity(walls.len());
-                for (line, lb) in walls.drain(..) {
+                let first = walls.iter().position(|(_, lb)| lb.overlaps(ab)).unwrap_or(walls.len());
+                let mut kept = Vec::with_capacity(walls.len() - first);
+                for (line, lb) in walls.drain(first..) {
                     if !lb.overlaps(ab) {
                         kept.push((line, lb));
                         continue;
@@ -1157,7 +1214,7 @@ pub fn visible_walls(parts: &[(BezPath, bool)]) -> Vec<BezPath> {
                         }
                     }
                 }
-                walls = kept;
+                walls.extend(kept);
             }
         }
         for (pts, _) in polylines(path, TOL) {
@@ -1187,7 +1244,11 @@ pub fn visible_walls(parts: &[(BezPath, bool)]) -> Vec<BezPath> {
 
 /// [`enclosed_area`] with the walls `paths` and the curves the area's
 /// sides are fitted back onto taken from `sources`.
-fn enclosed_area_within(paths: &[BezPath], sources: &[BezPath], p: Point) -> Enclosed {
+fn enclosed_area_within<'a>(
+    paths: &[BezPath],
+    sources: impl Iterator<Item = &'a BezPath>,
+    p: Point,
+) -> Enclosed {
     use i_overlay::float::slice::FloatSlice as _;
     use kurbo::Shape as _;
     let mut lines: Vec<Vec<[f64; 2]>> = Vec::new();
@@ -1236,7 +1297,7 @@ fn enclosed_area_within(paths: &[BezPath], sources: &[BezPath], p: Point) -> Enc
         if open {
             return Enclosed::Open;
         }
-        let sources: Vec<&BezPath> = sources.iter().collect();
+        let sources: Vec<&BezPath> = sources.collect();
         return Enclosed::Area(recover_curves(&area, &sources));
     }
     Enclosed::OnOutline
@@ -6888,6 +6949,64 @@ mod contour_step_tests {
             let area = filled_area(&out, FillRule::NonZero);
             let want = 1100.0 * side * side;
             assert!((area - want).abs() < want * 1e-3, "{d}: area {area}, not {want}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod fill_speed_tests {
+    use super::*;
+    use kurbo::Shape as _;
+
+    fn grid(n: usize) -> Vec<(BezPath, bool)> {
+        (0..n).flat_map(|y| (0..n).map(move |x| {
+            let (x, y) = (x as f64 * 20., y as f64 * 20.);
+            (kurbo::Rect::new(x, y, x + 10., y + 10.).to_path(TOL), true)
+        })).collect()
+    }
+
+    #[test]
+    fn isolated_walls_keep_layers_holes_and_open_cuts() {
+        let mut parts = grid(6);
+        let p = Point::new(42., 46.);
+        parts.push((kurbo::Rect::new(43., 43., 47., 47.).to_path(TOL), false));
+        parts.push((kurbo::Line::new((48., 39.), (48., 51.)).to_path(TOL), false));
+        parts.push((kurbo::Rect::new(47., 41., 49., 49.).to_path(TOL), true));
+        assert_eq!(local_parts(&parts, p).unwrap().len(), 4);
+        for at in [p, Point::new(48., 46.), Point::new(45., 45.), Point::new(55., 44.)] {
+            let full = visible_area_full(&parts, at);
+            let fast = enclosed_visible_area(&parts, at);
+            match (full, fast) {
+                (Enclosed::Area(a), Enclosed::Area(b)) => {
+                    assert!((a.area().abs() - b.area().abs()).abs() < 0.001);
+                    for x in 40..50 {
+                        for y in 40..50 {
+                            let q = Point::new(x as f64 + 0.5, y as f64 + 0.5);
+                            assert_eq!(a.contains(q), b.contains(q));
+                        }
+                    }
+                }
+                (a, b) => assert_eq!(a, b),
+            }
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn compare_area_fill_grid() {
+        let parts = grid(30);
+        let p = Point::new(305., 305.);
+        for (name, f) in [("full", visible_area_full as fn(&[(BezPath, bool)], Point) -> Enclosed),
+                          ("local", enclosed_visible_area)] {
+            let mut times = Vec::new();
+            for _ in 0..11 {
+                let start = std::time::Instant::now();
+                let Enclosed::Area(a) = f(&parts, p) else { panic!("missing cell") };
+                times.push(start.elapsed());
+                assert!((a.area().abs() - 100.).abs() < 0.001);
+            }
+            times.sort();
+            eprintln!("{name} median {:?}", times[5]);
         }
     }
 }

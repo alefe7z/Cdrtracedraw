@@ -36375,3 +36375,22 @@ fn a_shortcut_on_the_angle_of_rotation_field_turns_by_the_number_typed() {
     assert!(app.status.contains(&crate::ui::control_commands::name("toolbar.rotation_angle")), "{}", app.status);
 }
 
+
+#[test]
+fn area_fill_on_press_stays_in_the_clicked_region_and_undoes_once() {
+    let (ctx, mut app, _) = setup();
+    app.select(vec![]);
+    app.set_tool(Tool::AreaFill);
+    let m = Modifiers::NONE;
+    let at = app.view.to_screen(Point::new(30., 25.));
+    let outside = app.view.to_screen(Point::new(90., 25.));
+    frame(&ctx, &mut app, vec![Event::PointerMoved(at)], m);
+    frame(&ctx, &mut app, vec![button(at, true, PointerButton::Primary, m)], m);
+    let id = app.selection[0];
+    assert_eq!(app.doc().find_shape(id).unwrap().name.as_deref(), Some("Area Fill"));
+    frame(&ctx, &mut app, vec![Event::PointerMoved(outside)], m);
+    frame(&ctx, &mut app, vec![button(outside, false, PointerButton::Primary, m)], m);
+    assert_eq!(app.selection, [id]);
+    app.undo();
+    assert!(app.doc().find_shape(id).is_none());
+}
