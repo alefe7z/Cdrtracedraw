@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | B-Spline interaction.rs app.rs pick_drag_tests.rs | 2026-12-17 | pointer responsiveness |
 
 ## Notes for other agents
 
