@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `4e65a9f2c Document B-spline pointer tests and preview changes`
-- Commits on the branch: 3562
+- Last commit before this one: `be2113251 Update the agents' status file`
+- Commits on the branch: 3563
 
 ## Last 20 commits
 
@@ -43,8 +43,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | Area Fill | 2026-12-17 | responsiveness |
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp

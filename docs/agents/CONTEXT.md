@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | Area Fill | 2026-12-17 | responsiveness |
 
 ## Notes for other agents
 
