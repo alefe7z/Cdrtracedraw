@@ -1485,10 +1485,9 @@ fn the_pointer_shows_what_a_press_would_do() {
         cursor(&app, handle(&app, Handle::E)),
         ToolCursor::Skew { horizontal: false }
     );
-    assert_eq!(
-        cursor(&app, inside),
-        ToolCursor::System(egui::CursorIcon::Move)
-    );
+    assert_eq!(cursor(&app, inside), ToolCursor::System(egui::CursorIcon::Move));
+    let grip = app.view.to_screen(Point::new(47.0, 21.0));
+    assert_eq!(cursor(&app, grip), ToolCursor::Rotate);
     app.rotate_mode = false;
     // The Shape tool: its arrow, marked over a node and over a segment of
     // a curve.
@@ -4697,7 +4696,7 @@ fn a_node_turned_in_rotate_mode_lands_on_a_guideline() {
 /// Rotate mode, the centre of rotation on one end of an arc standing on
 /// a line: the other end node, dragged, turns the arc about it, and let
 /// go near the line it ends exactly on the line (#933). Dragging the arc
-/// by its edge still moves it.
+/// by its edge also turns it around the same pivot.
 #[test]
 fn a_node_dragged_in_rotate_mode_turns_the_selection_onto_a_line() {
     let (ctx, mut app, id) = setup();
@@ -4758,7 +4757,7 @@ fn a_node_dragged_in_rotate_mode_turns_the_selection_onto_a_line() {
         }
         other => panic!("{other:?}"),
     }
-    // Away from a node, a drag along the selection moves it.
+    // Grab the cubic away from a node or midpoint.
     app.rotate_mode = true;
     frame(&ctx, &mut app, Vec::new(), Modifiers::NONE);
     let path = app.doc().find_shape(arc).expect("arc").page_path();
@@ -4786,12 +4785,57 @@ fn a_node_dragged_in_rotate_mode_turns_the_selection_onto_a_line() {
         Some(tracedraw_core::geometry::PathEl::MoveTo(s)) => *s,
         other => panic!("{other:?}"),
     };
-    let start_moved = first(&app) - pivot;
-    assert!(moved.hypot() > 1.0, "moved: {moved:?}");
-    assert!(
-        (moved - start_moved).hypot() < 1e-6,
-        "{moved:?} {start_moved:?}"
-    );
+    assert!(moved.hypot() > 1.0, "turned: {moved:?}");
+    assert!((first(&app) - pivot).hypot() < 1e-6);
+    assert!(((end(&app) - pivot).hypot() - r).abs() < 1e-6);
+}
+
+#[test]
+fn rotate_plain_edge_onto_guide() {
+    let (ctx, mut app, id) = setup();
+    app.run(tracedraw_core::Command::AddGuide {
+        page: app.page,
+        guide: tracedraw_core::document::Guide::horizontal(10.0),
+    });
+    app.snap.guides = true;
+    app.snap.objects = false;
+    app.rotate_mode = true;
+    let pivot = Point::new(10.0, 10.0);
+    app.set_pivot(pivot);
+    frame(&ctx, &mut app, Vec::new(), Modifiers::NONE);
+    let grip = Point::new(60.0, 33.0);
+    let from = app.view.to_screen(grip);
+    let r = (grip - pivot).hypot();
+    let to = app.view.to_screen(Point::new(10.0 + r, 10.0)) + egui::vec2(0.0, 1.5);
+    let before = app.doc().find_shape(id).unwrap().transform;
+    drag(&ctx, &mut app, from, to, Modifiers::NONE, Vec::new());
+    let delta = app.doc().find_shape(id).unwrap().transform * before.inverse();
+    assert!((delta * pivot - pivot).hypot() < 1e-6);
+    assert!((delta * grip - Point::new(10.0 + r, 10.0)).hypot() < 0.001);
+}
+
+#[test]
+fn rotate_from_fill_without_object_snapping_and_undo() {
+    let (ctx, mut app, id) = setup();
+    app.snap.objects = false;
+    app.snap.page = false;
+    app.rotate_mode = true;
+    let pivot = Point::new(25.0, 10.0);
+    app.set_pivot(pivot);
+    frame(&ctx, &mut app, Vec::new(), Modifiers::NONE);
+    let inside = Point::new(46.0, 19.0);
+    assert_eq!(app.grab_turn_point(inside), Some(inside));
+    assert_eq!(app.grab_turn_point(pivot), None);
+    assert_eq!(app.grab_turn_point(Point::new(80.0, 30.0)), None);
+    let from = app.view.to_screen(inside);
+    let to = app.view.to_screen(Point::new(16.0, 31.0));
+    let before = app.doc().find_shape(id).unwrap().transform;
+    drag(&ctx, &mut app, from, to, Modifiers::NONE, Vec::new());
+    let delta = app.doc().find_shape(id).unwrap().transform * before.inverse();
+    assert!((delta * pivot - pivot).hypot() < 1e-6);
+    assert!((delta * inside - Point::new(16.0, 31.0)).hypot() < 0.01);
+    app.undo();
+    assert_eq!(app.doc().find_shape(id).unwrap().transform, before);
 }
 
 #[test]
