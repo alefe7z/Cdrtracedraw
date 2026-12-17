@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `f9e70a23e Claim free rotation input`
-- Commits on the branch: 3568
+- Last commit before this one: `6f1af8377 Update the agents' status file`
+- Commits on the branch: 3569
 
 ## Last 20 commits
 
@@ -31,10 +31,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | Free rotation | 2026-12-17 | arbitrary grab point |
+None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-17-giro-livre.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
