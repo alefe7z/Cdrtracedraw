@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `0cec0f2d5 Update the agents' status file`
-- Commits on the branch: 3084
+- Last commit before this one: `f55b1c1a9 Make every right-click row, option in a menu and tip-named control a command`
+- Commits on the branch: 3085
 
 ## Last 20 commits
 
+- `f55b1c1a9` 2026-12-17 11:45 Claude: Make every right-click row, option in a menu and tip-named control a command
 - `b427b8f37` 2026-12-16 23:42 Alefe Miranda Silveira: Record shared form geometry, test coverage and screenshots
 - `33e20ecd4` 2026-12-16 23:20 Alefe Miranda Silveira: Document UI alignment tests and theme comparisons
 - `e50bed09f` 2026-12-16 23:06 Alefe Miranda Silveira: Claim shared UI alignment and theme work
@@ -25,8 +26,9 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (4)
-- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (5)
+- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/handoffs/2026-12-17-tudo-vira-comando.md` (1)
 - `docs/agents/handoffs/2026-12-16-ui/size-light.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui/size-high_contrast.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui/size-dark.png` (1)
@@ -40,8 +42,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-16-ui-forms/objects.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui-forms.md` (1)
 - `docs/agents/handoffs/2026-12-16-integracao-codex-guias-espelho.md` (1)
+- `apps/tracedraw/src/ui/tip_audit.rs` (1)
 - `apps/tracedraw/src/ui/reference_mirror.rs` (1)
+- `apps/tracedraw/src/ui/mod.rs` (1)
+- `apps/tracedraw/src/ui/menus.rs` (1)
+- `apps/tracedraw/src/ui/control_commands.txt` (1)
+- `apps/tracedraw/src/ui/control_commands.rs` (1)
+- `apps/tracedraw/src/ui/context.rs` (1)
 - `apps/tracedraw/src/ui/btn_icons.rs` (1)
+- `apps/tracedraw/src/help_scenes.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -49,14 +58,9 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/help_scenes.rs
-    M  apps/tracedraw/src/ui/context.rs
-    M  apps/tracedraw/src/ui/control_commands.rs
-    M  apps/tracedraw/src/ui/control_commands.txt
-    M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/mod.rs
-    M  apps/tracedraw/src/ui/tip_audit.rs
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-17-tudo-vira-comando.md
+    A  docs/agents/handoffs/2026-12-17-area-fill.md
+    A  docs/agents/handoffs/2026-12-17-bspline.md
+    A  docs/agents/handoffs/2026-12-17-giro-livre.md
     M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

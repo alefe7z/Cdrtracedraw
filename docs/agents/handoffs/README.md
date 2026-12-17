@@ -4,6 +4,9 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 - 2026-12-17 · [Toda função vira comando (clique direito, opções em menus, dicas)](2026-12-17-tudo-vira-comando.md) · `claude/dazzling-gauss-f5ilgt`
+- 2026-12-17 · [Giro livre](2026-12-17-giro-livre.md) · codex/free-rotation · local f27d7e76c
+- 2026-12-17 · [Preenchimento de área](2026-12-17-area-fill.md) · codex/area-fill · local bdd592df1
+- 2026-12-17 · [B-Spline](2026-12-17-bspline.md) · codex/bspline-input · local 0505170bc
 - 2026-12-16 · [Barras, painéis e diálogos](2026-12-16-ui-forms.md) · codex/ui-consistency · código local 7055469e2
 - 2026-12-16 · [Padronização da interface](2026-12-16-ui.md) · codex/ui-consistency · código local bd1b52b67
 - 2026-12-16 · [Integração das guias vetoriais e do espelho de referência](2026-12-16-integracao-codex-guias-espelho.md) · `claude/dazzling-gauss-f5ilgt`
