@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `be2113251 Update the agents' status file`
-- Commits on the branch: 3563
+- Last commit before this one: `12f462705 Claim area fill responsiveness`
+- Commits on the branch: 3564
 
 ## Last 20 commits
 
+- `12f462705` 2026-12-17 07:56 Alefe Miranda Silveira: Claim area fill responsiveness
 - `4e65a9f2c` 2026-12-17 07:44 Alefe Miranda Silveira: Document B-spline pointer tests and preview changes
 - `b70e1d84d` 2026-12-17 07:38 Alefe Miranda Silveira: Claim B-spline pointer responsiveness
 - `b427b8f37` 2026-12-16 23:42 Alefe Miranda Silveira: Record shared form geometry, test coverage and screenshots
@@ -21,7 +22,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `de8b02648` 2026-12-16 15:20 Alefe Miranda Silveira: Confirm reference mirror publication and update handoff index
 - `54bf01df2` 2026-12-16 18:19 Claude: Merge remote-tracking branch 'origin/codex/vector-guides' into claude/dazzling-gauss-f5ilgt
 - `b4be62cec` 2026-12-16 18:00 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
-- `bb6e9820b` 2026-12-16 18:00 Claude: Add the Silk Screen submenu to Studio and Modules
 
 ## Files changed in the last 10 commits
 
@@ -49,5 +49,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
