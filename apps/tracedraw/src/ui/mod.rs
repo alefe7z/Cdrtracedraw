@@ -555,6 +555,12 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
         crate::ui::color_panel::set_palette(&ctx, colors);
     }
     menus::set_command_icons(&app.settings.command_icons);
+    // The menu bar's commands, once: what is a command already, so that
+    // the rows of the right-click menus and the options inside menus are
+    // commands of their own (owner, 2026-12-17).
+    if menus::is_menu_command("").is_none() {
+        let _ = menus::commands(app, &ctx);
+    }
     // F1: the Help page of the open dialog, the docker or the tool.
     if app.shortcut_editor.capture.is_none() {
         crate::help::handle_f1(app, &ctx);

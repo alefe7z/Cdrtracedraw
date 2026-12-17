@@ -526,6 +526,14 @@ fn row_properties(ui: &mut Ui, r: &egui::Response, id: &str, enabled: bool) {
 /// Commands list (with its Shortcut Keys tab) instead, as a click on a
 /// bar's button does (#4088, #3890).
 fn row_clicked(ui: &Ui, r: &egui::Response, id: &str) -> bool {
+    // A shortcut asked for this row of a right-click menu (owner,
+    // 2026-12-17: every function takes a shortcut): it runs as if
+    // clicked, when it can run.
+    if r.sense.senses_click() && crate::ui::control_commands::take_row(id) {
+        ui.close();
+        egui::Popup::close_all(ui.ctx());
+        return true;
+    }
     if !r.clicked() {
         return false;
     }
@@ -648,6 +656,9 @@ pub(crate) fn item_drawn(
     }
     let shortcut = invoke::shown_shortcut(id, shortcut);
     let (r, _) = menu_row(ui, label, &shortcut, enabled, Mark::None);
+    // A right-click opens the row's command on its Shortcut Keys tab, as
+    // on the other rows (the guide patterns, owner 2026-12-17).
+    row_properties(ui, &r, id, enabled);
     #[cfg(test)]
     PICTURED.with(|p| p.borrow_mut().push(id.to_string()));
     #[cfg(test)]
@@ -1176,6 +1187,21 @@ fn sub_row_dynamic<R>(
         let _ = add(ui);
         return None;
     }
+    // A right-click menu's command waits for its row: the submenu's rows
+    // are walked unseen so a row inside it can answer too.
+    if crate::ui::control_commands::row_pending() {
+        let far = egui::Rect::from_min_size(
+            egui::pos2(-100_000.0, -100_000.0),
+            egui::vec2(400.0, 50_000.0),
+        );
+        let mut unseen = Ui::new(
+            ui.ctx().clone(),
+            ui.id().with(key).with("pending_row_walk"),
+            egui::UiBuilder::new().max_rect(far).layer_id(ui.layer_id()),
+        );
+        let _ = add(&mut unseen);
+        return None;
+    }
     // A search typed in the menu: the submenu's rows found show in
     // place, under its name.
     if crate::ui::menu_search::active() {
@@ -1655,10 +1681,26 @@ fn walk_invisibly(app: &mut App, ctx: &egui::Context, shown_only: bool, until_fi
 /// Every command of the menu bar: its key, its built-in shortcut and the
 /// menus it sits in, in menu order.
 pub fn commands(app: &mut App, ctx: &egui::Context) -> Vec<invoke::Entry> {
-    let _guard = invoke::Guard;
-    invoke::start_collect();
-    walk_invisibly(app, ctx, false, false);
-    invoke::finish().0
+    let entries = {
+        let _guard = invoke::Guard;
+        invoke::start_collect();
+        walk_invisibly(app, ctx, false, false);
+        invoke::finish().0
+    };
+    MENU_KEYS.with(|k| *k.borrow_mut() = Some(entries.iter().map(|e| e.key.clone()).collect()));
+    entries
+}
+
+thread_local! {
+    /// The keys of the menu bar's commands, from the last walk.
+    static MENU_KEYS: std::cell::RefCell<Option<std::collections::HashSet<String>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Whether `key` is a command of the menu bar; None before the menus
+/// were first walked.
+pub fn is_menu_command(key: &str) -> Option<bool> {
+    MENU_KEYS.with(|k| k.borrow().as_ref().map(|set| set.contains(key)))
 }
 
 /// Whether the checkable menu command `key` is on now (Snap To Objects,
@@ -2011,6 +2053,21 @@ mod tests {
             .map(|k| first(k).unwrap_or_else(|| panic!("{k} has no command")))
             .collect();
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
+    }
+
+    #[test]
+    fn the_guide_patterns_take_shortcuts() {
+        let ctx = crate::theme::ui_context();
+        let mut app = mixed_app();
+        let mut entries = Vec::new();
+        run_frame(&ctx, |ui| entries = commands(&mut app, ui.ctx()));
+        for kind in crate::guides::ObjectGuides::ALL {
+            let e = entries
+                .iter()
+                .find(|e| e.key == kind.key())
+                .unwrap_or_else(|| panic!("{} is no command", kind.key()));
+            assert_eq!(e.path, ["menu.tools", "menu.tools.object_guides"]);
+        }
     }
 
     #[test]
@@ -5966,30 +6023,45 @@ fn tools_menu(app: &mut App, ui: &mut Ui) {
                     }
                 };
                 let settings = &mut app.settings;
-                if ui
-                    .checkbox(
-                        &mut settings.object_guide_lines,
-                        tr("menu.tools.native_guides"),
-                    )
-                    .changed()
-                    && !settings.object_guide_lines
-                {
+                let guides = ui.checkbox(
+                    &mut settings.object_guide_lines,
+                    tr("menu.tools.native_guides"),
+                );
+                // A right-click gives the option a shortcut, as a row.
+                row_properties(ui, &guides, "menu.tools.native_guides", true);
+                if guides.changed() && !settings.object_guide_lines {
                     settings.object_vector_lines = true;
                 }
                 sample(ui, true);
-                if ui
-                    .checkbox(
-                        &mut settings.object_vector_lines,
-                        tr("menu.tools.vector_lines"),
-                    )
-                    .changed()
-                    && !settings.object_vector_lines
-                {
+                let vectors = ui.checkbox(
+                    &mut settings.object_vector_lines,
+                    tr("menu.tools.vector_lines"),
+                );
+                row_properties(ui, &vectors, "menu.tools.vector_lines", true);
+                if vectors.changed() && !settings.object_vector_lines {
                     settings.object_guide_lines = true;
                 }
                 sample(ui, false);
             });
             ui.separator();
+        } else {
+            // The two options are commands too (owner, 2026-12-17): each
+            // turns its output on or off; one of them stays on.
+            let settings = &mut app.settings;
+            invoke::note_state("menu.tools.native_guides", settings.object_guide_lines);
+            invoke::note_state("menu.tools.vector_lines", settings.object_vector_lines);
+            if invoke::hit("menu.tools.native_guides", "", true) {
+                settings.object_guide_lines = !settings.object_guide_lines;
+                if !settings.object_guide_lines {
+                    settings.object_vector_lines = true;
+                }
+            }
+            if invoke::hit("menu.tools.vector_lines", "", true) {
+                settings.object_vector_lines = !settings.object_vector_lines;
+                if !settings.object_vector_lines {
+                    settings.object_guide_lines = true;
+                }
+            }
         }
         let can = app.can_insert_object_guides();
         for kind in crate::guides::ObjectGuides::ALL {
@@ -6962,3 +7034,4 @@ mod context_menu_order_tests {
         output.textures_delta.clear();
     }
 }
+

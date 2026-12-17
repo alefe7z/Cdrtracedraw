@@ -572,3 +572,19 @@ fn the_control_command_list_covers_the_bars_panels_and_dialogs() {
         assert!(known.iter().any(|k| k == key), "{key}");
     }
 }
+
+#[test]
+#[ignore = "prints the controls that name no command; run by hand"]
+fn report_controls_without_a_command() {
+    crate::i18n::set_language("en");
+    egui::widget_hook::set(crate::ui::control_commands::widget_hook);
+    egui::widget_hook::set_tip(crate::ui::control_commands::note_tip);
+    let _ = audit(true, true, true);
+    crate::ui::control_commands::UNNAMED.with(|u| {
+        let u = u.borrow();
+        println!("UNNAMED {}", u.len());
+        for n in u.iter() {
+            println!("U| {n}");
+        }
+    });
+}

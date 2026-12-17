@@ -1746,6 +1746,27 @@ mod context_menu_settings_tests {
         rows.iter().any(|row| row == key)
     }
 
+    /// A shortcut on a row only the right-click menu has (owner,
+    /// 2026-12-17): the menu opened where the pointer is runs the row.
+    #[test]
+    fn a_shortcut_runs_a_row_only_the_right_click_menu_has() {
+        let mut app = object_app();
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = crate::ui::menus::commands(&mut app, ui.ctx());
+        });
+        out.textures_delta.clear();
+        let key = "menu.object.add_guidelines";
+        assert_eq!(crate::ui::menus::is_menu_command(key), Some(false));
+        assert!(crate::ui::control_commands::known(&[]).iter().any(|k| k == key));
+        let before = app.doc().to_json().unwrap();
+        crate::ui::control_commands::fire(&ctx, &crate::ui::control_commands::id(key));
+        assert!(crate::ui::control_commands::row_pending());
+        let _ = drawn_rows(&mut app);
+        assert!(!crate::ui::control_commands::row_pending(), "the row ran");
+        assert_ne!(app.doc().to_json().unwrap(), before, "guidelines added");
+    }
+
     /// #4844: a symbol instance's right-click menu has Revert to
     /// Objects beside Edit Symbol; another object's menu has neither.
     #[test]

@@ -363,7 +363,12 @@ fn a_right_click_on_a_property_bar_box_opens_the_text_menu() {
     })
     .into_iter()
     .filter(|(id, r)| {
-        r.max.y < app.canvas_rect.min.y && egui::TextEdit::load_state(&ctx, *id).is_some()
+        // On the screen: the menus walked unseen for their commands lay
+        // their rows out far off it.
+        r.min.x >= 0.0
+            && r.min.y >= 0.0
+            && r.max.y < app.canvas_rect.min.y
+            && egui::TextEdit::load_state(&ctx, *id).is_some()
     })
     .map(|(_, r)| r)
     .collect();

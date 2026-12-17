@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `b427b8f37 Record shared form geometry, test coverage and screenshots`
-- Commits on the branch: 3558
+- Last commit before this one: `0cec0f2d5 Update the agents' status file`
+- Commits on the branch: 3084
 
 ## Last 20 commits
 
@@ -22,7 +22,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `bb6e9820b` 2026-12-16 18:00 Claude: Add the Silk Screen submenu to Studio and Modules
 - `e032522dd` 2026-12-16 14:45 Alefe Miranda Silveira: Record reference mirror implementation, test status and rendered example
 - `7c58bb4da` 2026-12-16 14:44 Alefe Miranda Silveira: Mirror selected details about a reusable external reference in Transformations
-- `0dee66305` 2026-12-16 14:23 Alefe Miranda Silveira: Claim reference mirror workflow
 
 ## Files changed in the last 10 commits
 
@@ -50,4 +49,14 @@ None.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/src/help_scenes.rs
+    M  apps/tracedraw/src/ui/context.rs
+    M  apps/tracedraw/src/ui/control_commands.rs
+    M  apps/tracedraw/src/ui/control_commands.txt
+    M  apps/tracedraw/src/ui/menus.rs
+    M  apps/tracedraw/src/ui/mod.rs
+    M  apps/tracedraw/src/ui/tip_audit.rs
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-17-tudo-vira-comando.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

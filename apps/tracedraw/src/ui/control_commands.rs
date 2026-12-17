@@ -25,6 +25,12 @@ use egui::{Pos2, Rect, Response};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+#[cfg(test)]
+thread_local! {
+    /// Names of controls drawn that name no command (for the audit).
+    pub static UNNAMED: RefCell<BTreeSet<String>> = const { RefCell::new(BTreeSet::new()) };
+}
+
 /// What the ids of the controls' commands start with.
 pub const PREFIX: &str = "ctl.";
 
@@ -41,6 +47,11 @@ enum Click {
     Release(Pos2, Option<Pos2>, bool),
     /// A field clicked: its text selected, so what is typed replaces it.
     SelectAll,
+    /// A right click where the pointer is (a right-click menu's row
+    /// asked for), pressed on the next frame.
+    Secondary,
+    /// Released on the frame after.
+    SecondaryRelease(Pos2),
 }
 
 /// The small box a field's command opens at the pointer (as in other
@@ -90,6 +101,11 @@ struct State {
     fresh: Vec<String>,
     /// The control a command asked for, and the frames it has waited.
     pending: Option<(String, u8)>,
+    /// The frames the pending command may wait: more for a row of a
+    /// right-click menu, which opens first.
+    limit: u8,
+    /// The pending command is a row of a right-click menu.
+    row: bool,
     click: Click,
     /// The text boxes drawn this frame and their text.
     texts: Vec<(Rect, String)>,
@@ -106,6 +122,8 @@ thread_local! {
         seen: HashSet::new(),
         fresh: Vec::new(),
         pending: None,
+        limit: 2,
+        row: false,
         click: Click::Idle,
         texts: Vec::new(),
         quick: None,
@@ -115,13 +133,108 @@ thread_local! {
 
 /// Keys that are commands already: the menus' and the tools'.
 fn is_command_already(key: &str) -> bool {
-    key.starts_with("menu.") || key.starts_with("tool.") || key.starts_with("tools.")
+    // A control named by a command's tip or description is that command.
+    if let Some(own) = key.strip_suffix("_desc").or_else(|| key.strip_suffix("_tip")) {
+        if crate::i18n::english(own).is_some() && is_command_already(own) {
+            return true;
+        }
+    }
+    if key.starts_with("menu.") {
+        // A row of a right-click menu or an option inside a menu is no
+        // command of the menu bar (owner, 2026-12-17).
+        return crate::ui::menus::is_menu_command(key).unwrap_or(true);
+    }
+    key.starts_with("tool.") || key.starts_with("tools.")
+}
+
+/// Rows of the right-click menus that only open a submenu (of fixed rows
+/// or of a list: pages, collections, workspaces): no function of their
+/// own. Their rows are commands one by one.
+pub(crate) const CONTEXT_SUBMENUS: &[&str] = &[
+    "bars.button_size",
+    "bars.customize",
+    "bars.default_button_size",
+    "bars.toolbox_toolbar",
+    "context.frame_type",
+    "context.internet_links",
+    "context.replace",
+    "context.wrap_paragraph_text",
+    "docker.color_styles",
+    "docker.move_to_page",
+    "docker.object_styles",
+    "docker.show_on",
+    "font_manager.add_to_collection",
+    "menu.bitmaps.centerline_trace",
+    "menu.bitmaps.outline_trace",
+    "menu.bitmaps.trace",
+    "menu.edit.select_all",
+    "menu.edit.select_similar",
+    "menu.object.hide",
+    "menu.object.order",
+    "menu.table",
+    "menu.window.workspace",
+    "pages.master_menu",
+    "palette.add_from_bitmap",
+    "palette.open_bar",
+    "palette.palette",
+    "palette.position",
+    "palette.rows",
+    "palette.size",
+    "shelf.move_to_folder",
+];
+
+/// The right-click menu `key` is a row of (its first), when it is one
+/// of their functions and no command of the menu bar.
+fn context_menu_of(key: &str) -> Option<&'static crate::ui::context_menus::MenuDefinition> {
+    if CONTEXT_SUBMENUS.contains(&key)
+        || crate::ui::menus::is_menu_command(key).unwrap_or(key.starts_with("menu."))
+    {
+        return None;
+    }
+    crate::ui::context_menus::CATALOG
+        .iter()
+        .find(|m| m.items.contains(&key))
+}
+
+/// The functions of the right-click menus (owner, 2026-12-17): each a
+/// command, run by a right click where the pointer is and its row.
+pub fn context_keys() -> Vec<&'static str> {
+    let mut out = BTreeSet::new();
+    for m in crate::ui::context_menus::CATALOG {
+        for k in m.items {
+            if context_menu_of(k).is_some() && crate::i18n::english(k).is_some() {
+                out.insert(*k);
+            }
+        }
+    }
+    out.into_iter().collect()
 }
 
 /// A name that is a sentence (a tip that explains rather than names)
 /// names no command.
 fn is_sentence(name: &str) -> bool {
     name.chars().count() > 60 || name.ends_with('.') && name.contains(' ')
+}
+
+/// A command's name from a control named by a sentence (its tip): the
+/// sentence up to its first stop, at most 60 characters.
+fn short(name: &str) -> String {
+    if !is_sentence(name) {
+        return name.to_string();
+    }
+    let cut = name
+        .find(". ")
+        .or_else(|| name.find(": "))
+        .or_else(|| name.find("; "))
+        .unwrap_or(name.len());
+    let first = name[..cut].trim_end_matches('.');
+    if first.chars().count() <= 60 {
+        first.to_string()
+    } else {
+        let mut s: String = first.chars().take(59).collect();
+        s.push('\u{2026}');
+        s
+    }
 }
 
 /// A name as compared: without the "..." of a menu item, the colon of a
@@ -166,10 +279,13 @@ fn key_of(state: &mut State, name: &str) -> Option<String> {
         // A fixed order: of two keys with one name the first wins.
         keys.sort();
         let mut names = HashMap::with_capacity(keys.len());
-        for key in keys {
-            if key.ends_with("_desc") || key.ends_with("_tip") {
-                continue;
-            }
+        // Names first; then the tips' and descriptions' keys, for a
+        // control named by its tip alone (owner, 2026-12-17: every
+        // function a command).
+        let (tips, own): (Vec<String>, Vec<String>) = keys
+            .into_iter()
+            .partition(|k| k.ends_with("_desc") || k.ends_with("_tip"));
+        for key in own.into_iter().chain(tips) {
             let shown = tr(&key);
             let p = plain(&shown);
             if !p.is_empty() {
@@ -191,9 +307,11 @@ fn note_at(name: &str, enabled: bool, target: impl FnOnce() -> Option<(Pos2, boo
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         let Some(key) = key_of(&mut s, name) else {
+            #[cfg(test)]
+            UNNAMED.with(|u| u.borrow_mut().insert(name.to_string()));
             return;
         };
-        if is_command_already(&key) || is_sentence(plain(&tr(&key))) {
+        if is_command_already(&key) {
             return;
         }
         if !s.seen.contains(&key) {
@@ -317,8 +435,45 @@ pub fn note_group(ui: &egui::Ui, rect: Rect, tip: &str) {
 /// next drawn.
 pub fn fire(ctx: &egui::Context, id: &str) {
     let key = id.strip_prefix(PREFIX).unwrap_or(id).to_string();
-    STATE.with(|s| s.borrow_mut().pending = Some((key, 0)));
+    let row = context_menu_of(&key).is_some();
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        s.pending = Some((key, 0));
+        s.row = row;
+        s.limit = if row { 8 } else { 2 };
+        if row {
+            // As the user would: a right click where the pointer is,
+            // then the row.
+            s.click = Click::Secondary;
+        }
+    });
     ctx.request_repaint();
+}
+
+/// A row of a right-click menu drawn: true (the command taken) when a
+/// command asked for it.
+pub fn take_row(key: &str) -> bool {
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let asked = s.row && matches!(&s.pending, Some((k, _)) if k == key);
+        if asked {
+            s.pending = None;
+            s.row = false;
+            // The row was there before the right click went out.
+            if s.click == Click::Secondary {
+                s.click = Click::Idle;
+            }
+        }
+        asked
+    })
+}
+
+/// Whether a command waits for a row of a right-click menu.
+pub fn row_pending() -> bool {
+    STATE.with(|s| {
+        let s = s.borrow();
+        s.row && s.pending.is_some()
+    })
 }
 
 /// Each frame: a command whose control was not drawn within two frames
@@ -326,8 +481,9 @@ pub fn fire(ctx: &egui::Context, id: &str) {
 pub fn age() -> Option<String> {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
+        let limit = s.limit;
         match s.pending.as_mut() {
-            Some((_, n)) if *n >= 2 => s.pending.take().map(|(k, _)| name(&k)),
+            Some((_, n)) if *n >= limit => s.pending.take().map(|(k, _)| name(&k)),
             Some((_, n)) => {
                 *n += 1;
                 None
@@ -365,6 +521,27 @@ pub fn raw_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
     };
     let next = match click {
         Click::Idle => return,
+        Click::Secondary => match ctx.input(|i| i.pointer.latest_pos()) {
+            Some(p) => {
+                raw.events.push(egui::Event::PointerButton {
+                    pos: p,
+                    button: egui::PointerButton::Secondary,
+                    pressed: true,
+                    modifiers: Default::default(),
+                });
+                Click::SecondaryRelease(p)
+            }
+            None => Click::Idle,
+        },
+        Click::SecondaryRelease(p) => {
+            raw.events.push(egui::Event::PointerButton {
+                pos: p,
+                button: egui::PointerButton::Secondary,
+                pressed: false,
+                modifiers: Default::default(),
+            });
+            Click::Idle
+        }
         Click::Press(p, field) => {
             let back = ctx.input(|i| i.pointer.latest_pos());
             raw.events.push(egui::Event::PointerMoved(p));
@@ -517,7 +694,12 @@ pub fn seen() -> BTreeSet<String> {
 /// language.
 pub fn name(key: &str) -> String {
     let key = key.strip_prefix(PREFIX).unwrap_or(key);
-    plain(&tr(key)).to_string()
+    let own = short(plain(&tr(key)));
+    // A right-click menu's row: the menu's name before it.
+    match context_menu_of(key) {
+        Some(m) => format!("{} \u{203a} {own}", tr(m.key)),
+        None => own,
+    }
 }
 
 /// Every control's key: those of `control_commands.txt`, those kept in
@@ -531,11 +713,9 @@ pub fn known(kept: &[String]) -> Vec<String> {
         .collect();
     all.extend(kept.iter().cloned());
     STATE.with(|s| all.extend(s.borrow().seen.iter().cloned()));
+    all.extend(context_keys().into_iter().map(str::to_string));
     all.into_iter()
-        .filter(|k| {
-            !is_command_already(k)
-                && crate::i18n::english(k).is_some_and(|e| !is_sentence(plain(&e)))
-        })
+        .filter(|k| !is_command_already(k) && crate::i18n::english(k).is_some())
         .collect()
 }
 
@@ -547,6 +727,66 @@ pub fn id(key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every row of the right-click menus is a command: of the menu bar,
+    /// or of its own here, or a submenu whose rows are (owner,
+    /// 2026-12-17: every function takes a shortcut).
+    #[test]
+    fn every_right_click_row_is_a_command() {
+        crate::i18n::set_language("en");
+        let ctx = crate::theme::ui_context();
+        let mut app = crate::app::App::headless();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = crate::ui::menus::commands(&mut app, ui.ctx());
+        });
+        out.textures_delta.clear();
+        let own: BTreeSet<&str> = context_keys().into_iter().collect();
+        let known: BTreeSet<String> = known(&[]).into_iter().collect();
+        let mut left = Vec::new();
+        for m in crate::ui::context_menus::CATALOG {
+            for k in m.items {
+                let menu_bar = crate::ui::menus::is_menu_command(k) == Some(true);
+                if !(menu_bar || own.contains(k) || CONTEXT_SUBMENUS.contains(k)) {
+                    left.push(format!("{}: {k}", m.id));
+                }
+                if own.contains(k) {
+                    assert!(known.contains(*k), "{k} is not listed");
+                }
+            }
+        }
+        assert!(left.is_empty(), "rows that are no command: {left:#?}");
+        assert!(own.len() > 150, "{}", own.len());
+        // A row of the right-click menu only, named after its menu.
+        assert!(own.contains("menu.object.add_guidelines"));
+        assert_eq!(name("ctl.palette.rename"), format!("{} \u{203a} {}", tr("context_menu.palette"), plain(&tr("palette.rename"))));
+    }
+
+    /// The submenus listed open a submenu: a row of `sub` or of a menu
+    /// button, in the source.
+    #[test]
+    fn the_listed_submenus_are_submenus() {
+        let mut src = String::new();
+        let mut dirs = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
+        while let Some(d) = dirs.pop() {
+            for e in std::fs::read_dir(&d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    dirs.push(p);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    src.push_str(&std::fs::read_to_string(&p).unwrap());
+                }
+            }
+        }
+        let compact: String = src.split_whitespace().collect::<Vec<_>>().join("");
+        for k in CONTEXT_SUBMENUS {
+            let opens = ["sub(ui,", "sub_if(ui,", "sub_dynamic(ui,", "todo_sub(ui,"]
+                .iter()
+                .any(|f| compact.contains(&format!("{f}\"{k}\"")))
+                || compact.contains(&format!("menu_button(tr(\"{k}\")"))
+                || compact.contains(&format!("menu_button(\"{k}\""));
+            assert!(opens, "{k} opens no submenu");
+        }
+    }
 
     #[test]
     fn names_lose_dots_colons_and_shortcuts() {
