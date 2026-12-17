@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `6f1af8377 Update the agents' status file`
-- Commits on the branch: 3569
+- Last commit before this one: `a06d16ddf Document free rotation controls and tests`
+- Commits on the branch: 3570
 
 ## Last 20 commits
 
+- `a06d16ddf` 2026-12-17 08:22 Alefe Miranda Silveira: Document free rotation controls and tests
 - `f9e70a23e` 2026-12-17 08:11 Alefe Miranda Silveira: Claim free rotation input
 - `31a50a6eb` 2026-12-17 08:03 Alefe Miranda Silveira: Document area fill timing and input tests
 - `12f462705` 2026-12-17 07:56 Alefe Miranda Silveira: Claim area fill responsiveness
@@ -20,12 +21,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `3a3c8b99d` 2026-12-16 20:50 Claude: Request installers [exe]
 - `02b94b5c4` 2026-12-16 18:49 Claude: Fix the reference mirror's arrow glyphs and record the Codex integration
 - `8091a6843` 2026-12-16 18:21 Claude: Merge remote-tracking branch 'origin/codex/reference-mirror' into claude/dazzling-gauss-f5ilgt
-- `7b31bed5b` 2026-12-16 18:21 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (2)
+- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/handoffs/2026-12-17-giro-livre.md` (1)
 - `docs/agents/handoffs/2026-12-17-bspline.md` (1)
 - `docs/agents/handoffs/2026-12-17-area-fill.md` (1)
 
@@ -35,7 +36,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-17-giro-livre.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
