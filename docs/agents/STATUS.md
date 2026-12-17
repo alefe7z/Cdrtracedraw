@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `e50bed09f Claim shared UI alignment and theme work`
-- Commits on the branch: 3554
+- Last commit before this one: `6b0baf9d8 Update the agents' status file`
+- Commits on the branch: 3555
 
 ## Last 20 commits
 
@@ -22,7 +22,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `7c58bb4da` 2026-12-16 14:44 Alefe Miranda Silveira: Mirror selected details about a reusable external reference in Transformations
 - `0dee66305` 2026-12-16 14:23 Alefe Miranda Silveira: Claim reference mirror workflow
 - `9cc6217de` 2026-12-16 14:03 Alefe Miranda Silveira: Document vector guide output, approved design and test evidence
-- `ea34a7376` 2026-12-16 14:03 Alefe Miranda Silveira: Add independent vector and guideline outputs to all eight object guide patterns
 
 ## Files changed in the last 10 commits
 
@@ -35,10 +34,18 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | theme, shared controls, propbar, toolbar, transform, smart_size, reference_mirror | 2026-12-16 | UI alignment |
+None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-16-ui.md
+    A  docs/agents/handoffs/2026-12-16-ui/proposta.png
+    A  docs/agents/handoffs/2026-12-16-ui/ref-dark.png
+    A  docs/agents/handoffs/2026-12-16-ui/ref-high_contrast.png
+    A  docs/agents/handoffs/2026-12-16-ui/ref-light.png
+    A  docs/agents/handoffs/2026-12-16-ui/size-dark.png
+    A  docs/agents/handoffs/2026-12-16-ui/size-high_contrast.png
+    A  docs/agents/handoffs/2026-12-16-ui/size-light.png
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-16 · [Padronização da interface](2026-12-16-ui.md) · codex/ui-consistency · código local bd1b52b67
 - 2026-12-16 · [Integração das guias vetoriais e do espelho de referência](2026-12-16-integracao-codex-guias-espelho.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-16 · [Submenu Silk Screen em Studio e Módulos](2026-12-16-menu-silk-screen.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-16 · [Simetria e repetição](2026-12-16-simetria.md) · publicado 7c58bb4da · codex/reference-mirror

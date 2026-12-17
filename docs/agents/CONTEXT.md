@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | theme, shared controls, propbar, toolbar, transform, smart_size, reference_mirror | 2026-12-16 | UI alignment |
 
 ## Notes for other agents
 
@@ -200,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-16 Codex [Padronização da interface](handoffs/2026-12-16-ui.md) · codex/ui-consistency · código local bd1b52b67
 - 2026-12-16 Claude: [codex/vector-guides and codex/reference-mirror integrated](handoffs/2026-12-16-integracao-codex-guias-espelho.md); fixed missing arrow glyphs and text-only button check in reference_mirror.rs.
 - 2026-12-16 Claude: [Silk Screen submenu](handoffs/2026-12-16-menu-silk-screen.md) under Studio and Modules (empty for now); menu search field no longer widens menus.
 - 2026-12-16 Codex [Simetria e repetição](handoffs/2026-12-16-simetria.md) · publicado 7c58bb4da · codex/reference-mirror
