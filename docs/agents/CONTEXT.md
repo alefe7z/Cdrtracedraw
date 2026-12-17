@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | Area Fill | 2026-12-17 | responsiveness |
 
 ## Notes for other agents
 
@@ -200,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-17 Codex [Preenchimento de área](handoffs/2026-12-17-area-fill.md) · codex/area-fill · local bdd592df1
 - 2026-12-17 Codex [B-Spline](handoffs/2026-12-17-bspline.md) · codex/bspline-input · local 0505170bc
 - 2026-12-16 Codex [Barras, painéis e diálogos](handoffs/2026-12-16-ui-forms.md) · codex/ui-consistency · código local 7055469e2
 - 2026-12-16 Codex [Padronização da interface](handoffs/2026-12-16-ui.md) · codex/ui-consistency · código local bd1b52b67
