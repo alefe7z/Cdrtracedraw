@@ -2817,8 +2817,8 @@ impl App {
             | Tool::Pen
             | Tool::Polyline
             | Tool::TwoPointLine
-            | Tool::BSpline
             | Tool::CurvaturePen => self.curve_input(response, p, mods),
+            Tool::BSpline => self.bspline_input(response, p),
             Tool::Text => self.text_input(response, p, mods),
             Tool::ColorEyedropper | Tool::AttributesEyedropper => {
                 // A press let go counts as a click also when the pointer
@@ -4510,6 +4510,54 @@ impl App {
             })
     }
 
+    /// B-splines have no handles. Consume each canvas press at its original
+    /// position, even if it was released before this frame was drawn.
+    fn bspline_input(&mut self, response: &Response, hover: Point) {
+        let ctx = &response.ctx;
+        if !ctx.input(|i| i.pointer.button_pressed(PointerButton::Primary)) {
+            // The canvas already snaps the live segment once per frame.
+            if self.curve.is_none() {
+                let _ = self.snap_point(hover);
+            }
+            return;
+        }
+        if !(response.is_pointer_button_down_on()
+            || response.clicked_by(PointerButton::Primary)
+            || response.drag_stopped_by(PointerButton::Primary))
+        {
+            return;
+        }
+        let (now, presses) = ctx.input(|i| {
+            let presses = i.events.iter().filter_map(|event| match event {
+                egui::Event::PointerButton {
+                    pos, button: PointerButton::Primary, pressed: true, modifiers,
+                } if response.interact_rect.contains(*pos) => Some((*pos, *modifiers)),
+                _ => None,
+            }).collect::<Vec<_>>();
+            (i.time, presses)
+        });
+        let key = response.id.with(("bspline_press", self.engine.instance()));
+        let delay = ctx.options(|o| o.input_options.max_double_click_delay);
+        for (pos, mods) in presses {
+            let previous = ctx.data(|d| d.get_temp::<(f64, egui::Pos2, Point)>(key));
+            // A rapid pair at distinct locations is two nodes, not Finish.
+            let repeat = previous.is_some_and(|(time, at, last)| {
+                now - time < delay && at.distance(pos) <= 1.0
+                    && self.curve.as_ref().is_some_and(|c| c.bspline && c.on_last_control(last))
+            });
+            if repeat {
+                self.finish_curve();
+                ctx.data_mut(|d| d.remove::<(f64, egui::Pos2, Point)>(key));
+            } else {
+                self.curve_input(response, self.view.to_page(pos), mods);
+                if let Some(last) = self.curve.as_ref().and_then(|c| c.nodes.last()) {
+                    ctx.data_mut(|d| d.insert_temp(key, (now, pos, last.0)));
+                }
+            }
+            ctx.request_repaint();
+        }
+    }
+
     /// Bezier/Pen: click places a node without a handle (the segment to
     /// it follows the handle of the node before and arrives straight),
     /// click-and-drag pulls out a smooth handle (C while
@@ -4529,9 +4577,12 @@ impl App {
         // or click places or pulls a point. While the Pen's preview
         // follows the pointer the canvas snaps it for the preview, so it
         // is not snapped here too (#4776).
-        let pressed = response.clicked_by(PointerButton::Primary)
+        let immediate = self.tool == Tool::BSpline;
+        let click = immediate || response.clicked_by(PointerButton::Primary);
+        let drag_start = !immediate && response.drag_started_by(PointerButton::Primary);
+        let pressed = click
             || response.double_clicked_by(PointerButton::Primary)
-            || response.drag_started_by(PointerButton::Primary)
+            || drag_start
             || response.dragged_by(PointerButton::Primary)
             || response.drag_stopped_by(PointerButton::Primary);
         if !pressed && self.pen_preview_follows_pointer() {
@@ -4565,14 +4616,12 @@ impl App {
         let bspline = matches!(self.tool, Tool::BSpline | Tool::CurvaturePen);
         let curvature = self.tool == Tool::CurvaturePen;
         let smooth = matches!(self.tool, Tool::Bezier | Tool::Pen);
-        if response.double_clicked_by(PointerButton::Primary) {
+        if !immediate && response.double_clicked_by(PointerButton::Primary) {
             self.finish_curve();
             return;
         }
         // Every press that changes the curve is a step Ctrl+Z takes back.
-        if response.clicked_by(PointerButton::Primary)
-            || response.drag_started_by(PointerButton::Primary)
-        {
+        if click || drag_start {
             self.curve_step();
         }
         let reach = self.curve_end_reach_px() / self.view.zoom() as f64;
@@ -4589,7 +4638,7 @@ impl App {
                     .last()
                     .is_some_and(|n| near(n.0) && (c.nodes.len() >= 2 || n.1.is_some()))
             });
-        if response.clicked_by(PointerButton::Primary) {
+        if click {
             // A line going on from an end of the selected curve: a click
             // on that curve's other end closes it (#631).
             if let Some(end) = self.continuation_close_at(raw, reach) {
@@ -4629,7 +4678,7 @@ impl App {
             // deleting is off: a click on a node or a segment, of this
             // curve or another, places the next node there (#1143).
         }
-        if response.drag_started_by(PointerButton::Primary) && start_close {
+        if drag_start && start_close {
             // Dragging from the first node shapes the closing segment.
             if let Some(c) = &mut self.curve {
                 c.closing = Some(raw);
@@ -4644,8 +4693,7 @@ impl App {
         // other end closes it; finished, it stays that one curve.
         if self.tool == Tool::BSpline
             && self.curve.is_none()
-            && (response.drag_started_by(PointerButton::Primary)
-                || response.clicked_by(PointerButton::Primary))
+            && (drag_start || click)
         {
             if let Some((id, points, fixed)) = self.open_spline_end_at(raw) {
                 if self.selection != [id] {
@@ -4670,8 +4718,7 @@ impl App {
         // curve running on through the points placed after it (#4245).
         if (smooth || curvature)
             && self.curve.is_none()
-            && (response.drag_started_by(PointerButton::Primary)
-                || response.clicked_by(PointerButton::Primary))
+            && (drag_start || click)
         {
             if let Some((id, end, handle)) = self.open_end_at(raw) {
                 if self.selection != [id] {
@@ -4689,16 +4736,14 @@ impl App {
                     CurveInProgress {
                         nodes: vec![(end, handle)],
                         smooth,
-                        dragging_handle: response.drag_started_by(PointerButton::Primary),
+                        dragging_handle: drag_start,
                         ..Default::default()
                     }
                 });
                 return;
             }
         }
-        if response.drag_started_by(PointerButton::Primary)
-            || response.clicked_by(PointerButton::Primary)
-        {
+        if drag_start || click {
             let c = self.curve.get_or_insert_with(|| CurveInProgress {
                 nodes: Vec::new(),
                 smooth,
@@ -4710,7 +4755,7 @@ impl App {
             c.smooth = smooth;
             c.bspline = bspline;
             c.curvature = curvature;
-            let drag = response.drag_started_by(PointerButton::Primary);
+            let drag = drag_start;
             // A click places a node without a handle: the segment to it
             // is the one the preview showed, shaped by the handle of the
             // node before (straight when that node has none), arriving
@@ -4746,6 +4791,9 @@ impl App {
             if self.tool == Tool::TwoPointLine && c.nodes.len() == 2 {
                 self.finish_curve();
             }
+        }
+        if immediate {
+            return;
         }
         // The closing drag's handle, from the first node, kept to the
         // constrain angle like any other handle (#473).
