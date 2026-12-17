@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | Publish four branches | 2026-12-17 | handoffs |
 
 ## Notes for other agents
 

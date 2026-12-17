@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `8d0b38888 Report model-specific color previews and render checks`
-- Commits on the branch: 3576
+- Last commit before this one: `6f55c8609 Update the agents' status file`
+- Commits on the branch: 3577
 
 ## Last 20 commits
 
@@ -38,8 +38,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | Publish four branches | 2026-12-17 | handoffs |
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
