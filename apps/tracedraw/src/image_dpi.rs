@@ -1,6 +1,7 @@
 //! The resolution a bitmap file records, so an imported image comes in at
-//! the size it was made for: PNG `pHYs`, JPEG JFIF density or the EXIF
-//! resolution tags, TIFF `XResolution`/`YResolution` and the BMP header's
+//! the size it was made for: PNG `pHYs`, JPEG JFIF density, the EXIF
+//! resolution tags or the image resources an image editor keeps in the
+//! JPEG (APP13, #6343), TIFF `XResolution`/`YResolution` and the BMP header's
 //! pixels per metre. Every reader checks its bounds and gives `None` on
 //! anything it does not understand; the caller then uses 96 dpi.
 
@@ -16,6 +17,8 @@ pub fn resolution(bytes: &[u8]) -> Option<(f64, f64)> {
         jpeg(bytes)
     } else if bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*") {
         tiff(bytes)
+    } else if bytes.starts_with(b"II+\0") || bytes.starts_with(b"MM\0+") {
+        big_tiff(bytes)
     } else if bytes.starts_with(b"BM") {
         bmp(bytes)
     } else {
@@ -55,6 +58,7 @@ fn png(b: &[u8]) -> Option<(f64, f64)> {
 fn jpeg(b: &[u8]) -> Option<(f64, f64)> {
     let mut at = 2;
     let mut exif = None;
+    let mut resources = None;
     while at + 4 <= b.len() {
         if b.get(at) != Some(&0xFF) {
             return None;
@@ -83,9 +87,44 @@ fn jpeg(b: &[u8]) -> Option<(f64, f64)> {
         if marker == 0xE1 && data.starts_with(b"Exif\0\0") && exif.is_none() {
             exif = data.get(6..).and_then(tiff);
         }
+        const PHOTOSHOP: &[u8] = b"Photoshop 3.0\0";
+        if marker == 0xED && data.starts_with(PHOTOSHOP) && resources.is_none() {
+            resources = data.get(PHOTOSHOP.len()..).and_then(resolution_info);
+        }
         at += 2 + len;
     }
-    exif
+    exif.or(resources)
+}
+
+/// The resolution an image editor's image resources keep (#6343): the
+/// `8BIM` block 0x03ED (ResolutionInfo), its horizontal and vertical
+/// resolution as 16.16 fixed point, always in pixels per inch (the unit
+/// beside each is only the one the editor shows). A JPEG saved that way
+/// often has no JFIF density and no EXIF resolution, so it came in at 96
+/// dpi, three times its size when it was made at 300.
+fn resolution_info(b: &[u8]) -> Option<(f64, f64)> {
+    let mut at = 0usize;
+    while at + 12 <= b.len() {
+        if b.get(at..at + 4)? != b"8BIM" {
+            return None;
+        }
+        let id = be16(b, at + 4)?;
+        // The resource's name: a Pascal string padded to an even length.
+        let name = 1 + *b.get(at + 6)? as usize;
+        let size_at = at + 6 + name + name % 2;
+        let len = be32(b, size_at)? as usize;
+        let data = size_at + 4;
+        if id == 0x03ED {
+            if len < 16 {
+                return None;
+            }
+            let x = be32(b, data)? as f64 / 65536.0;
+            let y = be32(b, data + 8)? as f64 / 65536.0;
+            return Some((x, y));
+        }
+        at = data.checked_add(len)?.checked_add(len % 2)?;
+    }
+    None
 }
 
 fn tiff(b: &[u8]) -> Option<(f64, f64)> {
@@ -130,6 +169,59 @@ fn tiff(b: &[u8]) -> Option<(f64, f64)> {
             282 => x = value(e),
             283 => y = value(e),
             296 => unit = u16_at(e + 8)?,
+            _ => {}
+        }
+    }
+    let (x, y) = (x?, y.or(x)?);
+    match unit {
+        2 => Some((x, y)),
+        3 => Some((x * 2.54, y * 2.54)),
+        _ => None,
+    }
+}
+
+/// BigTIFF (#5013): the same tags as [`tiff`], in a directory of 8-byte
+/// counts and offsets, in either byte order. A rational of 8 bytes sits
+/// in its entry.
+fn big_tiff(b: &[u8]) -> Option<(f64, f64)> {
+    let le = b.starts_with(b"II");
+    let read = |at: usize, n: usize| -> Option<u64> {
+        let s = b.get(at..at.checked_add(n)?)?;
+        let mut v = 0u64;
+        for i in 0..n {
+            let byte = if le { s[n - 1 - i] } else { s[i] };
+            v = (v << 8) | u64::from(byte);
+        }
+        Some(v)
+    };
+    // The offsets are 8 bytes wide; nothing else is BigTIFF.
+    if read(4, 2)? != 8 {
+        return None;
+    }
+    let ifd = usize::try_from(read(8, 8)?).ok()?;
+    let count = usize::try_from(read(ifd, 8)?).ok()?;
+    let (mut x, mut y, mut unit) = (None, None, 2u16);
+    for i in 0..count.min(512) {
+        let e = ifd.checked_add(8 + i * 20)?;
+        let tag = read(e, 2)? as u16;
+        let kind = read(e + 2, 2)? as u16;
+        let n = read(e + 4, 8)?;
+        let value = || -> Option<f64> {
+            match kind {
+                5 if n >= 1 => {
+                    let num = read(e + 12, 4)? as f64;
+                    let den = read(e + 16, 4)? as f64;
+                    (den != 0.0).then(|| num / den)
+                }
+                3 => read(e + 12, 2).map(|v| v as f64),
+                4 => read(e + 12, 4).map(|v| v as f64),
+                _ => None,
+            }
+        };
+        match tag {
+            282 => x = value(),
+            283 => y = value(),
+            296 => unit = read(e + 12, 2)? as u16,
             _ => {}
         }
     }
@@ -223,6 +315,34 @@ mod tests {
         assert_eq!(resolution(&jpeg_with_jfif(0)), None);
     }
 
+    /// A JPEG with no JFIF density and no EXIF, whose resolution is only
+    /// in the image resources an image editor writes (APP13 `Photoshop
+    /// 3.0`, block 0x03ED after another block with a name), comes in at
+    /// that resolution (#6343): 300 dpi, where it came in at 96.
+    #[test]
+    fn jpeg_image_resources_resolution() {
+        let mut j = jpeg_with_jfif(0);
+        let mut res = b"Photoshop 3.0\0".to_vec();
+        // A block before it: id 0x0404, name "ab" (odd length 3 with its
+        // length byte, padded to 4), 3 bytes of data padded to 4.
+        res.extend_from_slice(b"8BIM\x04\x04\x02ab\0\0\0\0\x03xyz\0");
+        res.extend_from_slice(b"8BIM\x03\xED\0\0\0\0\0\x10");
+        let fixed = |v: u32| (v << 16).to_be_bytes();
+        res.extend_from_slice(&fixed(300));
+        res.extend_from_slice(&[0, 2, 0, 2]); // shown in centimetres
+        res.extend_from_slice(&fixed(300));
+        res.extend_from_slice(&[0, 2, 0, 2]);
+        let mut seg = vec![0xFF, 0xED];
+        seg.extend_from_slice(&((res.len() + 2) as u16).to_be_bytes());
+        seg.extend(res);
+        j.splice(2..2, seg);
+        assert_eq!(resolution(&j), Some((300.0, 300.0)));
+        // A broken block gives nothing rather than a wrong size.
+        let mut broken = jpeg_with_jfif(0);
+        broken.splice(2..2, [0xFF, 0xED, 0, 20].into_iter().chain(*b"Photoshop 3.0\08BI"));
+        assert_eq!(resolution(&broken), None);
+    }
+
     /// A little-endian TIFF directory with the resolution tags.
     fn tiff_header(x: u32, unit: u16) -> Vec<u8> {
         let mut b = b"II*\0".to_vec();
@@ -259,6 +379,50 @@ mod tests {
         j.extend(exif);
         j.extend_from_slice(&[0xFF, 0xD9]);
         assert_eq!(resolution(&j), Some((240.0, 240.0)));
+    }
+
+    /// A BigTIFF directory with the resolution tags, in either order.
+    fn big_tiff_header(le: bool, x: u32, unit: u16) -> Vec<u8> {
+        let w16 = |v: u16| if le { v.to_le_bytes() } else { v.to_be_bytes() };
+        let w32 = |v: u32| if le { v.to_le_bytes() } else { v.to_be_bytes() };
+        let w64 = |v: u64| if le { v.to_le_bytes() } else { v.to_be_bytes() };
+        let mut b: Vec<u8> = if le { b"II".to_vec() } else { b"MM".to_vec() };
+        b.extend_from_slice(&w16(43));
+        b.extend_from_slice(&w16(8));
+        b.extend_from_slice(&w16(0));
+        b.extend_from_slice(&w64(16));
+        b.extend_from_slice(&w64(3));
+        let mut entry = |b: &mut Vec<u8>, tag: u16, kind: u16, value: [u8; 8]| {
+            b.extend_from_slice(&w16(tag));
+            b.extend_from_slice(&w16(kind));
+            b.extend_from_slice(&w64(1));
+            b.extend_from_slice(&value);
+        };
+        let mut rational = [0u8; 8];
+        rational[..4].copy_from_slice(&w32(x));
+        rational[4..].copy_from_slice(&w32(1));
+        entry(&mut b, 282, 5, rational);
+        entry(&mut b, 283, 5, rational);
+        let mut u = [0u8; 8];
+        u[..2].copy_from_slice(&w16(unit));
+        entry(&mut b, 296, 3, u);
+        b.extend_from_slice(&w64(0));
+        b
+    }
+
+    #[test]
+    fn big_tiff_resolution_in_both_byte_orders() {
+        for le in [true, false] {
+            assert_eq!(resolution(&big_tiff_header(le, 300, 2)), Some((300.0, 300.0)), "{le}");
+            let (x, _) = resolution(&big_tiff_header(le, 100, 3)).expect("per cm");
+            assert!((x - 254.0).abs() < 1e-9);
+            assert_eq!(resolution(&big_tiff_header(le, 300, 1)), None);
+        }
+        // Cut short: nothing, and no panic.
+        let whole = big_tiff_header(true, 300, 2);
+        for n in 0..whole.len() {
+            let _ = resolution(&whole[..n]);
+        }
     }
 
     #[test]

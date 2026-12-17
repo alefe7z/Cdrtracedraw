@@ -8,6 +8,8 @@ use crate::ui::dialogs::Dialog;
 use crate::ui::menus::{
     body, check, item, item_label_keyed, menu_popup_style, radio, sep, sub, CLIP_EDIT_KEY,
 };
+use crate::ui::btn_icons::IconUi as _;
+use crate::ui::tips::RichTip as _;
 use egui::{Response, Ui};
 use tracedraw_core::{document::ShapeKind, Command, ShapeId};
 
@@ -19,7 +21,17 @@ fn ci(ui: &mut Ui, close: &mut bool, key: &str, shortcut: &str, enabled: bool) -
     r
 }
 
+/// [`ci`] with the item's description in a hover tip.
+fn ci_described(ui: &mut Ui, close: &mut bool, key: &str, enabled: bool) -> bool {
+    let r = crate::ui::menus::item_described(ui, key, "", enabled);
+    if r {
+        *close = true;
+    }
+    r
+}
+
 /// [`ci`] with a hover tip for the greyed row.
+#[allow(dead_code)]
 fn ci_tip(ui: &mut Ui, close: &mut bool, key: &str, enabled: bool, tip: Option<&str>) -> bool {
     let r = crate::ui::menus::item_tip(ui, key, "", enabled, tip);
     if r {
@@ -127,14 +139,107 @@ pub(crate) fn menu_items(app: &mut App, ui: &mut Ui, close: &mut bool) {
     } else if app.selection.is_empty() {
         page_menu(app, ui, close);
     } else {
+        if app.tool == Tool::ShapeBuilder {
+            builder_colors(app, ui, p, close);
+        }
         object_menu(app, ui, close);
     }
+    if matches!(location, "canvas_object" | "canvas_page") {
+        macro_rows(app, ui, close);
+    }
+}
+
+/// The macros Options > Customization > Context Menus adds at the end of
+/// the drawing's right-click menu (#5024, #4820): one row each, named
+/// "Module.Macro", that runs it. Macros no longer loaded are left out.
+fn macro_rows(app: &mut App, ui: &mut Ui, close: &mut bool) {
+    let rows: Vec<(String, (usize, String, String))> = app
+        .settings
+        .context_macros
+        .iter()
+        .filter_map(|key| {
+            crate::macros::macro_of_key(&app.macros.projects, key).map(|m| (key.clone(), m))
+        })
+        .collect();
+    if rows.is_empty() {
+        return;
+    }
+    ui.separator();
+    let running = app.macros.run.is_some();
+    for (_key, (project, module, name)) in rows {
+        if ui
+            .add_enabled(!running, egui::Button::new(format!("{module}.{name}")))
+            .clicked()
+        {
+            app.request_macro(project, &module, &name);
+            *close = true;
+        }
+    }
+}
+
+/// The Shape Builder's colours (#4744), at the top of its right-click
+/// menu: the fill and outline of the shapes it builds next, an eyedropper
+/// taking both from the object under the right click, and the way back
+/// to the colours of the objects they come from.
+fn builder_colors(app: &mut App, ui: &mut Ui, p: tracedraw_core::Point, close: &mut bool) {
+    use tracedraw_core::{Color, Fill, Stroke};
+    ui.horizontal(|ui| {
+        ui.label(tr("context.builder_fill"));
+        let mut c = match &app.builder.fill {
+            Some(f) => f.preview_color().unwrap_or(Color::WHITE),
+            None => Color::BLACK,
+        };
+        if crate::ui::color_picker::color_button(ui, &mut c) {
+            app.builder.fill = Some(Fill::Solid(c));
+        }
+    })
+    .response
+    .rich_tip(crate::ui::tips::keyed("context.builder_fill"));
+    ui.horizontal(|ui| {
+        ui.label(tr("context.builder_outline"));
+        let current = app.builder.outline.clone().flatten();
+        let mut c = current.as_ref().map_or(Color::BLACK, |st| st.color);
+        if crate::ui::color_picker::color_button(ui, &mut c) {
+            let mut st = current.unwrap_or_else(|| Stroke::hairline(c));
+            st.color = c;
+            app.builder.outline = Some(Some(st));
+        }
+    })
+    .response
+    .rich_tip(crate::ui::tips::keyed("context.builder_outline"));
+    if ui
+        .ibutton("context.builder_eyedropper")
+        .rich_tip(crate::ui::tips::keyed("context.builder_eyedropper"))
+        .clicked()
+    {
+        app.builder_take_colors_at(p);
+        *close = true;
+    }
+    let chosen = app.builder.fill.is_some() || app.builder.outline.is_some();
+    if ui
+        .add_enabled(chosen, crate::ui::btn_icons::Ib::new("context.builder_own_colors"))
+        .rich_tip(crate::ui::tips::keyed("context.builder_own_colors"))
+        .clicked()
+    {
+        app.builder.fill = None;
+        app.builder.outline = None;
+        *close = true;
+    }
+    ui.separator();
 }
 
 /// Opens Text > Change Case for the text under the right click: a text
 /// being typed ends its editing and is selected first (#3826, #2059).
 pub(crate) fn open_change_case(app: &mut App) {
-    if let Some(shape) = app.text_edit.as_ref().map(|t| t.shape) {
+    // Characters selected in the text being typed stay selected and the
+    // editing goes on, so only they change, as from the Text menu (#4705).
+    let typed_selection = app.text_edit.as_ref().is_some_and(|t| t.has_selection());
+    if let Some(shape) = app
+        .text_edit
+        .as_ref()
+        .filter(|_| !typed_selection)
+        .map(|t| t.shape)
+    {
         app.finish_text();
         app.select(vec![shape]);
     }
@@ -208,6 +313,12 @@ fn guide_menu(app: &mut App, ui: &mut Ui, close: &mut bool) {
                 app.status = tr("status.guideline_locked");
             }
         }
+        "guides.center_page" => {
+            sep(ui);
+            if ci(ui, close, "guides.center_page", "P", !locked && !selected.is_empty()) {
+                app.center_selected_guides(crate::ops::Align::CenterPage);
+            }
+        }
         guide_lock_key => {
             sep(ui);
             if locked {
@@ -231,9 +342,44 @@ fn guide_menu(app: &mut App, ui: &mut Ui, close: &mut bool) {
     }
 }
 
+/// A misspelled word under the right click of a text being typed, with
+/// Underline misspelled words on (#4539): the dictionaries' suggestions,
+/// each replacing the word, then Add to Dictionary.
+fn spelling_items(app: &mut App, ui: &mut Ui, close: &mut bool) {
+    let p = app.context_menu.map(|(_, p)| p);
+    let Some((a, b, word)) = app.misspelled_word_under(p) else {
+        return;
+    };
+    let suggestions = crate::spell::suggest(&word);
+    if suggestions.is_empty() {
+        ui.add_enabled(
+            false,
+            egui::Button::new(crate::i18n::tr("writing.no_suggestions")).frame(false),
+        );
+    }
+    for s in suggestions.iter().take(6) {
+        if ui
+            .add(egui::Button::new(egui::RichText::new(s).strong()).frame(false))
+            .clicked()
+        {
+            app.replace_typed_word(a, b, s);
+            *close = true;
+        }
+    }
+    if ui
+        .add(egui::Button::new(crate::i18n::tr("dialog.add_to_dictionary")).frame(false))
+        .clicked()
+    {
+        crate::spell::add_user_word(&word);
+        *close = true;
+    }
+    sep(ui);
+}
+
 /// Right-click while a text is being edited: the editing commands act on
 /// its characters (#1377), and the Properties docker.
 pub(crate) fn text_edit_menu(app: &mut App, ui: &mut Ui, close: &mut bool) {
+    spelling_items(app, ui, close);
     let picked = app.text_selection_active();
     crate::ui::context_menu_filter::ordered_menu! { ui;
         "menu.edit.undo" => {
@@ -279,6 +425,16 @@ pub(crate) fn text_edit_menu(app: &mut App, ui: &mut Ui, close: &mut bool) {
             // ends with the text selected, as Shift+F3 does while typing.
             if ci(ui, close, "menu.text.change_case", "Shift+F3", true) {
                 open_change_case(app);
+            }
+        }
+        "menu.text.highlight" => {
+            if ci(ui, close, "menu.text.highlight", "", picked) {
+                app.highlight_text();
+            }
+        }
+        "menu.text.remove_highlight" => {
+            if ci(ui, close, "menu.text.remove_highlight", "", picked) {
+                app.remove_highlight();
             }
         }
         "menu.table" => {
@@ -368,6 +524,19 @@ fn table_items(app: &mut App, ui: &mut Ui, close: &mut bool) {
         if ci(ui, close, "menu.table.split_into_columns", "", true) {
             app.open_table_count(TableCountKind::SplitCols);
         }
+        // A table in parts (#4691).
+        sep(ui);
+        let split = app.table_split_row().is_some();
+        if ci(ui, close, "menu.table.split_table", "", split) {
+            app.table_split_here();
+        }
+        let parts = app.table_is_part();
+        if ci(ui, close, "menu.table.attach_parts", "", parts) {
+            app.table_attach_parts();
+        }
+        if ci(ui, close, "menu.table.flow_pages", "", true) {
+            app.table_flow_to_pages();
+        }
     });
 }
 
@@ -407,15 +576,6 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
     let is_bitmap = shapes
         .iter()
         .any(|s| matches!(s.kind, ShapeKind::Bitmap { .. }));
-    let (ai, tip, vtip) = if is_bitmap {
-        (
-            app.ai_image_ready() && app.ai_source_bitmap().is_some() && !app.ai_image.busy(),
-            app.ai_image_tip(),
-            app.ai_vectorize_tip(),
-        )
-    } else {
-        (false, None, None)
-    };
     let many = shapes.len() > 1;
     // Clones and their masters.
     let has_clone = app.selection_has_clone();
@@ -479,7 +639,16 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
             }
         }
         "menu.text.convert" => {
-            if is_text && ci(ui, close, "menu.text.convert", "", true) {
+            // Says what the text turns into (#4570).
+            let is_para = app
+                .selected_shapes()
+                .iter()
+                .any(|s| matches!(s.kind, ShapeKind::Text { frame: Some(_), .. }));
+            let label = tr(crate::ui::menus::convert_text_label(is_para));
+            if is_text
+                && crate::ui::menus::item_label_keyed(ui, "menu.text.convert", &label, "", true)
+            {
+                *close = true;
                 app.toggle_text_kind();
             }
         }
@@ -589,37 +758,6 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
                 }
             }
         }
-        "menu.bitmaps.remove_background" => {
-            if is_bitmap
-                && ci_tip(
-                    ui,
-                    close,
-                    "menu.bitmaps.remove_background",
-                    ai,
-                    tip.as_deref(),
-                )
-            {
-                app.ai_remove_background();
-            }
-        }
-        "menu.bitmaps.ai_vectorize" => {
-            if is_bitmap
-                && ci_tip(
-                    ui,
-                    close,
-                    "menu.bitmaps.ai_vectorize",
-                    app.ai_vectorize_enabled(),
-                    vtip.as_deref(),
-                )
-            {
-                app.ai_vectorize();
-            }
-            if is_bitmap {
-                crate::ai_photo::menu_items(app, ui, |ui, key, on, tip| {
-                    ci_tip(ui, close, key, on, tip)
-                });
-            }
-        }
         "menu.bitmaps.save_bitmap_as" => {
             if is_bitmap
                 && ci(
@@ -642,7 +780,7 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
                     let last = app.last_trace.is_some();
                     crate::ui::context_menu_filter::ordered_menu! { ui;
                         "menu.bitmaps.quick_trace" => {
-                            if ci(ui, close, "menu.bitmaps.quick_trace", "", true) {
+                            if ci_described(ui, close, "menu.bitmaps.quick_trace", true) {
                                 app.quick_trace();
                             }
                         }
@@ -671,7 +809,7 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
                                         continue;
                                     };
                                     let preset = *preset;
-                                    if ci(ui, close, key, "", true) {
+                                    if ci_described(ui, close, key, true) {
                                         app.open_trace(preset);
                                     }
                                 }
@@ -691,7 +829,7 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
                                         continue;
                                     };
                                     let preset = *preset;
-                                    if ci(ui, close, key, "", true) {
+                                    if ci_described(ui, close, key, true) {
                                         app.open_trace(preset);
                                     }
                                 }
@@ -709,17 +847,6 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
         "menu.bitmaps.scale_known" => {
             if is_bitmap && app.can_scale_known() && ci(ui, close, "menu.bitmaps.scale_known", "", true) {
                 app.open_scale_known();
-            }
-        }
-        "context.ai_remix" => {
-            if is_bitmap {
-                if ci_tip(ui, close, "context.ai_remix", ai, tip.as_deref()) {
-                    app.ai_image.mode = crate::ai_image::Mode::Remix;
-                    app.ai_image.info = false;
-                    app.ai_source_from_selection();
-                    app.open_ai_generate();
-                }
-                sep(ui);
             }
         }
         "context.select_master" => {
@@ -810,6 +937,18 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
                 app.can_convert_to_guides(),
             ) {
                 app.convert_to_guides();
+            }
+        }
+        "menu.object.add_guidelines" => {
+            // The same guidelines, the objects kept (#4459).
+            if ci(
+                ui,
+                close,
+                "menu.object.add_guidelines",
+                "",
+                app.can_convert_to_guides(),
+            ) {
+                app.add_guides_from_selection();
             }
         }
         label => {
@@ -934,6 +1073,16 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
                 app.ungroup_all();
             }
         }
+        "menu.object.add_to_group" => {
+            if app.can_add_to_group() && ci(ui, close, "menu.object.add_to_group", "", true) {
+                app.add_to_group();
+            }
+        }
+        "menu.object.extract_from_group" => {
+            if app.can_extract_from_group() && ci(ui, close, "menu.object.extract_from_group", "", true) {
+                app.extract_from_group();
+            }
+        }
         "menu.object.hide_object" => {
             sep(ui);
             if ci(ui, close, "menu.object.hide_object", "", true) {
@@ -981,6 +1130,20 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
                 app.extract_clip_contents();
             }
         }
+        "menu.object.clip_frame_extract_selected" => {
+            if app.can_extract_selected_from_clip()
+                && ci(ui, close, "menu.object.clip_frame_extract_selected", "", true)
+            {
+                app.extract_selected_from_clip();
+            }
+        }
+        // The contents of a clip frame copied into every selected
+        // object at once (#5752, D#4221).
+        "menu.object.clip_frame_copy_from" => {
+            if ci(ui, close, "menu.object.clip_frame_copy_from", "", true) {
+                app.start_copy_clip_contents();
+            }
+        }
         "menu.object.clip_frame_finish" => {
             finish_clip_edit_row(app, ui, close);
         }
@@ -1019,9 +1182,16 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
                 app.create_symmetry();
             }
         }
+        // The selection's layers folded in the Objects panel, from the
+        // drawing window (#5800).
+        "context.collapse_layer" => {
+            if ci(ui, close, "context.collapse_layer", "", true) {
+                app.collapse_selection_layers();
+            }
+        }
         "context.create_symbol" => {
             if ci(ui, close, "context.create_symbol", "", true) {
-                app.create_symbol_from_selection();
+                app.create_symbol_and_name();
             }
         }
         "menu.object.add_dimensions" => {
@@ -1032,6 +1202,23 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
         "menu.object.add_dimensions_each" => {
             if shapes.len() > 1 && ci(ui, close, "menu.object.add_dimensions_each", "", true) {
                 app.add_dimensions(true);
+            }
+        }
+        "context.dimension_label_text" => {
+            // A copy of a dimension's label as plain text (#4405).
+            let one = match app.selection.as_slice() {
+                [id] => app
+                    .doc()
+                    .find_shape(*id)
+                    .filter(|s| crate::dimensions::is_dimension(s))
+                    .map(|_| *id),
+                _ => None,
+            };
+            if let Some(id) = one {
+                if ci(ui, close, "context.dimension_label_text", "", true) {
+                    let t = tracedraw_core::geometry::Affine::translate(app.duplicate_offset);
+                    app.copy_dimension_label(id, t);
+                }
             }
         }
         "menu.object.symbol_edit" => {
@@ -1046,6 +1233,24 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
                 ) {
                     app.edit_symbol_instance(id);
                 }
+            }
+        }
+        "menu.object.symbol_revert" => {
+            // Symbol instances back to ordinary objects, as Object >
+            // Symbol > Revert to Objects does (#4844).
+            let has_instance = app.selected_shapes().iter().any(|s| {
+                matches!(s.kind, tracedraw_core::ShapeKind::SymbolInstance { .. })
+            });
+            if has_instance
+                && ci(
+                    ui,
+                    close,
+                    "menu.object.symbol_revert",
+                    "",
+                    app.clip_frame_edit.is_none(),
+                )
+            {
+                app.revert_symbol_instances();
             }
         }
         "context.internet_links" => {
@@ -1119,6 +1324,28 @@ fn object_menu_for(app: &mut App, ui: &mut Ui, close: &mut bool, source: Option<
                     }
                 },
             );
+        }
+        // The lines of a text in order, on the right click too (#5510).
+        "menu.text.sort_a_z" => {
+            if is_text && ci(ui, close, "menu.text.sort_a_z", "", true) {
+                app.sort_text_lines(crate::quick_commands::SortLines::AToZ);
+            }
+        }
+        "menu.text.sort_z_a" => {
+            if is_text && ci(ui, close, "menu.text.sort_z_a", "", true) {
+                app.sort_text_lines(crate::quick_commands::SortLines::ZToA);
+            }
+        }
+        // A colour behind the characters, and off again (#5619).
+        "menu.text.highlight" => {
+            if is_text && ci(ui, close, "menu.text.highlight", "", true) {
+                app.highlight_text();
+            }
+        }
+        "menu.text.remove_highlight" => {
+            if is_text && ci(ui, close, "menu.text.remove_highlight", "", true) {
+                app.remove_highlight();
+            }
         }
         "context.wrap_paragraph_text" => {
             sep(ui);
@@ -1393,6 +1620,13 @@ fn page_menu(app: &mut App, ui: &mut Ui, close: &mut bool) {
                 app.dialog = Dialog::RenamePage { name };
             }
         }
+        "pages.master_menu" => {
+            // The page's master page (#4733).
+            let page = app.page;
+            sub(ui, "pages.master_menu", |ui| {
+                crate::master_pages::master_menu_items(app, ui, page, close);
+            });
+        }
         "menu.layout.page_size" => {
             if ci(ui, close, "menu.layout.page_size", "", true) {
                 app.dialog = crate::ui::dialogs::page_size_dialog(app);
@@ -1510,6 +1744,43 @@ mod context_menu_settings_tests {
 
     fn has_row(rows: &[String], key: &str) -> bool {
         rows.iter().any(|row| row == key)
+    }
+
+    /// A shortcut on a row only the right-click menu has (owner,
+    /// 2026-12-17): the menu opened where the pointer is runs the row.
+    #[test]
+    fn a_shortcut_runs_a_row_only_the_right_click_menu_has() {
+        let mut app = object_app();
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = crate::ui::menus::commands(&mut app, ui.ctx());
+        });
+        out.textures_delta.clear();
+        let key = "menu.object.add_guidelines";
+        assert_eq!(crate::ui::menus::is_menu_command(key), Some(false));
+        assert!(crate::ui::control_commands::known(&[]).iter().any(|k| k == key));
+        let before = app.doc().to_json().unwrap();
+        crate::ui::control_commands::fire(&ctx, &crate::ui::control_commands::id(key));
+        assert!(crate::ui::control_commands::row_pending());
+        let _ = drawn_rows(&mut app);
+        assert!(!crate::ui::control_commands::row_pending(), "the row ran");
+        assert_ne!(app.doc().to_json().unwrap(), before, "guidelines added");
+    }
+
+    /// #4844: a symbol instance's right-click menu has Revert to
+    /// Objects beside Edit Symbol; another object's menu has neither.
+    #[test]
+    fn a_symbol_instance_menu_reverts_it_to_objects() {
+        let mut app = object_app();
+        assert!(!has_row(&drawn_rows(&mut app), "menu.object.symbol_revert"));
+        app.create_symbol_from_selection();
+        let id = app.selected_symbol_instance().expect("an instance");
+        let rows = drawn_rows(&mut app);
+        assert!(has_row(&rows, "menu.object.symbol_edit"), "{rows:?}");
+        assert!(has_row(&rows, "menu.object.symbol_revert"), "{rows:?}");
+        app.select(vec![id]);
+        app.revert_symbol_instances();
+        assert!(app.selected_symbol_instance().is_none());
     }
 
     #[test]

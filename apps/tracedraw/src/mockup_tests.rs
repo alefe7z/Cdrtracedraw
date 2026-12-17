@@ -78,6 +78,7 @@ fn shirt_photo() -> image::RgbaImage {
 
 /// The ids the mockup is made of.
 pub struct Mockup {
+    #[allow(dead_code)] // kept for tests that look at the photo
     pub photo: ShapeId,
     pub design: ShapeId,
     /// The photo's place on the page.

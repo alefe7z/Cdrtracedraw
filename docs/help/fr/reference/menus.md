@@ -15,10 +15,6 @@ propres raccourcis ; voir
 | [[menu.file.open]] | [Opening and saving drawings](../get-started/open-and-save.md) |
 | [[menu.file.open_recent]] | [Opening and saving drawings](../get-started/open-and-save.md) |
 | [[menu.file.clear_recent]] | [Opening and saving drawings](../get-started/open-and-save.md) |
-| [[menu.file.github]] | [Keeping drawings on GitHub](../get-started/github.md) |
-| [[menu.file.github_open]] | [Keeping drawings on GitHub](../get-started/github.md) |
-| [[menu.file.github_save]] | [Keeping drawings on GitHub](../get-started/github.md) |
-| [[menu.file.github_history]] | [Keeping drawings on GitHub](../get-started/github.md) |
 | [[menu.file.close]] | [Opening and saving drawings](../get-started/open-and-save.md) |
 | [[menu.file.close_all]] | [Opening and saving drawings](../get-started/open-and-save.md) |
 | [[menu.file.save]] | [Opening and saving drawings](../get-started/open-and-save.md) |
@@ -127,12 +123,6 @@ propres raccourcis ; voir
 
 | Commande | Voir |
 |---|---|
-| [[menu.object.ai_generate]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.object.ai_create_image]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.object.ai_remix_image]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.object.ai_create_vector]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.object.ai_draw_words]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.bitmaps.remove_background]] | [AI drawing and generating](../customize/ai.md) |
 | [[menu.object.create]] | [Objets, symboles et calques](../objects/index.md) |
 | [[menu.object.create_arrowhead]] | [Setting outlines](../lines-shapes/outlines.md#outline-pen) |
 | [[menu.object.create_pattern]] | [Pattern fills](../color/patterns.md) |
@@ -188,6 +178,7 @@ propres raccourcis ; voir
 | [[menu.object.align_centers_h]] | [Aligning and distributing objects](../objects/align-distribute.md) |
 | [[menu.object.align_centers_v]] | [Aligning and distributing objects](../objects/align-distribute.md) |
 | [[menu.object.center_to_page]] | [Aligning and distributing objects](../objects/align-distribute.md) |
+| [[menu.object.distribute]] | [Aligning and distributing objects](../objects/align-distribute.md) |
 | [[menu.object.distribute_left]] | [Aligning and distributing objects](../objects/align-distribute.md) |
 | [[menu.object.distribute_centers_h]] | [Aligning and distributing objects](../objects/align-distribute.md) |
 | [[menu.object.distribute_spacing_h]] | [Aligning and distributing objects](../objects/align-distribute.md) |
@@ -335,8 +326,6 @@ propres raccourcis ; voir
 | [[menu.bitmaps.crop_bitmap]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
 | [[menu.bitmaps.resample]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
 | [[menu.bitmaps.remove_background_local]] | [Supprimer l'arrière-plan](../bitmaps/remove-background.md) |
-| [[menu.bitmaps.remove_background]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.bitmaps.ai_art_styles]] | [AI drawing and generating](../customize/ai.md) |
 | [[menu.bitmaps.mode]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
 | [[menu.bitmaps.mode_bw]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
 | [[menu.bitmaps.mode_grayscale]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
@@ -358,11 +347,7 @@ propres raccourcis ; voir
 | [[menu.bitmaps.outline_trace]] | [Tracing bitmaps](../bitmaps/tracing.md) |
 | [[menu.bitmaps.trace_line_art]] | [Tracing bitmaps](../bitmaps/tracing.md) |
 | [[menu.bitmaps.trace_logo]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_detailed_logo]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_clipart]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_low_quality]] | [Tracing bitmaps](../bitmaps/tracing.md) |
 | [[menu.bitmaps.trace_high_quality]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_optimized]] | [Tracing bitmaps](../bitmaps/tracing.md) |
 | [[menu.bitmaps.plugins]] | [Bitmaps](../bitmaps/index.md) |
 | [[menu.bitmaps.bitmap_mask]] | [Masking colors out of bitmaps](../bitmaps/bitmap-mask.md) |
 
@@ -423,7 +408,6 @@ propres raccourcis ; voir
 | [[menu.tools.scripts_docker]] | [Scripts and automation](../customize/scripts.md) |
 | [[menu.tools.scripts_run]] | [Scripts and automation](../customize/scripts.md) |
 | [[menu.tools.scripts_record]] | [Scripts and automation](../customize/scripts.md) |
-| [[menu.tools.ai_generate]] | [AI drawing and generating](../customize/ai.md) |
 | [[menu.tools.font_manager]] | [Fonts and glyphs](../text/fonts.md#font-manager) |
 | [[menu.tools.border_and_grommet]] | [Border and grommets](../printing/border-and-grommet.md) |
 | [[menu.tools.time_tracker]] | [Time tracker](../customize/time-tracker.md) |
@@ -469,24 +453,20 @@ propres raccourcis ; voir
 | [[menu.window.palette_manager]] | [Color palettes](../color/palettes.md) |
 | [[menu.window.palette_from_document]] | [Color palettes](../color/palettes.md) |
 | [[menu.window.palette_from_selection]] | [Color palettes](../color/palettes.md) |
-| [[menu.window.welcome_screen]] | [L'espace de travail](../get-started/workspace.md#arranging) |
 
 ## [[menu.help]] {#help}
 
 | Commande | Voir |
 |---|---|
-| [[menu.help.help_topics]] | [Bienvenue dans l'Aide de TraceDraw](../index.md#in-the-app) |
-| [[menu.help.product_help]] | [Bienvenue dans l'Aide de TraceDraw](../index.md#in-the-app) |
-| [[menu.help.welcome_screen]] | [À propos de TraceDraw et mises à jour](../welcome/about-and-updates.md) |
-| [[menu.help.video_tutorials]] | [À propos de TraceDraw et mises à jour](../welcome/about-and-updates.md) |
+| [[menu.help.help_topics]] | [Bienvenue dans l'Aide de CD Draw](../index.md#in-the-app) |
+| [[menu.help.product_help]] | [Bienvenue dans l'Aide de CD Draw](../index.md#in-the-app) |
+| [[menu.help.welcome_screen]] | [À propos de CD Draw](../welcome/about-and-updates.md) |
+| [[menu.help.video_tutorials]] | [À propos de CD Draw](../welcome/about-and-updates.md) |
 | [[menu.help.hints]] | [The Hints panel](../get-started/hints.md) |
-| [[menu.help.quick_start_guide]] | [À propos de TraceDraw et mises à jour](../welcome/about-and-updates.md) |
-| [[menu.help.user_guide]] | [À propos de TraceDraw et mises à jour](../welcome/about-and-updates.md) |
+| [[menu.help.quick_start_guide]] | [À propos de CD Draw](../welcome/about-and-updates.md) |
+| [[menu.help.user_guide]] | [À propos de CD Draw](../welcome/about-and-updates.md) |
 | [[menu.help.whats_new]] | [Nouveautés](../welcome/whats-new.md) |
 | [[menu.help.highlight_whats_new]] | [Nouveautés](../welcome/whats-new.md) |
-| [[menu.help.updates]] | [À propos de TraceDraw et mises à jour](../welcome/about-and-updates.md) |
-| [[menu.help.benchmark]] | [Options de TraceDraw](../customize/options-app.md#benchmark) |
-| [[menu.help.message_settings]] | [À propos de TraceDraw et mises à jour](../welcome/about-and-updates.md) |
-| [[menu.help.community]] | [À propos de TraceDraw et mises à jour](../welcome/about-and-updates.md) |
-| [[menu.help.support]] | [À propos de TraceDraw et mises à jour](../welcome/about-and-updates.md) |
-| [[menu.help.about]] | [À propos de TraceDraw et mises à jour](../welcome/about-and-updates.md) |
+| [[menu.help.benchmark]] | [Options de CD Draw](../customize/options-app.md#benchmark) |
+| [[menu.help.message_settings]] | [À propos de CD Draw et mises à jour](../welcome/about-and-updates.md) |
+| [[menu.help.about]] | [À propos de CD Draw et mises à jour](../welcome/about-and-updates.md) |

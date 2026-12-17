@@ -80,6 +80,8 @@ const __consts = {
   cdrCuspNode: 0, cdrSmoothNode: 1, cdrSymmetricalNode: 2,
   // cdrSegmentType
   cdrLineSegment: 0, cdrCurveSegment: 1, cdrMixedSegments: 2,
+  // cdrSegmentOffsetType
+  cdrParamSegmentOffset: 0, cdrRelativeSegmentOffset: 1, cdrAbsoluteSegmentOffset: 2,
   // cdrPageOrientation
   cdrPortrait: 0, cdrLandscape: 1,
   // cdrExportRange
@@ -106,6 +108,10 @@ const __consts = {
   cdrWS2000: 2061, cdrWSD: 2061, cdrXY: 2062, cdrSAM: 2063, cdrXLS: 2064, cdrWKS: 2066,
   cdrQuattroPro: 2067, cdrDOC: 2068, cdrWord2000: 2068, cdrWS6: 2163, cdrWS4: 2164,
   cdrMIF: 2165, cdrWPM: 2166, cdrCGZ: 2315,
+  // cdrTraceType
+  cdrTraceLineArt: 0, cdrTraceLogo: 1, cdrTraceDetailedLogo: 2, cdrTraceClipart: 3,
+  cdrTraceLowQualityImage: 4, cdrTraceHighQualityImage: 5, cdrTraceTechnical: 6,
+  cdrTraceLineDrawing: 7,
   // cdrImageType
   cdrBlackAndWhiteImage: 0, cdr16ColorsImage: 1, cdrGrayscaleImage: 2,
   cdrPalettedImage: 3, cdrRGBColorImage: 4, cdrCMYKColorImage: 5, cdrDuotoneImage: 6,
@@ -161,7 +167,8 @@ for (const k in __consts) globalThis[k] = __consts[k];
 
 const __filterExt = { [cdrCDR]: 'cdr', [cdrPNG]: 'png', [cdrJPEG]: 'jpg', [cdrBMP]: 'bmp',
   [cdrTIFF]: 'tif', [cdrGIF]: 'gif', [cdrPDF]: 'pdf', [cdrSVG]: 'svg', [cdrEPS]: 'eps',
-  [cdrPSInterpreted]: 'ps', [cdrWEBP]: 'webp' };
+  [cdrPSInterpreted]: 'ps', [cdrWEBP]: 'webp', [cdrAI]: 'ai', [cdrDXF]: 'dxf', [cdrEMF]: 'emf',
+  [cdrWMF]: 'wmf', [cdrPLT]: 'plt' };
 
 // ----- Units and geometry -------------------------------------------------
 
@@ -535,7 +542,7 @@ class Shape extends __Geo {
   _info() { return __call('vg_info', { id: this.id }); }
   get Type() { return __typeOf(this._info()); }
   get Name() { return this._info().name; }
-  set Name(n) { __call('set_name', { id: this.id, name: String(n) }); }
+  set Name(n) { __call('set_name', { id: this.id, name: n === undefined || n === null ? '' : String(n) }); }
   get StaticID() { return this.id; }
   get Selected() { return __call('selection', {}).ids.includes(this.id); }
   set Selected(v) { if (v) this.AddToSelection(); else this.RemoveFromSelection(); }
@@ -614,6 +621,11 @@ class __ObjectData {
   get Count() { return this._d.length; }
   Item(IndexOrName) {
     const d = this._d, id = this.id;
+    // The "Name" field is the object's name, as FindShape finds it (#4512).
+    if (typeof IndexOrName === 'string' && IndexOrName.toLowerCase() === 'name') {
+      const s = new Shape(id);
+      return { Name: 'Name', get Value() { return s.Name; }, set Value(v) { s.Name = v; } };
+    }
     const i = typeof IndexOrName === 'number' ? IndexOrName - 1 : d.findIndex(p => p[0] === IndexOrName);
     const name = i >= 0 && i < d.length ? d[i][0] : String(IndexOrName);
     return {
@@ -728,9 +740,40 @@ class __SubPath {
   get Index() { return this.i + 1; }
   get StartNode() { return this.Nodes.First; }
   get EndNode() { return this.Nodes.Last; }
+  get Segments() { return __segments(this.id, this.i); }
+  get Length() { let n = 0; for (const g of __call('curve_segments', { id: this.id }).segments) if (g.sub === this.i) n += g.length; return __un(n); }
 }
+// A segment between two nodes (#5176). `g` is its place among all the
+// curve's segments (0-based), `index` its 1-based place in the collection
+// it came from.
 class __Segment {
-  constructor(start, end, index) { this.StartNode = start; this.EndNode = end; this.Index = index; }
+  constructor(id, g, index) { this.id = id; this.g = g; this.Index = index; }
+  get _s() { const s = __call('curve_segments', { id: this.id }).segments[this.g]; if (!s) throw new Error('the segment is gone'); return s; }
+  get StartNode() { return new __Node(this.id, this._s.start); }
+  get EndNode() { return new __Node(this.id, this._s.end); }
+  get SubPath() { return new __SubPath(this.id, this._s.sub); }
+  get Type() { return this._s.curve ? cdrCurveSegment : cdrLineSegment; }
+  get Length() { return __un(this._s.length); }
+  get StartingControlPointX() { return __un(this._s.p[2]); }
+  get StartingControlPointY() { return __un(this._s.p[3]); }
+  get EndingControlPointX() { return __un(this._s.p[4]); }
+  get EndingControlPointY() { return __un(this._s.p[5]); }
+  // x and y come back through the call (the compiled VBA puts them in
+  // the variables it gave).
+  GetPointPositionAt(x, y, Offset, OffsetType) {
+    const gone = (v) => v === undefined || (typeof __v !== 'undefined' && v === __v.Missing);
+    const kind = gone(OffsetType) ? cdrRelativeSegmentOffset : Number(OffsetType);
+    const off = gone(Offset) ? (kind === cdrAbsoluteSegmentOffset ? 0 : 0.5) : (kind === cdrAbsoluteSegmentOffset ? __mm(Offset) : Number(Offset));
+    const p = __call('segment_point', { id: this.id, seg: this.g, offset: off, kind: kind });
+    return [__un(p.x), __un(p.y)];
+  }
+}
+function __segments(id, sub) {
+  const all = __call('curve_segments', { id: id }).segments;
+  const segs = [];
+  all.forEach((s, g) => { if (sub === null || s.sub === sub) segs.push(new __Segment(id, g, segs.length + 1)); });
+  return { Count: segs.length, Item: (i) => segs[i - 1] || null, get First() { return segs[0] || null; },
+    get Last() { return segs[segs.length - 1] || null; }, [Symbol.iterator]: () => __iter(segs) };
 }
 class __ShapeCurve {
   constructor(id) { this.id = id; }
@@ -741,18 +784,7 @@ class __ShapeCurve {
     return { get Count() { return n(); }, Item: (i) => (i >= 1 && i <= n() ? new __SubPath(id, i - 1) : null),
       [Symbol.iterator]: () => __iter(Array.from({ length: n() }, (_, i) => new __SubPath(id, i))) };
   }
-  get Segments() {
-    const info = __call('curve_info', { id: this.id });
-    const list = [];
-    info.subpaths.forEach((sp, s) => {
-      const nodes = info.nodes.filter(n => n.subpath === s);
-      for (let i = 0; i + 1 < nodes.length; i++) list.push([nodes[i], nodes[i + 1]]);
-      if (sp.closed && nodes.length > 1) list.push([nodes[nodes.length - 1], nodes[0]]);
-    });
-    const id = this.id;
-    const segs = list.map((p, i) => new __Segment(new __Node(id, p[0].index), new __Node(id, p[1].index), i + 1));
-    return { Count: segs.length, Item: (i) => segs[i - 1] || null, [Symbol.iterator]: () => __iter(segs) };
-  }
+  get Segments() { return __segments(this.id, null); }
   get Closed() { return __call('curve_info', { id: this.id }).subpaths.every(p => p.closed); }
   get Length() { return __un(__call('vg_length', { id: this.id }).length); }
 }
@@ -843,13 +875,26 @@ function __matches(id, Name, Type, query) {
 const __typeNames = { rectangle: cdrRectangleShape, ellipse: cdrEllipseShape, curve: cdrCurveShape,
   polygon: cdrPolygonShape, bitmap: cdrBitmapShape, text: cdrTextShape, group: cdrGroupShape,
   symbol: cdrSymbolShape };
-// Queries: comparisons of @name, @type and @fill.type, and the string
+// Queries: comparisons of @name, @type, @fill.type and the layer's
+// (@com.Layer.Name, .Master, .IsSpecialLayer), tests on their own
+// (!@com.<clip frame>.IsNull, the suite's name for the clip frame being
+// an alias), and the string
 // tests StartsWith, EndsWith and Contains on them, joined by "and" /
 // "or", e.g. "@name = 'Logo' and @type = 'rectangle'" or
 // "@name.StartsWith('UNDERLAY_')".
 function __queryValue(info, prop) {
-  switch (prop.toLowerCase()) {
+  const yes = (b) => (b ? 'True' : 'False');
+  let key = prop.toLowerCase().replace(/^com\./, '');
+  const dot = key.indexOf('.');
+  if (dot > 0 && __memberAliases.get(__nameHash(key.slice(0, dot))) === 'ClipFrame') key = 'clipframe' + key.slice(dot);
+  switch (key) {
     case 'name': return info.name || '';
+    // The object's layer, and whether it is a clip frame (#4512):
+    // "@com.Layer.Master = 'False'", "!@com.ClipFrame.IsNull".
+    case 'layer.name': return info.layer ? __call('vg_layer', { layer: info.layer }).name : '';
+    case 'layer.master': return yes(info.layer && __call('vg_layer', { layer: info.layer }).master);
+    case 'layer.isspeciallayer': return 'False';
+    case 'clipframe.isnull': return yes(info.kind !== 'clipframe');
     case 'type': return Object.keys(__typeNames).find(k => __typeNames[k] === __typeOf(info)) || '';
     case 'fill.type': return { none: 'none', solid: 'uniform', fountain: 'fountain', pattern: 'pattern', texture: 'texture', mesh: 'mesh' }[info.fill.fill];
     default: return undefined;
@@ -868,6 +913,13 @@ function __query(info, q) {
         default: return s.includes(m[3]);
       }
     }
+    m = /^\s*(!?)\s*@([\w.]+)\s*$/.exec(t);
+    if (m) {
+      // A test on its own, "!" turning it round.
+      const v = __queryValue(info, m[2]);
+      if (v === undefined) return false;
+      return (String(v).toLowerCase() === 'true') !== (m[1] === '!');
+    }
     m = /^\s*@([\w.]+)\s*(=|<>|!=)\s*'([^']*)'\s*$/.exec(t);
     if (!m) return false;
     const v = __queryValue(info, m[1]);
@@ -883,7 +935,10 @@ function __find(rootIds, Name, Type, Recursive, Query) {
       if (__matches(id, Name, Type, Query)) out.push(id);
       if (Recursive) {
         const info = __call('vg_info', { id: id });
-        walk(info.children.concat(info.frame ? [info.frame] : [], info.contents));
+        // A clip frame is one object with its contents, as macros see it:
+        // the shape that frames them is the clip frame itself, not one
+        // more object inside (#4512).
+        walk(info.children.concat(info.contents));
       }
     }
   };
@@ -896,6 +951,8 @@ class ShapeRange extends __Geo {
   get Count() { return this.ids.length; }
   Item(IndexOrName) { return __itemOf(this.ids, IndexOrName); }
   get Shapes() { return new Shapes(() => this.ids); }
+  // The same objects, as `Shapes.All` gives them (#4512).
+  All() { return new ShapeRange(this._ids()); }
   get FirstShape() { return this.ids.length ? new Shape(this.ids[0]) : null; }
   get LastShape() { return this.ids.length ? new Shape(this.ids[this.ids.length - 1]) : null; }
   Add(Shape) { for (const id of __ids(Shape)) if (!this.ids.includes(id)) this.ids.push(id); return this.ids.length; }
@@ -931,7 +988,8 @@ class ShapeRange extends __Geo {
   UngroupAll() { this._ids().forEach(id => __call('vg_ungroup', { id: id, all: true })); }
   UngroupAllEx() { const out = []; this._ids().forEach(id => out.push(...__call('vg_ungroup', { id: id, all: true }).ids)); return new ShapeRange(out); }
   UngroupEx() { const out = []; this._ids().forEach(id => out.push(...__call('vg_ungroup', { id: id, all: false }).ids)); return new ShapeRange(out); }
-  BreakApart() { this._ids().forEach(id => __call('vg_break_apart', { id: id })); }
+  BreakApart() { this.BreakApartEx(); }
+  BreakApartEx() { const out = []; this._ids().forEach(id => out.push(...__call('vg_break_apart', { id: id }).ids)); if (out.length) __call('select', { ids: out, add: false }); return new ShapeRange(out); }
   Duplicate(OffsetX, OffsetY) { return new ShapeRange(__call('vg_duplicate', { ids: this._ids(), dx: __mm(OffsetX || 0), dy: __mm(OffsetY || 0) }).ids); }
   Copy() { __call('vg_copy', { ids: this._ids() }); }
   Cut() { __call('vg_cut', { ids: this._ids() }); }
@@ -1055,6 +1113,8 @@ class Layer {
   get Index() { const p = __call('vg_page', { page: this._l.page }); return p.layers.indexOf(this.id) + 1; }
   Activate() { __call('activate_layer', { layer: this.id }); }
   Delete() { __call('vg_delete_layer', { layer: this.id }); }
+  MoveAbove(Layer) { __call('vg_layer_move', { layer: this.id, other: Layer.id, above: true }); }
+  MoveBelow(Layer) { __call('vg_layer_move', { layer: this.id, other: Layer.id, above: false }); }
   _add(kind, fill, stroke) {
     const a = { layer: this.id, kind: kind };
     if (fill !== undefined) a.fill = fill;
@@ -1183,6 +1243,9 @@ class Layer {
   CreateBitmap(FileName) { return this.Import(FileName); }
   Paste() { return new ShapeRange(__call('vg_paste', { layer: this.id }).ids); }
   PasteEx() { return this.Paste(); }
+  // Finding objects on the layer by name, type or query (#4512).
+  FindShapes(Name, Type, Recursive, Query) { return this.Shapes.FindShapes(Name, Type, Recursive, Query); }
+  FindShape(Name, Type, StaticID, Recursive, Query) { return this.Shapes.FindShape(Name, Type, StaticID, Recursive, Query); }
 }
 class Layers {
   constructor(page) { this.page = page; }
@@ -1191,9 +1254,15 @@ class Layers {
   Item(IndexOrName) {
     const l = this._list;
     if (typeof IndexOrName === 'number') { if (!l[IndexOrName - 1]) throw new Error('The index is out of range: ' + IndexOrName); return new Layer(l[IndexOrName - 1]); }
-    const id = l.find(i => __call('vg_layer', { layer: i }).name === String(IndexOrName));
-    if (id === undefined) throw new Error('No layer named ' + IndexOrName);
-    return new Layer(id);
+    const name = String(IndexOrName);
+    // A page's layers include the master page's, as macros find them
+    // there by name (#4512); the same name in another case next.
+    const all = l.concat(__call('vg_page', { page: this.page }).master.filter(i => !l.includes(i)));
+    const names = all.map(i => __call('vg_layer', { layer: i }).name);
+    let k = names.indexOf(name);
+    if (k < 0) k = names.findIndex(n => n.toLowerCase() === name.toLowerCase());
+    if (k < 0) throw new Error('No layer named ' + IndexOrName);
+    return new Layer(all[k]);
   }
   Find(LayerName) { try { return this.Item(String(LayerName)); } catch (e) { return null; } }
   [Symbol.iterator]() { return __iter(this._list.map(id => new Layer(id))); }
@@ -1215,6 +1284,9 @@ class Page {
   get Name() { return this._p.name; }
   set Name(n) { __call('vg_rename_page', { page: this.id, name: String(n) }); }
   get Index() { return this._p.index; }
+  // The page after or before this one, Nothing at the end (#4512).
+  get Next() { const l = __call('vg_doc', {}).pages; const i = l.indexOf(this.id); return i >= 0 && i + 1 < l.length ? new Page(l[i + 1]) : null; }
+  get Previous() { const l = __call('vg_doc', {}).pages; const i = l.indexOf(this.id); return i > 0 ? new Page(l[i - 1]) : null; }
   get SizeWidth() { return __un(this._p.w); }
   get SizeHeight() { return __un(this._p.h); }
   set SizeWidth(v) { __call('set_page_size', { page: this.id, w: __mm(v), h: this._p.h }); }
@@ -1247,6 +1319,17 @@ class Page {
   CreateLayer(LayerName) { return new Layer(__call('create_layer', { page: this.id, name: String(LayerName || 'Layer') }).id); }
   FindShapes(Name, Type, Recursive, Query) { return this.Shapes.FindShapes(Name, Type, Recursive, Query); }
   FindShape(Name, Type, StaticID, Recursive, Query) { return this.Shapes.FindShape(Name, Type, StaticID, Recursive, Query); }
+  // The page cut to what is drawn on it, as the property bar's Autofit
+  // Page does: the page takes the drawing's size and the drawing its
+  // bottom-left corner (#4512). A page with nothing on it stays.
+  Autofit() {
+    const ids = __call('page_shapes', { page: this.id }).ids;
+    if (!ids.length) return;
+    const b = __call('vg_bounds', { ids: ids });
+    if (!(b.x1 - b.x0 > 0.1 && b.y1 - b.y0 > 0.1)) return;
+    __call('set_page_size', { page: this.id, w: b.x1 - b.x0, h: b.y1 - b.y0 });
+    if (b.x0 || b.y0) __xf(ids, __M.move(-b.x0, -b.y0));
+  }
 }
 class Pages {
   get _list() { return __call('vg_doc', {}).pages; }
@@ -1260,7 +1343,9 @@ class Pages {
 // An export waiting for Finish (ExportBitmap / ExportEx).
 class ExportFilter {
   constructor(args) { this.args = args; }
-  Finish() { __call('vg_export', this.args); }
+  // The filter's settings a macro sets before Finish: Version picks the
+  // classic AI file (8 and older) or the newer one.
+  Finish() { __call('vg_export', Object.assign({ version: Number(this.Version) || 0 }, this.args)); }
   get HasDialog() { return false; }
   ShowDialog() { return true; }
   Reset() { }
@@ -1271,6 +1356,14 @@ const __PageClass = Page;
 class Document {
   get _d() { return __call('vg_doc', {}); }
   get Name() { const d = this._d; return d.file ? d.file.split(/[\\/]/).pop() : d.title; }
+  set Name(v) { __call('vg_set_title', { title: String(v) }); }
+  // A copy of the drawing in a tab of its own, where the macro goes on
+  // (#4512); the copy is the active document from then on.
+  Duplicate() {
+    if (typeof __dupdoc !== 'function') return __no('Document.Duplicate', 'a script cannot open another drawing');
+    __dupdoc();
+    return new Document();
+  }
   get Title() { return this._d.title; }
   get FileName() { const f = this._d.file; return f ? f.split(/[\\/]/).pop() : ''; }
   get FilePath() { const f = this._d.file; return f ? f.slice(0, f.length - f.split(/[\\/]/).pop().length) : ''; }
@@ -1331,10 +1424,10 @@ class Document {
   }
   Export(FileName, Filter, Range, Options, PaletteOptions) {
     const fmt = __filterExt[Filter] || '';
-    __call('vg_export', { path: String(FileName), format: fmt, page: this._d.page });
+    __call('vg_export', { path: String(FileName), format: fmt, page: this._d.page, selection: Range === cdrSelection });
   }
   ExportEx(FileName, Filter, Range, Options, PaletteOptions) {
-    return new ExportFilter({ path: String(FileName), format: __filterExt[Filter] || '', page: this._d.page });
+    return new ExportFilter({ path: String(FileName), format: __filterExt[Filter] || '', page: this._d.page, selection: Range === cdrSelection });
   }
   ExportBitmap(FileName, Filter, Range, ImageType, Width, Height, ResolutionX, ResolutionY,
     AntiAliasingType, Dithered, Transparent, UseColorProfile, MaintainLayers, Compression, PaletteOptions, ExportArea) {
@@ -1405,7 +1498,7 @@ const Application = {
   get Version() { return '27.0'; },
   get VersionMajor() { return 27; },
   get VersionMinor() { return 0; },
-  get Name() { return 'TraceDraw'; },
+  get Name() { return 'CD Draw'; },
   get Visible() { return true; },
   get Optimization() { return __vg.optimization; },
   set Optimization(v) { __vg.optimization = !!v; },
@@ -1441,7 +1534,7 @@ for (const name of Object.getOwnPropertyNames(Application)) {
 // ----- Members published macros use ---------------------------------------
 
 function __no(member, why) {
-  throw new Error(member + ' is not available in TraceDraw' + (why ? ': ' + why : ''));
+  throw new Error(member + ' is not available in CD Draw' + (why ? ': ' + why : ''));
 }
 function __def(cls, name, get, set) {
   Object.defineProperty(cls.prototype, name, { get: get, set: set, configurable: true });
@@ -1477,7 +1570,205 @@ Object.defineProperty(Application, 'Status', { get() { return __status; }, confi
 Object.defineProperty(Application, 'CorelScript', { get() { return __corelScript; }, configurable: true });
 Object.defineProperty(Application, 'ColorManager', { get() { return __colorManager; }, configurable: true });
 Object.defineProperty(Application, 'FrameWork', { get() { return __no('Application.FrameWork', 'dockers and commands of other programs'); }, configurable: true });
-Object.defineProperty(Application, 'VBE', { get() { return __no('Application.VBE'); }, configurable: true });
+// Application.VBE (#5175): the running macro's own project, enough to
+// add, change and remove modules and forms from code. What it changes is
+// sent to the app (`vbe_put`) and kept in the project, so a form made
+// this way shows with `Show` in later runs. The app starts the run with
+// the project in `__vbe_src`.
+function __vbeRaise(n, what) {
+  if (typeof __v !== 'undefined' && __v.raise) __v.raise(n, what);
+  throw new Error(what);
+}
+const __vbeKinds = { std: 1, class: 2, form: 3, doc: 100 };
+const __vbeLetters = { 1: 'Module', 2: 'Class', 3: 'UserForm' };
+class __VbeCode {
+  constructor(c) { this._c = c; }
+  get _lines() { return this._c.m.code === '' ? [] : this._c.m.code.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n'); }
+  _put(lines) { this._c.m.code = lines.length ? lines.join('\r\n') + '\r\n' : ''; this._c.m.edited = true; this._c.p._send(); }
+  get CountOfLines() { return this._lines.length; }
+  get CountOfDeclarationLines() {
+    const l = this._lines; let n = 0;
+    for (let i = 0; i < l.length; i++) { if (/^\s*((Public|Private|Friend|Static)\s+)*(Sub|Function|Property)\b/i.test(l[i])) break; n = i + 1; }
+    return n;
+  }
+  get Name() { return this._c.Name; }
+  get Parent() { return this._c; }
+  Lines(StartLine, Count) { return this._lines.slice(StartLine - 1, StartLine - 1 + Count).join('\r\n'); }
+  AddFromString(String_) { const l = this._lines; this._put(l.concat(String(String_ === undefined ? '' : String_).replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n'))); }
+  InsertLines(Line, String_) { const l = this._lines; l.splice(Math.max(0, Line - 1), 0, ...String(String_).replace(/\r\n?/g, '\n').split('\n')); this._put(l); }
+  DeleteLines(StartLine, Count) { const l = this._lines; l.splice(StartLine - 1, Count === undefined ? 1 : Count); this._put(l); }
+  ReplaceLine(Line, String_) { const l = this._lines; if (Line >= 1 && Line <= l.length) { l[Line - 1] = String(String_); this._put(l); } }
+  AddFromFile() { __no('CodeModule.AddFromFile', 'add the module with Tools > Macros instead'); }
+}
+// A control on a form being designed from code.
+class __VbeControl {
+  constructor(d, c) { this._d = d; this._x = c; }
+  _set(k, v) { this._x[k] = v; this._x.dirty = true; this._d._send(); }
+  get Name() { return this._x.name; }
+  set Name(v) { this._set('name', String(v)); }
+  get Left() { return this._x.left; } set Left(v) { this._set('left', Number(v)); }
+  get Top() { return this._x.top; } set Top(v) { this._set('top', Number(v)); }
+  get Width() { return this._x.width; } set Width(v) { this._set('width', Number(v)); }
+  get Height() { return this._x.height; } set Height(v) { this._set('height', Number(v)); }
+  get Caption() { return this._x.caption; } set Caption(v) { this._set('caption', String(v)); }
+  get Text() { return this._x.value; } set Text(v) { this._set('value', String(v)); }
+  get Value() { return this._x.value; } set Value(v) { this._set('value', String(v)); }
+  get ControlTipText() { return this._x.tip || ''; } set ControlTipText(v) { this._set('tip', String(v)); }
+  get Tag() { return this._x.tag || ''; } set Tag(v) { this._set('tag', String(v)); }
+  get Enabled() { return this._x.enabled !== false; } set Enabled(v) { this._set('enabled', !!v); }
+  get Visible() { return this._x.visible !== false; } set Visible(v) { this._set('visible', !!v); }
+  get Default() { return !!this._x.default; } set Default(v) { this._set('default', !!v); }
+  get Cancel() { return !!this._x.cancel; } set Cancel(v) { this._set('cancel', !!v); }
+  get MultiLine() { return !!this._x.multiline; } set MultiLine(v) { this._set('multiline', !!v); }
+  get WordWrap() { return !!this._x.word_wrap; } set WordWrap(v) { this._set('word_wrap', !!v); }
+  get Style() { return this._x.list_style || 0; } set Style(v) { this._set('list_style', Number(v)); }
+  get GroupName() { return this._x.group_name || ''; } set GroupName(v) { this._set('group_name', String(v)); }
+  get Object() { return this; }
+  // The designer's list for a combo or list box is set at run time; these
+  // keep the items written into the form.
+  AddItem(Item) { const l = (this._x.items || []).slice(); l.push(String(Item)); this._set('items', l); }
+  Clear() { this._set('items', []); }
+  // Font: a view whose changes go into the control.
+  get Font() {
+    const c = this;
+    const f = () => c._x.font || { name: 'Tahoma', size: 8, bold: false, italic: false };
+    const put = (k, v) => { const n = Object.assign({}, f()); n[k] = v; c._set('font', n); };
+    return { get Name() { return f().name; }, set Name(v) { put('name', String(v)); },
+      get Size() { return f().size; }, set Size(v) { put('size', Number(v)); },
+      get Bold() { return f().bold; }, set Bold(v) { put('bold', !!v); },
+      get Italic() { return f().italic; }, set Italic(v) { put('italic', !!v); } };
+  }
+}
+class __VbeControls {
+  constructor(d) { this._d = d; }
+  get _l() { return this._d._f.controls; }
+  get Count() { return this._l.length; }
+  _find(Index) {
+    if (typeof Index === 'number' || (typeof Index === 'object' && Index !== null && typeof Index.valueOf() === 'number')) return this._l[Number(Index) - 1];
+    const n = String(Index).toLowerCase();
+    return this._l.find(c => c.name.toLowerCase() === n);
+  }
+  Item(Index) { const c = this._find(Index); if (!c) __vbeRaise(9, 'no control ' + Index); return new __VbeControl(this._d, c); }
+  Add(bstrProgID, Name, Visible) {
+    const kind = String(bstrProgID).replace(/^(Forms|MSForms)\./i, '').replace(/\.\d+$/, '');
+    let name = Name === undefined || Name === '' ? '' : String(Name);
+    if (!name) { let i = 1; while (this._find(kind + i)) i++; name = kind + i; }
+    if (this._find(name)) __vbeRaise(-2147024809, 'There is already a control named ' + name);
+    const c = { name: name, kind: kind, left: 0, top: 0, width: 72, height: 18, caption: '', value: '', isnew: true, dirty: true,
+      visible: Visible === undefined ? true : !!Visible };
+    if (/^label$|^commandbutton$|^checkbox$|^optionbutton$|^togglebutton$|^frame$/i.test(kind)) c.caption = name;
+    this._l.push(c);
+    this._d._send();
+    return new __VbeControl(this._d, c);
+  }
+  Remove(Index) { const c = this._find(Index); if (!c) __vbeRaise(9, 'no control ' + Index); this._l.splice(this._l.indexOf(c), 1); this._d._send(); }
+  [Symbol.iterator]() { return __iter(this._l.map(c => new __VbeControl(this._d, c))); }
+}
+// A form's designer: its size, caption and controls.
+class __VbeDesigner {
+  constructor(c) { this._c = c; }
+  get _f() { return this._c.m.form; }
+  _send() { this._f.edited = true; this._c.p._send(); }
+  get Controls() { return new __VbeControls(this); }
+  get Caption() { return this._f.caption; } set Caption(v) { this._f.caption = String(v); this._send(); }
+  get Width() { return this._f.width; } set Width(v) { this._f.width = Number(v); this._send(); }
+  get Height() { return this._f.height; } set Height(v) { this._f.height = Number(v); this._send(); }
+  get InsideWidth() { return this._f.width; } get InsideHeight() { return this._f.height; }
+  get Name() { return this._c.Name; }
+}
+class __VbeComponent {
+  constructor(p, m) { this.p = p; this.m = m; }
+  get Name() { return this.m.name; }
+  set Name(v) {
+    const n = String(v);
+    if (this.p.m.modules.some(x => x !== this.m && x.name.toLowerCase() === n.toLowerCase())) __vbeRaise(-2147024809, 'There is already a module named ' + n);
+    this.m.name = n; this.m.edited = true; this.p._send();
+  }
+  get Type() { return __vbeKinds[this.m.kind] || 1; }
+  get CodeModule() { return new __VbeCode(this); }
+  get Designer() { return this.m.kind === 'form' ? new __VbeDesigner(this) : null; }
+  get HasOpenDesigner() { return false; }
+  get Collection() { return this.p.VBComponents; }
+  // comp.Properties("Caption") = "x": the form's own properties.
+  get Properties() {
+    const c = this;
+    const map = { caption: 'Caption', width: 'Width', height: 'Height', name: 'Name' };
+    const prop = (k) => {
+      const key = map[String(k).toLowerCase()];
+      return { Name: key || String(k),
+        get Value() { if (key === 'Name') return c.Name; const d = c.Designer; return d && key ? d[key] : undefined; },
+        set Value(v) { if (key === 'Name') { c.Name = v; return; } const d = c.Designer; if (d && key) d[key] = v; } };
+    };
+    return { Item: (k) => prop(k), get Count() { return 4; }, __setItem: (args, v) => { prop(args[0]).Value = v; } };
+  }
+  Activate() { }
+  Export() { __no('VBComponent.Export', 'export modules with Tools > Macros instead'); }
+}
+class __VbeComponents {
+  constructor(p) { this.p = p; }
+  get Count() { return this.p.m.modules.length; }
+  get Parent() { return this.p; }
+  _find(Index) {
+    const l = this.p.m.modules;
+    if (typeof Index === 'number' || (typeof Index === 'object' && Index !== null && typeof Index.valueOf() === 'number')) return l[Number(Index) - 1];
+    const n = String(Index).toLowerCase();
+    return l.find(m => m.name.toLowerCase() === n);
+  }
+  Item(Index) { const m = this._find(Index); if (!m) __vbeRaise(9, 'Subscript out of range'); return new __VbeComponent(this.p, m); }
+  Add(ComponentType) {
+    const t = Number(ComponentType);
+    const kind = t === 2 ? 'class' : t === 3 ? 'form' : t === 1 ? 'std' : null;
+    if (!kind) __vbeRaise(5, 'Invalid procedure call or argument');
+    const base = __vbeLetters[t];
+    let i = 1; while (this._find(base + i)) i++;
+    const m = { name: base + i, kind: kind, code: '', isnew: true, edited: true };
+    if (kind === 'form') m.form = { caption: base + i, width: 240, height: 180, controls: [], edited: true };
+    this.p.m.modules.push(m);
+    this.p._send();
+    return new __VbeComponent(this.p, m);
+  }
+  Remove(VBComponent) {
+    const m = VBComponent instanceof __VbeComponent ? VBComponent.m : this._find(VBComponent);
+    const l = this.p.m.modules, i = l.indexOf(m);
+    if (i < 0) __vbeRaise(9, 'Subscript out of range');
+    l.splice(i, 1);
+    this.p._send();
+  }
+  Import() { __no('VBComponents.Import', 'add module files with Tools > Macros instead'); }
+  [Symbol.iterator]() { return __iter(this.p.m.modules.map(m => new __VbeComponent(this.p, m))); }
+}
+class __VbeProject {
+  constructor(m) { this.m = m; }
+  get Name() { return this.m.name; }
+  get Description() { return ''; }
+  get Protection() { return 0; }
+  get Mode() { return 0; }
+  get VBComponents() { return new __VbeComponents(this); }
+  get References() { return { Count: 0, Item: () => __vbeRaise(9, 'Subscript out of range'), [Symbol.iterator]: () => __iter([]) }; }
+  _send() {
+    __call('vbe_put', { project: { modules: this.m.modules.map(m => ({ name: m.name, orig: m.orig === undefined ? null : m.orig,
+      kind: m.kind, code: m.code, edited: !!m.edited, form: m.form || null })) } });
+  }
+}
+let __vbeProject = null;
+const __VBE = {
+  get _p() {
+    if (!__vbeProject) {
+      const src = typeof __vbe_src === 'object' && __vbe_src ? __vbe_src : null;
+      if (!src) __no('Application.VBE', 'only a macro run from a macro project can reach its project');
+      src.modules.forEach(m => { m.orig = m.name; });
+      __vbeProject = new __VbeProject(src);
+    }
+    return __vbeProject;
+  },
+  get VBProjects() { const p = this._p; return { Count: 1, Item: (i) => (i === 1 || String(i).toLowerCase() === p.Name.toLowerCase() ? p : __vbeRaise(9, 'Subscript out of range')), [Symbol.iterator]: () => __iter([p]) }; },
+  get ActiveVBProject() { return this._p; },
+  get Version() { return '7.01'; },
+  get MainWindow() { return { Visible: false }; },
+  get Windows() { return { Count: 0, [Symbol.iterator]: () => __iter([]) }; },
+  get CodePanes() { return { Count: 0, [Symbol.iterator]: () => __iter([]) }; },
+};
+Object.defineProperty(Application, 'VBE', { get() { return __VBE; }, configurable: true });
 Object.defineProperty(Application, 'UILanguage', { get() { return cdrEnglishUS; }, configurable: true });
 Application.CreateStructCreateOptions = function () { return { Units: cdrMillimeter, PageWidth: 210, PageHeight: 297, Resolution: 300 }; };
 Application.CreateDocumentEx = function () { return __no('Application.CreateDocumentEx', 'a macro works on the active drawing'); };
@@ -1711,6 +2002,53 @@ class __Bitmap {
     __call('vg_bitmap_resample', { id: this.id, w: w, h: h, anti_alias: AntiAlias === undefined ? true : !!AntiAlias });
   }
   ApplyBitmapEffect() { return __no('Bitmap.ApplyBitmapEffect', 'use the Effects menu'); }
+  // Trace(TraceType, Smoothing, DetailLevel, ColorMode, ColorCount): the
+  // settings of a trace, which Finish runs (#4537).
+  Trace(TraceType, Smoothing, DetailLevel, ColorMode, ColorCount) {
+    return new TraceSettings(this.id, TraceType, Smoothing, DetailLevel, ColorMode, ColorCount);
+  }
+}
+const __tracePreset = { 0: 'line_art', 1: 'logo', 2: 'detailed_logo', 3: 'clipart', 4: 'low_quality',
+  5: 'high_quality', 6: 'technical', 7: 'line_drawing' };
+// The settings of Bitmap.Trace: what a macro sets is passed to the trace
+// when it calls Finish; what it leaves alone keeps the preset's value.
+class TraceSettings {
+  constructor(id, TraceType, Smoothing, DetailLevel, ColorMode, ColorCount) {
+    this.id = id;
+    this.TraceType = TraceType === undefined ? cdrTraceLogo : TraceType;
+    this.Smoothing = Smoothing;
+    this.DetailLevelPercent = DetailLevel;
+    this.CornerSmoothness = undefined;
+    this.ColorMode = ColorMode;
+    this.ColorCount = ColorCount;
+    this.RemoveBackground = undefined;
+    this.MergeAdjacentObjects = undefined;
+    this.RemoveOverlap = undefined;
+    this.GroupObjectsByColor = undefined;
+    this.DeleteOriginalObject = false;
+  }
+  get DetailLevel() { return this.DetailLevelPercent; }
+  set DetailLevel(v) { this.DetailLevelPercent = v; }
+  Finish() {
+    const a = { id: this.id, preset: __tracePreset[this.TraceType] || 'logo',
+      delete_original: !!this.DeleteOriginalObject };
+    const n = (k, v) => { if (v !== undefined && v !== null && v !== '') a[k] = Number(v); };
+    const b = (k, v) => { if (v !== undefined && v !== null) a[k] = !!v; };
+    n('smoothing', this.Smoothing);
+    n('detail', this.DetailLevelPercent);
+    n('corner_smoothness', this.CornerSmoothness);
+    if (this.ColorCount) a.colors = Math.round(Number(this.ColorCount));
+    if (this.ColorMode !== undefined && this.ColorMode !== null) {
+      const m = __imageMode[this.ColorMode];
+      if (m === 'bw' || m === 'gray' || m === 'rgb') a.mode = m;
+    }
+    b('remove_background', this.RemoveBackground);
+    b('merge_adjacent', this.MergeAdjacentObjects);
+    b('remove_overlap', this.RemoveOverlap);
+    b('group_by_color', this.GroupObjectsByColor);
+    const r = __call('vg_bitmap_trace', a);
+    return new ShapeRange(r.id ? [r.id] : []);
+  }
 }
 __def(Shape, 'Bitmap', function () { return this._info().kind === 'bitmap' ? new __Bitmap(this.id) : null; });
 
@@ -1861,8 +2199,24 @@ Page.prototype.SelectShapesAtPoint = function (x, y, SelectUnfilled) {
 };
 Layer.prototype.ImportEx = function (FileName) {
   const layer = this;
+  // A file that is not there fails here, before Finish (#4512): macros
+  // try each extension in turn and finish the one that worked.
+  if (!__call('vg_file_exists', { path: String(FileName) }).yes) throw new Error('File not found: ' + FileName);
   return { Finish() { return layer.Import(FileName); }, Reset() { } };
 };
+// Drawing, importing or pasting on a layer of another page makes that
+// page the active one, as macros that build each page through
+// `Pages(i).ActiveLayer` and then work on `ActivePage` expect (#4512).
+for (const m of ['CreateRectangle', 'CreateRectangle2', 'CreateRectangleRect', 'CreateEllipse', 'CreateEllipse2',
+  'CreatePolygon', 'CreatePolygon2', 'CreateCurve', 'CreateLineSegment', 'CreateCurveSegment', 'CreateArtisticText',
+  'CreateParagraphText', 'Import', 'ImportEx', 'ImportBitmap', 'CreateBitmap', 'Paste', 'PasteEx']) {
+  const f = Layer.prototype[m];
+  if (typeof f !== 'function') continue;
+  // The parameter names (`__params`, for named arguments) are set on the
+  // wrapper after the model loads, as on every method.
+  const wrapped = function (...args) { __call('vg_use_layer_page', { layer: this.id }); return f.apply(this, args); };
+  Layer.prototype[m] = wrapped;
+}
 __def(Document, 'DrawingOriginX', function () { return 0; }, function (v) { if (v) __no('Document.DrawingOriginX', 'the origin is the page corner'); });
 __def(Document, 'DrawingOriginY', function () { return 0; }, function (v) { if (v) __no('Document.DrawingOriginY', 'the origin is the page corner'); });
 __def(Document, 'DesktopLayer', function () { return __no('Document.DesktopLayer', 'there is no desktop layer'); });
@@ -1901,6 +2255,18 @@ class Palette {
     const i = this._p.colors.findIndex(e => e.name.toLowerCase() === String(Name).toLowerCase());
     return i < 0 ? null : this.Color(i + 1);
   }
+  // The document palette can be changed (#5835); the Palette Manager's
+  // palettes are read only.
+  RemoveColor(Index) {
+    if (!this._doc) return __no('Palette.RemoveColor', 'only the document palette can be changed by macros');
+    __call('vg_doc_palette_remove', { index: Number(Index) });
+    this._p.colors.splice(Number(Index) - 1, 1);
+  }
+  AddColor(Color, Index) {
+    if (!this._doc) return __no('Palette.AddColor', 'only the document palette can be changed by macros');
+    __call('vg_doc_palette_add', { color: Color.v, index: Index === undefined ? 0 : Number(Index) });
+    this._p = __call('vg_doc_palette', {});
+  }
 }
 class __Palettes {
   constructor() { this._list = __call('vg_palettes', {}).palettes; }
@@ -1915,7 +2281,13 @@ class __Palettes {
 }
 Object.defineProperty(Application, 'Palettes', { get() { return new __Palettes(); }, configurable: true });
 Object.defineProperty(globalThis, 'Palettes', { get() { return new __Palettes(); }, configurable: true });
-__def(Document, 'Palette', function () { return new Palette(__call('vg_doc_palette', {})); });
+__def(Document, 'Palette', function () { const p = new Palette(__call('vg_doc_palette', {})); p._doc = true; return p; });
+// Document.AddColorsToDocPalette (#5835): the colours the drawing uses join
+// the document palette; with AddBitmapColors, also the colours its pictures
+// use most, up to MaxBitmapColors a picture (16 when left out).
+Document.prototype.AddColorsToDocPalette = function (AddBitmapColors, MaxBitmapColors) {
+  __call('vg_add_doc_colors', { bitmaps: !!AddBitmapColors, max: MaxBitmapColors === undefined ? 0 : Number(MaxBitmapColors) });
+};
 __def(Color, 'Name', function () {
   if (this._name) return this._name;
   if (this.v.model === 'spot') return __call('vg_ink_name', { ink: this.v.ink }).name;
@@ -2121,6 +2493,26 @@ class StructExportOptions {
   }
 }
 globalThis.StructExportOptions = StructExportOptions;
+// Save and import options (#4512): what macros set before SaveAs and
+// ImportEx; SaveAs and Import take the file, these only carry the
+// settings.
+class StructSaveAsOptions {
+  constructor() {
+    this.EmbedICCProfile = false; this.EmbedVBAProject = false; this.Filter = 0; this.IncludeCMXData = false;
+    this.Overwrite = true; this.Range = 0; this.ThumbnailSize = 0; this.Version = 0; this.KeepAppearance = true;
+  }
+}
+globalThis.StructSaveAsOptions = StructSaveAsOptions;
+class StructImportOptions {
+  constructor() {
+    this.MaintainLayers = false; this.LinkBitmapExternally = false; this.Mode = 0; this.ImageType = 0;
+    this.ResampleWidth = 0; this.ResampleHeight = 0; this.CropLeft = 0; this.CropTop = 0; this.CropWidth = 0;
+    this.CropHeight = 0; this.UseOPILinks = false; this.ExtractICCProfile = false; this.CombineMultilayerBitmaps = false;
+  }
+}
+globalThis.StructImportOptions = StructImportOptions;
+Application.CreateStructSaveAsOptions = function () { return new StructSaveAsOptions(); };
+Application.CreateStructImportOptions = function () { return new StructImportOptions(); };
 Application.CreateStructExportOptions = function () { return new StructExportOptions(); };
 globalThis.CreateStructExportOptions = Application.CreateStructExportOptions;
 {
@@ -2128,12 +2520,14 @@ globalThis.CreateStructExportOptions = Application.CreateStructExportOptions;
   Document.prototype.Export = function (FileName, Filter, Range, Options, PaletteOptions) {
     if (!Options || typeof Options !== 'object') return plain.call(this, FileName, Filter, Range, Options, PaletteOptions);
     __call('vg_export', { path: String(FileName), format: __filterExt[Filter] || '', page: this._d.page,
+      selection: Range === cdrSelection,
       w: Number(Options.SizeX) || 0, h: Number(Options.SizeY) || 0, dpi: Number(Options.ResolutionX) || 0 });
   };
   const ex = Document.prototype.ExportEx;
   Document.prototype.ExportEx = function (FileName, Filter, Range, Options, PaletteOptions) {
     if (!Options || typeof Options !== 'object') return ex.call(this, FileName, Filter, Range, Options, PaletteOptions);
     return new ExportFilter({ path: String(FileName), format: __filterExt[Filter] || '', page: this._d.page,
+      selection: Range === cdrSelection,
       w: Number(Options.SizeX) || 0, h: Number(Options.SizeY) || 0, dpi: Number(Options.ResolutionX) || 0 });
   };
 }

@@ -6,7 +6,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "TraceDraw: an open-source vector illustration editor"
+description = "CD Draw: an open-source vector illustration editor"
 
 [[bin]]
 name = "tracedraw"
@@ -22,6 +22,8 @@ doctest = false
 winresource = "0.1"
 
 [dependencies]
+# Font collection files the Font Manager imports (#4959).
+roxmltree = "0.21"
 tracedraw-core.workspace = true
 tracedraw-cdr.workspace = true
 tracedraw-io.workspace = true
@@ -47,6 +49,7 @@ qrcode-generator = { version = "6.1", default-features = false, features = ["rmq
 csv = "1"
 eframe.workspace = true
 egui.workspace = true
+color_quant = "1.1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "ico", "webp", "tiff"] }
 # Reading CMYK TIFF files with their inks (Edit Bitmap, #1834); the same
 # version the image crate reads TIFF with.
@@ -91,8 +94,6 @@ libc = "0.2"
 # card chosen in Options, or its software adapter (#445, #439).
 eframe = { workspace = true, features = ["wgpu"] }
 pollster = "0.4"
-# AI Drawing: HTTPS requests to the AI service the user sets up.
-ureq = { version = "3", features = ["platform-verifier"] }
 # Lossy WebP export (libwebp, BSD licence): the pure-Rust encoder writes
 # lossless files only (#592).
 webp = { version = "0.3", default-features = false }
@@ -116,28 +117,21 @@ x11rb = "0.13"
 # already uses.
 wl-clipboard-rs = "0.9"
 
-# The Android app (docs/behavior/android.md): the system loads the library
-# into the app's activity, eframe drives egui through winit's Android
-# backend and draws with wgpu; the document picker, content URIs and the
-# clipboard are reached through JNI. Exact versions: the glue must match
-# the one winit was built with, and jni the one android-activity uses.
-[target.'cfg(target_os = "android")'.dependencies]
-eframe = { workspace = true, features = ["wgpu", "android-native-activity"] }
-android-activity = { version = "=0.6.1", features = ["native-activity"] }
-android_logger = "=0.15.1"
-jni = "=0.22.4"
-# The tool of each pointer (finger, pen) for palm rejection (#1832,
-# palm.rs): the patched winit eframe uses asks the app about each one.
-winit = { version = "0.30", default-features = false }
 
 # Where the pointer is while files are dragged over the window: the
 # system drag sends no pointer moves (#1142).
 [target.'cfg(windows)'.dependencies]
 # The spell checker of Windows (COM, #1405).
-windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Registry", "Win32_System_LibraryLoader"] }
+windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Storage_Xps", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_Debug", "Win32_UI_Shell"] }
 # The window's message hook: characters input methods send that the
 # windowing layer drops (#1151). The same winit eframe uses.
 winit = { version = "0.30", default-features = false }
+# TraceDraw's window as the parent of a docked external panel
+# (external_panel.rs). The same raw-window-handle eframe uses.
+raw-window-handle = "0.6"
+# The Open dialog, handing the chosen files over before it is taken
+# down (#5959, win_file_open.rs). The same windows the thumbnailer uses.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
 
 # `--x11`: the window opened through X11 on a Wayland desktop (#850). The
 # same winit eframe uses.
@@ -153,20 +147,6 @@ wayland-client = "0.31"
 [target.'cfg(target_os = "macos")'.dependencies]
 winit = { version = "0.30", default-features = false }
 
-# The browser build: WebGL canvas, file pickers and downloads through the
-# DOM, randomness and time from JavaScript.
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-wasm-bindgen = "0.2"
-wasm-bindgen-futures = "0.4"
-js-sys = "0.3"
-web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "HtmlAnchorElement", "Blob", "BlobPropertyBag", "Url", "Location", "Storage", "Event", "EventTarget", "KeyboardEvent", "MouseEvent", "Response", "Request", "RequestInit", "RequestMode", "Headers", "BeforeUnloadEvent", "PageTransitionEvent", "IdbFactory", "IdbOpenDbRequest", "IdbRequest", "IdbDatabase", "IdbObjectStore", "IdbTransaction", "IdbTransactionMode", "Navigator", "Clipboard", "ClipboardItem", "ClipboardEvent", "DataTransfer", "FileList", "File", "MediaQueryList", "CssStyleDeclaration"] }
-getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
-getrandom03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
-boa_engine = { version = "0.20", features = ["js"] }
-jiff = { version = "0.2", features = ["js"] }
-# Lossy WebP export in the browser (#592): a pure-Rust VP8 encoder (MIT OR
-# Apache-2.0); libwebp, which the desktop uses, is C.
-vaam_webp = { package = "vaam-image-webp", version = "0.1" }
 
 # Reads back the PDFs the tests publish; ICC profiles built for tests;
 # the browser's lossy WebP encoder, run natively by the tests (#592).
@@ -179,13 +159,16 @@ tracedraw-core = { workspace = true, features = ["test-profiles"] }
 
 [package.metadata.deb]
 name = "tracedraw"
-maintainer = "TraceDraw contributors <contact@tracedraw.org>"
-copyright = "2026, TraceDraw members and contributors"
+maintainer = "CD Draw contributors <noreply@tracedraw.dev>"
+copyright = "2026, Ighor Toth and the TraceDraw contributors"
 license-file = ["../../LICENSE-MIT", "0"]
 extended-description = "Open-source vector illustration editor with a classic desktop workflow and a .cdr reader."
 section = "graphics"
 priority = "optional"
-depends = "$auto"
+# The window system libraries are loaded when the program starts, so
+# $auto (from ldd) cannot see them.
+depends = "$auto, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxcb1, libgl1, libegl1, libwayland-client0, libwayland-egl1, libdbus-1-3"
+recommends = "xdg-utils"
 assets = [
     ["target/release/tracedraw", "usr/bin/", "755"],
     ["target/release/tracedraw-cli", "usr/bin/", "755"],
@@ -194,4 +177,23 @@ assets = [
     ["../../packaging/linux/tracedraw.thumbnailer", "usr/share/thumbnailers/", "644"],
     ["../../assets/icon/tracedraw-256.png", "usr/share/icons/hicolor/256x256/apps/tracedraw.png", "644"],
     ["../../README.md", "usr/share/doc/tracedraw/README", "644"],
+    ["target/release/help/**/*", "usr/share/tracedraw/help/", "644"],
+]
+
+# The `.rpm` of Fedora, openSUSE, RHEL and the other rpm systems (#5300),
+# built by cargo-generate-rpm in the release workflow from the same files
+# as the `.deb`. Its version is set there (a build of main gets "~dev").
+[package.metadata.generate-rpm]
+name = "tracedraw"
+summary = "Open-source vector illustration editor"
+license = "MIT OR Apache-2.0"
+url = "https://github.com/tracedraw/tracedraw"
+assets = [
+    { source = "target/release/tracedraw", dest = "/usr/bin/tracedraw", mode = "755" },
+    { source = "target/release/tracedraw-cli", dest = "/usr/bin/tracedraw-cli", mode = "755" },
+    { source = "../../packaging/linux/tracedraw.desktop", dest = "/usr/share/applications/tracedraw.desktop", mode = "644" },
+    { source = "../../packaging/linux/tracedraw-mime.xml", dest = "/usr/share/mime/packages/tracedraw.xml", mode = "644" },
+    { source = "../../packaging/linux/tracedraw.thumbnailer", dest = "/usr/share/thumbnailers/tracedraw.thumbnailer", mode = "644" },
+    { source = "../../assets/icon/tracedraw-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/tracedraw.png", mode = "644" },
+    { source = "../../README.md", dest = "/usr/share/doc/tracedraw/README", mode = "644", doc = true },
 ]

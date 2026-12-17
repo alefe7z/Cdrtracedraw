@@ -15,6 +15,7 @@ pub struct SpreadsheetAppInfo {
 }
 
 /// The media type of an `.xlsx` workbook.
+#[cfg_attr(windows, allow(dead_code))] // not needed on Windows
 pub const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /// The program the system opens `.xlsx` workbooks with, found on first

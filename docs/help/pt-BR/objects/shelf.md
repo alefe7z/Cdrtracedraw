@@ -1,7 +1,7 @@
 # A Prateleira
 
 O painel [[docker.shelf]] guarda objetos e cores fora de qualquer desenho, para
-você colocá-los neste desenho ou em outro, hoje ou depois que o TraceDraw
+você colocá-los neste desenho ou em outro, hoje ou depois que o CD Draw
 reiniciar: logotipos, carimbos, molduras, um conjunto de cores. Abra-o em
 [[menu.window > menu.window.dockers]], ou clique com o botão direito em uma
 seleção e escolha [[menu.object.add_to_shelf]].
@@ -37,7 +37,7 @@ ao desenho.
 ### Remover um item {#remove}
 
 Escolha um item e clique em [[shelf.remove]]. A remoção não pode ser desfeita,
-então o TraceDraw pergunta antes: clique em [[shelf.remove]] para confirmar ou
+então o CD Draw pergunta antes: clique em [[shelf.remove]] para confirmar ou
 em [[dialog.cancel]] para mantê-lo. Marque [[shelf.dont_ask]] para remover
 itens sem perguntar; para voltar a ser perguntado, ative
 [[options.warn_shelf_remove]] na página [[options.warnings]] das opções
@@ -47,6 +47,4 @@ globais.
 
 ## Onde a Prateleira fica guardada {#storage}
 
-No computador, a Prateleira é um arquivo na sua pasta de preferências. No
-navegador, ela fica no armazenamento daquele navegador, que guarda só alguns
-megabytes, então bitmaps grandes podem não ser guardados.
+No computador, a Prateleira é um arquivo na sua pasta de preferências.

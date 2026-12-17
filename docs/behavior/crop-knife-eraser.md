@@ -63,9 +63,16 @@
 
 ## Knife
 
-- Two-point line (first choice): drag a straight cut; it runs on past
-  both ends across the objects. Freehand: drag a line of any shape; the
-  cut follows it as drawn.
+- Two-point line (first choice): drag a straight cut; it cuts only as
+  far as it is drawn (run on by 0.05 mm at each end, so a point put on
+  an edge still cuts through). A line that stops inside a closed object
+  leaves it whole, an object the line never came to stays whole, and an
+  open curve is split only where the drawn line crosses it (#5748,
+  `knife::tests::a_straight_cut_reaches_only_as_far_as_it_is_drawn`).
+  With the constrain key (Ctrl at first) or Shift held the line keeps to
+  steps of the constrain angle, so level and upright cuts are exact
+  (`tools2::tests::a_held_key_keeps_the_knife_line_level_or_upright`).
+  Freehand: drag a line of any shape; the cut follows it as drawn.
 - The objects cut are the selection, or with nothing selected every
   visible object on the page's unlocked layers; groups and text are not
   cut (`knife.rs`).
@@ -120,12 +127,26 @@
   Each cutter reaches 0.001 mm past its ends, so a piece left by an
   earlier cut, which ends on the outline it crossed, still cuts it
   (`segment_delete::tests::a_cutter_ending_a_hair_short_of_the_outline_still_cuts`).
+  An open end lying on an outline (within 0.05 mm, past the flattening
+  error) is a crossing too, the object's own ends included away from
+  their own stretch of curve: curves crossing like a "#" can be trimmed
+  one stretch at a time into a closed figure, each cut stopping where the
+  last one ended
+  (`segment_delete::tests::curves_trimmed_into_a_figure_stop_at_each_cut_end`),
+  and a loop left after its tail was cut goes alone
+  (`segment_delete::tests::a_loop_ending_on_its_own_curve_goes_alone`).
   Each crossing found against a flattened outline is then moved onto the
   true crossing of the two curves (Newton steps), so the end a cut leaves
   lies on the outline it crossed and the next cut finds that crossing
   again: a curve whose tail comes back across an earlier segment loses
   the start, then the tail, and keeps the loop between
   (`segment_delete::tests::a_tail_crossing_a_cut_curve_loses_only_itself`, #354).
+- Close the curve (a checkbox on the bar, off by default, kept between
+  sessions, #5301): a closed subpath that loses a stretch is closed again
+  with a straight line between its new ends, so the object keeps its
+  fill; a piece that is a single straight segment stays open, and open
+  outlines are never closed
+  (`segment_delete::tests::close_the_curve_closes_what_a_cut_opens`).
 - Click (within 5 screen pixels; the nearest outline, the topmost of
   equals): its virtual segment under the pointer is removed. Drag: every
   virtual segment the rectangle touches is removed whole, on all objects
@@ -235,6 +256,8 @@
 - `segment_delete::tests::a_click_that_slips_into_a_little_drag_still_deletes`
 - `segment_delete::tests::pieces_and_stretches`
 - `segment_delete::tests::a_curve_crossing_itself_loses_only_the_stretch_clicked`
+- `segment_delete::tests::curves_trimmed_into_a_figure_stop_at_each_cut_end`
+- `segment_delete::tests::a_loop_ending_on_its_own_curve_goes_alone`
 - `crop_tool::tests::the_area_waits_and_moves_until_it_is_applied`
 - `crop_tool::tests::open_curves_groups_bitmaps_and_text`
 - `crop_tool::tests::handles_and_resizing_stay_sane`

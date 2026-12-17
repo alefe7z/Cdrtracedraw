@@ -3,7 +3,7 @@
 //! option on and the window drawn on a graphics card, the blur of a large
 //! drop shadow shown on screen, the slowest step of drawing it, goes to
 //! the card as a compute shader. The shader adds up the same pixels and
-//! rounds down as the CPU does, so the screen shows exactly the pixels an
+//! rounds as the CPU does, so the screen shows exactly the pixels an
 //! export (always drawn on the CPU) holds. Whatever the card cannot do (a
 //! layer larger than it takes, a lost device, a driver error) falls back
 //! to the CPU. See docs/behavior/gpu-effects.md.
@@ -22,7 +22,7 @@ const MAX_RADIUS: u32 = 128;
 const CACHE: u32 = TILE + 2 * MAX_RADIUS;
 
 /// One pass of the box blur: each pixel of row (or column) `o` the
-/// average, rounded down, of the `2r + 1` pixels about it, the edge
+/// average, rounded to the nearest level, of the `2r + 1` pixels about it, the edge
 /// pixels repeated, as `tracedraw_render::box_blur_passes` works it out.
 /// A workgroup first reads its tile and `r` pixels either side into
 /// shared memory.
@@ -66,7 +66,8 @@ fn main(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocation_index) l
     for (var k = 0u; k <= 2u * p.r; k++) {
         acc += cache[li + k];
     }
-    let q = acc / vec4<u32>(2u * p.r + 1u);
+    let span = 2u * p.r + 1u;
+    let q = (acc + vec4<u32>(span / 2u)) / vec4<u32>(span);
     dst[index(o, i)] = q.x | (q.y << 8u) | (q.z << 16u) | (q.w << 24u);
 }
 "#;
@@ -181,6 +182,10 @@ impl GpuBlur {
     fn run(&self, data: &[u8], w: u32, h: u32, radius: u32, passes: u32) -> Option<Vec<u8>> {
         use wgpu::util::DeviceExt as _;
         let d = &self.device;
+        // An error of the card here makes this blur fail, so the CPU does
+        // it, instead of reaching the window's handler (#5429).
+        let validation = d.push_error_scope(wgpu::ErrorFilter::Validation);
+        let memory = d.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let size = data.len() as u64;
         let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC;
         let a = d.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -250,6 +255,11 @@ impl GpuBlur {
         }
         enc.copy_buffer_to_buffer(&a, 0, &read, 0, size);
         let index = self.queue.submit([enc.finish()]);
+        let failed = [memory, validation].map(|g| pollster::block_on(g.pop()));
+        if let Some(e) = failed.iter().flatten().next() {
+            log::warn!("the graphics card could not blur a shadow: {e}");
+            return None;
+        }
         let (tx, rx) = std::sync::mpsc::channel();
         read.map_async(wgpu::MapMode::Read, .., move |r| {
             let _ = tx.send(r.is_ok());

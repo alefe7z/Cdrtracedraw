@@ -27,7 +27,7 @@ use egui::{Modifiers, PointerButton, Response};
 use tracedraw_core::{
     effects,
     geometry::{BezPath, Point},
-    Command, ShapeId, ShapeKind,
+    Command, Shape, ShapeId, ShapeKind,
 };
 
 /// How far Twirl and Attract and Repel go per second while the button is
@@ -64,6 +64,29 @@ pub struct StrokeBase {
     /// Smudge: where the stroke began and the farthest the nib went from
     /// there; a move against that way is the way back (#2710).
     pub smudge_out: Option<(Point, Point)>,
+    /// Smudge: the selected curves on the page as the stroke's steps
+    /// left them, before their changed stretches are put in few curves
+    /// for the object (#5660).
+    pub raw: Vec<(ShapeId, BezPath)>,
+    /// Smudge: where the outline the stroke carries is, the nib's way
+    /// times the pressure from where the stroke began (#6155). Each move
+    /// goes on from there, so a stroke at a given pressure draws out as
+    /// far, and the pointed tip as sharp, however many moves it came in.
+    pub smudge_nib: Option<Point>,
+}
+
+/// How far the few curves Smudge leaves may lie from the outline its
+/// steps made, mm: about a sixtieth of the nib, so a fine nib keeps fine
+/// detail.
+pub fn smudge_accuracy(radius: f64) -> f64 {
+    (radius * 0.015).clamp(0.02, 0.15)
+}
+
+/// How far the few curves Smooth leaves may lie from the outline its
+/// steps made, mm: half the Rate's reach, so a light setting keeps the
+/// nodes' places and a strong one leaves few nodes.
+pub fn smooth_accuracy(tolerance: f64) -> f64 {
+    (tolerance * 0.5).clamp(0.05, 0.25)
 }
 
 /// The smallest and the largest nib radius (mm), as the property bar
@@ -108,7 +131,7 @@ pub fn draw_resize(app: &App, painter: &egui::Painter) {
     let Some(r) = app.brush_resize else {
         return;
     };
-    let px = app.brush_radius as f32 * app.view.zoom;
+    let px = app.brush_radius as f32 * app.view.zoom();
     if !px.is_finite() || px <= 0.0 {
         return;
     }
@@ -162,7 +185,7 @@ impl App {
         let Some(r) = self.brush_resize else {
             return;
         };
-        let zoom = f64::from(self.view.zoom);
+        let zoom = f64::from(self.view.zoom());
         if !(zoom.is_finite() && zoom > 0.0) || !x.is_finite() {
             return;
         }
@@ -198,8 +221,10 @@ impl App {
             self.drag = Drag::None;
             return;
         }
-        // Brushes work on curves. A group or clip frame is never brushed,
-        // so it keeps its envelope and objects as they are.
+        // Brushes work on curves. A group is never brushed, so it keeps
+        // its envelope and objects as they are; a clip frame is brushed on
+        // its frame, the objects inside staying as they are (#4801).
+        self.clip_frames_to_curves();
         let shapes = self
             .selected_shapes()
             .into_iter()
@@ -270,6 +295,11 @@ impl App {
             }
             self.brush_stroke.angle += step;
         }
+        // Smooth keeps within its setting of the outline the stroke
+        // began on (#5657); Smudge tells by it what the stroke changed.
+        if matches!(self.tool, Tool::Smooth | Tool::Smudge) && self.brush_stroke.base.is_empty() {
+            self.brush_stroke.base = self.brush_page_paths();
+        }
         if self.tool == Tool::Roughen {
             if self.brush_stroke.base.is_empty() {
                 self.brush_stroke.base = self.brush_page_paths();
@@ -292,10 +322,21 @@ impl App {
         } else {
             false
         };
+        let smudge_nib = if self.tool == Tool::Smudge {
+            let pressure = BrushSettings::pressure(b.smudge_pressure);
+            let at = *self.brush_stroke.smudge_nib.get_or_insert(last);
+            let to = at + delta * pressure;
+            self.brush_stroke.smudge_nib = Some(to);
+            (at, to)
+        } else {
+            (last, p)
+        };
         let dose = self.brush_stroke.dose;
         let mut cmds = Vec::new();
+        let raws = std::mem::take(&mut self.brush_stroke.raw);
+        let mut new_raws: Vec<(ShapeId, BezPath)> = Vec::new();
         for s in self.selected_shapes() {
-            let ShapeKind::Path { path, closed } = &s.kind else {
+            let Some((page_path, closed, to_page)) = brush_curve(&s) else {
                 continue;
             };
             // The nib, its reach and the settings' millimetres are page
@@ -304,7 +345,6 @@ impl App {
             // space; a scaled object (text converted to curves, a resized
             // drawing) is reshaped within the nib as drawn, not within a
             // nib scaled with it.
-            let page_path = s.transform * path;
             let base = self
                 .brush_stroke
                 .base
@@ -322,20 +362,41 @@ impl App {
                     effects::twirl(from, p, self.brush_stroke.angle, radius)
                 }
                 (Tool::AttractRepel, Some(from)) => effects::attract(from, p, radius, dose),
-                (Tool::Smudge, _) if smudge_back => effects::smudge_back(
-                    &page_path,
-                    last,
-                    p,
-                    radius,
-                    BrushSettings::pressure(b.smudge_pressure),
-                ),
-                (Tool::Smudge, _) => effects::smudge(
-                    &page_path,
-                    last,
-                    p,
-                    radius,
-                    BrushSettings::pressure(b.smudge_pressure),
-                ),
+                (Tool::Smudge, _) => {
+                    // The stroke works on from its own outline, with a
+                    // node at every step; the object gets it with those
+                    // stretches in few curves (#5660).
+                    let from = raws
+                        .iter()
+                        .find(|(id, _)| *id == s.id)
+                        .map_or(&page_path, |(_, raw)| raw);
+                    // The pressure takes the outline that share of the
+                    // nib's way: the move is made by a nib that goes on
+                    // from where the stroke's last move left the outline
+                    // (#6155). Made from the pointer's own place each
+                    // move, a light stroke lost the outline behind the
+                    // nib at every move, so it drew out a few
+                    // millimetres in a slow stroke and far more in a
+                    // quick one, and the pointed tip gave a round dent.
+                    let (nib_from, nib_to) = smudge_nib;
+                    let raw = effects::smudge_with_tip(
+                        from,
+                        nib_from,
+                        nib_to,
+                        radius,
+                        1.0,
+                        smudge_back,
+                        b.smudge_tip,
+                    );
+                    let shown = match base {
+                        Some(began) => {
+                            effects::tidy_stroke(began, &raw, smudge_accuracy(radius))
+                        }
+                        None => raw.clone(),
+                    };
+                    new_raws.push((s.id, raw));
+                    shown
+                }
                 (Tool::Roughen, Some(from)) => effects::roughen_stroke_edge(
                     from,
                     &self.brush_stroke.swath,
@@ -344,25 +405,60 @@ impl App {
                     b.roughen_spacing(),
                     b.roughen_edge,
                 ),
-                (Tool::Smooth, _) => effects::smooth(&page_path, p, radius, b.smooth_tolerance()),
+                (Tool::Smooth, Some(began)) => {
+                    // As Smudge does: the stroke works on from its own
+                    // outline, smooth curves through close points, and
+                    // the object gets the changed stretches in few
+                    // curves. Fitted again at every step, the curve
+                    // crept by the fit's error each time, so a round
+                    // shape changed under the nib instead of only
+                    // losing its wobbles (#5657 follow-up).
+                    let from = raws
+                        .iter()
+                        .find(|(id, _)| *id == s.id)
+                        .map_or(&page_path, |(_, raw)| raw);
+                    let tolerance = b.smooth_tolerance();
+                    let raw = effects::smooth_within(from, began, p, radius, tolerance);
+                    let shown = effects::tidy_stroke(began, &raw, smooth_accuracy(tolerance));
+                    new_raws.push((s.id, raw));
+                    shown
+                }
+                (Tool::Smooth, None) => {
+                    effects::smooth(&page_path, p, radius, b.smooth_tolerance())
+                }
                 _ => continue,
             };
             if new_page == page_path {
                 continue;
             }
-            let new_path = s.transform.inverse() * new_page;
-            cmds.push(Command::SetShapeKind {
-                shape: s.id,
-                kind: ShapeKind::Path {
-                    path: new_path,
-                    closed: *closed,
+            let path = ShapeKind::Path {
+                path: to_page.inverse() * new_page,
+                closed,
+            };
+            let kind = match &s.kind {
+                ShapeKind::ClipFrame { frame, contents } => ShapeKind::ClipFrame {
+                    frame: Box::new(Shape {
+                        kind: path,
+                        ..(**frame).clone()
+                    }),
+                    contents: contents.clone(),
                 },
-            });
+                _ => path,
+            };
+            cmds.push(Command::SetShapeKind { shape: s.id, kind });
         }
         self.drag = Drag::Node { last: p };
         if cmds.is_empty() {
             return;
         }
+        let mut raws = raws;
+        for (id, raw) in new_raws {
+            match raws.iter_mut().find(|(i, _)| *i == id) {
+                Some(slot) => slot.1 = raw,
+                None => raws.push((id, raw)),
+            }
+        }
+        self.brush_stroke.raw = raws;
         let label = match self.tool {
             Tool::Smear => "Smear",
             Tool::Twirl => "Twirl",
@@ -380,15 +476,49 @@ impl App {
         }
     }
 
-    /// The selected curves as they lie on the page.
+    /// The selected curves as they lie on the page (a clip frame's frame
+    /// under the clip frame's id).
     fn brush_page_paths(&self) -> Vec<(ShapeId, BezPath)> {
         self.selected_shapes()
             .into_iter()
-            .filter_map(|s| match &s.kind {
-                ShapeKind::Path { path, .. } => Some((s.id, s.transform * path)),
-                _ => None,
-            })
+            .filter_map(|s| brush_curve(&s).map(|(path, _, _)| (s.id, path)))
             .collect()
+    }
+
+    /// The frames of the selected clip frames become curves, so a brush
+    /// can reshape them (#4801).
+    fn clip_frames_to_curves(&mut self) {
+        let symbols = self.doc().symbols.clone();
+        let mut cmds = Vec::new();
+        for s in self.selected_shapes() {
+            let ShapeKind::ClipFrame { frame, contents } = &s.kind else {
+                continue;
+            };
+            if matches!(frame.kind, ShapeKind::Path { .. } | ShapeKind::Group { .. }) {
+                continue;
+            }
+            let engine = &mut self.engine;
+            let mut next_id = || engine.new_shape_id();
+            let Some(kind) = frame.curves_kind(&symbols, &mut next_id) else {
+                continue;
+            };
+            if !matches!(kind, ShapeKind::Path { .. }) {
+                continue;
+            }
+            cmds.push(Command::SetShapeKind {
+                shape: s.id,
+                kind: ShapeKind::ClipFrame {
+                    frame: Box::new(Shape {
+                        kind,
+                        ..(**frame).clone()
+                    }),
+                    contents: contents.clone(),
+                },
+            });
+        }
+        if !cmds.is_empty() {
+            let _ = self.engine.run_batch("Convert to Curves", &cmds);
+        }
     }
 
     /// The brushes' pointer input. A drag that starts with Shift held
@@ -491,6 +621,25 @@ impl App {
     }
 }
 
+/// A shape's curve as the brushes reshape it: the curve as it lies on the
+/// page, whether it is closed, and the transform from its own space to
+/// the page. A clip frame gives its frame's curve (#4801).
+fn brush_curve(
+    s: &Shape,
+) -> Option<(BezPath, bool, tracedraw_core::geometry::Affine)> {
+    match &s.kind {
+        ShapeKind::Path { path, closed } => Some((s.transform * path, *closed, s.transform)),
+        ShapeKind::ClipFrame { frame, .. } => match &frame.kind {
+            ShapeKind::Path { path, closed } => {
+                let t = s.transform * frame.transform;
+                Some((t * path, *closed, t))
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -539,6 +688,40 @@ mod tests {
         assert!(half > 40.5 && half < full - 0.5, "{half} vs {full}");
     }
 
+    /// #4801: Smear reshapes a clip frame's frame (a rectangle, made a
+    /// curve) and leaves the clip frame and what is inside it whole.
+    #[test]
+    fn smear_reshapes_a_clip_frames_frame() {
+        let mut app = App::headless();
+        let frame = square(&mut app);
+        let inside = app
+            .new_shape(ShapeKind::Ellipse {
+                rect: Rect::new(10.0, 10.0, 30.0, 30.0),
+                arc: None,
+            })
+            .expect("shape");
+        app.place_inside(vec![inside], frame);
+        let clip = app.selection[0];
+        let is_clip = matches!(
+            app.doc().shape_on_page(clip).expect("clip").kind,
+            ShapeKind::ClipFrame { .. }
+        );
+        assert!(is_clip);
+        app.tool = Tool::Smear;
+        app.brush_radius = 10.0;
+        app.brush_begin(Point::new(40.0, 20.0));
+        for x in [42.0, 44.0, 46.0] {
+            app.brush_step(Point::new(x, 20.0), false, 0.0);
+        }
+        let s = app.doc().shape_on_page(clip).expect("clip");
+        let ShapeKind::ClipFrame { frame, contents } = &s.kind else {
+            panic!("not a clip frame any more");
+        };
+        assert!(matches!(frame.kind, ShapeKind::Path { .. }));
+        assert_eq!(contents.len(), 1);
+        assert!(s.bounds().x1 > 42.5, "{}", s.bounds().x1);
+    }
+
     /// #2710: a Smudge stroke from inside the square out past its top
     /// edge and back over the same path brings the edge back near where
     /// it was; the outline it drew out used to stay out.
@@ -560,6 +743,145 @@ mod tests {
         }
         let back = bounds(&app, id).y1;
         assert!(back < 44.0, "the edge stayed out at {back}");
+    }
+
+    /// #5660: a Smudge stroke that draws a tongue out of the square's
+    /// top edge in forty small moves leaves a handful of nodes on it, on
+    /// the outline the moves made; there was a node on each side of the
+    /// tongue for every move.
+    #[test]
+    fn a_smudge_stroke_leaves_few_nodes() {
+        use tracedraw_core::geometry::Shape as _;
+        let mut app = App::headless();
+        let id = square(&mut app);
+        app.tool = Tool::Smudge;
+        app.brush.smudge_pressure = 100;
+        app.brush_radius = 8.0;
+        app.brush_begin(Point::new(20.0, 34.0));
+        for k in 1..=40 {
+            app.brush_step(Point::new(20.0, 34.0 + k as f64 * 0.75), false, 0.0);
+        }
+        let raw = app.brush_stroke.raw.first().expect("the stroke's outline").1.clone();
+        let s = app.doc().shape(id).expect("the square").1.clone();
+        let ShapeKind::Path { path, .. } = &s.kind else {
+            panic!("a curve");
+        };
+        let shown = s.transform * path.clone();
+        let (nodes, was) = (shown.segments().count(), raw.segments().count());
+        assert!(was > 30, "the moves left {was} nodes");
+        assert!(nodes <= 12, "{nodes} nodes left");
+        // The same outline: the tongue reaches as far and is as wide.
+        let (a, b) = (shown.bounding_box(), raw.bounding_box());
+        assert!((a.y1 - b.y1).abs() < 0.2 && a.y1 > 60.0, "{a:?} {b:?}");
+        assert!((shown.area() - raw.area()).abs() < raw.area().abs() * 0.005);
+        // The square's other corners are where they were.
+        for q in [Point::new(0.0, 0.0), Point::new(40.0, 0.0)] {
+            assert!(shown.segments().any(|g| {
+                use tracedraw_core::geometry::ParamCurve as _;
+                (g.start() - q).hypot() < 1e-9
+            }));
+        }
+    }
+
+    /// #5659: with the Pointed tip on the bar, the same stroke out of the
+    /// square's top edge ends in a point; the Round tip, the one new
+    /// settings start with, ends round.
+    #[test]
+    fn the_smudge_tip_on_the_bar_draws_a_point() {
+        use tracedraw_core::effects::SmudgeTip;
+        assert_eq!(BrushSettings::default().smudge_tip, SmudgeTip::Round);
+        let old: BrushSettings =
+            serde_json::from_str(r#"{"smudge_pressure": 40}"#).expect("prefs");
+        assert_eq!(old.smudge_tip, SmudgeTip::Round);
+        let width_near_top = |tip: SmudgeTip| {
+            let mut app = App::headless();
+            let id = square(&mut app);
+            app.tool = Tool::Smudge;
+            app.brush.smudge_pressure = 100;
+            app.brush.smudge_tip = tip;
+            app.brush_radius = 8.0;
+            app.brush_begin(Point::new(20.0, 28.0));
+            for k in 1..=50 {
+                app.brush_step(Point::new(20.0, 28.0 + k as f64 * 0.75), false, 0.0);
+            }
+            let s = app.doc().shape(id).expect("the square").1.clone();
+            let ShapeKind::Path { path, .. } = &s.kind else {
+                panic!("a curve");
+            };
+            use tracedraw_core::geometry::Shape as _;
+            let shown = s.transform * path.clone();
+            let top = shown.bounding_box().y1;
+            assert!(top > 60.0, "{tip:?}: drawn out to {top}");
+            let mut xs = Vec::new();
+            for seg in shown.segments() {
+                use tracedraw_core::geometry::ParamCurve as _;
+                for k in 0..=64 {
+                    let q = seg.eval(k as f64 / 64.0);
+                    if q.y >= top - 2.0 {
+                        xs.push(q.x);
+                    }
+                }
+            }
+            let lo = xs.iter().copied().fold(f64::MAX, f64::min);
+            let hi = xs.iter().copied().fold(f64::MIN, f64::max);
+            hi - lo
+        };
+        let (round, pointed) = (width_near_top(SmudgeTip::Round), width_near_top(SmudgeTip::Pointed));
+        assert!(round > 4.5, "the round end: {round}");
+        assert!(pointed < round * 0.6, "the pointed end: {pointed} against {round}");
+    }
+
+    /// #6155: a light Smudge stroke draws the outline out the pressure's
+    /// share of its way, in few moves or many, and the Pointed tip still
+    /// ends in a point. Each move started again from the pointer, so a
+    /// slow stroke at 37 % drew out a millimetre where a quick one drew
+    /// out eleven, and the outline left behind the nib came out round.
+    #[test]
+    fn a_light_smudge_stroke_draws_out_as_far_slow_or_quick() {
+        use tracedraw_core::effects::SmudgeTip;
+        use tracedraw_core::geometry::Shape as _;
+        let stroke = |moves: usize, pressure: u32, tip: SmudgeTip| {
+            let mut app = App::headless();
+            let id = square(&mut app);
+            app.tool = Tool::Smudge;
+            app.brush.smudge_pressure = pressure;
+            app.brush.smudge_tip = tip;
+            app.brush_radius = 8.0;
+            app.brush_begin(Point::new(20.0, 28.0));
+            for k in 1..=moves {
+                app.brush_step(Point::new(20.0, 28.0 + 40.0 * k as f64 / moves as f64), false, 0.0);
+            }
+            let s = app.doc().shape(id).expect("the square").1.clone();
+            let ShapeKind::Path { path, .. } = &s.kind else {
+                panic!("a curve");
+            };
+            let shown = s.transform * path.clone();
+            let top = shown.bounding_box().y1;
+            let mut xs = Vec::new();
+            for seg in shown.segments() {
+                use tracedraw_core::geometry::ParamCurve as _;
+                for k in 0..=64 {
+                    let q = seg.eval(k as f64 / 64.0);
+                    if q.y >= top - 1.0 {
+                        xs.push(q.x);
+                    }
+                }
+            }
+            let lo = xs.iter().copied().fold(f64::MAX, f64::min);
+            let hi = xs.iter().copied().fold(f64::MIN, f64::max);
+            (top, hi - lo)
+        };
+        for tip in [SmudgeTip::Round, SmudgeTip::Pointed] {
+            let (slow, _) = stroke(80, 37, tip);
+            let (quick, _) = stroke(4, 37, tip);
+            let (full, _) = stroke(80, 100, tip);
+            assert!((slow - quick).abs() < 1.0, "{tip:?}: slow {slow}, quick {quick}");
+            // Out a good way, less than at full pressure.
+            assert!(slow > 46.0 && slow < full - 10.0, "{tip:?}: out to {slow}, {full} at 100 %");
+        }
+        let (_, round) = stroke(80, 37, SmudgeTip::Round);
+        let (_, pointed) = stroke(80, 37, SmudgeTip::Pointed);
+        assert!(pointed < round * 0.6, "the pointed end at 37 %: {pointed} against {round}");
     }
 
     /// Roughen's Edge on the bar: Thorns stick out of the square only,

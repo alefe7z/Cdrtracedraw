@@ -302,6 +302,30 @@ fn encode(width: u32, height: u32, rgba: Vec<u8>) -> Option<SharedBytes> {
     crate::bitmap_fx::encode(&img).map(SharedBytes::from)
 }
 
+/// Share the decoded channels with plate_picture. On decode errors retain
+/// the plate rather than silently dropping potentially printable artwork.
+pub(crate) fn picture_has_ink(s: &Shape, plate: Plate) -> bool {
+    made(s, &format!("used:{plate:?}"), &|sep| {
+        let used = match plate {
+            Plate::Process(k) => sep
+                .alpha
+                .iter()
+                .zip(&sep.cmyk)
+                .any(|(&a, pixel)| a != 0 && pixel.get(k).is_some_and(|&v| v != 0)),
+            Plate::Spot(id) => sep.spots.iter().any(|(ink, channel)| {
+                *ink == id
+                    && sep
+                        .alpha
+                        .iter()
+                        .zip(channel)
+                        .any(|(&a, &v)| a != 0 && v != 0)
+            }),
+        };
+        Some(vec![u8::from(used)].into())
+    })
+    .is_none_or(|v| v.as_slice() != [0])
+}
+
 /// The plate of a picture: the coverage of the plate's ink in grey,
 /// with the picture's alpha.
 pub fn plate_picture(s: &Shape, plate: Plate) -> Option<SharedBytes> {
@@ -428,6 +452,15 @@ pub fn picture_cmyk(
 /// objects it holds (groups, clip frames); a picture it gives nothing
 /// for stays.
 pub fn swap_pictures(s: &mut Shape, picture: &dyn Fn(&Shape) -> Option<SharedBytes>) {
+    // An object with bitmap effects is drawn as the picture they make of
+    // it (`Shape::picture`): that picture is split into the inks too
+    // (#6350). Before, its own pixels went on every plate as they were,
+    // so a red object with a texture effect printed grey.
+    if let Some(new) = s.picture().and_then(|pic| picture(&pic)) {
+        if let Some(fx) = s.raster_fx.as_mut() {
+            fx.png = new;
+        }
+    }
     if matches!(s.kind, ShapeKind::Bitmap { .. }) {
         if let Some(new) = picture(s) {
             if let ShapeKind::Bitmap { png, fx, .. } = &mut s.kind {
@@ -489,6 +522,9 @@ mod tests {
         );
         s.cmyk_bitmap = true;
         s.picture_inks = Some(Box::new(PictureInks::cmyk(&png, buf.into_inner().into())));
+        assert!(picture_has_ink(&s, Plate::Process(0)));
+        assert!(!picture_has_ink(&s, Plate::Process(3)));
+        assert!(!picture_has_ink(&s, Plate::Spot(42)));
         // 25.4 dpi: 40 x 20 pixels shown, so 80 x 40 kept.
         fit_pictures(&mut s, 25.4, 0.0);
         let ShapeKind::Bitmap {

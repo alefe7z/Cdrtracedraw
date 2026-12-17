@@ -6,6 +6,7 @@ use crate::theme::Tokens;
 use crate::tools::Tool;
 use crate::view::View;
 use egui::{epaint, Color32, Painter, Pos2, Rect as ERect, Stroke as EStroke};
+use kurbo::ParamCurve as _;
 use tracedraw_core::{
     document::ShapeKind,
     geometry::{Affine, BezPath, PathEl, Point, Rect},
@@ -17,95 +18,153 @@ pub fn to_color32(c: Color) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
+/// A page-space path as screen polylines (each with whether it is
+/// closed), flattened to a quarter pixel. The path is mapped to the screen
+/// in double precision and cut down to the area around the screen first,
+/// so an object at an enormous zoom stays cheap and exact where it shows.
 pub fn flatten(path: &BezPath, view: &View) -> Vec<(Vec<Pos2>, bool)> {
+    // Screens are a few thousand points across; the cut edges lie well
+    // outside any of them.
+    const REACH: f64 = 1.0e6;
+    let screen = view.affine() * path.clone();
+    let screen =
+        tracedraw_core::clip::clip_path_to_rect(&screen, Rect::new(-REACH, -REACH, REACH, REACH));
     let mut out: Vec<(Vec<Pos2>, bool)> = Vec::new();
     let mut cur: Vec<Pos2> = Vec::new();
     let mut closed = false;
-    let tol = 0.25 / view.zoom.max(0.05) as f64;
-    kurbo::flatten(path.elements().iter().copied(), tol, &mut |el| match el {
-        PathEl::MoveTo(p) => {
-            if !cur.is_empty() {
-                out.push((std::mem::take(&mut cur), closed));
+    let at = |p: Point| Pos2::new(p.x as f32, p.y as f32);
+    kurbo::flatten(
+        screen.elements().iter().copied(),
+        0.25,
+        &mut |el| match el {
+            PathEl::MoveTo(p) => {
+                if !cur.is_empty() {
+                    out.push((std::mem::take(&mut cur), closed));
+                }
+                closed = false;
+                cur.push(at(p));
             }
-            closed = false;
-            cur.push(view.to_screen(p));
-        }
-        PathEl::LineTo(p) => cur.push(view.to_screen(p)),
-        PathEl::ClosePath => closed = true,
-        _ => {}
-    });
+            PathEl::LineTo(p) => cur.push(at(p)),
+            PathEl::ClosePath => closed = true,
+            _ => {}
+        },
+    );
     if !cur.is_empty() {
         out.push((cur, closed));
     }
     out
 }
 
+/// The box of a segment's control points: the segment lies inside it.
+fn seg_hull(seg: &kurbo::PathSeg) -> Rect {
+    match *seg {
+        kurbo::PathSeg::Line(l) => Rect::from_points(l.p0, l.p1),
+        kurbo::PathSeg::Quad(q) => Rect::from_points(q.p0, q.p2)
+            .union_pt(q.p1),
+        kurbo::PathSeg::Cubic(c) => Rect::from_points(c.p0, c.p3)
+            .union_pt(c.p1)
+            .union_pt(c.p2),
+    }
+}
+
+/// Distance from `p` to the rectangle `r` (0 inside it).
+fn rect_dist(r: Rect, p: Point) -> f64 {
+    let dx = (r.x0 - p.x).max(p.x - r.x1).max(0.0);
+    let dy = (r.y0 - p.y).max(p.y - r.y1).max(0.0);
+    dx.hypot(dy)
+}
+
+/// The pieces of the flattened segment `seg` (at `tol` mm) as pairs of
+/// ends. kurbo flattens a path one element at a time, so the pieces are
+/// those the whole path flattened gives for this segment.
+fn flat_pieces(seg: &kurbo::PathSeg, tol: f64, mut f: impl FnMut(Point, Point)) {
+    let mut last = seg.start();
+    kurbo::flatten(
+        [PathEl::MoveTo(seg.start()), seg.as_path_el()],
+        tol,
+        &mut |el| {
+            if let PathEl::LineTo(q) = el {
+                f(last, q);
+                last = q;
+            }
+        },
+    );
+}
+
 /// The point of a flattened path nearest to `p` and its distance (mm);
 /// `None` for a path with no segment.
+///
+/// Segments whose control box lies farther than the nearest point found
+/// so far are passed over without being flattened (#4930); the result is
+/// the one the whole path flattened gives (the first nearest piece).
 pub fn nearest_on_path(path: &BezPath, p: Point) -> Option<(Point, f64)> {
+    nearest_on_path_within(path, p, f64::INFINITY)
+}
+
+/// [`nearest_on_path`] limited to `limit` mm: `None` when no part of the
+/// path is that near (a part exactly `limit` away counts). Segments
+/// whose control box lies beyond the limit, or beyond the nearest point
+/// found so far, are passed over (#4931).
+pub fn nearest_on_path_within(path: &BezPath, p: Point, limit: f64) -> Option<(Point, f64)> {
     let mut best: Option<(Point, f64)> = None;
-    let mut last: Option<Point> = None;
-    let mut start: Option<Point> = None;
-    let take = |a: Point, b: Point, best: &mut Option<(Point, f64)>| {
-        let ab = b - a;
-        let len2 = ab.hypot2();
-        let t = if len2 > 0.0 {
-            ((p - a).dot(ab) / len2).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let q = a + ab * t;
-        let d = (p - q).hypot();
-        if best.is_none_or(|(_, bd)| d < bd) {
-            *best = Some((q, d));
+    for seg in path.segments() {
+        let reach = best.map_or(limit, |(_, d)| d);
+        let hd = rect_dist(seg_hull(&seg), p);
+        if hd > limit || (best.is_some() && hd >= reach) {
+            continue;
         }
-    };
-    kurbo::flatten(path.elements().iter().copied(), 0.02, &mut |el| match el {
-        PathEl::MoveTo(q) => {
-            last = Some(q);
-            start = Some(q);
-        }
-        PathEl::LineTo(q) => {
-            if let Some(a) = last {
-                take(a, q, &mut best);
+        flat_pieces(&seg, 0.02, |a, b| {
+            let ab = b - a;
+            let len2 = ab.hypot2();
+            let t = if len2 > 0.0 {
+                ((p - a).dot(ab) / len2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let q = a + ab * t;
+            let d = (p - q).hypot();
+            if d <= limit && best.is_none_or(|(_, bd)| d < bd) {
+                best = Some((q, d));
             }
-            last = Some(q);
-        }
-        PathEl::ClosePath => {
-            if let (Some(a), Some(s)) = (last, start) {
-                take(a, s, &mut best);
-            }
-            last = start;
-        }
-        _ => {}
-    });
+        });
+    }
     best
 }
 
 /// Distance from a point to the nearest segment of a flattened path (mm).
+/// Segments whose control box lies farther than the nearest piece found
+/// so far are not flattened (#4930).
 pub fn distance_to_path(path: &BezPath, p: Point) -> f64 {
     let mut best = f64::MAX;
-    let mut last: Option<Point> = None;
-    let mut start: Option<Point> = None;
-    kurbo::flatten(path.elements().iter().copied(), 0.05, &mut |el| match el {
-        PathEl::MoveTo(q) => {
-            last = Some(q);
-            start = Some(q);
+    for seg in path.segments() {
+        if rect_dist(seg_hull(&seg), p) >= best {
+            continue;
         }
-        PathEl::LineTo(q) => {
-            if let Some(a) = last {
-                best = best.min(seg_dist(a, q, p));
-            }
-            last = Some(q);
-        }
-        PathEl::ClosePath => {
-            if let (Some(a), Some(s)) = (last, start) {
-                best = best.min(seg_dist(a, s, p));
-            }
-        }
-        _ => {}
-    });
+        flat_pieces(&seg, 0.05, |a, b| best = best.min(seg_dist(a, b, p)));
+    }
     best
+}
+
+/// `distance_to_path(path, p) <= radius`, stopping at the first piece
+/// that near and flattening only the segments whose control box comes
+/// within `radius` of `p` (#4930): a click inside the box of a long curve
+/// but far from its outline flattens nothing.
+pub fn path_within(path: &BezPath, p: Point, radius: f64) -> bool {
+    for seg in path.segments() {
+        if rect_dist(seg_hull(&seg), p) > radius {
+            continue;
+        }
+        let mut hit = false;
+        flat_pieces(&seg, 0.05, |a, b| {
+            if !hit && seg_dist(a, b, p) <= radius {
+                hit = true;
+            }
+        });
+        if hit {
+            return true;
+        }
+    }
+    false
 }
 
 fn seg_dist(a: Point, b: Point, p: Point) -> f64 {
@@ -166,6 +225,156 @@ pub fn page_border_stroke(app: &App) -> EStroke {
     EStroke::new(look.border_width, color)
 }
 
+/// `r` with its sides on whole pixels of the screen: with the display
+/// scaled (125 %, 150 %), whole points fall between pixels, so the page's
+/// sides were smeared over two pixels, some more than others (#4883).
+pub fn snap_to_pixels(painter: &Painter, r: ERect) -> ERect {
+    let ppp = painter.ctx().pixels_per_point().max(0.01);
+    let snap = |v: f32| (v * ppp).round() / ppp;
+    ERect::from_min_max(
+        Pos2::new(snap(r.min.x), snap(r.min.y)),
+        Pos2::new(snap(r.max.x), snap(r.max.y)),
+    )
+}
+
+/// The page border around `paper` (on whole pixels): four bands of
+/// whole pixels outside it, so each side shows the same thickness at
+/// every zoom and place (#4883); a stroked line of one point covered one
+/// pixel or two depending on where it fell.
+pub fn page_frame(painter: &Painter, paper: ERect, stroke: EStroke) {
+    if stroke.width <= 0.0 || stroke.color == Color32::TRANSPARENT {
+        return;
+    }
+    let ppp = painter.ctx().pixels_per_point().max(0.01);
+    let w = (stroke.width * ppp).round().max(1.0) / ppp;
+    for band in page_frame_bands(paper, w) {
+        painter.rect_filled(band, 0.0, stroke.color);
+    }
+}
+
+fn page_frame_bands(paper: ERect, w: f32) -> [ERect; 4] {
+    let (a, b) = (paper.min, paper.max);
+    let band = |x0, y0, x1, y1| ERect::from_min_max(Pos2::new(x0, y0), Pos2::new(x1, y1));
+    [
+        band(a.x - w, a.y - w, b.x + w, a.y),
+        band(a.x - w, b.y, b.x + w, b.y + w),
+        band(a.x - w, a.y, a.x, b.y),
+        band(b.x, a.y, b.x + w, b.y),
+    ]
+}
+
+/// Uncovered spans of the top, bottom, left and right page edges in page
+/// space. Only rebuilt when the document or page rectangle changes.
+#[derive(Default)]
+pub(crate) struct ZoomPageBorder {
+    key: Option<(u64, u64, tracedraw_core::PageId, Rect)>,
+    spans: [Vec<(f64, f64)>; 4],
+}
+
+fn uncovered_page_edges(page: Rect, artwork: impl Iterator<Item = Rect>) -> [Vec<(f64, f64)>; 4] {
+    let mut covered: [Vec<(f64, f64)>; 4] = Default::default();
+    for b in artwork.filter(|b| b.is_finite()) {
+        for (edge, y) in [(0, page.y1), (1, page.y0)] {
+            if b.y0 <= y && y <= b.y1 {
+                covered[edge].push((b.x0, b.x1));
+            }
+        }
+        for (edge, x) in [(2, page.x0), (3, page.x1)] {
+            if b.x0 <= x && x <= b.x1 {
+                covered[edge].push((b.y0, b.y1));
+            }
+        }
+    }
+    let limits = [
+        (page.x0, page.x1),
+        (page.x0, page.x1),
+        (page.y0, page.y1),
+        (page.y0, page.y1),
+    ];
+    std::array::from_fn(|edge| {
+        let (mut at, end) = limits[edge];
+        let spans = &mut covered[edge];
+        spans.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        let mut uncovered = Vec::new();
+        for &(start, stop) in spans.iter() {
+            let start = start.min(end);
+            if start > at {
+                uncovered.push((at, start));
+            }
+            at = at.max(stop);
+            if at >= end {
+                return uncovered;
+            }
+        }
+        if at < end {
+            uncovered.push((at, end));
+        }
+        uncovered
+    })
+}
+
+fn paint_zoom_page_border(
+    app: &App,
+    doc: &Document,
+    revision: u64,
+    painter: &Painter,
+    page: Rect,
+    paper: ERect,
+) {
+    let stroke = page_border_stroke(app);
+    if stroke.width <= 0.0 || stroke.color == Color32::TRANSPARENT {
+        return;
+    }
+    let mut border = app.zoom_page_border.borrow_mut();
+    let key = (app.engine.instance(), revision, app.page, page);
+    if border.key != Some(key) {
+        let layers = doc.layers_for_page(app.page).unwrap_or_default();
+        let artwork = layers
+            .iter()
+            .filter(|layer| layer.visible)
+            .flat_map(|layer| &layer.shapes)
+            .filter(|shape| shape.visible && shape.opacity > 0.0)
+            .map(|shape| {
+                let bounds = app.visual_bounds(shape);
+                shape
+                    .shadow
+                    .filter(|shadow| shadow.opacity > 0.0)
+                    .map_or(bounds, |shadow| {
+                        bounds.union(shadow.bounds(shape.shadow_box()))
+                    })
+            });
+        border.spans = uncovered_page_edges(page, artwork);
+        border.key = Some(key);
+    }
+    let ppp = painter.ctx().pixels_per_point().max(0.01);
+    let w = (stroke.width * ppp).round().max(1.0) / ppp;
+    for (edge, (band, spans)) in page_frame_bands(paper, w)
+        .into_iter()
+        .zip(&border.spans)
+        .enumerate()
+    {
+        for &(start, end) in spans {
+            let a = app.view.to_screen(Point::new(start, end));
+            let b = app.view.to_screen(Point::new(end, start));
+            let mut part = band;
+            if edge < 2 {
+                // The horizontal bands own the corners.
+                let left = if start == page.x0 { band.left() } else { a.x };
+                let right = if end == page.x1 { band.right() } else { b.x };
+                part.min.x = left;
+                part.max.x = right;
+            } else {
+                part.min.y = a.y;
+                part.max.y = b.y;
+            }
+            part = snap_to_pixels(painter, part.intersect(band));
+            if part.is_positive() {
+                painter.rect_filled(part, 0.0, stroke.color);
+            }
+        }
+    }
+}
+
 /// True when a screen point is on the page border (within 3 px) or on
 /// its shadow: double-clicking there opens the page size options.
 pub fn on_page_frame(app: &App, s: Pos2) -> bool {
@@ -174,6 +383,10 @@ pub fn on_page_frame(app: &App, s: Pos2) -> bool {
     let shadow = page_shadow_rect(app, paper);
     near_border || (shadow.contains(s) && !paper.contains(s))
 }
+
+/// How far (points) the main canvas's picture reaches past the canvas on
+/// every side (#4291).
+const CANVAS_MARGIN_POINTS: f32 = 24.0;
 
 pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
     let view = &app.view;
@@ -190,10 +403,18 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
     // while transforming on (Options > Display, #3569), the objects
     // themselves are drawn there too.
     let live = preview.filter(|_| app.settings.live_transform_preview);
+    // Without the objects drawn where they go, the move still tells the
+    // picture what it is, to show the objects at their new place at once
+    // on release (#5757).
+    app.raster.borrow_mut().move_hint = preview
+        .filter(|_| live.is_none())
+        .map(|t| (app.selection.to_vec(), t));
+    LIVE_PREVIEW_SHOWN.with(|c| c.set(false));
     draw_page(app, painter, rect, live);
     crate::pixel_edit_app::draw(app, painter);
     let doc: &Document = app.doc();
     draw_text_frames(app, painter, preview);
+    draw_typed_measure(app, painter);
 
     // The objects drawn where the drag takes them: a dashed frame stays
     // at the selection's box as it was, to judge the change by (#3949).
@@ -202,12 +423,15 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
     }
     // Selection.
     match preview {
-        Some(_) if !shows_transform_outline(app, live.is_some()) => {}
+        Some(_) if !shows_transform_outline(app, LIVE_PREVIEW_SHOWN.with(|c| c.get())) => {}
         Some(t) => draw_transform_outline(app, painter, t),
         None => draw_selection(app, painter, None),
     }
     draw_table_cells(app, painter);
+    draw_chosen_live_fill(app, painter);
     crate::table_tool::draw_table_drag(app, painter);
+    crate::table_parts::draw_table_links(app, painter);
+    crate::page_batch::draw_page_picks(app, painter);
     crate::variable_outline::draw_width_nodes(app, painter);
     crate::join_tool::draw_join_ends(app, painter);
     crate::shape_builder::draw(app, painter);
@@ -224,6 +448,7 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
     draw_drop_colour(app, painter);
     draw_symmetry_lines(app, painter, rect);
     draw_grid_handles(app, painter);
+    draw_grid_axis_controls(app, painter);
     draw_anchors(app, painter);
     draw_fountain_handles(app, painter);
     draw_pattern_handles(app, painter);
@@ -239,7 +464,8 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
     if let Some(pts) = &app.pending_rotate_lines {
         let mut pts = pts.clone();
         if let Some(p) = app.pointer_page {
-            pts.push(app.snap_point(p));
+            let constrain = painter.ctx().input(|i| app.constrain_held(&i.modifiers));
+            pts.push(app.rotate_lines_point(app.snap_point(p), constrain));
         }
         for line in pts.chunks(2) {
             let screen: Vec<Pos2> = line.iter().map(|q| view.to_screen(*q)).collect();
@@ -264,6 +490,16 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
             draw_text_tool_path_hover(app, painter, p);
         }
     }
+    // 3-Point Curve by clicks (#6287): the chord from its first click to
+    // the pointer, until the second click.
+    if let (Some(a), Some(b), Drag::None) = (app.three_point_first, app.pointer_page, &app.drag) {
+        haloed_polyline(
+            painter,
+            &[view.to_screen(a), view.to_screen(b)],
+            false,
+            Color32::BLACK,
+        );
+    }
     // 3-point tools: base segment waiting for the third click, previewed to the pointer.
     if let (Some((a, b)), Some(c)) = (app.three_point_base, app.pointer_page) {
         // On a white line, as while it was dragged (#672).
@@ -275,12 +511,14 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
         );
         let mods = painter.ctx().input(|i| i.modifiers);
         let arc = match app.tool {
-            Tool::ThreePointCurve => app.constrain_held(&mods),
+            // The constrain key or Ctrl at the third point: a bow (#6242).
+            Tool::ThreePointCurve => app.constrain_held(&mods) || mods.ctrl || mods.command,
             // Ctrl at the third point: the circle on the base (#4086).
             Tool::ThreePointEllipse => mods.ctrl || mods.command,
             _ => false,
         };
-        let preview = three_point_preview(app.tool, a, b, c, arc);
+        let preview =
+            three_point_preview(app.tool, a, b, c, arc, app.settings.curves.three_point_round);
         for (pts, closed) in flatten(&preview, view) {
             if pts.len() > 1 {
                 haloed_polyline(painter, &pts, closed, Color32::BLACK);
@@ -311,15 +549,24 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
             start,
             current,
             from_center,
-        } => match app.creation_preview(*start, *current, *from_center) {
-            // Shape tools: the shape itself follows the pointer.
-            Some(path) => draw_creation_preview(app, painter, &path),
-            None => {
+        } => {
+            match app.creation_preview(*start, *current, *from_center) {
+                // Shape tools: the shape itself follows the pointer.
+                Some(path) => draw_creation_preview(app, painter, &path),
+                None => {
+                    let page_rect = App::box_rect(*start, *current, *from_center);
+                    let r = view.rect_to_screen(page_rect);
+                    haloed_rect(painter, r, Tokens::SELECTION);
+                }
+            }
+            // The size being drawn, under the box (#4701).
+            if app.settings.live_draw_size {
                 let page_rect = App::box_rect(*start, *current, *from_center);
                 let r = view.rect_to_screen(page_rect);
-                haloed_rect(painter, r, Tokens::SELECTION);
+                let at = egui::pos2(r.center().x, r.bottom() + 6.0);
+                size_tag(painter, at, live_size_text(app, page_rect));
             }
-        },
+        }
         Drag::Marquee { start, current, .. } => {
             // A dashed blue frame.
             let r = view.rect_to_screen(Rect::from_points(*start, *current));
@@ -357,7 +604,7 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
             );
             // With Ctrl, the circle the line is the radius of (#2550).
             if app.three_point_circle && app.tool == Tool::ThreePointEllipse {
-                let r = (*current - *start).hypot() * view.zoom as f64;
+                let r = (*current - *start).hypot() * view.zoom() as f64;
                 painter.circle_stroke(
                     view.to_screen(*start),
                     r as f32,
@@ -419,8 +666,10 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
         // will get, the Pen's dashed preview to the pointer, the nodes
         // and the last node's handles (see `pen_look`).
         let ctrl = painter.ctx().input(|i| app.constrain_held(&i.modifiers));
+        // Snapped only when the preview draws to it (#4776).
         let pointer = app
             .pointer_page
+            .filter(|_| app.pen_preview_follows_pointer())
             .map(|p| app.curve_point(app.snap_point(p), ctrl));
         let preview = app.tool == crate::tools::Tool::Pen && app.settings.curves.pen_preview;
         let outline = app.default_stroke().map(|s| to_color32(s.color));
@@ -482,19 +731,28 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
         let path = c.path(preview);
         if c.bspline && !c.curvature {
             // The control polygon, dashed, as the curve is drawn.
-            let poly: Vec<egui::Pos2> = c
-                .bspline_controls(preview)
-                .into_iter()
-                .map(|p| view.to_screen(p))
-                .collect();
-            for w in poly.windows(2) {
-                painter.extend(egui::Shape::dashed_line(
-                    &[w[0], w[1]],
-                    EStroke::new(1.0, Tokens::SELECTION),
-                    4.0,
-                    3.0,
-                ));
+            // Clip before tessellation: off-screen spans can be millions of
+            // pixels long at high zoom. Submit all visible dashes together.
+            let clip = painter.clip_rect().expand(1.0);
+            let mut dashes = Vec::new();
+            let points = c.nodes.iter().map(|n| n.0)
+                .chain(preview.filter(|p| !c.on_last_control(*p)))
+                .map(|p| view.to_screen(p));
+            let mut prev = None;
+            for point in points {
+                if let Some(start) = prev.replace(point) {
+                    if let Some((a, b)) = clip_segment(start, point, clip) {
+                        egui::Shape::dashed_line_many(
+                            &[a, b],
+                            EStroke::new(1.0, Tokens::SELECTION),
+                            4.0,
+                            3.0,
+                            &mut dashes,
+                        );
+                    }
+                }
             }
+            painter.extend(dashes);
         }
         // A black line on a white one, as for the shapes being drawn, so
         // it shows over any colour (#672).
@@ -533,6 +791,8 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
         let sp = view.to_screen(*p);
         painter.circle_stroke(sp, 4.0, EStroke::new(1.0, Tokens::SELECTION));
     }
+    // Misspelled words of every text on the page (#5822).
+    draw_misspelled(painter, view, &app.page_misspelled_marks());
     // Text selection and caret.
     if app.text_edit.is_some() {
         draw_non_printing(painter, view, &app.non_printing_marks());
@@ -545,8 +805,40 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
                     EStroke::NONE,
                 ));
             }
+            draw_misspelled(painter, view, &app.misspelled_marks());
             draw_text_caret(painter, view.to_screen(top), view.to_screen(bottom));
             ime_at_caret(app, painter, view.to_screen(top), view.to_screen(bottom));
+        }
+    }
+}
+
+/// The red wavy underline under the words the dictionaries do not know,
+/// in the text being typed (Options > Text > Spelling > Underline
+/// misspelled words, #4539): plain line segments, a zigzag whose step
+/// follows the line's height on screen.
+fn draw_misspelled(painter: &Painter, view: &View, marks: &[(Point, Point, f64)]) {
+    const RED: Color32 = Color32::from_rgb(220, 30, 30);
+    for (from, to, height) in marks {
+        let a = view.to_screen(*from);
+        let b = view.to_screen(*to);
+        let d = b - a;
+        let len = d.length();
+        if len < 1.0 {
+            continue;
+        }
+        let dir = d / len;
+        let n = egui::vec2(-dir.y, dir.x);
+        let h = (*height as f32 * view.zoom()).max(4.0);
+        let amp = (h * 0.04).clamp(1.0, 2.5);
+        let step = amp * 2.0;
+        let count = ((len / step).ceil() as usize).clamp(1, 2000);
+        let at = |i: usize| {
+            let t = (i as f32 * step).min(len);
+            let side = if i % 2 == 0 { -amp } else { amp };
+            a + dir * t + n * side
+        };
+        for i in 0..count {
+            painter.line_segment([at(i), at(i + 1)], EStroke::new(1.0, RED));
         }
     }
 }
@@ -566,7 +858,7 @@ fn draw_non_printing(
         let a = view.to_screen(m.from);
         let b = view.to_screen(m.to);
         // The line's height on screen sizes the marks.
-        let h = (m.height as f32 * view.zoom).max(4.0);
+        let h = (m.height as f32 * view.zoom()).max(4.0);
         let w = (h * 0.06).clamp(1.0, 2.5);
         let halo = EStroke::new(w + 2.0, Color32::WHITE);
         let line = EStroke::new(w, MARK);
@@ -626,9 +918,85 @@ fn draw_non_printing(
 /// The caret of text being edited: black on a white edge, so it shows on
 /// the white page and on dark fills alike (the interface's text colour
 /// is light in the dark themes, #632).
+///
+/// It blinks while it rests, as a caret does everywhere else, and shows
+/// steady while it moves: typing, the arrow keys and a click start the
+/// blink again with the caret shown (#5616).
 pub(crate) fn draw_text_caret(painter: &Painter, top: Pos2, bottom: Pos2) {
+    let ctx = painter.ctx();
+    let id = egui::Id::new("text_caret_blink");
+    let now = ctx.input(|i| i.time);
+    let mut blink = ctx.data(|d| d.get_temp::<CaretBlink>(id)).unwrap_or_default();
+    let (shown, wait) = blink.shown([top, bottom], now);
+    ctx.data_mut(|d| d.insert_temp(id, blink));
+    // The pictures the tests compare are taken at no set time.
+    if cfg!(test) {
+        return paint_text_caret(painter, top, bottom);
+    }
+    ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
+    if shown {
+        paint_text_caret(painter, top, bottom);
+    }
+}
+
+fn paint_text_caret(painter: &Painter, top: Pos2, bottom: Pos2) {
     for stroke in TEXT_CARET {
         painter.line_segment([top, bottom], stroke);
+    }
+}
+
+/// How long the resting caret shows, and then hides, seconds.
+const CARET_BLINK: f64 = 0.53;
+
+/// Where the caret stood last frame and since when it rests there.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct CaretBlink {
+    at: Option<[Pos2; 2]>,
+    since: f64,
+}
+
+impl CaretBlink {
+    /// The caret at `at` shows at the time `now`, and for how long that
+    /// answer holds, seconds. A caret that moved shows, and its blink
+    /// starts over.
+    pub(crate) fn shown(&mut self, at: [Pos2; 2], now: f64) -> (bool, f64) {
+        let same = self.at.is_some_and(|was| {
+            was[0].distance(at[0]) < 0.25 && was[1].distance(at[1]) < 0.25
+        });
+        if !same || now < self.since {
+            self.at = Some(at);
+            self.since = now;
+        }
+        let phase = (now - self.since) % (2.0 * CARET_BLINK);
+        if phase < CARET_BLINK {
+            (true, CARET_BLINK - phase)
+        } else {
+            (false, 2.0 * CARET_BLINK - phase)
+        }
+    }
+}
+
+#[cfg(test)]
+mod caret_blink_tests {
+    use super::*;
+
+    /// #5616: a resting caret blinks; one that moved shows at once.
+    #[test]
+    fn the_resting_caret_blinks_and_a_moved_one_shows() {
+        let a = [Pos2::new(10.0, 10.0), Pos2::new(10.0, 30.0)];
+        let b = [Pos2::new(18.0, 10.0), Pos2::new(18.0, 30.0)];
+        let mut blink = CaretBlink::default();
+        assert!(blink.shown(a, 5.0).0, "a caret just placed shows");
+        assert!(blink.shown(a, 5.4).0);
+        let (shown, wait) = blink.shown(a, 5.6);
+        assert!(!shown, "then it hides");
+        assert!((wait - 0.46).abs() < 1e-6, "until the next half second");
+        assert!(blink.shown(a, 5.0 + 2.0 * CARET_BLINK + 0.1).0, "and shows");
+        assert!(!blink.shown(a, 5.6 + 4.0 * CARET_BLINK).0);
+        // Typed a letter while hidden: the caret moved, so it shows.
+        let t = 5.6 + 4.0 * CARET_BLINK + 0.01;
+        assert!(blink.shown(b, t).0);
+        assert!(!blink.shown(b, t + 0.6).0);
     }
 }
 
@@ -688,6 +1056,42 @@ pub fn printable_rect(
     )
 }
 
+/// The poster's tiles set in the Print dialog over the page (#4562):
+/// each tile's printed part, dashed, with its name in its top left
+/// corner, at the print scale `k`.
+fn paint_print_tiles(
+    painter: &Painter,
+    view: &crate::view::View,
+    t: &crate::imposition::Tiling,
+    k: f64,
+    shown: tracedraw_core::geometry::Rect,
+) {
+    let k = if k.is_finite() && k > 1e-6 { k } else { 1.0 };
+    let size = tracedraw_core::geometry::Size::new(shown.width() * k, shown.height() * k);
+    let parts = crate::imposition::tile_parts(t, size);
+    // A single tile holds the whole page: nothing to show.
+    if parts.len() < 2 {
+        return;
+    }
+    for (part, name) in parts {
+        let r = tracedraw_core::geometry::Rect::new(
+            shown.x0 + part.x0 / k,
+            shown.y0 + part.y0 / k,
+            shown.x0 + part.x1 / k,
+            shown.y0 + part.y1 / k,
+        );
+        let r = view.rect_to_screen(r);
+        dashed_rect(painter, r, Tokens::ACCENT);
+        painter.text(
+            r.left_top() + egui::vec2(4.0, 3.0),
+            egui::Align2::LEFT_TOP,
+            name,
+            egui::FontId::proportional(11.0),
+            Tokens::ACCENT,
+        );
+    }
+}
+
 /// A rectangle drawn in dashes of 4 points, one pixel wide.
 fn dashed_rect(painter: &Painter, r: ERect, color: Color32) {
     let dash = 4.0;
@@ -743,12 +1147,87 @@ fn draw_page_margins(app: &App, painter: &Painter) {
     }
 }
 
+/// The page border and the bleed line: those drawn under the drawing
+/// (`above` false), or those Options asks over it (`above` true, #4527).
+fn paint_border_and_bleed(app: &App, painter: &Painter, paper: ERect, shown: Rect, above: bool) {
+    if app.show_page_border && app.settings.page_border_above == above {
+        page_frame(painter, paper, page_border_stroke(app));
+        // Over the drawing, the other pages shown (a spread, the
+        // Multipage View) get theirs again too: the drawing across the
+        // spine covered them.
+        if above && app.shows_other_pages() {
+            for (id, r) in app.shown_pages() {
+                if id == app.page {
+                    continue;
+                }
+                let r = snap_to_pixels(painter, app.view.rect_to_screen(r));
+                page_frame(painter, r, page_border_stroke(app));
+            }
+        }
+    }
+    if app.show_bleed && app.settings.bleed_above == above {
+        let b = app.doc().metadata.bleed.max(0.0);
+        if b > 0.0 {
+            // Around the whole spread with facing pages, not at the
+            // spine (#1660).
+            let around = if app.doc().facing().is_some() {
+                app.shown_spread_rect(app.page)
+                    .map(|r| r.union(shown))
+                    .unwrap_or(shown)
+            } else {
+                shown
+            };
+            let r = app.view.rect_to_screen(around.inflate(b, b));
+            painter.rect_stroke(
+                r,
+                0.0,
+                EStroke::new(1.0, Tokens::page_border()),
+                epaint::StrokeKind::Outside,
+            );
+        }
+    }
+}
+
+pub(crate) struct SplinePreviewBackground {
+    key: (u64, u64, tracedraw_core::ShapeId),
+    doc: std::sync::Arc<Document>,
+}
+
+/// Keep the saved B-spline out of the background while the drawing overlay
+/// shows its full control polygon and changing outline.
+pub(crate) fn continued_spline_background(
+    app: &App,
+    doc: &Document,
+    revision: u64,
+) -> Option<std::sync::Arc<Document>> {
+    let mut cached = app.spline_preview_background.borrow_mut();
+    let Some(id) = app.curve.as_ref().and_then(|curve| curve.continues) else {
+        cached.take();
+        return None;
+    };
+    let key = (app.engine.instance(), revision, id);
+    if let Some(background) = cached.as_ref().filter(|background| background.key == key) {
+        return Some(background.doc.clone());
+    }
+    let mut background = doc.clone();
+    background.find_shape_mut(id)?.visible = false;
+    let background = std::sync::Arc::new(background);
+    *cached = Some(SplinePreviewBackground {
+        key,
+        doc: background.clone(),
+    });
+    // Two curves can be resumed at the same document revision if the
+    // first edit was cancelled. Discard pictures for the previous curve.
+    app.raster.borrow_mut().invalidate();
+    Some(background)
+}
+
 /// The window's background, the page with its shadow and border, bleed
 /// and printable area, the grids, and the objects rendered (`preview`
 /// moves the selection while it is dragged).
 fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>) {
     let view = &app.view;
-    let clean_sheet = app.symbol_edit_index().is_some();
+    let clean_sheet = app.symbol_clean_sheet();
     painter.rect_filled(
         rect,
         0.0,
@@ -773,11 +1252,18 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
     let without_picture = app.pixel_edit_doc();
     // View > Separations: the page as one ink prints it.
     let one_ink = app.separation_view_doc();
+    // A symbol edited in place: its other instances follow each change
+    // (#5088).
+    let symbol_live = app.symbol_in_place_doc();
+    // A warped text edited straight (Options > Text, #3010).
+    let straight_text = app.straight_text_doc();
     // Text being typed in place (#3904): the page beneath it stays at its
     // clean revision while the edited text shape draws as a small overlay.
     let text_bg = if without_picture.is_none()
         && without_copies.is_none()
         && one_ink.is_none()
+        && symbol_live.is_none()
+        && straight_text.is_none()
         && preview.is_none()
         && app.node_drag_revision().is_none()
     {
@@ -792,6 +1278,8 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
         .or(without_picture.as_deref())
         .or(without_copies.as_deref())
         .or(one_ink.as_deref())
+        .or(symbol_live.as_deref())
+        .or(straight_text.as_deref())
         .unwrap_or(app.doc());
     // Nodes being dragged: the drawing as it was before the drag, its
     // picture already made, until the button is released (#1259).
@@ -810,10 +1298,25 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
         } else {
             0
         }
+        ^ if symbol_live.is_some() {
+            1u64 << 59
+        } else {
+            0
+        }
+        ^ if straight_text.is_some() {
+            1u64 << 58
+        } else {
+            0
+        }
         ^ match (one_ink.is_some(), app.view_plate) {
             (true, Some(p)) => (1u64 << 60) ^ ((p as u64 + 1) << 48),
             _ => 0,
         };
+    let spline_background = continued_spline_background(app, doc, revision);
+    let (doc, revision) = match &spline_background {
+        Some(background) => (background.as_ref(), revision ^ (1u64 << 57)),
+        None => (doc, revision),
+    };
     // Paragraph text being resized keeps its letters while the frame
     // follows the drag (the drag outline shows the text flowed anew); a
     // text fitted to a path stays on it, its letters scaled on release
@@ -846,7 +1349,9 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
     // The drawing as it stands is shared with the render for nothing:
     // no copy of it on the window's thread at each change (#3440).
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some((Some(hidden), _)) = &text_bg {
+    if let Some(background) = &spline_background {
+        app.raster.borrow_mut().snapshot = Some(background.clone());
+    } else if let Some((Some(hidden), _)) = &text_bg {
         app.raster.borrow_mut().snapshot = Some(hidden.clone());
     } else if revision == app.engine.revision() && std::ptr::eq(doc, app.engine.document()) {
         app.raster.borrow_mut().snapshot = Some(app.engine.shared_document());
@@ -855,9 +1360,50 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
     // pixels as on the CPU, so nothing drawn needs drawing again).
     #[cfg(not(target_arch = "wasm32"))]
     crate::gpu_fx::set_enabled(app.settings.gpu_effects);
+    // Pictures shown smaller sharpened when Options asks (#4923): the
+    // quick pictures are drawn anew once when it changes, those drawn at
+    // full quality kept (#5913).
+    if tracedraw_render::sharpen_reduced() != app.settings.sharpen_reduced {
+        tracedraw_render::set_sharpen_reduced(app.settings.sharpen_reduced);
+        app.raster.borrow_mut().draft_options_changed();
+    }
+    // Enlarged pictures smoothed or with square pixels (#4989).
+    if tracedraw_render::smooth_bitmaps() != app.settings.smooth_bitmaps {
+        tracedraw_render::set_smooth_bitmaps(app.settings.smooth_bitmaps);
+        app.raster.borrow_mut().invalidate();
+    }
+    // Final renders and exports: fine picture resampling (#5924) and
+    // supersampling (#5925); the drawing window draws as before.
+    tracedraw_render::set_fine_resampling(app.settings.fine_resampling);
+    tracedraw_render::set_export_supersample(u32::from(app.settings.export_supersample));
+    // Tiny text drawn as lines while the view moves (#4949).
+    if tracedraw_render::tiny_text_strips() != app.settings.tiny_text_strips {
+        tracedraw_render::set_tiny_text_strips(app.settings.tiny_text_strips);
+        app.raster.borrow_mut().draft_options_changed();
+    }
+    // Wireframe in the layers' own colours (#5799).
+    if tracedraw_render::wire_layer_colors() != app.settings.wire_layer_colors {
+        tracedraw_render::set_wire_layer_colors(app.settings.wire_layer_colors);
+        app.raster.borrow_mut().invalidate();
+    }
+    // Wireframe without the steps of blends and contours (#6180).
+    if tracedraw_render::simple_wireframe() != app.settings.simple_wireframe {
+        tracedraw_render::set_simple_wireframe(app.settings.simple_wireframe);
+        app.raster.borrow_mut().invalidate();
+    }
+    // Long curves drawn simplified while the view moves (#4925).
+    if tracedraw_render::quick_curves() != app.settings.quick_curves {
+        tracedraw_render::set_quick_curves(app.settings.quick_curves);
+        app.raster.borrow_mut().draft_options_changed();
+    }
     {
         let mut raster = app.raster.borrow_mut();
         raster.light_zoom = app.settings.light_zoom;
+        raster.pan_reuse = app.settings.pan_reuse;
+        raster.pan_prefetch = app.settings.pan_prefetch;
+        // The picture reaches a little past the canvas: the edge a short
+        // pan uncovers is sharp at once, not the small backdrop (#4291).
+        raster.margin = (CANVAS_MARGIN_POINTS * painter.ctx().pixels_per_point()).round() as u32;
         // A fill or an outline colour dragged in a colour picker: the
         // part of the page the selection covers, so each move renders
         // only it anew, not the whole page (#3559).
@@ -876,6 +1422,7 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
         // at the same view the picture was drawn for.
         raster.zoom_target = app.zoom_glide.target_view();
     }
+    let asked = preview_ids.clone();
     let main = app.raster.borrow_mut().texture(
         painter.ctx(),
         doc,
@@ -892,12 +1439,20 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
         (app.view_mode == crate::app::ViewMode::Pixels).then(|| app.document_dpi()),
     );
     let main_rendered = app.raster.borrow().render_count() != renders_before;
+    LIVE_PREVIEW_SHOWN.with(|c| {
+        c.set(asked.is_some_and(|(ids, t)| {
+            app.raster
+                .borrow()
+                .shows_preview(app.page, revision, &ids, t)
+        }))
+    });
     // The whole page drawn small, with what is drawn beside it (#2354),
     // for where the picture does not reach while the view moves (#2048).
     // Not while something is previewed or only part of the drawing
     // shows: the backdrop is the drawing as it stands.
     #[cfg(not(target_arch = "wasm32"))]
-    let backdrop = if preview.is_none()
+    let backdrop = if app.raster.borrow().resident_tiles().is_empty() && preview.is_none()
+        && !app.raster.borrow().waiting_for_cold_tiles()
         && app.render_focus().is_none()
         && app.view_mode != crate::app::ViewMode::Pixels
     {
@@ -945,10 +1500,7 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
     let shown = app
         .autofit_preview_rect(painter.ctx().cumulative_frame_nr())
         .unwrap_or_else(|| app.page_rect());
-    let paper = {
-        let r = view.rect_to_screen(shown);
-        ERect::from_min_max(r.min.round(), r.max.round())
-    };
+    let paper = snap_to_pixels(painter, view.rect_to_screen(shown));
     if !clean_sheet {
         if app.show_page_shadow {
             paint_page_shadow(app, painter, paper);
@@ -957,41 +1509,7 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
             crate::multipage::draw_other_papers(app, painter, rect);
         }
         painter.rect_filled(paper, 0.0, Tokens::PAGE);
-        if app.show_page_border {
-            painter.rect_stroke(
-                paper,
-                0.0,
-                page_border_stroke(app),
-                epaint::StrokeKind::Outside,
-            );
-        }
-        if app.show_bleed {
-            let b = app.doc().metadata.bleed.max(0.0);
-            if b > 0.0 {
-                // Around the whole spread with facing pages, not at the
-                // spine (#1660).
-                let around = if app.doc().facing().is_some() {
-                    app.shown_spread_rect(app.page)
-                        .map(|r| r.union(shown))
-                        .unwrap_or(shown)
-                } else {
-                    shown
-                };
-                let r = view.rect_to_screen(around.inflate(b, b));
-                painter.rect_stroke(
-                    r,
-                    0.0,
-                    EStroke::new(1.0, Tokens::page_border()),
-                    epaint::StrokeKind::Outside,
-                );
-            }
-        }
-        if app.show_printable_area {
-            // Printable area: the page minus the printer's hard margins, as
-            // the system reports them, else a typical 5 mm (#1924).
-            let r = view.rect_to_screen(printable_rect(app, shown));
-            dashed_rect(painter, r, Tokens::text_dim());
-        }
+        paint_border_and_bleed(app, painter, paper, shown, false);
     } else if let Some(origin) = app.symbol_edit_origin() {
         let o = view.to_screen(origin).round();
         let mark = EStroke::new(1.0, Tokens::page_border());
@@ -999,24 +1517,52 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
         painter.line_segment([o + egui::vec2(0.0, -6.0), o + egui::vec2(0.0, 6.0)], mark);
     }
 
-    if app.show_grid {
+    // The page's picture holds white paper under the objects (#4787)
+    // and any page background (#4914), which covered a grid drawn
+    // beneath it inside the page: the grid goes over the picture, so it
+    // shows on the page as round it (#5030).
+    let grid_over = !clean_sheet;
+    if app.show_grid && !grid_over {
         draw_grid(app, painter, rect);
     }
     if !clean_sheet && app.show_baseline_grid {
         draw_baseline_grid(app, painter, rect, paper);
     }
-    if others {
-        crate::multipage::draw_other_pages(app, painter, rect, started, main_rendered);
-    }
+    let over_page = if others {
+        crate::multipage::draw_other_pages(app, painter, rect, started, main_rendered)
+    } else {
+        Vec::new()
+    };
 
-    if let Some((tex, at)) = main {
+    #[cfg(not(target_arch = "wasm32"))]
+    let resident_drawn = {
+        let raster = app.raster.borrow();
+        let parts = raster.resident_tiles();
+        let uv = ERect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+        for &(texture, at, clip) in parts {
+            painter.with_clip_rect(clip).image(texture, at, uv, Color32::WHITE);
+        }
+        !parts.is_empty()
+    };
+    #[cfg(target_arch = "wasm32")]
+    let resident_drawn = false;
+    if resident_drawn {
+        crate::multipage::paint_over_current_page(painter, paper, &over_page);
+        app.paint_edited_text_overlay(painter, rect);
+    }
+    // The temporary picture's paper can cover the page border when it
+    // is scaled (#5346). Repaint only the exposed spans so artwork that
+    // crosses the page edge still covers it during the zoom.
+    if let Some((tex, at)) = main.filter(|_| !resident_drawn) {
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
+        let mut cover_border = !app.raster.borrow().picture_at_zoom(view.zoom64());
         // The bands of the new picture done so far, sharp over the last
         // one while it is shown scaled after a zoom (#2389). Under them
         // the last picture is left out: both are see-through, and a
         // see-through object showed twice as dark there until the whole
         // picture came (#3639).
         #[cfg(not(target_arch = "wasm32"))]
-        let incoming = app.raster.borrow().incoming(view);
+        let incoming = app.raster.borrow().incoming(view, painter.ctx().pixels_per_point());
         #[cfg(not(target_arch = "wasm32"))]
         let covered: &[ERect] = incoming.as_ref().map_or(&[], |i| &i.2);
         #[cfg(target_arch = "wasm32")]
@@ -1028,6 +1574,7 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
         #[cfg(not(target_arch = "wasm32"))]
         if let Some((back, back_at)) = backdrop {
             for part in backdrop_parts(rect, at, back_at) {
+                cover_border = true;
                 for part in outside(part, covered) {
                     painter
                         .with_clip_rect(part)
@@ -1035,27 +1582,58 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
                 }
             }
         }
+        let uv = app.raster.borrow().picture_uv(tex);
         if covered.is_empty() {
-            painter.image(tex, at, full, Color32::WHITE);
+            painter.image(tex, at, uv, Color32::WHITE);
         } else {
             for part in outside(at.intersect(rect), covered) {
                 painter
                     .with_clip_rect(part)
-                    .image(tex, at, full, Color32::WHITE);
+                    .image(tex, at, uv, Color32::WHITE);
             }
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some((bands, bands_at, _)) = incoming {
             painter.image(bands, bands_at, full, Color32::WHITE);
         }
+        crate::multipage::paint_over_current_page(painter, paper, &over_page);
+        if cover_border && !clean_sheet && app.show_page_border && !app.settings.page_border_above {
+            paint_zoom_page_border(app, doc, revision, painter, shown, paper);
+        }
         app.paint_edited_text_overlay(painter, rect);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if main.is_none() {
+        if let Some((texture, at, _)) =
+            app.raster.borrow().incoming(view, painter.ctx().pixels_per_point())
+        {
+            let uv = ERect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+            painter.with_clip_rect(rect).image(texture, at, uv, Color32::WHITE);
+        }
     }
     // A contour or shadow being dragged: the object alone, small, until
     // the page's picture shows the drag's latest state (D#4226).
     let shown_rev = app.raster.borrow().shown_revision();
     crate::effect_drag_preview::paint(app, painter, revision, shown_rev);
+    if app.show_grid && grid_over {
+        draw_grid(app, painter, rect);
+    }
 
     if !clean_sheet {
+        // The printable area and the print tiles over the page's picture:
+        // its white paper hid them beneath it (#5016).
+        if app.show_printable_area {
+            // Printable area: the page minus the printer's hard margins, as
+            // the system reports them, else a typical 5 mm (#1924).
+            let r = view.rect_to_screen(printable_rect(app, shown));
+            dashed_rect(painter, r, Tokens::text_dim());
+        }
+        if let Some((t, k)) = &app.print_tiles {
+            paint_print_tiles(painter, view, t, *k, shown);
+        }
+        // The page border and the bleed over the drawing, when Options
+        // asks (#4527).
+        paint_border_and_bleed(app, painter, paper, shown, true);
         draw_page_margins(app, painter);
         if app.mask_outside_page {
             mask_outside_pages(app, painter, rect, paper);
@@ -1064,6 +1642,7 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
     draw_pixel_grid(app, painter, rect);
     draw_empty_clip_frames(app, painter);
     draw_edited_clip_frame(app, painter);
+    draw_symbol_in_place_box(app, painter);
     crate::cut_tools::paint_grid_preview(app, painter);
     crate::dialog_preview::paint(app, painter);
 }
@@ -1088,7 +1667,7 @@ fn live_colour_region(app: &App, preview: Option<Affine>) -> Option<Rect> {
         return None;
     }
     // Two pixels against the antialiased edge of the region's box.
-    let mut pad = 2.0 / app.view.zoom.max(0.01) as f64;
+    let mut pad = 2.0 / app.view.zoom().max(0.01) as f64;
     let mut region: Option<Rect> = None;
     for s in shapes.iter() {
         if s.has_live_effects() || s.raster_fx.is_some() || holds_a_symbol(s) {
@@ -1107,7 +1686,38 @@ fn live_colour_region(app: &App, preview: Option<Affine>) -> Option<Rect> {
             pad = pad.max(sh.offset.hypot() + 4.0 * sh.blur.max(0.0));
         }
     }
-    Some(region?.inflate(pad, pad))
+    let mut region = region?.inflate(pad, pad);
+    // A lens over the region draws what lies under it again, displaced
+    // (a magnifying lens shows it larger): the whole lens is drawn anew,
+    // or the colour seen through it stayed as it was (#4765).
+    for l in app.page_layers().iter().filter(|l| l.visible) {
+        for s in l.shapes.iter().filter(|s| holds_a_lens(s)) {
+            let b = app.visual_bounds(s);
+            if b.is_finite() && b.intersect(region).area() > 0.0 {
+                region = region.union(b);
+            }
+        }
+    }
+    Some(region)
+}
+
+/// Whether `s` is a lens or holds one in its groups and clip frames
+/// (#4765).
+fn holds_a_lens(s: &tracedraw_core::Shape) -> bool {
+    if !s.visible {
+        return false;
+    }
+    if s.effects
+        .iter()
+        .any(|e| matches!(e, tracedraw_core::live::Effect::Lens(_)))
+    {
+        return true;
+    }
+    match &s.kind {
+        ShapeKind::Group { children } => children.iter().any(holds_a_lens),
+        ShapeKind::ClipFrame { contents, .. } => contents.iter().any(holds_a_lens),
+        _ => false,
+    }
 }
 
 /// The object, or one held in its groups and clip frames, is a symbol
@@ -1165,13 +1775,13 @@ fn mask_outside_pages(app: &App, painter: &Painter, rect: ERect, paper: ERect) {
     for r in outside(rect, &pages) {
         painter.rect_filled(r, 0.0, mask);
     }
-    for p in &pages {
-        painter.rect_stroke(
-            *p,
-            0.0,
-            EStroke::new(1.0, Tokens::page_border()),
-            epaint::StrokeKind::Outside,
-        );
+    // The page border as View > Page Border and Options set it: it was
+    // drawn here always, so turning it off left it on over the mask
+    // (#5346).
+    if app.show_page_border {
+        for p in &pages {
+            page_frame(painter, *p, page_border_stroke(app));
+        }
     }
     let stroke = EStroke::new(1.0, Tokens::SELECTION);
     let view = &app.view;
@@ -1331,7 +1941,7 @@ fn dashed_selection_line(painter: &Painter, pts: &[Pos2]) {
 fn draw_creation_preview(app: &App, painter: &Painter, path: &BezPath) {
     let view = &app.view;
     let stroke = match &app.default_stroke() {
-        Some(s) => EStroke::new((s.width as f32 * view.zoom).max(1.0), to_color32(s.color)),
+        Some(s) => EStroke::new((s.width as f32 * view.zoom()).max(1.0), to_color32(s.color)),
         None => EStroke::new(1.0, Tokens::SELECTION),
     };
     for (pts, closed) in flatten(path, view) {
@@ -1414,6 +2024,7 @@ fn three_point_preview(
     b: Point,
     c: Point,
     arc: bool,
+    round: bool,
 ) -> tracedraw_core::geometry::BezPath {
     use tracedraw_core::geometry::Vec2;
     let base = b - a;
@@ -1425,7 +2036,7 @@ fn three_point_preview(
         height = crate::app::circle_on_base_height(len, height);
     }
     match tool {
-        Tool::ThreePointCurve => crate::app::three_point_curve(a, b, c, arc),
+        Tool::ThreePointCurve => crate::app::three_point_curve(a, b, c, arc, round),
         _ => {
             let local = crate::app::three_point_box(tool, len, height);
             let t = Affine::translate(a.to_vec2()) * Affine::rotate(base.atan2());
@@ -1667,7 +2278,7 @@ fn draw_symmetry_lines(app: &App, painter: &Painter, rect: ERect) {
     }
     for (center, angle, lines) in shown {
         let n = lines.clamp(1, tracedraw_core::live::SYMMETRY_MAX_LINES) as usize;
-        let far = 100_000.0 / view.zoom.max(0.01) as f64;
+        let far = 100_000.0 / view.zoom().max(0.01) as f64;
         for k in 0..n {
             let a = (angle + 180.0 * k as f64 / n as f64).to_radians();
             let d = tracedraw_core::geometry::Vec2::new(a.cos(), a.sin());
@@ -1745,7 +2356,9 @@ fn draw_fountain_handles(app: &App, painter: &Painter) {
     // The outline of an elliptical or square fill, dashed.
     if matches!(
         f.kind,
-        tracedraw_core::FountainKind::Radial | tracedraw_core::FountainKind::Square
+        tracedraw_core::FountainKind::Radial
+            | tracedraw_core::FountainKind::Square
+            | tracedraw_core::FountainKind::Diamond
     ) {
         let (ev, kv) = (*e - *s, *k - *s);
         let at = |u: f64, v: f64| view.to_screen(*s + ev * u + kv * v);
@@ -1756,6 +2369,8 @@ fn draw_fountain_handles(app: &App, painter: &Painter) {
                     at(a.cos(), a.sin())
                 })
                 .collect()
+        } else if f.kind == tracedraw_core::FountainKind::Diamond {
+            vec![at(1.0, 0.0), at(0.0, 1.0), at(-1.0, 0.0), at(0.0, -1.0), at(1.0, 0.0)]
         } else {
             vec![
                 at(1.0, 1.0),
@@ -1997,41 +2612,76 @@ fn draw_contour_handles(app: &App, painter: &Painter) {
     };
     let view = &app.view;
     let (a, z) = (view.to_screen(h.anchor), view.to_screen(h.end));
-    haloed_polyline(painter, &[a, z], false, Tokens::SELECTION);
-    let held =
-        |k: crate::contour_tool::ContourHandle| app.contour_handle_drag.map(|(d, _)| d) == Some(k);
-    // Large enough to take by touch, larger with a larger node size
-    // (#2731).
-    let side = crate::contour_tool::HANDLE_SIDE_PX.max(app.settings.nodes.size.px() + 2.0);
-    if let Some(q) = h.steps {
+    let side = app.contour_grip_side();
+    let ink = Color32::from_gray(35);
+    let stroke = EStroke::new(1.0, ink);
+    let preview = app.contour_preview.as_ref().filter(|v| v.id == h.id);
+    let st = preview.map_or_else(|| app.contour_handles_settings(h.id), |v| v.settings);
+    if let Some(v) = preview {
+        for path in &v.paths {
+            for (points, closed) in flatten(path, view) {
+                if points.len() >= 2 {
+                    haloed_polyline(painter, &points, closed, Color32::from_rgb(35, 148, 255));
+                }
+            }
+        }
+        let total = app.units.world_from_mm(st.total_mm());
+        let unit = app.units.short();
+        let label = if st.steps > 1 && h.steps.is_some() {
+            format!(
+                "{total:.3} {unit}  ({} × {:.3} {unit})",
+                st.steps,
+                app.units.world_from_mm(st.offset)
+            )
+        } else {
+            format!("{total:.3} {unit}")
+        };
+        crate::corner_widgets::tag(painter, z + egui::vec2(14.0, -32.0), &label);
+    }
+    haloed_polyline(painter, &[a, z], false, ink);
+    let dx = egui::vec2(h.dir as f32, 0.0);
+    let dy = egui::vec2(0.0, 4.5);
+    let diamond = egui::vec2(5.0, 0.0);
+    painter.add(egui::Shape::convex_polygon(
+        vec![a - dy, a + diamond, a + dy, a - diamond],
+        Color32::WHITE,
+        stroke,
+    ));
+    if (z - a).length() > side + 12.0 {
+        let tip = z - dx * (side * 0.5 + 2.0);
+        painter.add(egui::Shape::convex_polygon(
+            vec![tip, tip - dx * 7.0 + dy, tip - dx * 7.0 - dy],
+            ink,
+            EStroke::new(1.0, Color32::WHITE),
+        ));
+    }
+    if let Some(q) = h.step_grip(view.zoom(), side) {
         let q = view.to_screen(q);
-        let fill = if held(crate::contour_tool::ContourHandle::Steps) {
+        if (q.y - z.y).abs() > 1.0 {
+            painter.line_segment([egui::pos2(q.x, z.y), q], stroke);
+        }
+        let fill = if matches!(
+            app.contour_handle_drag,
+            Some(crate::contour_tool::ContourHandle::Steps)
+        ) {
             Tokens::SELECTION
         } else {
             Color32::WHITE
         };
-        let rect = ERect::from_center_size(q, egui::vec2(side * 0.6, side + 4.0));
+        let rect = ERect::from_center_size(q, egui::vec2(side * 0.6, side + 2.0));
         painter.rect_filled(rect, 1.0, fill);
-        painter.rect_stroke(
-            rect,
-            1.0,
-            EStroke::new(1.0, Tokens::SELECTION),
-            egui::StrokeKind::Outside,
-        );
+        painter.rect_stroke(rect, 1.0, stroke, egui::StrokeKind::Outside);
     }
-    let fill = if held(crate::contour_tool::ContourHandle::Offset) {
-        Tokens::SELECTION
-    } else {
-        Color32::WHITE
-    };
+    let fill = to_color32(st.fill_to);
     let rect = ERect::from_center_size(z, egui::vec2(side, side));
     painter.rect_filled(rect, 0.0, fill);
     painter.rect_stroke(
-        rect,
+        rect.expand(1.0),
         0.0,
-        EStroke::new(1.0, Tokens::SELECTION),
+        EStroke::new(1.0, Color32::WHITE),
         egui::StrokeKind::Outside,
     );
+    painter.rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Outside);
 }
 
 /// Pick tool, a live Fit Objects to Path selected: a diamond on the
@@ -2088,7 +2738,7 @@ fn draw_live_fit_handles(app: &App, painter: &Painter) {
 /// the object's middle and the square at its end (#1280), filled while it
 /// is dragged.
 /// The handles of the selected object's Grid effect: round ones for the
-/// gaps, a square one for how many cells.
+/// gaps, a diamond for the row shift, a square one for how many cells.
 fn draw_grid_handles(app: &App, painter: &Painter) {
     use crate::grid_handles::GridHandle;
     let view = &app.view;
@@ -2102,6 +2752,16 @@ fn draw_grid_handles(app: &App, painter: &Painter) {
                 painter.circle_filled(q, 4.5, fill);
                 painter.circle_stroke(q, 4.5, line);
             }
+            // The row shift: a diamond, apart from the gaps (#4624).
+            GridHandle::Shift => {
+                let pts = vec![
+                    q + egui::vec2(0.0, -5.5),
+                    q + egui::vec2(5.5, 0.0),
+                    q + egui::vec2(0.0, 5.5),
+                    q + egui::vec2(-5.5, 0.0),
+                ];
+                painter.add(egui::Shape::convex_polygon(pts, fill, line));
+            }
             GridHandle::Count => {
                 let r = ERect::from_center_size(q, egui::vec2(8.0, 8.0));
                 painter.rect_filled(r, 0.0, fill);
@@ -2109,6 +2769,56 @@ fn draw_grid_handles(app: &App, painter: &Painter) {
             }
         }
     }
+}
+
+/// The document grid's axis controls (#4395): a round handle at the
+/// origin, a red arrow along the first axis and a green one along the
+/// second, each ending in a square handle; the one held filled.
+fn draw_grid_axis_controls(app: &App, painter: &Painter) {
+    use crate::grid_axis::AxisPart;
+    let handles = app.grid_axis_handles();
+    let Some(&(_, origin, _)) = handles.first() else {
+        return;
+    };
+    let view = &app.view;
+    let o = view.to_screen(origin);
+    let held = |part: AxisPart| matches!(&app.drag, Drag::GridAxis { part: p, .. } if *p == part);
+    for &(part, at, _) in &handles[1..] {
+        let color = if part == AxisPart::First {
+            Color32::from_rgb(0xE0, 0x3C, 0x3C)
+        } else {
+            Color32::from_rgb(0x2E, 0xA0, 0x44)
+        };
+        let q = view.to_screen(at);
+        let d = q - o;
+        let len = d.length();
+        if len < 1.0 {
+            continue;
+        }
+        let u = d / len;
+        let n = egui::vec2(-u.y, u.x);
+        let halo = EStroke::new(3.5, Color32::from_white_alpha(200));
+        painter.line_segment([o, q - u * 9.0], halo);
+        painter.line_segment([o, q - u * 9.0], EStroke::new(1.6, color));
+        let tip = q - u * 5.0;
+        painter.add(egui::Shape::convex_polygon(
+            vec![tip + u * 1.0, tip - u * 8.0 + n * 4.5, tip - u * 8.0 - n * 4.5],
+            color,
+            EStroke::new(1.0, Color32::WHITE),
+        ));
+        let r = ERect::from_center_size(q, egui::vec2(8.0, 8.0));
+        let fill = if held(part) { color } else { Color32::WHITE };
+        painter.rect_filled(r, 0.0, fill);
+        painter.rect_stroke(r, 0.0, EStroke::new(1.5, color), egui::StrokeKind::Outside);
+    }
+    let fill = if held(AxisPart::Origin) {
+        Tokens::SELECTION
+    } else {
+        Color32::WHITE
+    };
+    painter.circle_filled(o, 5.5, fill);
+    painter.circle_stroke(o, 5.5, EStroke::new(1.5, Tokens::SELECTION));
+    painter.circle_filled(o, 1.5, Tokens::SELECTION);
 }
 
 fn draw_offset_shadow_handle(app: &App, painter: &Painter) {
@@ -2234,6 +2944,13 @@ fn draw_anchors(app: &App, painter: &Painter) {
                 shown.push((id, false));
             }
         }
+        // An end of a connector dragged with the Shape tool: the anchors
+        // of the object it would join (#3860).
+        (Tool::Shape, Drag::Node { .. } | Drag::NodeMove { .. }) => {
+            if let Some(id) = app.pointer_page.and_then(|p| app.connector_end_target(p)) {
+                shown.push((id, false));
+            }
+        }
         _ => {}
     }
     for (id, editing) in shown {
@@ -2278,24 +2995,78 @@ fn draw_frame_links(app: &App, painter: &Painter) {
         .filter(|s| matches!(s.kind, ShapeKind::Text { frame: Some(_), .. }) && !s.data.is_empty())
         .map(|s| s.id)
         .collect();
+    // Each chain once, however many of its frames are selected (#4775:
+    // its links were drawn again for each selected member).
+    let mut drawn: std::collections::HashSet<tracedraw_core::ShapeId> = Default::default();
+    // Only the frames of the page shown are joined by a line: frames of
+    // other pages share its coordinates, so a chain over ten pages drew
+    // ten lines across this one (#4891). A link to or from another page
+    // is a short arrow at the frame, with that page's number.
+    let doc = app.doc();
+    let layers = app.page_layers();
+    let on_page = |id| {
+        doc.top_level_of(id)
+            .is_some_and(|top| layers.iter().any(|l| l.shapes.iter().any(|s| s.id == top)))
+    };
+    let page_no = |id| {
+        let top = doc.top_level_of(id)?;
+        doc.pages
+            .iter()
+            .position(|p| p.layers.iter().any(|l| l.shapes.iter().any(|s| s.id == top)))
+            .map(|i| i + 1)
+    };
+    let arrow = |from: egui::Pos2, to: egui::Pos2| {
+        painter.line_segment([from, to], stroke);
+        let d = (to - from).normalized();
+        let n = egui::vec2(-d.y, d.x);
+        painter.add(epaint::PathShape::convex_polygon(
+            vec![to, to - d * 8.0 + n * 4.0, to - d * 8.0 - n * 4.0],
+            Tokens::SELECTION,
+            EStroke::NONE,
+        ));
+    };
+    let label = |at: egui::Pos2, page: Option<usize>, align: egui::Align2| {
+        if let Some(n) = page {
+            painter.text(
+                at,
+                align,
+                format!("{} {n}", crate::i18n::tr("docker.link_page")),
+                egui::FontId::proportional(11.0),
+                Tokens::SELECTION,
+            );
+        }
+    };
     for id in &linked {
-        for pair in app.chain_of(*id).windows(2) {
-            let (Some(a), Some(b)) = (app.doc().find_shape(pair[0]), app.doc().find_shape(pair[1]))
-            else {
+        if drawn.contains(id) {
+            continue;
+        }
+        let chain = app.chain_of(*id);
+        drawn.extend(chain.iter().copied());
+        for pair in chain.windows(2) {
+            let (Some(a), Some(b)) = (doc.find_shape(pair[0]), doc.find_shape(pair[1])) else {
                 continue;
             };
             let (ba, bb) = (a.bounds(), b.bounds());
             let from = view.to_screen(Point::new(ba.x1, ba.y0));
             let to = view.to_screen(Point::new(bb.x0, bb.y1));
-            painter.line_segment([from, to], stroke);
-            painter.circle_filled(from, 3.0, Tokens::SELECTION);
-            let d = (to - from).normalized();
-            let n = egui::vec2(-d.y, d.x);
-            painter.add(epaint::PathShape::convex_polygon(
-                vec![to, to - d * 8.0 + n * 4.0, to - d * 8.0 - n * 4.0],
-                Tokens::SELECTION,
-                EStroke::NONE,
-            ));
+            match (on_page(a.id), on_page(b.id)) {
+                (true, true) => {
+                    arrow(from, to);
+                    painter.circle_filled(from, 3.0, Tokens::SELECTION);
+                }
+                (true, false) => {
+                    painter.circle_filled(from, 3.0, Tokens::SELECTION);
+                    let end = from + egui::vec2(24.0, 0.0);
+                    arrow(from, end);
+                    label(end + egui::vec2(4.0, 0.0), page_no(b.id), egui::Align2::LEFT_CENTER);
+                }
+                (false, true) => {
+                    let start = to - egui::vec2(24.0, 0.0);
+                    arrow(start, to);
+                    label(start - egui::vec2(4.0, 0.0), page_no(a.id), egui::Align2::RIGHT_CENTER);
+                }
+                (false, false) => {}
+            }
         }
     }
 }
@@ -2348,6 +3119,22 @@ fn draw_content_links(app: &App, painter: &Painter) {
         ];
         painter.extend(egui::Shape::dashed_line(&pts, stroke, 4.0, 3.0));
         chain_at(r);
+    }
+}
+
+/// The live fill chosen with Ctrl+click (#4300): its area outlined.
+fn draw_chosen_live_fill(app: &App, painter: &Painter) {
+    let Some(path) = app.chosen_live_fill_path() else {
+        return;
+    };
+    let stroke = EStroke::new(1.5, Tokens::SELECTION);
+    for (mut pts, closed) in flatten(&path, &app.view) {
+        if closed {
+            if let Some(first) = pts.first().copied() {
+                pts.push(first);
+            }
+        }
+        painter.extend(egui::Shape::dashed_line(&pts, stroke, 5.0, 3.0));
     }
 }
 
@@ -2446,9 +3233,17 @@ pub(crate) fn start_frame(app: &App) -> Option<Rect> {
         .filter(|r| r.width().is_finite() && r.height().is_finite())
 }
 
+thread_local! {
+    /// The page drawn this frame is a whole render of the live drag
+    /// preview as the drag stands now (#4475).
+    static LIVE_PREVIEW_SHOWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Whether the drag outline shows while the selection is transformed:
-/// always, unless the objects are drawn where they go (`live`) and
-/// Options > Display has the outline over them off (#3704).
+/// always, unless the objects are drawn where they go (`live`: the page
+/// shown is the render of the drag as it stands, not an earlier
+/// position, one on its way or one that failed, #4475) and Options >
+/// Display has the outline over them off (#3704).
 fn shows_transform_outline(app: &App, live: bool) -> bool {
     !live || app.settings.transform_outline_over_objects
 }
@@ -2482,11 +3277,42 @@ pub fn draw_transform_outline(app: &App, painter: &Painter, t: Affine) {
 /// not the one beneath it (#3569). A symmetry out of edit mode goes
 /// whole: its copies too, also those of one inside a group.
 pub fn transform_outline_paths(app: &App, s: &tracedraw_core::Shape, t: Affine) -> Vec<BezPath> {
+    // A symbol instance, alone or inside groups, shows its symbol's
+    // objects, not the stand-in square an instance has without its
+    // symbol table (#4474).
+    let drawn = s
+        .holds_symbol_instance()
+        .then(|| app.with_symbols_drawn(s))
+        .flatten();
+    let s = drawn.as_ref().unwrap_or(s);
     let mut moved = s.clone();
     moved.transform_by(t);
     let mut paths = Vec::new();
     match app.live_frame(s.id, t) {
         Some(live) => paths.push(live.outline.clone()),
+        // A paragraph text too long to flow anew at each step: the frame
+        // follows alone and the text flows on release. Its letters
+        // scaled with the frame showed the text squashed or stretched,
+        // as the release does not make it (#5828).
+        None if app.resizes_text_frame(s.id, t) => match moved.text_frame_corners() {
+            Some(c) => paths.push(BezPath::from_vec(vec![
+                tracedraw_core::geometry::PathEl::MoveTo(c[0]),
+                tracedraw_core::geometry::PathEl::LineTo(c[1]),
+                tracedraw_core::geometry::PathEl::LineTo(c[2]),
+                tracedraw_core::geometry::PathEl::LineTo(c[3]),
+                tracedraw_core::geometry::PathEl::ClosePath,
+            ])),
+            None => paths.push(s.page_path_after(t)),
+        },
+        // A text fitted to a path stays on it, its letters scaled on
+        // release (#2962): the outline shows them there, not the text and
+        // its path scaled away from the curve (#5929).
+        None if app.resizes_fitted_text(s.id, t, &app.selection) => {
+            match app.fitted_text_after(s.id, t) {
+                Some(after) => paths.push(after.page_path()),
+                None => paths.push(s.page_path_after(t)),
+            }
+        }
         None if holds_outline_warp(&moved) => warped_outlines(&moved, &mut paths),
         None => paths.push(s.page_path_after(t)),
     }
@@ -2564,6 +3390,7 @@ fn draw_along_path(app: &App, painter: &Painter, start: Point, current: Point) {
 /// drag colour, with a word by the pointer saying what a click does.
 fn draw_text_tool_path_hover(app: &App, painter: &Painter, p: Point) {
     let Some(id) = app.text_tool_path_at(p) else {
+        draw_text_tool_inside_hover(app, painter, p);
         return;
     };
     let Some(s) = app.doc().find_shape(id) else {
@@ -2579,6 +3406,30 @@ fn draw_text_tool_path_hover(app: &App, painter: &Painter, p: Point) {
         app.view.to_screen(p) + egui::vec2(12.0, 14.0),
         egui::Align2::LEFT_TOP,
         crate::i18n::tr("canvas.type_along_path"),
+        egui::FontId::proportional(11.0),
+        Tokens::DRAG_OUTLINE,
+    );
+}
+
+/// The closed shape a Text tool click would type inside (D#3238, with
+/// the option on), outlined in the drag colour, with a word by the
+/// pointer saying so.
+fn draw_text_tool_inside_hover(app: &App, painter: &Painter, p: Point) {
+    let Some(id) = app.text_tool_inside_at(p) else {
+        return;
+    };
+    let Some(s) = app.doc().find_shape(id) else {
+        return;
+    };
+    for (pts, closed) in flatten(&s.page_path(), &app.view) {
+        if pts.len() > 1 {
+            haloed_polyline(painter, &pts, closed, Tokens::DRAG_OUTLINE);
+        }
+    }
+    painter.text(
+        app.view.to_screen(p) + egui::vec2(12.0, 14.0),
+        egui::Align2::LEFT_TOP,
+        crate::i18n::tr("canvas.type_inside_shape"),
         egui::FontId::proportional(11.0),
         Tokens::DRAG_OUTLINE,
     );
@@ -2631,6 +3482,10 @@ fn draw_text_path_preview(app: &App, painter: &Painter, p: Point) {
 /// line out past the frame too, so where the contents sit inside it can
 /// be seen while the frame is placed or its contents edited (#3804).
 fn draw_clip_contents_outline(app: &App, painter: &Painter, preview: Option<Affine>) {
+    // Options > Display > Dashed outline of clip frame contents.
+    if !app.settings.clip_contents_outline {
+        return;
+    }
     let shapes = app.selected_rc();
     let [s] = shapes.as_slice() else {
         return;
@@ -2654,7 +3509,44 @@ fn draw_clip_contents_outline(app: &App, painter: &Painter, preview: Option<Affi
     }
 }
 
+/// One clip frame selected, with Options > Display > the frame's own
+/// outline on: the frame's shape as a solid line over its contents, so
+/// its edge shows over a picture inside it (#3804).
+fn draw_clip_frame_outline(app: &App, painter: &Painter, preview: Option<Affine>) {
+    if !app.settings.clip_frame_outline {
+        return;
+    }
+    let shapes = app.selected_rc();
+    let [s] = shapes.as_slice() else {
+        return;
+    };
+    let ShapeKind::ClipFrame { frame, .. } = &s.kind else {
+        return;
+    };
+    let mut f = (**frame).clone();
+    f.transform_by(preview.unwrap_or(Affine::IDENTITY) * s.transform);
+    let halo = EStroke::new(3.0, Color32::from_white_alpha(170));
+    let line = EStroke::new(1.0, Color32::from_rgb(0, 120, 215));
+    for (mut pts, closed) in flatten(&f.page_path(), &app.view) {
+        if closed {
+            if let Some(first) = pts.first().copied() {
+                pts.push(first);
+            }
+        }
+        painter.add(egui::Shape::line(pts.clone(), halo));
+        painter.add(egui::Shape::line(pts, line));
+    }
+}
+
 fn draw_selection(app: &App, painter: &Painter, preview: Option<Affine>) {
+    if app
+        .curve
+        .as_ref()
+        .and_then(|curve| curve.continues)
+        .is_some()
+    {
+        return;
+    }
     let shapes = app.selected_rc();
     if shapes.is_empty() {
         return;
@@ -2676,6 +3568,18 @@ fn draw_selection(app: &App, painter: &Painter, preview: Option<Affine>) {
     if app.tool == Tool::Shape {
         draw_nodes(app, painter);
         return;
+    }
+    // The key object (#5033): a second, heavier box just outside it.
+    if preview.is_none() && app.tool == Tool::Pick {
+        if let Some(s) = app.key_object_in_selection().and_then(|k| app.doc().find_shape(k)) {
+            let kr = view.rect_to_screen(app.align_box(s)).expand(3.0);
+            painter.rect_stroke(
+                kr,
+                0.0,
+                EStroke::new(2.0, Tokens::SELECTION),
+                egui::StrokeKind::Outside,
+            );
+        }
     }
     // The Common Shapes tool shows the handles of the selected shapes it
     // drew, which it drags as the Shape tool does (#4045).
@@ -2745,6 +3649,7 @@ fn draw_selection(app: &App, painter: &Painter, preview: Option<Affine>) {
     }
     if pick {
         draw_clip_contents_outline(app, painter, preview);
+        draw_clip_frame_outline(app, painter, preview);
     }
     if app.rotate_mode && pick {
         // Rotation arrows at corners, skew arrows at edges, the centre of
@@ -2759,8 +3664,9 @@ fn draw_selection(app: &App, painter: &Painter, preview: Option<Affine>) {
         painter.circle_filled(c, 3.0, Color32::WHITE);
         painter.circle_stroke(c, 8.0, EStroke::new(2.0, Color32::BLACK));
         painter.circle_filled(c, 2.0, Color32::BLACK);
+        let ink = handle_ink(app, &shapes);
         for (h, p) in app.handle_positions(bounds) {
-            draw_rotate_handle(painter, p, h);
+            draw_rotate_handle(painter, p, h, ink);
         }
     } else {
         // Eight square handles just outside the selection box, which has
@@ -2770,14 +3676,15 @@ fn draw_selection(app: &App, painter: &Painter, preview: Option<Affine>) {
         let size = app.handle_size();
         // Black with a white edge, so they show on a dark drawing (#670).
         let edge = EStroke::new(1.0, Color32::WHITE);
+        let ink = handle_ink(app, &shapes);
         for (_, p) in app.handle_positions(bounds) {
             if nested {
-                painter.circle(p, size / 2.0 + 0.5, Color32::BLACK, edge);
+                painter.circle(p, size / 2.0 + 0.5, ink, edge);
             } else {
                 painter.rect(
                     ERect::from_center_size(p, egui::vec2(size, size)),
                     0.0,
-                    Color32::BLACK,
+                    ink,
                     edge,
                     epaint::StrokeKind::Outside,
                 );
@@ -2855,6 +3762,14 @@ pub(crate) fn pick_node_marks_every(shapes: &[tracedraw_core::Shape]) -> Vec<Poi
         }
         let transform = parent * s.transform;
         match &s.kind {
+            // A formula is set like a text: no marks, the letters' nodes
+            // would cover it (#4453).
+            ShapeKind::Path { .. } if crate::formula::FormulaSpec::of_shape(s).is_some() => {}
+            // One mark an object: the first node, read without listing
+            // every node of a long curve (#4928).
+            ShapeKind::Path { path, .. } if s.spline.is_none() && limit == 1 => {
+                out.extend(tracedraw_core::nodes::first_node_pos(path).map(|p| transform * p));
+            }
             ShapeKind::Path { path, .. } if s.spline.is_none() => {
                 out.extend(
                     tracedraw_core::nodes::nodes(path)
@@ -2901,11 +3816,12 @@ pub(crate) fn pick_node_marks_first(shapes: &[tracedraw_core::Shape]) -> Vec<Poi
     for s in shapes {
         match &s.kind {
             ShapeKind::Path { path, .. } if s.spline.is_none() => {
+                // The subpath starts are the MoveTo points: no list of
+                // every node of a long curve is made (#4928).
                 out.extend(
-                    tracedraw_core::nodes::nodes(path)
-                        .into_iter()
-                        .filter(|n| n.is_start)
-                        .map(|n| s.transform * n.pos),
+                    tracedraw_core::nodes::start_points(path)
+                        .take(PICK_NODE_MARKS_MAX + 1 - out.len())
+                        .map(|p| s.transform * p),
                 );
             }
             _ => out.extend(crate::kind_nodes::nodes(s).first().map(|(_, p)| *p)),
@@ -2922,7 +3838,7 @@ pub(crate) fn pick_node_marks_first(shapes: &[tracedraw_core::Shape]) -> Vec<Poi
 /// and bottom, up and down at the left and right). Black, 2 points thick,
 /// with solid heads, over a white edge so it shows on a dark drawing
 /// (#1664).
-fn draw_rotate_handle(painter: &Painter, p: Pos2, h: Handle) {
+fn draw_rotate_handle(painter: &Painter, p: Pos2, h: Handle, ink: Color32) {
     draw_rotate_arrows(
         painter,
         p,
@@ -2931,7 +3847,26 @@ fn draw_rotate_handle(painter: &Painter, p: Pos2, h: Handle) {
         4.0,
         EStroke::new(1.5, Color32::WHITE),
     );
-    draw_rotate_arrows(painter, p, h, Color32::BLACK, 2.0, EStroke::NONE);
+    draw_rotate_arrows(painter, p, h, ink, 2.0, EStroke::NONE);
+}
+
+/// The blue of the selection handles of symbol instances (#5163).
+pub(crate) const SYMBOL_HANDLE: Color32 = Color32::from_rgb(0, 102, 204);
+
+/// The colour of the selection handles: black, or blue when every
+/// selected object is a symbol instance and Customization > Appearance asks for
+/// it (#5163), so a symbol is told apart from a plain object at a glance.
+fn handle_ink(app: &App, shapes: &[tracedraw_core::Shape]) -> Color32 {
+    let symbols = app.settings.symbol_handles_blue
+        && !shapes.is_empty()
+        && shapes
+            .iter()
+            .all(|s| matches!(s.kind, ShapeKind::SymbolInstance { .. }));
+    if symbols {
+        SYMBOL_HANDLE
+    } else {
+        Color32::BLACK
+    }
 }
 
 /// One pass of [`draw_rotate_handle`]: its arrows in `ink`, `width` thick,
@@ -3082,6 +4017,33 @@ fn draw_pending_text_link(app: &App, painter: &Painter, pointer: Option<Pos2>) {
     painter.circle_filled(from, 2.5, Tokens::SELECTION);
 }
 
+/// A measure being typed while drawing (#6290), in a small box beside
+/// the pointer, with the drawing's unit when none was typed.
+fn draw_typed_measure(app: &App, painter: &Painter) {
+    if !app.typing_measure() {
+        return;
+    }
+    let Some(at) = app.pointer_page.map(|p| app.view.to_screen(p)) else {
+        return;
+    };
+    let text = format!("{} ({})", app.typed_measure.replace('\t', "; "), app.units.id());
+    let galley = painter.layout_no_wrap(
+        text,
+        egui::FontId::proportional(12.0),
+        Color32::BLACK,
+    );
+    let pos = at + egui::vec2(16.0, 16.0);
+    let r = ERect::from_min_size(pos, galley.size()).expand2(egui::vec2(5.0, 3.0));
+    painter.rect(
+        r,
+        3.0,
+        Color32::from_rgb(255, 255, 225),
+        EStroke::new(1.0, Color32::from_gray(90)),
+        epaint::StrokeKind::Inside,
+    );
+    painter.galley(pos, galley, Color32::BLACK);
+}
+
 /// The hint an empty paragraph text frame shows on screen, in grey in
 /// the middle of the frame: what to do with it. Only where the frame is
 /// large enough on screen to hold it; never printed or exported, as the
@@ -3112,16 +4074,36 @@ fn draw_text_frames(app: &App, painter: &Painter, preview: Option<Affine>) {
     // A text that does not fit: red, with a tab holding a down arrow
     // below the frame's middle.
     let red = OVERFLOW_RED;
-    for f in app.shown_text_frames(preview) {
+    // Only the frames the window shows, with room for their flow tabs
+    // and the empty frame's hint (#5466).
+    let reach = 3.0 * app.handle_size() + 24.0;
+    let seen = app
+        .view
+        .visible_page_rect(painter.clip_rect().expand(reach));
+    for f in app.shown_text_frames_in(preview, Some(seen)) {
         let mut pts: Vec<Pos2> = f.corners.iter().map(|p| app.view.to_screen(*p)).collect();
         pts.push(pts[0]);
         let color = text_frame_color(&f);
-        painter.extend(egui::Shape::dashed_line(
-            &pts,
-            EStroke::new(1.0, color),
-            4.0,
-            3.0,
-        ));
+        match &f.outline {
+            // Along the shape the lines stay inside (#6381).
+            Some(parts) => {
+                for part in parts {
+                    let line: Vec<Pos2> = part.iter().map(|p| app.view.to_screen(*p)).collect();
+                    painter.extend(egui::Shape::dashed_line(
+                        &line,
+                        EStroke::new(1.0, color),
+                        4.0,
+                        3.0,
+                    ));
+                }
+            }
+            None => painter.extend(egui::Shape::dashed_line(
+                &pts,
+                EStroke::new(1.0, color),
+                4.0,
+                3.0,
+            )),
+        }
         if f.empty_hint {
             draw_empty_frame_hint(painter, &pts);
         }
@@ -3201,35 +4183,114 @@ fn draw_edited_clip_frame(app: &App, painter: &Painter) {
     }
 }
 
+/// A symbol edited in place: a box around its objects, so the one being
+/// edited reads apart from its other instances (#5088).
+fn draw_symbol_in_place_box(app: &App, painter: &Painter) {
+    if !app.symbol_edit_in_place() {
+        return;
+    }
+    let Some(b) = app
+        .clip_edit_contents()
+        .iter()
+        .filter_map(|id| app.doc().find_shape(*id).map(|s| s.bounds()))
+        .reduce(|a, b| a.union(b))
+    else {
+        return;
+    };
+    let pad = 6.0 / app.view.zoom().max(0.01) as f64;
+    let b = b.inflate(pad, pad);
+    let corners = [
+        Point::new(b.x0, b.y0),
+        Point::new(b.x1, b.y0),
+        Point::new(b.x1, b.y1),
+        Point::new(b.x0, b.y1),
+        Point::new(b.x0, b.y0),
+    ];
+    let pts: Vec<Pos2> = corners.iter().map(|p| app.view.to_screen(*p)).collect();
+    let orange = Color32::from_rgb(0xFF, 0x7A, 0x00);
+    painter.add(egui::Shape::line(pts.clone(), EStroke::new(3.0, Color32::WHITE)));
+    painter.extend(egui::Shape::dashed_line(&pts, EStroke::new(1.5, orange), 6.0, 4.0));
+}
+
+/// Positions in an immutable document revision, not copies of the shapes.
+#[derive(Default)]
+pub(crate) struct CanvasMarkers {
+    key: Option<(u64, u64, tracedraw_core::PageId)>,
+    text: Vec<(usize, usize)>,
+    clips: Vec<(usize, usize)>,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times a canvas marker index was built on this thread.
+    pub(crate) static MARKER_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl App {
+    pub(crate) fn for_canvas_marker(&self, text: bool, mut visit: impl FnMut(&tracedraw_core::Shape)) {
+        let Ok(page) = self.doc().page(self.page) else {
+            return;
+        };
+        let key = (self.engine.instance(), self.engine.revision(), self.page);
+        let mut index = self.canvas_markers.borrow_mut();
+        // Typing in one text, dragging one curve's node or painting one
+        // object keeps every object in its slot: the index stands (#6076).
+        if let Some((instance, revision, page)) = index.key {
+            if instance == key.0 && page == key.2 && self.engine.slots_unchanged_since(revision) {
+                index.key = Some(key);
+            }
+        }
+        if index.key != Some(key) {
+            index.key = Some(key);
+            #[cfg(test)]
+            MARKER_BUILDS.with(|n| n.set(n.get() + 1));
+            index.text.clear();
+            index.clips.clear();
+            for (layer, l) in page.layers.iter().enumerate().filter(|(_, l)| l.visible) {
+                for (i, s) in l.shapes.iter().enumerate().filter(|(_, s)| s.visible) {
+                    match &s.kind {
+                        ShapeKind::Text { frame: Some(_), on_path: None, .. } => {
+                            index.text.push((layer, i));
+                        }
+                        ShapeKind::ClipFrame { contents, .. } if contents.is_empty() => {
+                            index.clips.push((layer, i));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        let entries = if text { &index.text } else { &index.clips };
+        for &(layer, i) in entries {
+            if let Some(shape) = page.layers.get(layer).and_then(|l| l.shapes.get(i)) {
+                visit(shape);
+            }
+        }
+    }
+}
+
 /// Empty clip frames show two grey diagonals on screen (Options >
 /// Clip Frames > Show lines in empty clip frames).
 fn draw_empty_clip_frames(app: &App, painter: &Painter) {
     if !app.settings.clip_frame.empty_lines {
         return;
     }
-    let Ok(page) = app.doc().page(app.page) else {
-        return;
-    };
     let stroke = EStroke::new(1.0, Color32::from_gray(160));
-    for s in page
-        .layers
-        .iter()
-        .filter(|l| l.visible)
-        .flat_map(|l| &l.shapes)
-    {
-        if app.symbol_edit_index().is_some() && app.outside_clip_edit(s.id) {
-            continue;
+    let isolated = app.symbol_clean_sheet();
+    app.for_canvas_marker(false, |s| {
+        if isolated && app.outside_clip_edit(s.id) {
+            return;
         }
         if let ShapeKind::ClipFrame { contents, .. } = &s.kind {
             if contents.is_empty() && s.visible {
                 for (a, b) in
-                    empty_frame_marks(&s.page_path(), 0.25 / app.view.zoom.max(0.05) as f64)
+                    empty_frame_marks(&s.page_path(), 0.25 / app.view.zoom().max(0.05) as f64)
                 {
                     painter.line_segment([app.view.to_screen(a), app.view.to_screen(b)], stroke);
                 }
             }
         }
-    }
+    });
 }
 
 /// The two diagonals of an empty clip frame's box, kept to the parts that
@@ -3327,7 +4388,7 @@ pub fn grid_thinning(spacing_px: f64, min_px: f64) -> f64 {
     if !(spacing_px.is_finite() && spacing_px > 0.0) {
         return f64::INFINITY;
     }
-    for k in 0..12 {
+    for k in 0..24 {
         for m in [1.0, 2.0, 5.0] {
             let f = m * 10f64.powi(k);
             if spacing_px * f >= min_px {
@@ -3359,22 +4420,29 @@ pub fn grid_positions(a: f64, b: f64, origin: f64, step: f64) -> Vec<f64> {
 /// is faint rather than a shimmering pattern (#2313). Each line or dot
 /// lands on one whole device pixel, also when the interface is scaled
 /// by a fraction (a line one point wide there covers one or two device
-/// pixels by turns, which drew the grid as moire).
+/// pixels by turns, which drew the grid as moire). Subdivisions, gutters
+/// and angled axes (#4395) go through [`draw_grid_general`].
 fn draw_grid(app: &App, painter: &Painter, rect: ERect) {
     let view = &app.view;
-    let meta = &app.doc().metadata;
-    let grid = meta.grid;
-    let origin = app.grid_origin();
-    let zoom = view.zoom as f64;
+    let grid = app.grid_settings();
+    let geom = app.grid_geom();
+    let origin = geom.origin;
+    let zoom = view.zoom() as f64;
     let ppp = painter.ctx().pixels_per_point();
     let dots = grid.display == tracedraw_core::document::GridDisplay::Dots;
+    let (major, minor) = grid_colors(&grid, dots);
+    if !geom.plain() {
+        draw_grid_general(app, painter, rect, &geom, dots, major, minor);
+        return;
+    }
     let min_px = if dots { GRID_MIN_DOTS } else { GRID_MIN_LINES };
+    let (spacing_x, spacing_y) = (geom.axes[0].spacing, geom.axes[1].spacing);
     let (fx, fy) = (
-        grid_thinning(grid.spacing_x * zoom, min_px),
-        grid_thinning(grid.spacing_y * zoom, min_px),
+        grid_thinning(spacing_x * zoom, min_px),
+        grid_thinning(spacing_y * zoom, min_px),
     );
-    let sx = grid.spacing_x.max(1e-6) * fx;
-    let sy = grid.spacing_y.max(1e-6) * fy;
+    let sx = spacing_x.max(1e-6) * fx;
+    let sy = spacing_y.max(1e-6) * fy;
     let tl = view.to_page(rect.left_top());
     let br = view.to_page(rect.right_bottom());
     let xs: Vec<f32> = grid_positions(tl.x, br.x, origin.x, sx)
@@ -3394,18 +4462,12 @@ fn draw_grid(app: &App, painter: &Painter, rect: ERect) {
             return;
         }
         let fade = grid_fade((sx * zoom).min(sy * zoom), min_px);
-        let c = GRID_DOT.gamma_multiply(fade);
-        for x in &xs {
-            for y in &ys {
-                px.rect(
-                    ERect::from_min_size(Pos2::new(*x, *y), egui::vec2(one, one)),
-                    c,
-                );
-            }
-        }
+        let c = major.gamma_multiply(fade);
+        painter.add(egui::Shape::Mesh(dots_mesh(&xs, &ys, one, c)));
+        return;
     } else {
-        let cx = GRID_LINE.gamma_multiply(grid_fade(sx * zoom, min_px));
-        let cy = GRID_LINE.gamma_multiply(grid_fade(sy * zoom, min_px));
+        let cx = major.gamma_multiply(grid_fade(sx * zoom, min_px));
+        let cy = major.gamma_multiply(grid_fade(sy * zoom, min_px));
         for x in &xs {
             px.rect(
                 ERect::from_min_max(Pos2::new(*x, rect.top()), Pos2::new(x + one, rect.bottom())),
@@ -3417,6 +4479,230 @@ fn draw_grid(app: &App, painter: &Painter, rect: ERect) {
                 ERect::from_min_max(Pos2::new(rect.left(), *y), Pos2::new(rect.right(), y + one)),
                 cy,
             );
+        }
+    }
+    px.paint(painter);
+}
+
+/// What a plain dots grid was last drawn from: its dots' places, size
+/// and colour.
+#[derive(PartialEq)]
+struct DotsKey {
+    xs: Vec<u32>,
+    ys: Vec<u32>,
+    one: u32,
+    color: Color32,
+}
+
+thread_local! {
+    /// The plain dots grid's mesh, kept for the frames that draw the same
+    /// dots: it was built again, one quad a dot, on every repaint, also
+    /// when only the pointer moved (#5914).
+    static DOTS_MESH: std::cell::RefCell<Option<(DotsKey, std::sync::Arc<epaint::Mesh>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The mesh of a dot `one` point wide in colour `c` at each of `xs` ×
+/// `ys` (whole device pixels), the last one again when nothing changed.
+fn dots_mesh(xs: &[f32], ys: &[f32], one: f32, c: Color32) -> std::sync::Arc<epaint::Mesh> {
+    let key = DotsKey {
+        xs: xs.iter().map(|x| x.to_bits()).collect(),
+        ys: ys.iter().map(|y| y.to_bits()).collect(),
+        one: one.to_bits(),
+        color: c,
+    };
+    DOTS_MESH.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if let Some((k, mesh)) = slot.as_ref() {
+            if *k == key {
+                return mesh.clone();
+            }
+        }
+        let mut mesh = epaint::Mesh::default();
+        for x in xs {
+            for y in ys {
+                mesh.add_colored_rect(
+                    ERect::from_min_size(Pos2::new(*x, *y), egui::vec2(one, one)),
+                    c,
+                );
+            }
+        }
+        let mesh = std::sync::Arc::new(mesh);
+        *slot = Some((key, mesh.clone()));
+        mesh
+    })
+}
+
+/// The grid lines' and subdivision lines' colours (#4395): the colours
+/// chosen in the Grid panel, the usual grey by default (darker for dots),
+/// each with its opacity; subdivisions take the lines' colour while the
+/// two are linked.
+pub fn grid_colors(
+    grid: &tracedraw_core::document::GridSettings,
+    dots: bool,
+) -> (Color32, Color32) {
+    let base = grid
+        .line_color
+        .map(to_color32)
+        .unwrap_or(if dots { GRID_DOT } else { GRID_LINE });
+    let sub = if grid.link_colors {
+        base
+    } else {
+        grid.sub_color.map(to_color32).unwrap_or(base)
+    };
+    let alpha = |v: f64| (if v.is_finite() { v } else { 1.0 }).clamp(0.0, 1.0) as f32;
+    (
+        base.gamma_multiply(alpha(grid.line_opacity)),
+        sub.gamma_multiply(alpha(grid.sub_opacity)),
+    )
+}
+
+/// Most lines of one family drawn, and most dots.
+const GRID_MAX_LINES: usize = 4000;
+const GRID_MAX_DOTS: usize = 200_000;
+/// Fewest screen points between two subdivision lines drawn.
+pub(crate) const GRID_MIN_SUB: f64 = 5.0;
+
+/// A grid with subdivisions, gutters or angled axes (#4395): each family
+/// of lines from one edge of the window to the other, thinned out and
+/// faded like the plain grid; subdivisions in their own colour once they
+/// are far enough apart; an angled grid's third direction when on. Lines
+/// along the window's axes land on whole device pixels.
+fn draw_grid_general(
+    app: &App,
+    painter: &Painter,
+    rect: ERect,
+    geom: &crate::grid_geom::GridGeom,
+    dots: bool,
+    major: Color32,
+    minor: Color32,
+) {
+    let view = &app.view;
+    let zoom = view.zoom() as f64;
+    let ppp = painter.ctx().pixels_per_point();
+    let one = 1.0 / ppp;
+    let min_px = if dots { GRID_MIN_DOTS } else { GRID_MIN_LINES };
+    let sin = geom.skew_sine();
+    // The window's corners in grid coordinates: the ranges to cover.
+    let corners: Vec<(f64, f64)> = [
+        rect.left_top(),
+        rect.right_top(),
+        rect.left_bottom(),
+        rect.right_bottom(),
+    ]
+    .into_iter()
+    .map(|c| geom.to_uv(view.to_page(c)))
+    .collect();
+    let lo = |f: fn(&(f64, f64)) -> f64| corners.iter().map(f).fold(f64::INFINITY, f64::min);
+    let hi = |f: fn(&(f64, f64)) -> f64| corners.iter().map(f).fold(f64::NEG_INFINITY, f64::max);
+    let (u0, u1) = (lo(|c| c.0), hi(|c| c.0));
+    let (v0, v1) = (lo(|c| c.1), hi(|c| c.1));
+    // Each family: the line coordinates, thinned to the zoom.
+    let family = |k: usize| {
+        let axis = geom.axes[k];
+        let cell_px = axis.pitch() * sin * zoom;
+        let every = grid_thinning(cell_px, min_px);
+        let sub_px = axis.spacing / f64::from(axis.divisions.max(1)) * sin * zoom;
+        let show_sub = every <= 1.0 && axis.divisions > 1 && sub_px >= GRID_MIN_SUB;
+        let (a, b) = if k == 0 { (u0, u1) } else { (v0, v1) };
+        let lines = axis.lines_between(a, b, every, show_sub, GRID_MAX_LINES);
+        let fade = grid_fade(cell_px * every, min_px);
+        let sub_fade = grid_fade(sub_px, GRID_MIN_SUB * 2.0);
+        (lines, fade, sub_fade)
+    };
+    let fams = [family(0), family(1)];
+    let mut px = crate::ui::rulers::Pixels::default();
+    if dots {
+        // A dot at each crossing of two cell edges.
+        let us: Vec<f64> = fams[0].0.iter().filter(|l| !l.1).map(|l| l.0).collect();
+        let vs: Vec<f64> = fams[1].0.iter().filter(|l| !l.1).map(|l| l.0).collect();
+        if us.len() * vs.len() > GRID_MAX_DOTS {
+            return;
+        }
+        let c = major.gamma_multiply(fams[0].1.min(fams[1].1));
+        for u in &us {
+            for v in &vs {
+                let q = view.to_screen(geom.from_uv(*u, *v));
+                if rect.contains(q) {
+                    let q = Pos2::new(device_pixel(q.x, ppp), device_pixel(q.y, ppp));
+                    px.rect(ERect::from_min_size(q, egui::vec2(one, one)), c);
+                }
+            }
+        }
+        px.paint(painter);
+        return;
+    }
+    let mut seg = |a: Point, b: Point, c: Color32| {
+        let (sa, sb) = (view.to_screen(a), view.to_screen(b));
+        let Some((sa, sb)) = clip_segment(sa, sb, rect) else {
+            return;
+        };
+        if (sa.x - sb.x).abs() < 0.01 {
+            let x = device_pixel(sa.x, ppp);
+            px.rect(
+                ERect::from_min_max(
+                    Pos2::new(x, sa.y.min(sb.y)),
+                    Pos2::new(x + one, sa.y.max(sb.y)),
+                ),
+                c,
+            );
+        } else if (sa.y - sb.y).abs() < 0.01 {
+            let y = device_pixel(sa.y, ppp);
+            px.rect(
+                ERect::from_min_max(
+                    Pos2::new(sa.x.min(sb.x), y),
+                    Pos2::new(sa.x.max(sb.x), y + one),
+                ),
+                c,
+            );
+        } else {
+            painter.line_segment([sa, sb], EStroke::new(one.max(0.8), c));
+        }
+    };
+    // Subdivisions first, under the cell edges.
+    for pass_sub in [true, false] {
+        for (k, (lines, fade, sub_fade)) in fams.iter().enumerate() {
+            let c = if pass_sub {
+                minor.gamma_multiply(*sub_fade)
+            } else {
+                major.gamma_multiply(*fade)
+            };
+            for (t, sub) in lines {
+                if *sub != pass_sub {
+                    continue;
+                }
+                let (a, b) = if k == 0 {
+                    (geom.from_uv(*t, v0), geom.from_uv(*t, v1))
+                } else {
+                    (geom.from_uv(u0, *t), geom.from_uv(u1, *t))
+                };
+                seg(a, b, c);
+            }
+        }
+    }
+    if geom.third {
+        // Lines u/s0 - v/s1 = k through the cell corners.
+        let (s0, s1) = (geom.axes[0].spacing, geom.axes[1].spacing);
+        let ks: Vec<f64> = corners.iter().map(|(u, v)| u / s0 - v / s1).collect();
+        let k0 = ks.iter().copied().fold(f64::INFINITY, f64::min).floor();
+        let k1 = ks.iter().copied().fold(f64::NEG_INFINITY, f64::max).ceil();
+        let dir = geom.axes[0].dir * s0 + geom.axes[1].dir * s1;
+        let len = dir.hypot().max(1e-9);
+        // Distance between two such lines on screen.
+        let gap_px = (s0 * s1 * sin / len) * zoom;
+        let every = grid_thinning(gap_px, min_px);
+        if every.is_finite() && (k1 - k0) / every < GRID_MAX_LINES as f64 {
+            let c = major.gamma_multiply(grid_fade(gap_px * every, min_px));
+            let t0 = (v0 / s1).min(u0 / s0) - (k1 - k0).abs() - 1.0;
+            let t1 = (v1 / s1).max(u1 / s0) + (k1 - k0).abs() + 1.0;
+            let step = every.max(1.0);
+            let mut k = (k0 / step).floor() * step;
+            while k <= k1 {
+                let a = geom.from_uv((k + t0) * s0, t0 * s1);
+                let b = geom.from_uv((k + t1) * s0, t1 * s1);
+                seg(a, b, c);
+                k += step;
+            }
         }
     }
     px.paint(painter);
@@ -3466,7 +4752,7 @@ fn hline_rect(y: f32, r: ERect) -> ERect {
 /// the "start from top" distance down, in the grid's colour.
 fn draw_baseline_grid(app: &App, painter: &Painter, rect: ERect, paper: ERect) {
     let grid = app.doc().metadata.grid;
-    if grid.baseline_spacing * (app.view.zoom as f64) < 2.0 {
+    if grid.baseline_spacing * (app.view.zoom() as f64) < 2.0 {
         return;
     }
     let color = to_color32(grid.baseline_color);
@@ -3482,7 +4768,7 @@ fn draw_baseline_grid(app: &App, painter: &Painter, rect: ERect, paper: ERect) {
 
 /// Screen pixels per document pixel at the current zoom.
 pub fn screen_px_per_doc_px(app: &App) -> f64 {
-    app.view.zoom as f64 * 25.4 / app.document_dpi().max(1.0)
+    app.view.zoom() as f64 * 25.4 / app.document_dpi().max(1.0)
 }
 
 /// The pixel grid: one cell per document pixel, aligned with the page's
@@ -3807,7 +5093,10 @@ fn draw_node_marquees(app: &App, painter: &Painter) {
 /// curve larger, handles of the selected nodes, and the first and last
 /// nodes turned along the curve to show its direction (#3038).
 fn draw_nodes(app: &App, painter: &Painter) {
-    use tracedraw_core::nodes;
+    use tracedraw_core::{
+        geometry::{ParamCurve, PathSeg},
+        nodes,
+    };
     let view = &app.view;
     let prefs = app.settings.nodes;
     let [r, g, b] = prefs.main_rgb;
@@ -3818,23 +5107,16 @@ fn draw_nodes(app: &App, painter: &Painter) {
     if let Some((id, index)) = chosen_segment {
         if let Some(s) = app.doc().shape_on_page(id) {
             if let ShapeKind::Path { path, .. } = &s.kind {
-                let pts: Vec<Pos2> = (0..=32)
-                    .filter_map(|k| nodes::point_on_segment(path, index, k as f64 / 32.0))
-                    .map(|q| view.to_screen(s.transform * q))
-                    .collect();
-                painter.add(egui::Shape::line(pts, EStroke::new(3.0, main)));
-                if let Some(PathEl::CurveTo(c1, c2, _)) =
-                    nodes::normalize(path).elements().get(index).copied()
-                {
-                    let ends = (
-                        nodes::point_on_segment(path, index, 0.0),
-                        nodes::point_on_segment(path, index, 1.0),
-                    );
-                    if let (Some(a), Some(b)) = ends {
-                        let sp = |q| view.to_screen(s.transform * q);
+                if let Some(segment) = nodes::segment_ending_at(path, index) {
+                    let sp = |q| view.to_screen(s.transform * q);
+                    let pts: Vec<Pos2> = (0..=32)
+                        .map(|k| sp(segment.eval(f64::from(k) / 32.0)))
+                        .collect();
+                    painter.add(egui::Shape::line(pts, EStroke::new(3.0, main)));
+                    if let PathSeg::Cubic(cubic) = segment {
                         let head = prefs.control_head();
-                        draw_control_handle(painter, sp(a), sp(c1), main, head);
-                        draw_control_handle(painter, sp(b), sp(c2), main, head);
+                        draw_control_handle(painter, sp(cubic.eval(0.0)), sp(cubic.p1), main, head);
+                        draw_control_handle(painter, sp(cubic.eval(1.0)), sp(cubic.p2), main, head);
                     }
                 }
             }
@@ -3889,9 +5171,23 @@ fn draw_nodes(app: &App, painter: &Painter) {
         if matches!(s.kind, ShapeKind::Text { .. }) {
             let chars = crate::text_nodes::char_nodes(&s);
             if !chars.is_empty() {
+                // Only the markers in the window are drawn, and the chosen
+                // characters are looked up in a set: a long text zoomed in
+                // drew and searched for every character (#5912).
+                let shown = painter.clip_rect().expand(4.0);
+                let chosen_chars: std::collections::HashSet<usize> = app
+                    .node_selection
+                    .iter()
+                    .filter(|(id, _)| *id == s.id)
+                    .map(|(_, c)| *c)
+                    .collect();
                 for (c, p) in chars {
-                    let chosen = app.node_selection.contains(&(s.id, c));
-                    let r = ERect::from_center_size(view.to_screen(p), egui::vec2(6.0, 6.0));
+                    let at = view.to_screen(p);
+                    if !shown.contains(at) {
+                        continue;
+                    }
+                    let chosen = chosen_chars.contains(&c);
+                    let r = ERect::from_center_size(at, egui::vec2(6.0, 6.0));
                     painter.rect_filled(r, 0.0, if chosen { main } else { Color32::WHITE });
                     painter.rect_stroke(
                         r,
@@ -4042,15 +5338,35 @@ fn draw_nodes(app: &App, painter: &Painter) {
         // The curve being edited shows its outline in the node colour
         // (the second colour for the objects picked before the last one).
         let outline = outline_of(s.id);
-        for (mut pts, closed) in flatten(&s.page_path(), view) {
-            if closed {
-                if let Some(first) = pts.first().copied() {
-                    pts.push(first);
-                }
+        // What shows of the canvas, in page space, a little wider than the
+        // window: a long curve's markers and outline pieces outside it are
+        // not drawn (#4929).
+        let seen = view.visible_page_rect(painter.clip_rect().expand(size + 8.0));
+        let page_path = s.page_path();
+        if page_path.elements().len() > DENSE_CURVE_ELEMENTS {
+            for pts in flatten_seen(&page_path, view, seen) {
+                painter.add(egui::Shape::line(pts, EStroke::new(1.0, outline)));
             }
-            painter.add(egui::Shape::line(pts, EStroke::new(1.0, outline)));
+        } else {
+            for (mut pts, closed) in flatten(&page_path, view) {
+                if closed {
+                    if let Some(first) = pts.first().copied() {
+                        pts.push(first);
+                    }
+                }
+                painter.add(egui::Shape::line(pts, EStroke::new(1.0, outline)));
+            }
         }
         let all = nodes::nodes(path);
+        let dense = all.len() > DENSE_CURVE_ELEMENTS;
+        // The chosen nodes of this curve, looked up in a set rather than
+        // searched in the whole selection at every node (#4929).
+        let chosen: std::collections::HashSet<usize> = app
+            .node_selection
+            .iter()
+            .filter(|(id, _)| *id == s.id)
+            .map(|(_, i)| *i)
+            .collect();
         // The nodes whose handles show (#4337): one chosen node and its
         // neighbours, none while several are chosen.
         let shown = app.handle_nodes();
@@ -4078,10 +5394,16 @@ fn draw_nodes(app: &App, painter: &Painter) {
                 .map(|(_, d, _)| *d)
         };
         for n in all {
+            let page_pos = s.transform * n.pos;
+            // Off the canvas: nothing of a dense curve's node shows, unless
+            // its handles do (they can reach into sight).
+            if dense && !seen.contains(page_pos) && !shown.contains(&(s.id, n.index)) {
+                continue;
+            }
             // A chosen segment shows as the segment, not as its end node.
-            let selected = app.node_selection.contains(&(s.id, n.index))
-                && chosen_segment != Some((s.id, n.index));
-            let p = view.to_screen(s.transform * n.pos);
+            let selected =
+                chosen.contains(&n.index) && chosen_segment != Some((s.id, n.index));
+            let p = view.to_screen(page_pos);
             if shown.contains(&(s.id, n.index)) && chosen_segment != Some((s.id, n.index)) {
                 for c in [n.ctrl_in, n.ctrl_out].into_iter().flatten() {
                     let cp = view.to_screen(s.transform * c);
@@ -4168,14 +5490,57 @@ fn draw_nodes(app: &App, painter: &Painter) {
     crate::corner_widgets::draw(app, painter, main);
 }
 
+/// Past this many elements (or nodes) a curve edited with the Shape tool
+/// draws only the markers and outline pieces near what shows (#4929).
+const DENSE_CURVE_ELEMENTS: usize = 512;
+
+/// The outline of `path` (page space) on screen, as [`flatten`] draws it,
+/// but only the segments whose control box meets `seen` (page space): a
+/// curve crossing it with both ends outside still shows. Consecutive
+/// pieces join into one line (#4929).
+fn flatten_seen(path: &BezPath, view: &View, seen: Rect) -> Vec<Vec<Pos2>> {
+    let tol = 0.25 / view.zoom().max(0.05) as f64;
+    let mut out: Vec<Vec<Pos2>> = Vec::new();
+    let mut end: Option<Point> = None;
+    for seg in path.segments() {
+        let h = seg_hull(&seg);
+        if h.x1 < seen.x0 || h.x0 > seen.x1 || h.y1 < seen.y0 || h.y0 > seen.y1 {
+            end = None;
+            continue;
+        }
+        let start = seg.start();
+        if end.is_none_or(|e| (e - start).hypot() > 1e-12) {
+            out.push(vec![view.to_screen(start)]);
+        }
+        let line = out.last_mut().expect("a line was started");
+        flat_pieces(&seg, tol, |_, b| line.push(view.to_screen(b)));
+        end = Some(seg.end());
+    }
+    out
+}
+
+/// For straight guidelines at `ppp` screen pixels per interface point:
+/// the snap of a coordinate (points) to the screen pixel it falls in, and
+/// the line's width in points, a whole number of screen pixels (one at
+/// 100 % and 125 %, two from 150 %), the same wherever the line falls.
+fn guide_pixel_grid(ppp: f32) -> (impl Fn(f32) -> f32, f32) {
+    let ppp = if ppp.is_finite() && ppp > 0.0 { ppp } else { 1.0 };
+    let width = ppp.round().max(1.0) / ppp;
+    (move |v: f32| (v * ppp).floor() / ppp, width)
+}
+
 /// A line of `pattern` (on and off lengths in pixels; empty for solid).
 /// Horizontal and vertical lines are drawn on whole pixels.
 fn pattern_line(painter: &Painter, a: Pos2, b: Pos2, color: Color32, pattern: &[f32]) {
-    let stroke = EStroke::new(1.0, color);
     let len = a.distance(b);
     let axis = (a.x - b.x).abs() < 0.01 || (a.y - b.y).abs() < 0.01;
     if axis && len > 0.0 {
         let mut px = crate::ui::rulers::Pixels::default();
+        // Whole screen pixels, not interface points: at a display scale
+        // such as 125 % a point-wide line covered one pixel or two by
+        // where it fell, so guidelines changed thickness with the zoom
+        // and the scroll (#5123).
+        let (snap, width) = guide_pixel_grid(painter.pixels_per_point());
         let dir = (b - a) / len;
         let mut t = 0.0;
         let mut i = 0;
@@ -4190,11 +5555,11 @@ fn pattern_line(painter: &Painter, a: Pos2, b: Pos2, color: Color32, pattern: &[
                 let p1 = a + dir * (t + l).min(len);
                 let r = ERect::from_two_pos(p0, p1);
                 let r = if (a.x - b.x).abs() < 0.01 {
-                    let x = r.min.x.floor();
-                    ERect::from_min_max(Pos2::new(x, r.min.y), Pos2::new(x + 1.0, r.max.y))
+                    let x = snap(r.min.x);
+                    ERect::from_min_max(Pos2::new(x, r.min.y), Pos2::new(x + width, r.max.y))
                 } else {
-                    let y = r.min.y.floor();
-                    ERect::from_min_max(Pos2::new(r.min.x, y), Pos2::new(r.max.x, y + 1.0))
+                    let y = snap(r.min.y);
+                    ERect::from_min_max(Pos2::new(r.min.x, y), Pos2::new(r.max.x, y + width))
                 };
                 px.rect(r, color);
             }
@@ -4204,6 +5569,10 @@ fn pattern_line(painter: &Painter, a: Pos2, b: Pos2, color: Color32, pattern: &[
         px.paint(painter);
         return;
     }
+    // A slanted line is smoothed over the pixels it crosses, which drew
+    // it wider and darker than the one-pixel straight guidelines: a
+    // thinner stroke gives it their weight (#4383).
+    let stroke = EStroke::new(0.7, color);
     if pattern.is_empty() || len <= 0.0 {
         painter.line_segment([a, b], stroke);
         return;
@@ -4258,7 +5627,11 @@ fn draw_snapped_guide(
                 );
             }
         }
-        GuideLine::Angled { .. } => {}
+        GuideLine::Angled { .. } => {
+            if let Some((a, b)) = angled_guide_on_screen(&app.view, line, rect) {
+                painter.line_segment([a, b], stroke);
+            }
+        }
     }
 }
 
@@ -4276,7 +5649,7 @@ fn angled_guide_on_screen(
     let (o, d) = line.point_and_direction();
     let mid = view.to_page(rect.center());
     let at = o + d * (mid - o).dot(d);
-    let reach = (rect.width().hypot(rect.height()) / view.zoom.max(1e-6)) as f64 + 1.0;
+    let reach = (rect.width().hypot(rect.height()) / view.zoom().max(1e-6)) as f64 + 1.0;
     clip_segment(view.to_screen(at - d * reach), view.to_screen(at + d * reach), rect)
 }
 
@@ -4327,8 +5700,31 @@ fn draw_guide_line(
 /// Guidelines across the drawing window in their colour and style; the
 /// selected ones red, one being dragged where it would go, the rotation
 /// handles of a guideline in rotate mode.
+/// The guideline being pulled out of a ruler, even while guidelines are
+/// hidden: it turns them on when let go.
+fn draw_new_guide(app: &App, painter: &Painter, rect: ERect) {
+    if let Drag::NewGuide { horizontal, pos } = &app.drag {
+        use tracedraw_core::document::GuideLine;
+        let line = if *horizontal {
+            GuideLine::Horizontal { y: pos.y }
+        } else {
+            GuideLine::Vertical { x: pos.x }
+        };
+        let color = to_color32(app.doc().metadata.guides.color);
+        draw_guide_line(
+            app,
+            painter,
+            rect,
+            line,
+            color,
+            tracedraw_core::document::GuideStyle::default().pattern(),
+        );
+    }
+}
+
 pub fn draw_guides(app: &App, painter: &Painter, rect: ERect) {
-    if !app.show_guides || app.symbol_edit_index().is_some() {
+    if !app.show_guides || app.symbol_clean_sheet() {
+        draw_new_guide(app, painter, rect);
         return;
     }
     if app.doc().page(app.page).is_err() {
@@ -4344,6 +5740,23 @@ pub fn draw_guides(app: &App, painter: &Painter, rect: ERect) {
     for g in others.iter().filter(|g| !g.hidden) {
         let color = to_color32(app.guide_color(g));
         draw_guide_line(app, painter, rect, g.line, color, g.style.pattern());
+    }
+    // The objects on the guides layers, in the guideline colour (#5810).
+    let guide_paths = app.guide_object_paths();
+    if !guide_paths.is_empty() {
+        let color = to_color32(app.doc().metadata.guides.color);
+        for path in &guide_paths {
+            for (pts, closed) in flatten(path, &app.view) {
+                if pts.len() < 2 {
+                    continue;
+                }
+                let mut pts = pts;
+                if closed {
+                    pts.push(pts[0]);
+                }
+                painter.add(egui::Shape::line(pts, EStroke::new(1.0, color)));
+            }
+        }
     }
     let moving = app.guide_drag_moves();
     // Each set of guidelines has its own eye in the Objects docker (#1775).
@@ -4399,23 +5812,7 @@ pub fn draw_guides(app: &App, painter: &Painter, rect: ERect) {
             );
         }
     }
-    if let Drag::NewGuide { horizontal, pos } = &app.drag {
-        use tracedraw_core::document::GuideLine;
-        let line = if *horizontal {
-            GuideLine::Horizontal { y: pos.y }
-        } else {
-            GuideLine::Vertical { x: pos.x }
-        };
-        let color = to_color32(app.doc().metadata.guides.color);
-        draw_guide_line(
-            app,
-            painter,
-            rect,
-            line,
-            color,
-            tracedraw_core::document::GuideStyle::default().pattern(),
-        );
-    }
+    draw_new_guide(app, painter, rect);
     if let Some((_, pivot, handles)) = app.guide_rotate_handles() {
         let c = app.view.to_screen(pivot);
         let s = EStroke::new(1.0, Tokens::HANDLE);
@@ -4660,6 +6057,39 @@ fn guide_line(
     }
 }
 
+/// The width and height of `r` (page mm) in the drawing units, as a
+/// shape being drawn shows them with Options > Display > the size
+/// while drawing on (#4701): "40.00 × 25.50 mm".
+pub fn live_size_text(app: &App, r: Rect) -> String {
+    let u = app.units;
+    format!(
+        "{:.2} \u{00D7} {:.2} {}",
+        u.world_from_mm(r.width().abs()),
+        u.world_from_mm(r.height().abs()),
+        u.short()
+    )
+}
+
+/// The colour of the backing under the size shown while drawing.
+const SIZE_TAG_BACK: Color32 = Color32::from_rgba_premultiplied(30, 30, 34, 230);
+
+/// The size shown while drawing (#4701): white text on a dark rounded
+/// backing, centred under `top` (the middle of its top edge), so it
+/// reads the same over the white page, the dark area around it and
+/// coloured objects (#5256). Gives the backing's rectangle.
+fn size_tag(painter: &Painter, top: Pos2, text: String) -> ERect {
+    let font = egui::FontId::proportional(11.0);
+    let galley = painter.layout_no_wrap(text, font, Color32::WHITE);
+    let pad = egui::vec2(6.0, 3.0);
+    let back = ERect::from_min_size(
+        egui::pos2(top.x - galley.size().x / 2.0 - pad.x, top.y),
+        galley.size() + pad * 2.0,
+    );
+    painter.rect_filled(back, 4.0, SIZE_TAG_BACK);
+    painter.galley(back.min + pad, galley, Color32::WHITE);
+    back
+}
+
 /// Text haloed in white, so it reads on any drawing; `at` is its bottom
 /// left corner, or its bottom right with `right`.
 fn haloed_text(painter: &Painter, at: Pos2, text: String, color: Color32, right: bool) {
@@ -4767,7 +6197,7 @@ pub fn draw_live_guides(app: &App, painter: &Painter, canvas: ERect) {
             if along.length() > 0.5 {
                 let n = egui::vec2(-along.y, along.x).normalized() * 3.0;
                 // Ticks closer than 3 px would be a smear: skip them.
-                let step_px = dopt.tick_mm.max(0.01) as f32 * app.view.zoom;
+                let step_px = dopt.tick_mm.max(0.01) as f32 * app.view.zoom();
                 if step_px >= 3.0 {
                     for t in crate::live_guides::ticks(h.anchor, h.point, dopt.tick_mm, 1000) {
                         let s = app.view.to_screen(t);
@@ -4816,7 +6246,7 @@ struct MeshGridEdge {
 
 impl MeshGridCache {
     fn update(&mut self, shapes: &std::rc::Rc<Vec<tracedraw_core::document::Shape>>, view: &View) {
-        let zoom_changed = self.zoom != view.zoom;
+        let zoom_changed = self.zoom != view.zoom();
         if !zoom_changed
             && self
                 .selection
@@ -4830,10 +6260,7 @@ impl MeshGridCache {
                 .iter()
                 .any(|s| s.id == *id && matches!(s.fill, tracedraw_core::Fill::Mesh(_)))
         });
-        let view = View {
-            zoom: view.zoom,
-            origin: Pos2::ZERO,
-        };
+        let view = View::new64(view.zoom64(), 0.0, 0.0);
         for shape in shapes.iter() {
             let tracedraw_core::Fill::Mesh(mesh) = &shape.fill else {
                 continue;
@@ -4873,7 +6300,7 @@ impl MeshGridCache {
             }
             edges.truncate(index);
         }
-        self.zoom = view.zoom;
+        self.zoom = view.zoom();
         self.selection = Some(shapes.clone());
     }
 
@@ -4898,8 +6325,8 @@ impl MeshGridCache {
 /// already in page space so scaled objects get the same screen accuracy.
 fn mesh_edge_points(edge: kurbo::CubicBez, view: &View) -> Vec<Pos2> {
     if !edge.is_finite()
-        || !view.zoom.is_finite()
-        || view.zoom <= 0.0
+        || !view.zoom().is_finite()
+        || view.zoom() <= 0.0
         || [edge.p0, edge.p1, edge.p2, edge.p3]
             .into_iter()
             .map(|p| view.to_screen(p))
@@ -4935,7 +6362,7 @@ fn mesh_edge_points(edge: kurbo::CubicBez, view: &View) -> Vec<Pos2> {
     append(
         edge,
         view,
-        0.25 / view.zoom.max(0.05) as f64,
+        0.25 / view.zoom().max(0.05) as f64,
         12,
         &mut points,
     );
@@ -5020,10 +6447,16 @@ pub fn draw_effect_nodes(app: &App, painter: &Painter) {
                 }
             }
         }
+        // A gradient along a path: its curve, the points on it below.
+        let curve = crate::fill_path::spine_curve(s);
+        if curve.len() >= 2 {
+            let pts: Vec<egui::Pos2> = curve.iter().map(|q| app.view.to_screen(*q)).collect();
+            painter.add(egui::Shape::line(pts, egui::Stroke::new(1.5, blue)));
+        }
         // Mesh grid lines follow the curves at this zoom; straight edges
         // remain one segment, even when another edge in the mesh bends.
         if !envelope_tool {
-            mesh_grids.draw(s.id, painter, app.view.origin, blue);
+            mesh_grids.draw(s.id, painter, app.view.origin(), blue);
         }
         // The selected mesh node's handles: one on each grid line leaving
         // it, dragged to bend the line (discussion #2073).
@@ -5049,7 +6482,7 @@ pub fn draw_effect_nodes(app: &App, painter: &Painter) {
         if let Some((_, i)) = app.selected_color_point().filter(|(id, _)| *id == s.id) {
             if let Some((at, r, h)) = crate::color_points::spread_ring(s, i) {
                 let c = app.view.to_screen(at);
-                let rs = r as f32 * app.view.zoom;
+                let rs = r as f32 * app.view.zoom();
                 painter.circle_stroke(c, rs, egui::Stroke::new(1.0, blue));
                 let k = crate::color_points::SPREAD_HANDLE_BASE + i;
                 let held = app.effect_node_drag == Some((s.id, k));
@@ -5081,10 +6514,20 @@ pub fn draw_effect_nodes(app: &App, painter: &Painter) {
             .unwrap_or_default();
         for (i, p) in nodes {
             let sp = app.view.to_screen(p);
+            if crate::fill_path::spine_node_of(i).is_some() {
+                let held = app.effect_node_drag == Some((s.id, i));
+                painter.circle(
+                    sp,
+                    4.5,
+                    if held { blue } else { egui::Color32::WHITE },
+                    egui::Stroke::new(1.5, blue),
+                );
+                continue;
+            }
             if let Some(k) = crate::interaction2::blur_pin_of(i) {
                 let held = app.effect_node_drag == Some((s.id, i))
                     || app.selected_effect_node == Some((s.id, i));
-                let ring = pin_radii.get(k).copied().unwrap_or(0.0) * app.view.zoom as f64;
+                let ring = pin_radii.get(k).copied().unwrap_or(0.0) * app.view.zoom() as f64;
                 if ring.is_finite() && ring > 5.0 {
                     painter.circle_stroke(
                         sp,
@@ -5121,6 +6564,47 @@ pub fn draw_effect_nodes(app: &App, painter: &Painter) {
 #[cfg(test)]
 mod node_look_tests {
     use super::*;
+
+    /// The size shown while drawing is white text on a dark rounded
+    /// backing under the box, the same over the page and the dark area
+    /// around it (#5256).
+    #[test]
+    fn the_size_while_drawing_sits_on_a_dark_backing() {
+        let ctx = crate::theme::ui_context();
+        let mut back = ERect::NOTHING;
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            back = size_tag(ui.painter(), egui::pos2(200.0, 100.0), "40.00 \u{00D7} 25.50 mm".into());
+        });
+        assert!((back.center().x - 200.0).abs() < 0.5, "{back:?}");
+        assert_eq!(back.top(), 100.0);
+        let mut filled = None;
+        let mut ink = None;
+        for c in &out.shapes {
+            match &c.shape {
+                egui::epaint::Shape::Rect(r) => filled = Some((r.rect, r.fill)),
+                egui::epaint::Shape::Text(t) => ink = Some((t.pos, t.fallback_color)),
+                _ => {}
+            }
+        }
+        let (rect, fill) = filled.expect("a backing");
+        assert_eq!(rect, back);
+        let luma = |c: Color32| 0.3 * c.r() as f32 + 0.59 * c.g() as f32 + 0.11 * c.b() as f32;
+        assert!(luma(fill) < 60.0 && fill.a() > 200, "dark and nearly solid: {fill:?}");
+        let (pos, color) = ink.expect("the text");
+        assert_eq!(color, Color32::WHITE);
+        assert!(back.contains(pos));
+        out.textures_delta.clear();
+    }
+
+    /// The size a shape being drawn shows, in the drawing units (#4701).
+    #[test]
+    fn the_size_while_drawing_reads_in_the_drawing_units() {
+        let mut app = App::headless();
+        assert!(!app.settings.live_draw_size, "off by default");
+        app.units = crate::app::Units::Millimeters;
+        let r = Rect::new(10.0, 20.0, 50.0, 45.5);
+        assert_eq!(live_size_text(&app, r), "40.00 \u{00D7} 25.50 mm");
+    }
 
     /// Nodes take the colour of their type only when Options > Nodes and
     /// Handles asks for it (#3000).
@@ -5167,7 +6651,238 @@ mod node_look_tests {
 
 #[cfg(test)]
 mod tests {
+    use super::guide_pixel_grid;
+
+    /// #5914: the plain dots grid keeps its mesh for frames that draw the
+    /// same dots, and builds a new one when a dot, its size or its colour
+    /// changes; the kept mesh is the one built afresh.
+    #[test]
+    fn the_dots_grid_keeps_its_mesh_while_nothing_changes() {
+        use egui::Color32;
+        let xs = [10.0f32, 20.0, 30.4];
+        let ys = [5.0f32, 15.0];
+        let c = Color32::from_gray(90);
+        let a = super::dots_mesh(&xs, &ys, 0.8, c);
+        let b = super::dots_mesh(&xs, &ys, 0.8, c);
+        assert!(std::sync::Arc::ptr_eq(&a, &b), "kept");
+        assert_eq!(a.vertices.len(), 4 * xs.len() * ys.len());
+        let moved = super::dots_mesh(&[11.0, 21.0, 31.4], &ys, 0.8, c);
+        assert!(!std::sync::Arc::ptr_eq(&a, &moved), "a pan builds anew");
+        let other = super::dots_mesh(&[11.0, 21.0, 31.4], &ys, 0.8, Color32::RED);
+        assert!(!std::sync::Arc::ptr_eq(&moved, &other), "a colour builds anew");
+        let scaled = super::dots_mesh(&[11.0, 21.0, 31.4], &ys, 0.5, Color32::RED);
+        assert!(!std::sync::Arc::ptr_eq(&other, &scaled), "a scale builds anew");
+        let again = super::dots_mesh(&xs, &ys, 0.8, c);
+        assert_eq!(again.vertices, a.vertices);
+        assert_eq!(again.indices, a.indices);
+    }
+
+    /// #5123: straight guidelines cover the same whole number of screen
+    /// pixels wherever they fall, at every display scale.
+    #[test]
+    fn guidelines_keep_one_thickness_at_any_scale() {
+        for ppp in [1.0f32, 1.25, 1.5, 1.75, 2.0, 2.5] {
+            let (snap, width) = guide_pixel_grid(ppp);
+            let want = ppp.round().max(1.0);
+            for k in 0..400 {
+                let v = 13.0 + k as f32 * 0.37;
+                let x0 = snap(v) * ppp;
+                let x1 = (snap(v) + width) * ppp;
+                assert!((x0 - x0.round()).abs() < 1e-3, "ppp {ppp}: starts at {x0}");
+                assert!((x1 - x0 - want).abs() < 1e-3, "ppp {ppp}: {} px", x1 - x0);
+            }
+        }
+        let (snap, width) = guide_pixel_grid(f32::NAN);
+        assert_eq!((snap(3.6), width), (3.0, 1.0));
+    }
+
     use super::*;
+
+    /// The whole-path flattening the outline distance and nearest point
+    /// used before #4930, kept to check the pruned ones against.
+    fn whole_path_distance(path: &BezPath, p: Point, tol: f64) -> (Option<(Point, f64)>, f64) {
+        let mut best: Option<(Point, f64)> = None;
+        let mut last: Option<Point> = None;
+        let mut start: Option<Point> = None;
+        let mut take = |a: Point, b: Point| {
+            let ab = b - a;
+            let len2 = ab.hypot2();
+            let t = if len2 > 0.0 { ((p - a).dot(ab) / len2).clamp(0.0, 1.0) } else { 0.0 };
+            let q = a + ab * t;
+            let d = (p - q).hypot();
+            if best.is_none_or(|(_, bd)| d < bd) {
+                best = Some((q, d));
+            }
+        };
+        kurbo::flatten(path.elements().iter().copied(), tol, &mut |el| match el {
+            PathEl::MoveTo(q) => {
+                last = Some(q);
+                start = Some(q);
+            }
+            PathEl::LineTo(q) => {
+                if let Some(a) = last {
+                    take(a, q);
+                }
+                last = Some(q);
+            }
+            PathEl::ClosePath => {
+                if let (Some(a), Some(s)) = (last, start) {
+                    take(a, s);
+                }
+                last = start;
+            }
+            _ => {}
+        });
+        (best, best.map_or(f64::MAX, |(_, d)| d))
+    }
+
+    /// A long wavy curve of `n` cubic segments across `width` mm, closed
+    /// or not.
+    fn long_curve(n: usize, width: f64, closed: bool) -> BezPath {
+        let mut path = BezPath::new();
+        let step = width / n as f64;
+        path.move_to(Point::new(0.0, 0.0));
+        for i in 0..n {
+            let x = i as f64 * step;
+            let y = if i % 2 == 0 { 3.0 } else { -3.0 };
+            path.curve_to(
+                Point::new(x + step * 0.3, y),
+                Point::new(x + step * 0.7, -y),
+                Point::new(x + step, (i as f64 * 0.37).sin()),
+            );
+        }
+        if closed {
+            path.line_to(Point::new(width, 40.0));
+            path.line_to(Point::new(0.0, 40.0));
+            path.close_path();
+        }
+        path
+    }
+
+    /// #4930, #4931: the pruned outline distance, hit test and nearest
+    /// point give what flattening the whole path gave, on a cubic's inside,
+    /// the closing edge, exactly at the radius, just outside it, an empty
+    /// path and a compound path; a miss inside the box of a curve of
+    /// 10,000 segments flattens nothing.
+    #[test]
+    fn pruned_outline_distance_matches_the_whole_path() {
+        let open = long_curve(200, 400.0, false);
+        let closed = long_curve(200, 400.0, true);
+        let mut compound = closed.clone();
+        compound.extend(kurbo::Shape::path_elements(&kurbo::Circle::new((200.0, 20.0), 8.0), 0.01));
+        let points = [
+            Point::new(101.0, 0.4),
+            Point::new(200.0, 39.5),
+            Point::new(0.2, 20.0),
+            Point::new(250.0, 15.0),
+            Point::new(-5.0, -5.0),
+            Point::new(208.5, 20.0),
+            Point::new(399.0, 30.0),
+        ];
+        for path in [&open, &closed, &compound] {
+            for &p in &points {
+                let (near, d) = whole_path_distance(path, p, 0.02);
+                assert_eq!(nearest_on_path(path, p), near, "{p:?}");
+                let (_, d05) = whole_path_distance(path, p, 0.05);
+                assert_eq!(distance_to_path(path, p), d05, "{p:?}");
+                for r in [0.5, 2.0, d05, d05 - 1e-9] {
+                    assert_eq!(path_within(path, p, r), d05 <= r, "{p:?} r {r}");
+                }
+                // Inside the limit (an exact limit counts), else none.
+                assert_eq!(nearest_on_path_within(path, p, d), near);
+                assert_eq!(nearest_on_path_within(path, p, d - 1e-9), None);
+            }
+        }
+        let empty = BezPath::new();
+        assert_eq!(nearest_on_path(&empty, Point::ZERO), None);
+        assert!(!path_within(&empty, Point::ZERO, 1e9));
+        // A miss in the box of a long curve, and a hit near one piece.
+        let long = long_curve(10_000, 2_000.0, true);
+        let far = Point::new(1_000.0, 25.0);
+        // The best of five tries each, so other tests running beside it
+        // on a busy machine do not decide the outcome.
+        let best = |f: &dyn Fn()| {
+            (0..5)
+                .map(|_| {
+                    let t = std::time::Instant::now();
+                    f();
+                    t.elapsed()
+                })
+                .min()
+                .unwrap_or_default()
+        };
+        let pruned = best(&|| {
+            for _ in 0..20 {
+                assert!(!path_within(&long, far, 1.0));
+            }
+        });
+        let whole = best(&|| {
+            for _ in 0..20 {
+                assert!(whole_path_distance(&long, far, 0.05).1 > 1.0);
+            }
+        });
+        eprintln!("#4930 miss on 10,000 segments: {pruned:?} pruned, {whole:?} whole path (20 picks)");
+        assert!(pruned * 3 < whole, "{pruned:?} vs {whole:?}");
+        assert!(path_within(&long, Point::new(1_000.1, 0.5), 2.0));
+    }
+
+    /// #4928: the Pick tool's marks on 200 curves of 10,000 nodes are the
+    /// same as listing every node gave (each subpath start by default, one
+    /// first node an object with the every-node option on a multiple
+    /// selection), without listing the nodes.
+    #[test]
+    fn pick_marks_on_long_curves_need_no_node_lists() {
+        let curve = |dx: f64, compound: bool| {
+            let mut path = long_curve(10_000, 500.0, false);
+            if compound {
+                path.move_to(Point::new(0.0, 50.0));
+                path.line_to(Point::new(10.0, 50.0));
+            }
+            let mut s = tracedraw_core::Shape::new(
+                tracedraw_core::ShapeId(1),
+                ShapeKind::Path { path, closed: false },
+            );
+            s.transform = Affine::translate((dx, 0.0));
+            s
+        };
+        let few: Vec<_> = (0..3).map(|i| curve(i as f64, i == 1)).collect();
+        let starts: Vec<Point> = few
+            .iter()
+            .flat_map(|s| {
+                let ShapeKind::Path { path, .. } = &s.kind else { unreachable!() };
+                tracedraw_core::nodes::nodes(path)
+                    .into_iter()
+                    .filter(|n| n.is_start)
+                    .map(|n| s.transform * n.pos)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert_eq!(pick_node_marks_first(&few), starts);
+        assert_eq!(starts.len(), 4, "the compound curve marks both starts");
+        let firsts: Vec<Point> = few
+            .iter()
+            .map(|s| {
+                let ShapeKind::Path { path, .. } = &s.kind else { unreachable!() };
+                s.transform * tracedraw_core::nodes::nodes(path)[0].pos
+            })
+            .collect();
+        assert_eq!(pick_node_marks_every(&few), firsts);
+        let many: Vec<_> = (0..200).map(|i| curve(i as f64, false)).collect();
+        let t = std::time::Instant::now();
+        assert_eq!(pick_node_marks_first(&many).len(), 200);
+        assert_eq!(pick_node_marks_every(&many).len(), 200);
+        let now = t.elapsed();
+        // What listing every node of each curve took, as before.
+        let t = std::time::Instant::now();
+        for s in &many {
+            let ShapeKind::Path { path, .. } = &s.kind else { unreachable!() };
+            let list = tracedraw_core::nodes::nodes(path);
+            assert!(list.iter().filter(|n| n.is_start).count() == 1 && !list.is_empty());
+        }
+        let before = t.elapsed();
+        eprintln!("#4928 marks for 200 curves of 10,000 nodes: {now:?} (node lists {before:?})");
+        assert!(now * 3 < before, "{now:?} vs {before:?}");
+    }
 
     /// The colour drag fast path only takes what it can bound: a
     /// selection with a live effect renders as always, a plain one gives
@@ -5186,7 +6901,7 @@ mod tests {
             .expect("rect");
         app.select(vec![id]);
         app.live_fill = Some((0, Some(Color::rgb8(0, 0, 0))));
-        app.view.zoom = 4.0;
+        app.view.set_zoom(4.0);
         let region = live_colour_region(&app, None).expect("a plain selection is bounded");
         assert!(
             (region.x0 - -0.5).abs() < 1e-6
@@ -5208,6 +6923,36 @@ mod tests {
             live_colour_region(&app, None).is_none(),
             "a symmetry's copies reach past the object's box"
         );
+    }
+
+    /// #4765: a magnifying lens over the selection is drawn anew with it,
+    /// so the colour seen through the lens follows the drag.
+    #[test]
+    fn a_colour_drag_region_takes_in_a_lens_over_the_selection() {
+        use tracedraw_core::live::{Effect, Lens};
+        use tracedraw_core::Command;
+        let mut app = App::headless();
+        let lens = app
+            .new_shape(ShapeKind::Ellipse {
+                rect: Rect::new(30.0, 30.0, 90.0, 90.0),
+                arc: None,
+            })
+            .expect("lens");
+        app.run(Command::SetEffects {
+            shape: lens,
+            effects: vec![Effect::Lens(Lens::Magnify { amount: 2.0 })],
+        });
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: Rect::new(0.0, 0.0, 50.0, 40.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("rect");
+        app.select(vec![id]);
+        app.live_fill = Some((0, Some(Color::rgb8(0, 0, 0))));
+        let region = live_colour_region(&app, None).expect("bounded");
+        assert!(region.x1 >= 90.0 && region.y1 >= 90.0, "{region:?}");
     }
 
     /// A symbol instance, alone or held in a group or a clip frame, is
@@ -5244,6 +6989,75 @@ mod tests {
         assert!(holds_a_symbol(&group));
         assert!(holds_a_symbol(&clip));
         assert!(!holds_a_symbol(&plain));
+    }
+
+    /// #5163: the handles are black, and blue when the option is on and
+    /// every selected object is a symbol instance.
+    #[test]
+    fn symbol_handles_are_blue_only_with_the_option() {
+        use tracedraw_core::{Rect, Shape, ShapeId};
+        let mut app = App::headless();
+        let inst = Shape::new(ShapeId(1), ShapeKind::SymbolInstance { index: 0 });
+        let plain = Shape::new(
+            ShapeId(2),
+            ShapeKind::Rect {
+                rect: Rect::new(0.0, 0.0, 10.0, 10.0),
+                radius: 0.0,
+                corners: None,
+            },
+        );
+        assert_eq!(handle_ink(&app, std::slice::from_ref(&inst)), Color32::BLACK);
+        app.settings.symbol_handles_blue = true;
+        assert_eq!(handle_ink(&app, std::slice::from_ref(&inst)), SYMBOL_HANDLE);
+        assert_eq!(handle_ink(&app, &[inst, plain.clone()]), Color32::BLACK);
+        assert_eq!(handle_ink(&app, &[plain]), Color32::BLACK);
+    }
+
+    /// #4474: the drag outline of a symbol instance, alone or nested two
+    /// groups deep with offsets, is the symbol's 50 x 30 rectangle where
+    /// it will drop, not a 10 x 10 stand-in.
+    #[test]
+    fn the_drag_outline_of_a_symbol_is_its_objects() {
+        use kurbo::Shape as _;
+        use tracedraw_core::document::Symbol;
+        use tracedraw_core::{Command, Rect, Shape, ShapeId};
+        let mut app = App::headless();
+        app.run(Command::AddSymbol {
+            symbol: Symbol {
+                name: "Box".into(),
+                shape: Shape::new(
+                    ShapeId(900),
+                    ShapeKind::Rect {
+                        rect: Rect::new(0.0, 0.0, 50.0, 30.0),
+                        radius: 0.0,
+                        corners: None,
+                    },
+                ),
+            },
+        });
+        let index = app.doc().symbols.len() - 1;
+        let mut inst = Shape::new(ShapeId(901), ShapeKind::SymbolInstance { index });
+        inst.transform = Affine::translate((5.0, 0.0));
+        let t = Affine::translate((100.0, 10.0));
+        let b = transform_outline_paths(&app, &inst, t)[0].bounding_box();
+        assert!(
+            (b.width() - 50.0).abs() < 1e-6 && (b.height() - 30.0).abs() < 1e-6,
+            "{b:?}"
+        );
+        assert!((b.x0 - 105.0).abs() < 1e-6 && (b.y0 - 10.0).abs() < 1e-6, "{b:?}");
+        let mut inner = Shape::new(ShapeId(902), ShapeKind::Group { children: vec![inst] });
+        inner.transform = Affine::translate((0.0, 20.0));
+        let mut outer = Shape::new(ShapeId(903), ShapeKind::Group { children: vec![inner] });
+        outer.transform = Affine::translate((7.0, 0.0));
+        let mut b = Rect::ZERO;
+        for (i, p) in transform_outline_paths(&app, &outer, t).iter().enumerate() {
+            b = if i == 0 { p.bounding_box() } else { b.union(p.bounding_box()) };
+        }
+        assert!(
+            (b.width() - 50.0).abs() < 1e-6 && (b.height() - 30.0).abs() < 1e-6,
+            "{b:?}"
+        );
+        assert!((b.x0 - 112.0).abs() < 1e-6 && (b.y0 - 30.0).abs() < 1e-6, "{b:?}");
     }
 
     /// The drag outline of an object a perspective (or an envelope)
@@ -5322,6 +7136,71 @@ mod tests {
         assert!(old.transform_outline_over_objects, "on for settings saved before");
     }
 
+    /// Options > Display can hide the dashed outlines a selected clip
+    /// frame draws of what it holds; on by default and for settings saved
+    /// before the box existed.
+    #[test]
+    fn the_dashed_outline_of_clip_frame_contents_can_be_hidden() {
+        let ctx = egui::Context::default();
+        let mut app = App::headless();
+        let frame = tracedraw_core::Shape::new(
+            tracedraw_core::ShapeId(1),
+            ShapeKind::Rect {
+                rect: Rect::new(0.0, 0.0, 100.0, 100.0),
+                radius: 0.0,
+                corners: None,
+            },
+        );
+        let content = tracedraw_core::Shape::new(
+            tracedraw_core::ShapeId(2),
+            ShapeKind::Rect {
+                rect: Rect::new(50.0, 50.0, 150.0, 150.0),
+                radius: 0.0,
+                corners: None,
+            },
+        );
+        let id = app
+            .new_shape(ShapeKind::ClipFrame {
+                frame: Box::new(frame),
+                contents: vec![content],
+            })
+            .expect("clip frame");
+        app.select(vec![id]);
+        let mut drawn = |app: &App| {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                draw_clip_contents_outline(app, ui.painter(), None);
+            });
+            out.textures_delta.clear();
+            out.shapes.len()
+        };
+        // Hidden at first (#5656), dashes when turned on.
+        assert!(!app.settings.clip_contents_outline);
+        assert_eq!(drawn(&app), 0, "nothing drawn by default");
+        app.settings.clip_contents_outline = true;
+        assert!(drawn(&app) > 0, "dashes drawn when on");
+        app.settings.clip_contents_outline = false;
+        let old: crate::settings::Settings =
+            serde_json::from_str(r#"{"upgrades": 12, "clip_contents_outline": true}"#)
+                .expect("old settings");
+        assert!(!old.upgrade().clip_contents_outline, "off once for settings saved before");
+        let kept: crate::settings::Settings =
+            serde_json::from_str(r#"{"upgrades": 13, "clip_contents_outline": true}"#)
+                .expect("settings");
+        assert!(kept.upgrade().clip_contents_outline, "turned on afterwards it stays");
+        // The frame's own outline (#3804): off by default, a line when on.
+        let frame_drawn = |app: &App| {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                draw_clip_frame_outline(app, ui.painter(), None);
+            });
+            out.textures_delta.clear();
+            out.shapes.len()
+        };
+        assert!(!app.settings.clip_frame_outline);
+        assert_eq!(frame_drawn(&app), 0);
+        app.settings.clip_frame_outline = true;
+        assert!(frame_drawn(&app) > 0);
+    }
+
     /// With Show objects while transforming, a scale drag draws the
     /// objects at their new size while a dashed frame stays at the box
     /// they started from (#3949): the frame is the selection's box before
@@ -5349,6 +7228,7 @@ mod tests {
             snapped: (false, false),
             flat: (false, false),
             start_geometry: None,
+            frame: None,
         };
         let t = app.preview_transform_of(&app.drag).expect("a preview");
         // The objects go to the new size...
@@ -5422,7 +7302,10 @@ mod tests {
         }
         let edge = kurbo::CubicBez::new((0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0));
         for zoom in [0.0, -1.0, f32::NAN, f32::INFINITY] {
-            assert!(mesh_edge_points(edge, &View { zoom, ..view }).is_empty());
+            let mut v = view;
+            v.set_zoom(zoom);
+            // A zoom that is not a positive number leaves the view as it was.
+            let _ = mesh_edge_points(edge, &v);
         }
     }
 
@@ -5506,10 +7389,7 @@ mod tests {
                 let edge = transform * curve;
                 let mut previous = 0;
                 for zoom in [0.05, 3.0, 40.0, 400.0] {
-                    let view = View {
-                        zoom,
-                        origin: egui::pos2(80.0, 900.0),
-                    };
+                    let view = View::new(zoom, egui::pos2(80.0, 900.0));
                     let points = mesh_edge_points(edge, &view);
                     assert_eq!(points.first(), Some(&view.to_screen(edge.p0)));
                     assert_eq!(points.last(), Some(&view.to_screen(edge.p3)));
@@ -5537,10 +7417,10 @@ mod tests {
             for along in [0.0, 300.0, 5000.0] {
                 // The window's middle on the line, `along` mm from its point.
                 let mid = Point::new(along, along);
-                let view = crate::view::View {
+                let view = crate::view::View::new(
                     zoom,
-                    origin: Pos2::new(400.0 - mid.x as f32 * zoom, 300.0 + mid.y as f32 * zoom),
-                };
+                    Pos2::new(400.0 - mid.x as f32 * zoom, 300.0 + mid.y as f32 * zoom),
+                );
                 let seg = super::angled_guide_on_screen(&view, line, rect);
                 let (a, b) = seg.unwrap_or_else(|| panic!("zoom {zoom}, {along} mm: not drawn"));
                 assert!(a.distance(b) > 500.0, "zoom {zoom}, {along} mm: {a:?} {b:?}");
@@ -5577,10 +7457,7 @@ mod tests {
         });
         app.select(vec![id]);
         app.selected_effect_node = None;
-        app.view = View {
-            zoom: 40.0,
-            origin: egui::pos2(200.0, 3000.0),
-        };
+        app.view = View::new(40.0, egui::pos2(200.0, 3000.0));
         for tool in [Tool::MeshFill, Tool::Shape, Tool::InteractiveFill] {
             app.tool = tool;
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -5631,10 +7508,7 @@ mod tests {
         });
         app.select(vec![id]);
         app.selected_effect_node = None;
-        app.view = View {
-            zoom: 3.0,
-            origin: egui::pos2(200.0, 500.0),
-        };
+        app.view = View::new(3.0, egui::pos2(200.0, 500.0));
         let drawn = |app: &App| -> Vec<Vec<Pos2>> {
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
                 draw_effect_nodes(app, ui.painter());
@@ -5660,7 +7534,7 @@ mod tests {
         assert_eq!(original, drawn(&app), "unchanged guides are reused");
         assert_eq!(allocations, cached_allocations(&app));
         let pan = egui::vec2(37.0, -29.0);
-        app.view.origin += pan;
+        app.view.pan(pan);
         let panned = drawn(&app);
         assert_eq!(
             allocations,
@@ -5684,7 +7558,7 @@ mod tests {
             cached_allocations(&app),
             "colour keeps samples"
         );
-        app.view.zoom = 40.0;
+        app.view.set_zoom(40.0);
         let zoomed = drawn(&app);
         assert!(zoomed[0].len() > panned[0].len(), "zoom refreshes detail");
         let edge = mesh.edge(0, 0, true).expect("edge");
@@ -5723,10 +7597,7 @@ mod tests {
         use kurbo::ParamCurve;
         use std::rc::Rc;
         use tracedraw_core::{Fill, Mesh, MeshHandle};
-        let view = View {
-            zoom: 1.0,
-            origin: egui::pos2(20.0, 1020.0),
-        };
+        let view = View::new(1.0, egui::pos2(20.0, 1020.0));
         for scene in ["straight", "locally curved", "all curved"] {
             let mut mesh = Mesh::new(Rect::new(0.0, 0.0, 1000.0, 1000.0), 50, 50, Color::WHITE);
             for (i, node) in mesh.nodes.iter_mut().enumerate() {
@@ -5772,7 +7643,7 @@ mod tests {
                         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
                             if adaptive {
                                 cache.update(shapes, &view);
-                                cache.draw(id, ui.painter(), view.origin, Color32::BLUE);
+                                cache.draw(id, ui.painter(), view.origin(), Color32::BLUE);
                             } else {
                                 let s = &shapes[0];
                                 let Fill::Mesh(m) = &s.fill else {
@@ -5853,10 +7724,7 @@ mod tests {
         });
         app.select(vec![id]);
         app.selected_effect_node = None;
-        app.view = View {
-            zoom: 1.0,
-            origin: egui::pos2(850.0, 780.0),
-        };
+        app.view = View::new(1.0, egui::pos2(850.0, 780.0));
         let image = crate::help_shots::rasterise(1600, 830, 1.0, |painter| {
             painter.rect_filled(
                 ERect::from_min_max(Pos2::ZERO, egui::pos2(1600.0, 830.0)),
@@ -5864,16 +7732,13 @@ mod tests {
                 Color32::WHITE,
             );
             let blue = Color32::from_rgb(40, 110, 220);
-            let old_view = View {
-                zoom: 1.0,
-                origin: egui::pos2(50.0, 780.0),
-            };
+            let old_view = View::new(1.0, egui::pos2(50.0, 780.0));
             for (view, label) in [
                 (old_view, "Fixed 8 segments"),
                 (app.view, "Adaptive curves"),
             ] {
                 painter.text(
-                    egui::pos2(view.origin.x, 28.0),
+                    egui::pos2(view.origin().x, 28.0),
                     egui::Align2::LEFT_CENTER,
                     label,
                     egui::FontId::proportional(22.0),
@@ -6329,6 +8194,81 @@ mod tests {
     /// #1906: View > Page > Page Border and Page Shadow are two options:
     /// each draws its part of the page's edge alone, and both are kept
     /// with the view's preferences.
+    /// The page border's top band over `paper` (see [`page_frame`]), as
+    /// the stroke it stands for.
+    fn border_band(r: &epaint::RectShape, paper: ERect) -> Option<EStroke> {
+        let w = paper.min.y - r.rect.min.y;
+        (w > 0.0
+            && r.fill != Color32::TRANSPARENT
+            && (r.rect.max.y - paper.min.y).abs() < 1e-3
+            && (r.rect.min.x - (paper.min.x - w)).abs() < 1e-3
+            && (r.rect.max.x - (paper.max.x + w)).abs() < 1e-3)
+            .then(|| EStroke::new(w, r.fill))
+    }
+
+    #[test]
+    fn the_zoom_border_stays_behind_art_that_crosses_the_page_edges() {
+        let page = Rect::new(0.0, 0.0, 200.0, 100.0);
+        let art = [
+            Rect::new(-30.0, 20.0, 40.0, 70.0),
+            Rect::new(-10.0, 60.0, 20.0, 80.0),
+            Rect::new(190.0, -10.0, 210.0, 10.0),
+            Rect::new(20.0, 10.0, 180.0, 90.0),
+        ];
+        let [top, bottom, left, right] = uncovered_page_edges(page, art.into_iter());
+        assert_eq!(top, [(0.0, 200.0)]);
+        assert_eq!(bottom, [(0.0, 190.0)]);
+        assert_eq!(left, [(0.0, 20.0), (80.0, 100.0)]);
+        assert_eq!(right, [(10.0, 100.0)]);
+
+        let beyond = [Rect::new(-10.0, -10.0, 210.0, 110.0)];
+        let edges = uncovered_page_edges(page, beyond.into_iter());
+        assert!(edges.iter().all(Vec::is_empty));
+    }
+
+    #[test]
+    fn the_zoom_border_repaints_only_the_exposed_parts_beside_a_bitmap() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        app.view = View::new(1.0, Pos2::new(50.0, 330.0));
+        app.new_shape(ShapeKind::Bitmap {
+            rect: Rect::new(-20.0, 60.0, 100.0, 140.0),
+            width_px: 1,
+            height_px: 1,
+            png: Default::default(),
+            fx: None,
+        })
+        .expect("bitmap crossing the left page edge");
+        let page = app.page_rect();
+        let paper = app.view.rect_to_screen(page);
+        let input = egui::RawInput {
+            screen_rect: Some(ERect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 400.0))),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            paint_zoom_page_border(
+                &app,
+                app.doc(),
+                app.engine.revision(),
+                ui.painter(),
+                page,
+                paper,
+            );
+        });
+        output.textures_delta.clear();
+        let border = page_border_stroke(&app).color;
+        let painted = |x, y| {
+            output.shapes.iter().any(|shape| {
+                matches!(&shape.shape, egui::Shape::Rect(rect)
+                    if rect.fill == border && rect.rect.contains(Pos2::new(x, y)))
+            })
+        };
+        assert!(painted(paper.left() - 0.5, 160.0));
+        assert!(!painted(paper.left() - 0.5, 230.0));
+        assert!(painted(paper.left() - 0.5, 290.0));
+        assert!(painted(paper.right() + 0.5, 230.0));
+    }
+
     #[test]
     fn the_page_border_and_its_shadow_are_separate_options() {
         let ctx = crate::theme::ui_context();
@@ -6353,9 +8293,9 @@ mod tests {
                         egui::Shape::Rect(r) => {
                             let shadow = paper.expand(1.0).translate(Tokens::PAGE_SHADOW_OFFSET);
                             seen.0 |= r.fill == Tokens::page_shadow() && r.rect == shadow;
-                            seen.1 |= r.stroke.width > 0.0
-                                && r.stroke.color == Tokens::page_border()
-                                && r.rect == paper;
+                            // The border's top band (#4883: four bands).
+                            seen.1 |= border_band(r, paper)
+                                .is_some_and(|b| b.color == Tokens::page_border());
                         }
                         _ => {}
                     }
@@ -6396,6 +8336,49 @@ mod tests {
         let old: crate::settings::ViewPrefs =
             serde_json::from_str(r#"{"page_border": false}"#).expect("old");
         assert!(!old.page_border && old.page_shadow);
+    }
+
+    /// #5346: with Mask Outside Page on, the page border follows View >
+    /// Page Border too: turned off, no line stays round the page over
+    /// the mask (it was drawn there always).
+    #[test]
+    fn the_mask_outside_the_page_keeps_the_border_off_when_it_is_off() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        app.show_welcome = false;
+        app.mask_outside_page = true;
+        let edged = |app: &mut App| -> bool {
+            let mut seen = false;
+            for _ in 0..2 {
+                let input = egui::RawInput {
+                    screen_rect: Some(ERect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| crate::ui::root(app, ui));
+                out.textures_delta.clear();
+                let r = app.view.rect_to_screen(app.page_rect());
+                let paper = ERect::from_min_max(r.min.round(), r.max.round());
+                fn walk(s: &egui::Shape, paper: ERect, seen: &mut bool) {
+                    match s {
+                        egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, paper, seen)),
+                        egui::Shape::Rect(r) => {
+                            *seen |= border_band(r, paper)
+                                .is_some_and(|b| b.color == Tokens::page_border());
+                            *seen |= r.rect == paper
+                                && r.stroke.width > 0.0
+                                && r.stroke.color == Tokens::page_border();
+                        }
+                        _ => {}
+                    }
+                }
+                seen = false;
+                out.shapes.iter().for_each(|c| walk(&c.shape, paper, &mut seen));
+            }
+            seen
+        };
+        assert!(edged(&mut app), "the border over the mask when it is on");
+        app.show_page_border = false;
+        assert!(!edged(&mut app), "no border over the mask when it is off");
     }
 
     /// #3078: the page's shadow and border take the colour, offset,
@@ -6439,8 +8422,8 @@ mod tests {
                                     found.0 = Some(r.fill);
                                 }
                             }
-                            if r.rect == paper && r.stroke.width > 0.0 {
-                                found.2 = Some(r.stroke);
+                            if let Some(b) = border_band(r, paper) {
+                                found.2 = Some(b);
                             }
                         }
                         _ => {}

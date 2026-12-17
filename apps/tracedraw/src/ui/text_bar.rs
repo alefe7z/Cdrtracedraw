@@ -179,8 +179,20 @@ fn length(ui: &mut Ui, app: &App, mm: &mut f64, tip: &str) -> bool {
 /// A paragraph icon of the docker before a field.
 fn icon(ui: &mut Ui, pic: ParaIcon, tip: &str) {
     let (r, resp) = ui.allocate_exact_size(egui::vec2(16.0, 22.0), egui::Sense::hover());
-    for shape in crate::ui::text_docker::para_icon_shapes(pic, r, ui.visuals().text_color()) {
-        ui.painter().add(shape);
+    let name = match pic {
+        ParaIcon::Leading => "entrelinhas",
+        ParaIcon::LeftIndent => "recuo-esquerdo",
+        ParaIcon::RightIndent => "recuo-direito",
+        ParaIcon::FirstLineIndent => "recuo-primeira-linha",
+        ParaIcon::SpaceBefore => "espaco-antes",
+        ParaIcon::SpaceAfter => "espaco-depois",
+    };
+    let color = ui.visuals().text_color();
+    let square = egui::Rect::from_center_size(r.center(), egui::Vec2::splat(r.width()));
+    if !super::reference_icons::draw(ui.painter(), square, name, color) {
+        for shape in crate::ui::text_docker::para_icon_shapes(pic, r, color) {
+            ui.painter().add(shape);
+        }
     }
     resp.rich_tip(tip);
 }
@@ -221,6 +233,9 @@ pub fn optional_part(app: &mut App, ui: &mut Ui) {
         if pending_sep {
             crate::ui::propbar::sep(ui);
             pending_sep = false;
+        } else if any {
+            // A wrapping bar may start a row before any item (#4566).
+            crate::ui::overflow::bar_break(ui);
         }
         any = true;
         let tip = name(id);

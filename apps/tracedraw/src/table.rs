@@ -4,8 +4,8 @@
 use crate::app::App;
 use tracedraw_core::{
     document::ShapeKind,
-    geometry::{Point, Rect},
-    Command, ShapeId, Table, TableCell, TextSpan,
+    geometry::{Affine, Point, Rect},
+    Command, Shape, ShapeId, Table, TableCell, TextSpan,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,14 +129,44 @@ impl TableEdit {
 }
 
 impl App {
+    /// Object `id` wherever it lies, inside a group too (a month of a
+    /// calendar, #5559), with its transform taken to the page.
+    pub fn table_shape(&self, id: ShapeId) -> Option<Shape> {
+        let parent = self.doc().parent_transform(id)?;
+        let mut s = self.doc().find_shape(id)?.clone();
+        s.transform = parent * s.transform;
+        Some(s)
+    }
+
+    /// The table under page point `p`: the object a click hits, or the
+    /// table under `p` inside the group it hits (#5559).
+    pub fn table_under(&self, p: Point) -> Option<ShapeId> {
+        fn walk(s: &Shape, above: Affine, p: Point) -> Option<ShapeId> {
+            if !s.visible {
+                return None;
+            }
+            let tf = above * s.transform;
+            match &s.kind {
+                ShapeKind::Table(t) => t.rect.contains(tf.inverse() * p).then_some(s.id),
+                ShapeKind::Group { children } => children.iter().rev().find_map(|c| walk(c, tf, p)),
+                _ => None,
+            }
+        }
+        let id = self.hit_test(p)?;
+        let top = self.doc().find_shape(id)?;
+        if matches!(top.kind, ShapeKind::Table(_)) {
+            return Some(id);
+        }
+        walk(top, self.doc().parent_transform(id)?, p)
+    }
+
     /// The selected table shape, if the selection is exactly one table.
     pub fn selected_table(&self) -> Option<(ShapeId, Table)> {
         if self.selection.len() != 1 {
             return None;
         }
         let id = self.selection[0];
-        let (_, s) = self.doc().shape(id).ok()?;
-        match &s.kind {
+        match &self.doc().find_shape(id)?.kind {
             ShapeKind::Table(t) => Some((id, t.clone())),
             _ => None,
         }
@@ -148,8 +178,7 @@ impl App {
         if self.selection.len() != 1 {
             return None;
         }
-        let (_, s) = self.doc().shape(self.selection[0]).ok()?;
-        match &s.kind {
+        match &self.doc().find_shape(self.selection[0])?.kind {
             ShapeKind::Table(t) => Some((t.rows(), t.cols())),
             _ => None,
         }
@@ -199,7 +228,7 @@ impl App {
 
     /// Start editing the cell under a local point (Table tool click).
     pub fn table_click(&mut self, id: ShapeId, local: Point, extend: bool) {
-        let Some((_, s)) = self.doc().shape(id).ok() else {
+        let Some(s) = self.table_shape(id) else {
             return;
         };
         let ShapeKind::Table(t) = &s.kind else {
@@ -234,7 +263,7 @@ impl App {
         let Some(e) = self.table_edit.clone() else {
             return;
         };
-        let Some((_, s)) = self.doc().shape(e.shape).ok() else {
+        let Some(s) = self.table_shape(e.shape) else {
             return;
         };
         let ShapeKind::Table(t) = &s.kind else {
@@ -274,7 +303,7 @@ impl App {
         let Some(e) = self.table_edit.clone() else {
             return;
         };
-        let Some((_, s)) = self.doc().shape(e.shape).ok() else {
+        let Some(s) = self.table_shape(e.shape) else {
             return;
         };
         let ShapeKind::Table(t) = &s.kind else {
@@ -309,7 +338,7 @@ impl App {
     /// Spans of the active cell.
     pub fn cell_spans(&self) -> Option<Vec<TextSpan>> {
         let e = self.table_edit.as_ref()?;
-        let (_, s) = self.doc().shape(e.shape).ok()?;
+        let s = self.table_shape(e.shape)?;
         let ShapeKind::Table(t) = &s.kind else {
             return None;
         };
@@ -318,6 +347,65 @@ impl App {
             .iter()
             .find(|cell| cell.row == r && cell.col == c)
             .map(|cell| cell.text.clone())
+    }
+
+    /// The bar's text fields (font, size, bold, italic, underline,
+    /// strikethrough, alignment) take those of the active cell's text at
+    /// the caret: of the character before it, or of the first one chosen
+    /// (#5744). Read once for each place of the caret and state of the
+    /// drawing; an empty cell leaves the fields as they are. Without this
+    /// the fields kept what the last text object showed, and the next
+    /// change made in the bar put that stale font and size in the cell.
+    pub fn sync_text_bar_from_cell(&mut self) {
+        let Some(e) = self.table_edit.as_ref() else {
+            self.cell_bar_read = None;
+            return;
+        };
+        // A font or size only being tried on is not the cell's own.
+        if self.live_font.is_some() {
+            return;
+        }
+        let Some(rc) = e.cells.first().copied() else {
+            return;
+        };
+        let key = (e.shape, rc, e.caret, e.anchor, self.engine.revision());
+        if self.cell_bar_read == Some(key) {
+            return;
+        }
+        self.cell_bar_read = Some(key);
+        let at = if e.has_selection() {
+            e.selection().0
+        } else {
+            e.caret.saturating_sub(1)
+        };
+        let Some(spans) = self.cell_spans() else {
+            return;
+        };
+        let mut seen = 0usize;
+        let found = spans
+            .iter()
+            .filter(|sp| sp.char_count() > 0)
+            .find(|sp| {
+                seen += sp.char_count();
+                at < seen
+            })
+            .or_else(|| spans.iter().rfind(|sp| sp.char_count() > 0));
+        if let Some(sp) = found {
+            self.text_font = sp.font_family.clone();
+            self.text_size_pt = (sp.size_pt * 100.0).round() / 100.0;
+            self.text_bold = sp.bold;
+            self.text_italic = sp.italic;
+            self.text_underline = sp.underline.is_on();
+            self.text_strikethrough = sp.strikethrough.is_on();
+        }
+        let align = self.table_of(key.0).and_then(|t| {
+            t.cell_index(rc.0, rc.1)
+                .and_then(|i| t.cells.get(i))
+                .map(|c| c.align)
+        });
+        if let Some(a) = align {
+            self.text_align = a;
+        }
     }
 
     /// Text of the active cell.
@@ -344,10 +432,16 @@ impl App {
     /// Replace the active cell's spans; keystrokes collapse into one undo
     /// step per cell.
     fn set_cell_spans(&mut self, spans: Vec<TextSpan>) {
+        self.set_cell_spans_as(spans, "Edit Cell");
+    }
+
+    /// [`Self::set_cell_spans`] as a step named `label`: only steps named
+    /// "Edit Cell" (keystrokes) collapse into one.
+    fn set_cell_spans_as(&mut self, spans: Vec<TextSpan>, label: &'static str) {
         let Some(e) = self.table_edit.clone() else {
             return;
         };
-        let Some((_, s)) = self.doc().shape(e.shape).ok() else {
+        let Some(s) = self.table_shape(e.shape) else {
             return;
         };
         let ShapeKind::Table(t) = &s.kind else {
@@ -373,7 +467,10 @@ impl App {
         // Not during a preview (a font pointed at in a list): undoing the
         // typing there took it out of the preview's reach, and ending the
         // preview took back everything, the table included (#4102).
-        if self.engine.undo_label() == Some("Edit Cell") && !self.engine.in_preview() {
+        if label == "Edit Cell"
+            && self.engine.undo_label() == Some("Edit Cell")
+            && !self.engine.in_preview()
+        {
             let _ = self.engine.undo();
         }
         let _ = self.engine.run_with_label(
@@ -381,11 +478,11 @@ impl App {
                 shape: e.shape,
                 kind: ShapeKind::Table(t),
             },
-            "Edit Cell",
+            label,
         );
     }
 
-    fn set_cell_caret(&mut self, caret: usize, extend: bool) {
+    pub(crate) fn set_cell_caret(&mut self, caret: usize, extend: bool) {
         let len = self.cell_text().chars().count();
         if let Some(e) = self.table_edit.as_mut() {
             e.caret = caret.min(len);
@@ -546,6 +643,111 @@ impl App {
         self.set_cell_spans(spans);
     }
 
+    /// The characters selected in the cell being edited take `f`, as an
+    /// undo step named `label`. False (nothing done) when no characters
+    /// are selected in it: a palette colour then goes to the cells.
+    pub fn cell_style_selection(&mut self, label: &'static str, f: impl Fn(&mut TextSpan)) -> bool {
+        let Some(e) = self.table_edit.clone().filter(TableEdit::has_selection) else {
+            return false;
+        };
+        let Some(mut spans) = self.cell_spans_for_edit() else {
+            return false;
+        };
+        let (a, b) = e.selection();
+        tracedraw_core::spans_apply(&mut spans, a, b, f);
+        self.set_cell_spans_as(spans, label);
+        true
+    }
+
+    /// A palette colour on the characters selected in a cell (#5484):
+    /// their fill, as a text's selected characters take it.
+    pub fn cell_chars_apply_fill(&mut self, fill: tracedraw_core::Fill) -> bool {
+        self.cell_style_selection("Character Fill", move |sp| sp.fill = Some(fill.clone()))
+    }
+
+    /// Their outline in `color` (from their own, else the default pen);
+    /// `None` takes the outline off them (#5484).
+    pub fn cell_chars_apply_outline_color(&mut self, color: Option<tracedraw_core::Color>) -> bool {
+        use tracedraw_core::Stroke;
+        self.cell_style_selection("Character Outline", move |sp| {
+            sp.outline = Some(match color {
+                Some(c) => {
+                    let mut st = sp
+                        .outline
+                        .clone()
+                        .filter(|o| o.width > 0.0)
+                        .unwrap_or_default();
+                    st.color = c;
+                    st
+                }
+                None => Stroke {
+                    width: 0.0,
+                    ..Stroke::default()
+                },
+            });
+        })
+    }
+
+    /// The fill the active cell's characters without a fill of their own
+    /// show: the first character's, else black, as `Shape::expand` draws
+    /// the cell's text.
+    fn cell_text_fill(&self) -> tracedraw_core::Fill {
+        self.cell_spans()
+            .and_then(|s| s.first().and_then(|sp| sp.fill.clone()))
+            .unwrap_or(tracedraw_core::Fill::Solid(tracedraw_core::Color::BLACK))
+    }
+
+    /// Copy the chosen characters of the active cell with their
+    /// formatting, as characters copied in a text are, for a paste into
+    /// another cell or a text (#6178). The text for the system clipboard;
+    /// `None` without chosen characters.
+    pub fn cell_copy_characters(&mut self) -> Option<String> {
+        let e = self.table_edit.clone()?;
+        if !e.has_selection() {
+            return None;
+        }
+        let spans = self.cell_spans()?;
+        let (clip, plain) = crate::text_editing::TextClip::of_chars(
+            &spans,
+            e.selection(),
+            self.cell_text_fill(),
+            None,
+        );
+        if clip.plain.is_empty() {
+            return None;
+        }
+        // One clipboard: the characters replace the objects copied before.
+        self.clipboard = None;
+        self.text_clip = Some(clip);
+        Some(plain)
+    }
+
+    /// Paste `text` into the active cell with the formatting of the
+    /// characters copied here, when it is what they put on the clipboard.
+    /// False (nothing done) otherwise.
+    fn cell_paste_copied_characters(&mut self, text: &str) -> bool {
+        let t = crate::text_editing::unify_line_ends(text);
+        let Some(clip) = self.text_clip.clone().filter(|c| c.plain == t) else {
+            return false;
+        };
+        let ins = clip.spans_for(&self.cell_text_fill(), &None);
+        let Some(e) = self.table_edit.clone() else {
+            return false;
+        };
+        let Some(mut spans) = self.cell_spans_for_edit() else {
+            return false;
+        };
+        if ins.is_empty() {
+            return false;
+        }
+        let (a, b) = e.selection();
+        tracedraw_core::spans_delete(&mut spans, a, b);
+        let spans = crate::text_editing::spans_insert_spans(&spans, a, &ins);
+        self.set_cell_spans_as(spans, "Paste");
+        self.set_cell_caret(a + tracedraw_core::spans_char_count(&ins), false);
+        true
+    }
+
     /// The selected text of the cell.
     pub fn cell_selected_text(&self) -> String {
         let Some(e) = self.table_edit.as_ref() else {
@@ -559,7 +761,7 @@ impl App {
     /// table-local space.
     pub(crate) fn cell_text_shape(&self) -> Option<tracedraw_core::Shape> {
         let e = self.table_edit.as_ref()?;
-        let (_, s) = self.doc().shape(e.shape).ok()?;
+        let s = self.table_shape(e.shape)?;
         let ShapeKind::Table(t) = &s.kind else {
             return None;
         };
@@ -603,7 +805,7 @@ impl App {
     /// Caret segment and selection quads of the active cell, on the page.
     pub fn cell_caret_geometry(&self) -> Option<(Point, Point, Vec<[Point; 4]>)> {
         let e = self.table_edit.as_ref()?;
-        let (_, s) = self.doc().shape(e.shape).ok()?;
+        let s = self.table_shape(e.shape)?;
         let tx = self.cell_text_shape()?;
         let (layout, to_page) = crate::text_editing::layout_of_text_shape(&tx, s.transform)?;
         crate::text_editing::caret_geometry(&layout, &to_page, e.caret, e.selection())
@@ -628,6 +830,9 @@ impl App {
                     }
                 }
                 Event::Text(t) => self.cell_insert(t),
+                // Characters copied here keep their formatting while the
+                // clipboard holds them (#6178).
+                Event::Paste(t) if self.cell_paste_copied_characters(t) => {}
                 // Cells copied in a spreadsheet app go over the cells from
                 // the active one on (#4146).
                 Event::Paste(t) if crate::table_clipboard::spreads_over_cells(t) => {
@@ -638,9 +843,8 @@ impl App {
                 }
                 Event::Paste(t) => self.cell_insert(t),
                 Event::Copy => {
-                    let sel = self.cell_selected_text();
-                    if !sel.is_empty() {
-                        ctx.copy_text(sel);
+                    if let Some(plain) = self.cell_copy_characters() {
+                        ctx.copy_text(plain);
                     } else if let Some(e) = self.table_edit.clone() {
                         // No characters chosen: the chosen cells, for a
                         // spreadsheet app (#4146).
@@ -648,9 +852,8 @@ impl App {
                     }
                 }
                 Event::Cut => {
-                    let sel = self.cell_selected_text();
-                    if !sel.is_empty() {
-                        ctx.copy_text(sel);
+                    if let Some(plain) = self.cell_copy_characters() {
+                        ctx.copy_text(plain);
                         self.cell_delete_backward();
                     }
                 }
@@ -669,6 +872,8 @@ impl App {
                         Key::Tab => self.table_tab(shift, ctrl),
                         Key::ArrowLeft => self.cell_move(CaretMove::Left, shift),
                         Key::ArrowRight => self.cell_move(CaretMove::Right, shift),
+                        Key::ArrowUp if ctrl => self.cell_move(CaretMove::TextStart, shift),
+                        Key::ArrowDown if ctrl => self.cell_move(CaretMove::TextEnd, shift),
                         Key::ArrowUp => self.cell_move(CaretMove::Up, shift),
                         Key::ArrowDown => self.cell_move(CaretMove::Down, shift),
                         Key::Home if ctrl => self.cell_move(CaretMove::TextStart, shift),
@@ -692,6 +897,14 @@ impl App {
                             self.cell_apply_style(move |s| s.underline = on.into());
                         }
                         Key::Escape => self.table_edit = None,
+                        // Convert to Curves works on the table as on any
+                        // other object, also while a cell is active
+                        // (#4689).
+                        Key::Q if ctrl && !shift => {
+                            self.table_edit = None;
+                            self.convert_to_curves();
+                            return true;
+                        }
                         _ => {}
                     }
                 }
@@ -1144,6 +1357,59 @@ mod tests {
         app.selection.clear();
         app.table_set_counts(7, 7);
         assert_eq!(app.engine.history_labels().0.len(), steps);
+    }
+
+    /// Characters copied in a cell keep their formatting when pasted in
+    /// another cell or in a text, as characters copied in a text do
+    /// (#6178).
+    #[test]
+    fn characters_copied_in_a_cell_keep_their_formatting() {
+        use crate::text_editing::CaretMove;
+        use tracedraw_core::{Color, Fill};
+        let red = Some(Fill::Solid(Color::rgb8(255, 0, 0)));
+        let mut app = App::headless();
+        let t = Table::new(Rect::new(10.0, 10.0, 130.0, 40.0), 3, 4, None);
+        let id = app.new_shape(ShapeKind::Table(t)).unwrap();
+        app.select(vec![id]);
+        app.table_click(id, Point::new(12.0, 38.0), false);
+        app.cell_insert("Hello");
+        app.cell_select_all();
+        let fill = red.clone();
+        app.cell_apply_style(move |s| {
+            s.bold = true;
+            s.fill = fill.clone();
+        });
+        app.cell_select_all();
+        let plain = app.cell_copy_characters().expect("chosen characters");
+        assert_eq!(plain, "Hello");
+        assert!(app.text_clip.is_some());
+        app.table_next_cell(false);
+        assert!(app.cell_paste_copied_characters("Hello"));
+        let spans = app.cell_spans().unwrap();
+        assert_eq!(tracedraw_core::spans_text(&spans), "Hello");
+        assert!(spans.iter().all(|sp| sp.bold && sp.fill == red), "{spans:?}");
+        // Text another program put on the clipboard is typed as it is.
+        app.cell_move(CaretMove::TextEnd, false);
+        assert!(!app.cell_paste_copied_characters("other"));
+        // Into a text outside the table.
+        app.table_edit = None;
+        let text = app
+            .new_shape(ShapeKind::Text {
+                spans: vec![TextSpan::new("", "Arial", 12.0)],
+                origin: Point::new(10.0, 80.0),
+                frame: None,
+                align: Default::default(),
+                para: Default::default(),
+                on_path: None,
+            })
+            .unwrap();
+        app.begin_text_edit(text);
+        app.text_paste_text(Some("Hello".into()));
+        let ShapeKind::Text { spans, .. } = &app.doc().find_shape(text).unwrap().kind else {
+            panic!("not a text");
+        };
+        assert_eq!(tracedraw_core::spans_text(spans), "Hello");
+        assert!(spans.iter().all(|sp| sp.bold && sp.fill == red), "{spans:?}");
     }
 
     #[test]

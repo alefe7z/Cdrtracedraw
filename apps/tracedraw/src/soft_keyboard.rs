@@ -227,7 +227,6 @@ pub mod check {
                     app.new_document();
                 }
                 app.show_welcome = false;
-                app.settings.update_check_asked = true;
                 app.dialog = crate::ui::dialogs::Dialog::None;
                 if app.tool != crate::tools::Tool::Text {
                     app.set_tool(crate::tools::Tool::Text);
@@ -261,7 +260,7 @@ pub mod check {
             let mut app = crate::app::App::headless();
             app.settings.autocorrect.enabled = false;
             app.show_welcome = true;
-            app.dialog = crate::ui::dialogs::Dialog::UpdatePolicy;
+            app.dialog = crate::ui::dialogs::Dialog::About;
             let mut state = State::default();
             assert_eq!(
                 step(&mut app, &mut state).as_deref(),

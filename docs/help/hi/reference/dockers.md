@@ -21,7 +21,6 @@
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -55,6 +54,6 @@
   पैनल सिमट जाते हैं।
 - पैनल के शीर्षक बार का बंद करें बटन उसे टैब से हटाता है; संक्षिप्त करें बटन
   पैनल क्षेत्र को समेटता है।
-- जो पैनल आप खुले छोड़ते हैं वे अगली बार TraceDraw शुरू होने पर लौट आते हैं।
+- जो पैनल आप खुले छोड़ते हैं वे अगली बार CD Draw शुरू होने पर लौट आते हैं।
 - पैनल शॉर्टकट टॉगल करते हैं: पैनल सामने होने पर उसका शॉर्टकट दबाने से पैनल
   छिप जाते हैं।

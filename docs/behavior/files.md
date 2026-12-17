@@ -1,7 +1,7 @@
 # Saving files
 
 File > Save (Ctrl+S) writes the drawing back to its file. A drawing that
-has none (new, or opened from a format TraceDraw only reads or converts,
+has none (new, or opened from a format CD Draw only reads or converts,
 `.cdr` included), and File > Save As (Ctrl+Shift+S), open the Save
 Drawing dialog.
 
@@ -81,8 +81,12 @@ One window, 760 px wide, the same on every system:
 - **File name**: the drawing's file name, else its title, else
   "Graphic1", with the type's extension; a name typed with either
   extension, or none, gets the chosen type's.
-- **Save as type**: TraceDraw (`*.tdraw`, the native JSON format, which
+- **Save as type**: CD Draw (`*.tdraw`, the native JSON format, which
   keeps everything) or CDR files (`*.cdr`). It starts at `.cdr` for a
+  drawing that came from or was saved to a `.cdr` file.
+- **Version**: for CD Draw files the `.tdraw` format version, shown
+  as "v0" with nothing to choose while it is the only one
+  (`docs/tdraw-format.md`); for `.cdr` 27 down to 14, each with its
   drawing that came from or was saved to a `.cdr` file, and for a
   drawing without a file when Options > Global > File Formats > Save
   new drawings as .cdr files is on.
@@ -123,6 +127,8 @@ One window, 760 px wide, the same on every system:
   no size and the user took the font for lost (#1219;
   `tracedraw_cdr::write::left_out`, `save_as::fonts_left_out_text`). Both
   choices stay for the next Save As and for Save. Embed fonts starts
+  on.
+- **Embed fonts (size)** for CD Draw files: on (as it starts), the
   off, so that drawings saved one after another do not each carry a copy
   of the same fonts (#886).
 - **Embed fonts (size)** for TraceDraw files: on (it starts off, #886), the
@@ -141,6 +147,8 @@ One window, 760 px wide, the same on every system:
   the file is written.
 - **Save** (or Enter) writes the file; a file that exists asks "<name>
   already exists. Replace it?" with Replace and Cancel. Cancel closes
+  without writing. The dialog starts in the drawing's folder, else the
+  last folder saved to, else Documents, else home.
   without writing. The dialog starts in the drawing's folder (for a
   drawing read from a `.cdr` or another format, the folder and name of
   the file it was read from), else the last folder used, else
@@ -177,9 +185,15 @@ version decides who can open a file:
   `pick_drag_tests::the_cdr_version_chosen_in_options_survives_a_restart_and_starts_save_as`).
 - The version chosen stays with the drawing: Save writes the same
   version again without asking. Each open drawing keeps its own.
+- CD Draw saves only the versions checked in other programs, 14 to 27.
+  A drawing opened from an older `.cdr` (versions 1 to 13) keeps its
+  file, but Save does not write that version: the status line says
+  which version Save writes ("Save writes version 14."), and Save opens
+  "Older file version": the drawing came from version N, CD Draw does
+  not save in it, choose a version from 14 to 27; Choose Version...
+  (or Enter) opens Save As on version 14, Cancel saves nothing. Once
 - TraceDraw saves every version from 7 to 27 (#1139).
   A drawing opened from an older `.cdr` (versions 1 to 6) keeps its
-  file, but Save does not write that version: the status line says
   which version Save writes ("Save writes version 7."), and Save opens
   "Older file version": the drawing came from version N, TraceDraw does
   not save in it, choose a version from 7 to 27; Choose Version...
@@ -189,6 +203,10 @@ version decides who can open a file:
   27 at first) is used for a drawing saved to a `.cdr` file without a
   version of its own.
 - `tracedraw-cli convert in.svg out.cdr` writes version 27, or the
+  version in `TRACEDRAW_CDR_VERSION` (14 to 27; another version is
+  refused with exit code 2). Versions 7 to 13 are experimental and are
+  written only with `TRACEDRAW_CDR_EXPERIMENTAL=1`, for testing them in
+  other programs.
   version in `TRACEDRAW_CDR_VERSION` (7 to 27; another version is
   refused with exit code 2). The MCP `save` tool takes an optional
   `version`, 7 to 27 (`mcp.md`).
@@ -293,12 +311,12 @@ another name.
   run on the Windows build by `scripts/windows/spell-check`).
 
 - Given a folder with a subfolder, a `.cdr` and a `.txt` file, the
-  TraceDraw type lists the subfolder only and CDR the subfolder and the
+  CD Draw type lists the subfolder only and CDR the subfolder and the
   `.cdr` file; saving "poster" as CDR version 15 with a title, subject
   and rating writes `poster.cdr` there (version 15), sets the properties
   and remembers the folder; the next Save As starts there as `.cdr`
   version 27; an existing name asks first and Replace overwrites it; a
-  TraceDraw file is written with its own extension, in the format version
+  CD Draw file is written with its own extension, in the format version
   chosen (0), which Ctrl+S keeps and opening the file brings back
   (`ui::save_as::tests::save_as_chooses_folder_name_type_version_and_properties`).
 - An empty name, a bare extension and a missing folder save nothing and
@@ -330,8 +348,6 @@ another name.
 - The dialog draws, folders open (`ui::save_as::tests::the_dialog_draws_and_opens_folders`),
   and the Linux folder names are read from the user's settings
   (`ui::save_as::tests::linux_folder_names_come_from_the_users_settings`).
-- The MCP `save` tool writes version 21 when asked and refuses versions 3
-  and 23 (`mcp::tests::export_and_save_write_files`).
 - Every version from 7 to 22 reads back with its pages, layers, objects,
   text runs and alignment (`write::tests` in `crates/cdr`).
 - A line of several colours saved as `.cdr` 16 to 27 holds a table of

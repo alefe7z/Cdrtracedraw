@@ -3,25 +3,48 @@
 //!
 //! A topic is a page of `docs/help/<lang>/` without the `.md`, with an
 //! optional `#anchor` (an explicit `{#id}` on one of its headings, the
-//! same in every language). The published Help lives at
-//! `<BASE><lang>/<page>.html#anchor`; every language has every page (a
-//! missing translation is published from the English page), so a link
-//! never breaks. See docs/behavior/help.md.
+//! same in every language). The Help is built with
+//! `scripts/help/help_site.py` and installed with the program, in a
+//! `help` folder (see [`installed_dir`]); a page is
+//! `<help>/<lang>/<page>.html#anchor` and opens from disk in the system
+//! browser, with no network. Every language has every page (a missing
+//! translation is built from the English page), so a link never breaks.
+//! See docs/behavior/help.md.
 
 use crate::app::{App, DockerTab};
 use crate::tools::Tool;
 use crate::ui::dialogs::{Dialog, OptionsPage};
-
-/// Where the Help is published (`web/help_site.py` builds it into
-/// `site/help/`, the project's page).
-pub const BASE: &str = "https://tracedraw.github.io/tracedraw/help/";
+use std::path::{Path, PathBuf};
 
 /// The first page of the Help.
 pub const HOME: &str = "index";
 
-/// The address of `topic` in `lang` (an interface language code, such as
-/// "pt-BR"); an unknown language opens the English Help.
-pub fn url_in(topic: &str, lang: &str) -> String {
+/// The installed Help folder, the first of these that holds an
+/// `index.html`: `TRACEDRAW_HELP_DIR`, then `help` next to the program
+/// (Windows, the portable zip, Linux archives), `../Resources/help` (the
+/// macOS bundle) and `../share/tracedraw/help` (Linux packages).
+pub fn installed_dir() -> Option<PathBuf> {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf));
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(d) = std::env::var_os("TRACEDRAW_HELP_DIR").filter(|d| !d.is_empty()) {
+        candidates.push(PathBuf::from(d));
+    }
+    if let Some(dir) = exe_dir {
+        candidates.push(dir.join("help"));
+        candidates.push(dir.join("../Resources/help"));
+        candidates.push(dir.join("../share/tracedraw/help"));
+    }
+    candidates
+        .into_iter()
+        .find(|d| d.join("index.html").is_file())
+}
+
+/// The page of `topic` in `lang` (an interface language code, such as
+/// "pt-BR") inside the Help folder `dir`, and its anchor; an unknown
+/// language opens the English Help.
+pub fn page_in<'a>(dir: &Path, topic: &'a str, lang: &str) -> (PathBuf, Option<&'a str>) {
     let lang = if crate::i18n::LANGUAGES.iter().any(|(c, _)| *c == lang) {
         lang
     } else {
@@ -32,21 +55,37 @@ pub fn url_in(topic: &str, lang: &str) -> String {
         None => (topic, None),
     };
     let page = if page.is_empty() { HOME } else { page };
-    match anchor {
-        Some(a) => format!("{BASE}{lang}/{page}.html#{a}"),
-        None => format!("{BASE}{lang}/{page}.html"),
-    }
+    (dir.join(lang).join(format!("{page}.html")), anchor)
 }
 
-/// The address of `topic` in the interface language.
-pub fn url(topic: &str) -> String {
-    url_in(topic, &crate::i18n::language())
+/// A `file://` address of `path` with `anchor`, for the system browser.
+pub fn file_url(path: &Path, anchor: Option<&str>) -> String {
+    let mut s = path.display().to_string().replace('\\', "/");
+    if !s.starts_with('/') {
+        // A Windows drive path: file:///C:/...
+        s.insert(0, '/');
+    }
+    let mut url = String::from("file://");
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' | b':' => {
+                url.push(b as char)
+            }
+            _ => url.push_str(&format!("%{b:02X}")),
+        }
+    }
+    if let Some(a) = anchor {
+        url.push('#');
+        url.push_str(a);
+    }
+    url
 }
 
 /// The page a dialog's "?" opens. Options goes by its page.
 pub fn dialog_topic(d: &Dialog, options: OptionsPage) -> &'static str {
     match d {
         Dialog::None => HOME,
+        Dialog::WebNotice | Dialog::MacrosDesktopOnly | Dialog::StorageRefused(_) => HOME,
         Dialog::NewFromTemplate(_) => "templates-styles/templates#new-from-template",
         Dialog::BitmapBw(_) => "bitmaps/color-modes#black-and-white",
         Dialog::BitmapDuotone(_) => "bitmaps/color-modes#duotone",
@@ -77,21 +116,23 @@ pub fn dialog_topic(d: &Dialog, options: OptionsPage) -> &'static str {
         Dialog::OldCdrVersion { .. } => "get-started/open-and-save#save-as",
         Dialog::DamagedFile { .. } => "get-started/open-and-save",
         Dialog::NewRangeLayer(_) => "objects/objects-and-layers#range-pages",
-        Dialog::LayerProperties(st) if st.use_page_range => "objects/objects-and-layers#range-pages",
+        Dialog::LayerProperties(st) if st.use_page_range => {
+            "objects/objects-and-layers#range-pages"
+        }
         Dialog::RenameLayer { .. }
         | Dialog::LayerProperties(_)
         | Dialog::RenameObject { .. }
         | Dialog::RenameGuide { .. } => {
             "objects/objects-and-layers#rename"
         }
+        Dialog::NameSymbol { .. } => "objects/symbols",
+        Dialog::NudgeDistance { .. } => "pages-layout/document-options#rulers",
         Dialog::DocumentProperties(_) => "pages-layout/document-properties",
-        Dialog::ConfirmClose => "get-started/open-and-save#closing",
+        Dialog::ConfirmClose | Dialog::ConfirmRevert => "get-started/open-and-save#closing",
         Dialog::ConfirmResetSettings => "customize/reset-settings",
         #[cfg(not(target_arch = "wasm32"))]
-        Dialog::ProblemReport(_) => "welcome/about-and-updates#problem-reports",
+        Dialog::ProblemReport(_) => "welcome/about-and-updates#about",
         Dialog::Recover(_) => "get-started/open-and-save#recovery",
-        Dialog::Updates => "welcome/about-and-updates#updates",
-        Dialog::UpdatePolicy => "welcome/about-and-updates#automatic-check",
         Dialog::OpenNotes(_) | Dialog::MissingFonts(_) => "get-started/open-and-save#open-notes",
         Dialog::ConfirmShelfRemove { .. } => "objects/shelf#remove",
         Dialog::ConfirmPixelFlatten { .. } => "bitmaps/index",
@@ -111,17 +152,22 @@ pub fn dialog_topic(d: &Dialog, options: OptionsPage) -> &'static str {
         Dialog::Formula(_) => "objects/formulas",
         Dialog::TransformEach(_) => "objects/transforming#transform-each",
         Dialog::Flare(_) => "objects/light-flare",
+        Dialog::Calendar(_) => "objects/tables",
+        Dialog::Impact(_) => "objects/shape-generator",
+        Dialog::ContactSheet(_) => "file-formats/import",
+        Dialog::Collage(_) => "objects/clip-frames",
+        Dialog::Serials(_) => "objects/serial-numbers",
         Dialog::Chart(_) => "objects/charts",
         Dialog::Pins(_) => "effects/bend-with-pins",
         Dialog::ConvertToBitmap(_) => "bitmaps/convert-to-bitmap",
         Dialog::PictureCaptions(_) => "bitmaps/picture-captions",
         Dialog::ScaleKnown(_) => "bitmaps/resample-and-straighten#other",
         Dialog::TableShapes(_) => "lines-shapes/rectangles-and-ellipses#drawing",
-        Dialog::AiTurn(_) | Dialog::AiSketch(_) | Dialog::AiRemove(_) => "bitmaps/ai-photo",
         Dialog::StraightenImage(_) => "bitmaps/resample-and-straighten#straighten",
         Dialog::Resample(_) => "bitmaps/resample-and-straighten#resample",
         Dialog::InflateBitmap(_) => "bitmaps/resample-and-straighten#inflate",
         Dialog::Trace(_) | Dialog::Tracing => "bitmaps/tracing",
+        Dialog::CurvesToText | Dialog::CurvesToTextResult { .. } => "text/adding-text",
         Dialog::Effect(_) => "effects/bitmap-effects",
         Dialog::TextDefaults { .. } => "text/fonts",
         Dialog::CopyProperties(_) => "effects/copy-and-clone#clone",
@@ -133,6 +179,7 @@ pub fn dialog_topic(d: &Dialog, options: OptionsPage) -> &'static str {
         Dialog::TextStatistics => "text/writing-tools#statistics",
         Dialog::ChangeCase(_) => "text/writing-tools#change-case",
         Dialog::TextHeight { .. } => "text/writing-tools#text-height",
+        Dialog::NumberTexts(_) => "text/writing-tools#number-in-sequence",
         Dialog::WritingTools(_) => "text/writing-tools",
         Dialog::CustomHyphens(_) => "text/writing-tools#custom-hyphens",
         Dialog::Encode(_) => "text/writing-tools#encode",
@@ -147,15 +194,9 @@ pub fn dialog_topic(d: &Dialog, options: OptionsPage) -> &'static str {
         Dialog::PictureColors(_) => "color/palettes#using",
         Dialog::ConfirmResetPalette => "color/palettes#document-palette",
         Dialog::NewDocument(_) => "get-started/new-document",
+        Dialog::PixelFiles(_) => "bitmaps/resample-and-straighten#other",
         Dialog::About => "welcome/about-and-updates#about",
-        Dialog::GithubOpen(_) => "get-started/github#open",
-        Dialog::GithubSave(_) => "get-started/github#save",
-        Dialog::GithubHistory => "get-started/github#history",
-        Dialog::WebNotice => "get-started/browser-version",
-        Dialog::MacrosDesktopOnly => "get-started/browser-version#differences",
-        Dialog::StorageRefused(_) => "get-started/browser-version",
         Dialog::TimeTracker(_) => "customize/time-tracker",
-        Dialog::Workflow => "customize/scripts#workflow",
         Dialog::Preflight(_) => "printing/preflight",
         Dialog::PublishPdf(_) => "file-formats/publish-pdf",
         Dialog::PdfPassword(_) => "file-formats/publish-pdf#password",
@@ -176,25 +217,27 @@ pub fn options_topic(p: OptionsPage) -> &'static str {
         Edit => "customize/options-app#edit",
         NodesAndHandles => "customize/options-app#nodes-and-handles",
         ClipFrame => "customize/options-app#clip-frame",
-        Snapping | AlignmentGuides | DynamicGuides => "customize/options-app#snapping",
+        Snapping => "customize/options-app#snapping",
+        TabletMode | PenSettings => "customize/options-app#general",
+        BitmapTracing => "customize/global-options#bitmap-tracing",
+        Warnings => "customize/global-options#warnings",
+        Macros | Plugins => "customize/options-app#general",
         Save => "customize/options-app#save",
         Text => "customize/options-app#text",
         Appearance => "customize/customization#appearance",
         Commands => "customize/customization#commands",
         CommandBars => "customize/customization#command-bars",
-        ContextMenus => "customize/customization#context-menus",
         ColorPalette => "customize/customization#color-palette",
         Pick => "customize/tool-options#pick",
         ZoomPan => "customize/tool-options#zoom-pan",
         Curves => "customize/tool-options#curves",
         Rectangle => "customize/tool-options#rectangle",
         Ellipse => "customize/tool-options#ellipse",
-        Polygon => "customize/tool-options#polygon",
+        SmartDrawing => "customize/tool-options",
         Spiral => "customize/tool-options#spiral",
         GraphPaper => "customize/tool-options#graph-paper",
         Table => "customize/tool-options#table",
         Eraser => "customize/tool-options#eraser",
-        ShapeRecognition => "customize/tool-options#shape-recognition",
         Dimension => "customize/tool-options#dimension",
         AngularDimension => "customize/tool-options#angular-dimension",
         Connector => "customize/tool-options#connector",
@@ -202,17 +245,14 @@ pub fn options_topic(p: OptionsPage) -> &'static str {
         GlobalGeneral => "customize/global-options#general",
         Printing => "customize/global-options#printing",
         FileFormats => "customize/global-options#file-formats",
-        BitmapTracing => "customize/global-options#bitmap-tracing",
-        Warnings => "customize/global-options#warnings",
+        GlobalColor => "customize/global-options",
         FileLocations => "customize/global-options#file-locations",
         Workspace => "customize/workspaces",
-        AiGeneral => "customize/ai#general",
-        AiService => "customize/ai#service",
         DocumentGeneral => "pages-layout/document-options#general",
         PageSize => "pages-layout/document-options#page-size",
         Layout => "pages-layout/document-options#layout",
         Background => "pages-layout/document-options#background",
-        Bleed => "pages-layout/document-options#bleed",
+        DocumentSave => "pages-layout/document-options",
         Rulers => "pages-layout/document-options#rulers",
         Grid => "pages-layout/document-options#grid",
         Guidelines => "pages-layout/document-options#guidelines",
@@ -237,9 +277,10 @@ pub fn docker_topic(t: DockerTab) -> &'static str {
         DockerTab::ObjectStyles => "templates-styles/object-styles",
         DockerTab::FindReplace => "objects/find-replace",
         DockerTab::SelectSame => "objects/selecting#select-same",
-        DockerTab::Scripts => "customize/scripts",
+        DockerTab::Scripts | DockerTab::External => "customize/scripts",
         DockerTab::Macros => "customize/scripts#macros",
         DockerTab::PrintMerge => "printing/print-merge#docker",
+        DockerTab::TraceCut => "objects/tracecut",
         DockerTab::PixelLayers
         | DockerTab::PixelSelection
         | DockerTab::PixelRetouch
@@ -247,8 +288,14 @@ pub fn docker_topic(t: DockerTab) -> &'static str {
         | DockerTab::PixelEffects
         | DockerTab::PixelImage
         | DockerTab::PixelHistogram
-        | DockerTab::PixelHints => "bitmaps/resample-and-straighten#other",
+        | DockerTab::PixelHints
+        | DockerTab::PixelNavigator
+        | DockerTab::PixelHistory
+        | DockerTab::PixelChannels
+        | DockerTab::PixelColor
+        | DockerTab::PixelInfo => "bitmaps/resample-and-straighten#other",
         DockerTab::Palettes => "color/palettes",
+        DockerTab::FillGallery => "color/palettes#palettes-docker",
         DockerTab::Lens => "effects/lens",
         DockerTab::Blend => "effects/blend",
         DockerTab::Contour => "effects/contour",
@@ -262,6 +309,7 @@ pub fn docker_topic(t: DockerTab) -> &'static str {
         DockerTab::Symbols => "objects/symbols",
         DockerTab::Pages => "pages-layout/pages#pages-docker",
         DockerTab::Guidelines => "pages-layout/guidelines-and-grid#guidelines-docker",
+        DockerTab::Grid => "pages-layout/guidelines-and-grid#grid-panel",
         DockerTab::Fonts => "text/fonts",
         DockerTab::FontSampler => "text/fonts#font-sampler",
         DockerTab::Corners => "lines-shapes/rectangles-and-ellipses#corners",
@@ -271,15 +319,24 @@ pub fn docker_topic(t: DockerTab) -> &'static str {
         DockerTab::VectorMosaic => "effects/mosaics#vector-mosaic",
         DockerTab::PictureMosaic => "effects/mosaics#picture-mosaic",
         DockerTab::ShapeGenerator => "objects/shape-generator",
+        DockerTab::PathPattern => "effects/pattern-along-path",
+        DockerTab::PaletteGenerator => "color/palette-generator",
+        DockerTab::ColorHub => "color/color-docker",
+        DockerTab::MathShapes => "objects/math-shapes",
         DockerTab::SymbolScatter => "effects/symbol-scatter",
         DockerTab::FrameGenerator => "effects/frame-generator",
         DockerTab::Mockup => "effects/mockup",
         DockerTab::Shape3d => "effects/revolve-inflate",
         DockerTab::Shelf => "objects/shelf",
         DockerTab::Export => "web-graphics/export-docker",
+        DockerTab::QuickExport => "web-graphics/export-docker",
         DockerTab::Comments => "objects/comments",
-        DockerTab::AiGenerate => "customize/ai#generate",
         DockerTab::Effects => "effects/effects-docker",
+        DockerTab::LiveGuides => "pages-layout/guidelines-and-grid",
+        DockerTab::FitPath => "objects/transforming",
+        DockerTab::ColorProof => "color/color-management",
+        DockerTab::Assets => "objects/shelf",
+        DockerTab::Views => "get-started/undo-and-views",
     }
 }
 
@@ -348,7 +405,7 @@ pub fn tool_topic(t: Tool) -> &'static str {
         Tool::Extrude => "effects/extrude",
         Tool::BlockShadow => "effects/block-shadow",
         Tool::InnerShadow => "effects/drop-shadow",
-        Tool::Transparency => "color/transparency",
+        Tool::Transparency | Tool::UniformTransparency => "color/transparency",
         Tool::ColorEyedropper => "color/eyedroppers#color-eyedropper",
         Tool::AttributesEyedropper => "color/eyedroppers#attributes-eyedropper",
         Tool::InteractiveFill => "color/fills#interactive-fill",
@@ -372,10 +429,21 @@ pub fn context_topic(app: &App) -> &'static str {
 }
 
 impl App {
-    /// Open `topic` of the Help in the browser.
+    /// Open `topic` of the installed Help in the system browser, from
+    /// disk. Windows opens the page itself (its file handler drops an
+    /// anchor), the others its `file://` address with the anchor.
     pub fn open_help(&mut self, topic: &str) {
-        let u = url(topic);
-        self.open_url(&u);
+        let Some(dir) = installed_dir() else {
+            self.status = crate::i18n::tr("status.help_missing");
+            return;
+        };
+        let (page, anchor) = page_in(&dir, topic, &crate::i18n::language());
+        let target = if cfg!(target_os = "windows") {
+            page.display().to_string()
+        } else {
+            file_url(&page, anchor)
+        };
+        self.open_url(&target);
     }
 
     /// The "?" of the dialog being drawn.
@@ -384,12 +452,30 @@ impl App {
     }
 }
 
-/// F1, from anywhere: the help of what is in front.
+/// F1, from anywhere: the help of what is in front. Only F1 alone (Shift,
+/// Alt or Ctrl with it is free for shortcuts), and not when the user gave
+/// F1 to another command or tool: any key can be anyone's shortcut.
 pub fn handle_f1(app: &mut App, ctx: &egui::Context) {
-    if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F1)) {
-        let t = context_topic(app);
-        app.open_help(t);
+    let pressed = ctx.input(|i| {
+        i.events.iter().any(|e| {
+            matches!(e, egui::Event::Key { key: egui::Key::F1, pressed: true, modifiers, .. }
+                if modifiers.is_none())
+        })
+    });
+    if !pressed {
+        return;
     }
+    let given = app
+        .settings
+        .shortcuts
+        .iter()
+        .any(|(id, v)| id != "menu.help.product_help" && crate::shortcuts::same(v, "F1"));
+    if given {
+        return;
+    }
+    ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F1));
+    let t = context_topic(app);
+    app.open_help(t);
 }
 
 #[cfg(test)]
@@ -468,7 +554,6 @@ mod tests {
             OptionsSet::Tools,
             OptionsSet::Global,
             OptionsSet::Workspaces,
-            OptionsSet::Ai,
             OptionsSet::Document,
         ] {
             t.extend(s.pages().iter().map(|p| options_topic(*p)));
@@ -496,19 +581,15 @@ mod tests {
                 reason: "content/riffData.cdr: Invalid checksum".into(),
             },
             Dialog::ConfirmResetSettings,
-            Dialog::Updates,
+            Dialog::ConfirmRevert,
             Dialog::Benchmark,
             Dialog::SizesAreas(Default::default()),
-            Dialog::UpdatePolicy,
             Dialog::TextTabs,
             Dialog::TextColumns,
             Dialog::TextBullets,
             Dialog::TextDropCap,
             Dialog::TextStatistics,
             Dialog::About,
-            Dialog::GithubHistory,
-            Dialog::WebNotice,
-            Dialog::MacrosDesktopOnly,
         ]
     }
 
@@ -546,16 +627,47 @@ mod tests {
     }
 
     #[test]
-    fn urls_carry_the_language_and_fall_back_to_english() {
+    fn pages_carry_the_language_and_fall_back_to_english() {
+        let dir = Path::new("/opt/cd-draw/help");
         assert_eq!(
-            url_in("color/fills#mesh-fill", "pt-BR"),
-            "https://tracedraw.github.io/tracedraw/help/pt-BR/color/fills.html#mesh-fill"
+            page_in(dir, "color/fills#mesh-fill", "pt-BR"),
+            (dir.join("pt-BR/color/fills.html"), Some("mesh-fill"))
         );
         assert_eq!(
-            url_in("printing/print", "xx"),
-            "https://tracedraw.github.io/tracedraw/help/en/printing/print.html"
+            page_in(dir, "printing/print", "xx"),
+            (dir.join("en/printing/print.html"), None)
         );
-        assert_eq!(url_in("", "ja"), format!("{BASE}ja/index.html"));
+        assert_eq!(page_in(dir, "", "ja").0, dir.join("ja/index.html"));
+    }
+
+    #[test]
+    fn file_urls_are_escaped_and_keep_the_anchor() {
+        assert_eq!(
+            file_url(
+                Path::new("/opt/CD Draw/help/pt-BR/index.html"),
+                Some("begin")
+            ),
+            "file:///opt/CD%20Draw/help/pt-BR/index.html#begin"
+        );
+        assert_eq!(
+            file_url(
+                Path::new("C:\\Program Files\\CD Draw\\help\\en\\index.html"),
+                None
+            ),
+            "file:///C:/Program%20Files/CD%20Draw/help/en/index.html"
+        );
+    }
+
+    /// The Help folder is found next to the program, never online.
+    #[test]
+    fn the_help_folder_is_found_on_disk() {
+        let dir = std::env::temp_dir().join(format!("tracedraw-help-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("index.html"), "<!doctype html>").unwrap();
+        std::env::set_var("TRACEDRAW_HELP_DIR", &dir);
+        assert_eq!(installed_dir(), Some(dir.clone()));
+        std::env::remove_var("TRACEDRAW_HELP_DIR");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -591,8 +703,11 @@ mod tests {
         app.dialog = Dialog::TextTabs;
         assert_eq!(context_topic(&app), "text/paragraphs#tabs");
         app.dialog = Dialog::Options;
-        app.options_page = OptionsPage::Bleed;
-        assert_eq!(context_topic(&app), "pages-layout/document-options#bleed");
+        app.options_page = OptionsPage::PageSize;
+        assert_eq!(
+            context_topic(&app),
+            "pages-layout/document-options#page-size"
+        );
     }
 
     #[test]

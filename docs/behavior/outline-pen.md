@@ -166,7 +166,8 @@ the selected objects, so nothing set is hidden (#487,
 
 Widths are kept in millimetres. The Properties docker's outline section
 and the property bar show and take them in the outline unit, picked
-next to the width: points (the default), millimetres, centimetres,
+next to the width: millimetres (the default; preferences saved in
+points by older versions move to millimetres once), points, centimetres,
 inches or pixels. The choice is a preference (`outline_units` in the
 settings) shared by both places, the Outline Pen dialog and the
 callout bar. The width lists of the property bar, the callout bar and
@@ -320,3 +321,10 @@ and `ui::dockers::tests::outline_paint_offers_every_fill_kind`.
   to turn and flatten it, as in the dialog (`outline_pen::nib_picture`).
 - Overprint outline, under the outline section, and an Outline Pen...
   button that opens the dialog.
+
+With "Arrowheads drawn in the lists" on (Customization > Appearance),
+the heads of their own kind in the Outline panel's and the Arrowhead
+editor's lists (the ones made with Object > Create > Arrowhead and the
+ones of "More arrowheads") are drawn too, each with its real outline at
+the end of a line, the name as the tip; they showed their names only
+(D#5625, `arrowhead_library::tests::the_library_heads_draw_in_a_list_row`).

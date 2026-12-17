@@ -260,19 +260,47 @@ impl App {
     /// connector of the same kind, outline and anchors from that object to
     /// the copy. Their ids come from the engine; add them with the copies.
     pub fn connector_copies(&mut self, originals: &[ShapeId], copies: &[Shape]) -> Vec<Shape> {
-        let copy_of = |id: ShapeId| {
-            originals
-                .iter()
-                .position(|o| *o == id)
-                .and_then(|i| copies.get(i))
-        };
-        let connectors: Vec<(Shape, Connection)> = self
-            .page_layers()
-            .iter()
-            .flat_map(|l| &l.shapes)
-            .filter(|s| !originals.contains(&s.id))
-            .filter_map(|s| Connection::of(s).map(|c| (s.clone(), c)))
+        self.connector_copies_matching(originals.iter().copied(), copies, |_, _| true)
+    }
+
+    pub fn pasted_connector_copies(&mut self, originals: &[Shape], copies: &[Shape]) -> Vec<Shape> {
+        self.connector_copies_matching(originals.iter().take(copies.len()).map(|s| s.id), copies, |doc, i| {
+            originals.get(i).is_some_and(|original| {
+                doc.find_shape(original.id).is_some_and(|s| s.uid == original.uid)
+            })
+        })
+    }
+
+    fn connector_copies_matching(
+        &mut self,
+        originals: impl Iterator<Item = ShapeId>,
+        copies: &[Shape],
+        belongs_here: impl Fn(&tracedraw_core::Document, usize) -> bool,
+    ) -> Vec<Shape> {
+        let layers = self.page_layers();
+        let connectors: Vec<_> = layers.iter().flat_map(|l| &l.shapes)
+            .filter_map(|s| Connection::of(s).map(|c| (s, c)))
             .collect();
+        if connectors.is_empty() {
+            return Vec::new();
+        }
+        // Check provenance only for ids which can affect connector copying.
+        let relevant: std::collections::HashSet<_> = connectors.iter()
+            .flat_map(|(shape, c)| [shape.id, c.from, c.to]).collect();
+        let doc = self.doc();
+        let mut positions = std::collections::HashMap::new();
+        for (i, id) in originals.enumerate() {
+            if relevant.contains(&id) && belongs_here(doc, i) {
+                positions.entry(id).or_insert(i);
+            }
+        }
+        if positions.is_empty() {
+            return Vec::new();
+        }
+        let copy_of = |id| positions.get(&id).and_then(|&i| copies.get(i));
+        let connectors = connectors.into_iter()
+            .filter(|(s, c)| !positions.contains_key(&s.id) && (copy_of(c.from).is_some() != copy_of(c.to).is_some()))
+            .map(|(s, c)| (s.clone(), c)).collect::<Vec<_>>();
         let mut out = Vec::new();
         for (s, c) in connectors {
             // Exactly one end copied: the other end stays where it is.
@@ -295,13 +323,14 @@ impl App {
                 ..c.clone()
             };
             let id = self.engine.new_shape_id();
-            let mut copy = crate::app::reid_pub(s.clone(), id, &mut self.engine);
+            let data = with_connection(s.data.clone(), Some(&joined));
+            let mut copy = crate::app::reid_pub(s, id, &mut self.engine);
             copy.transform = tracedraw_core::geometry::Affine::IDENTITY;
             copy.kind = ShapeKind::Path {
                 path: joined.path(pa, pb),
                 closed: false,
             };
-            copy.data = with_connection(s.data.clone(), Some(&joined));
+            copy.data = data;
             out.push(copy);
         }
         out
@@ -439,16 +468,39 @@ impl App {
         let moved = if keep_from { ends.1 } else { ends.0 };
         let other = if keep_from { c.from } else { c.to };
         let tol = self.anchor_tolerance().max(0.5);
-        let target = self.doc().all_layers().flat_map(|l| l.shapes.iter()).find_map(|s| {
-            if s.id == id || s.id == other || Connection::of(s).is_some() {
-                return None;
-            }
-            let p = self
-                .anchors_of(s.id)
-                .into_iter()
-                .find(|p| (*p - moved).hypot() <= tol)?;
-            Some((s.id, p))
-        })?;
+        let target = self
+            .doc()
+            .all_layers()
+            .flat_map(|l| l.shapes.iter())
+            .find_map(|s| {
+                if s.id == id || s.id == other || Connection::of(s).is_some() {
+                    return None;
+                }
+                let p = self
+                    .anchors_of(s.id)
+                    .into_iter()
+                    .find(|p| (*p - moved).hypot() <= tol)?;
+                Some((s.id, p))
+            })
+            .or_else(|| {
+                // Dropped on an object away from its anchors: joined right
+                // where it was put, as a custom anchor (#3860: an end moved
+                // with the Shape tool to another place on an object let the
+                // connector go). The topmost object there wins.
+                let layers: Vec<_> = self.doc().all_layers().collect();
+                layers
+                    .iter()
+                    .rev()
+                    .flat_map(|l| l.shapes.iter().rev())
+                    .find(|s| {
+                        s.id != id
+                            && s.id != other
+                            && Connection::of(s).is_none()
+                            && s.visible
+                            && s.bounds().inflate(tol, tol).contains(moved)
+                    })
+                    .map(|s| (s.id, moved))
+            })?;
         let (obj, p) = target;
         let b = self.anchor_box(obj)?;
         let mut c2 = c.clone();
@@ -463,6 +515,31 @@ impl App {
         }
         let path = c2.path(c2.ends.0, c2.ends.1);
         Some((c2, path))
+    }
+
+    /// While an end of a selected connector is dragged with the Shape
+    /// tool, the object it would join if let go at `at`: the topmost
+    /// visible object there that is not a connector (#3860: no anchors
+    /// showed, so the end seemed to join nothing). None otherwise.
+    pub(crate) fn connector_end_target(&self, at: Point) -> Option<ShapeId> {
+        let connector = self.selection.iter().copied().find(|id| {
+            self.doc()
+                .find_shape(*id)
+                .is_some_and(|s| Connection::of(s).is_some())
+        })?;
+        let tol = self.anchor_tolerance().max(0.5);
+        let layers: Vec<_> = self.doc().all_layers().collect();
+        layers
+            .iter()
+            .rev()
+            .flat_map(|l| l.shapes.iter().rev())
+            .find(|s| {
+                s.id != connector
+                    && s.visible
+                    && Connection::of(s).is_none()
+                    && s.bounds().inflate(tol, tol).contains(at)
+            })
+            .map(|s| s.id)
     }
 
     /// Connectors follow their objects (see the module notes). Runs once
@@ -486,6 +563,15 @@ impl App {
                 walk(s, &mut ids);
             }
         }
+        // An end of a selected connector still being dragged with the
+        // Shape tool: it is let go only when the button is let go away
+        // from every object, not as soon as the pointer leaves one
+        // (#5264). Until then it is looked at again every frame.
+        let dragging_end = matches!(
+            self.drag,
+            crate::app::Drag::Node { .. } | crate::app::Drag::NodeMove { .. }
+        );
+        let mut held = false;
         for id in ids {
             let Some(s) = self.doc().shape_on_page(id) else {
                 continue;
@@ -555,6 +641,8 @@ impl App {
                         data: with_connection(s.data.clone(), Some(&c2)),
                     });
                 }
+                // Its end still in the hand (#5264): wait for the drop.
+                Some(_) if dragging_end && self.selection.contains(&id) => held = true,
                 // Moved on its own, or an object is gone: let go.
                 Some(_) => cmds.push(Command::SetObjectData {
                     shape: id,
@@ -569,7 +657,9 @@ impl App {
                 }
             }
         }
-        self.connectors_checked = self.engine.revision();
+        if !held {
+            self.connectors_checked = self.engine.revision();
+        }
     }
 }
 
@@ -602,7 +692,7 @@ mod tests {
     #[test]
     fn copies_of_connected_objects_bring_their_connector() {
         let mut app = App::headless();
-        app.view.zoom = 1.0;
+        app.view.set_zoom(1.0);
         let a = rect(&mut app, 0.0, 0.0);
         let b = rect(&mut app, 60.0, 0.0);
         let c = app
@@ -646,15 +736,50 @@ mod tests {
         app.select(vec![b, c]);
         app.duplicate();
         assert_eq!(connectors(&app).len(), 3);
+
+        // A copied object from another drawing can collide on its numeric
+        // id but must not attach to this drawing's connectors.
+        let source = app.doc().find_shape(b).expect("source").clone();
+        assert!(source.uid.is_some());
+        let mut pasted = source.clone();
+        pasted.id = app.engine.new_shape_id();
+        assert!(!app.pasted_connector_copies(
+            std::slice::from_ref(&source), std::slice::from_ref(&pasted),
+        ).is_empty());
+        let mut foreign = source;
+        foreign.uid = None;
+        assert!(app.pasted_connector_copies(&[foreign], &[pasted]).is_empty());
+    }
+
+    /// #3860: while an end of a selected connector is dragged with the
+    /// Shape tool, the object under the pointer is the one whose anchors
+    /// show (not the connector itself); away from objects, none.
+    #[test]
+    fn the_object_under_a_dragged_connector_end_shows_its_anchors() {
+        let mut app = App::headless();
+        app.view.set_zoom(1.0);
+        let a = rect(&mut app, 0.0, 0.0);
+        let b = rect(&mut app, 60.0, 0.0);
+        let c = app
+            .connect(a, Point::new(20.0, 10.0), b, Point::new(60.0, 10.0), ConnectorKind::Straight)
+            .expect("connector");
+        app.refresh_connectors();
+        app.select(vec![c]);
+        assert_eq!(app.connector_end_target(Point::new(62.0, 10.0)), Some(b));
+        assert_eq!(app.connector_end_target(Point::new(5.0, 5.0)), Some(a));
+        assert_eq!(app.connector_end_target(Point::new(40.0, 200.0)), None);
+        app.select(vec![a]);
+        assert_eq!(app.connector_end_target(Point::new(62.0, 10.0)), None, "no connector selected");
     }
 
     /// #3860: an end of a connector dragged onto another anchor (of the
-    /// same object or another one) joins it there and stays attached;
-    /// dropped away from any anchor it is let go, as before.
+    /// same object or another one) joins it there and stays attached, and
+    /// so does one dropped elsewhere on an object; dropped away from every
+    /// object it is let go, as before.
     #[test]
     fn a_connector_end_dragged_onto_an_anchor_joins_it_there() {
         let mut app = App::headless();
-        app.view.zoom = 1.0;
+        app.view.set_zoom(1.0);
         let a = rect(&mut app, 0.0, 0.0);
         let b = rect(&mut app, 60.0, 0.0);
         let d = rect(&mut app, 60.0, 60.0);
@@ -695,8 +820,65 @@ mod tests {
         drag_end(&mut app, left);
         let k = Connection::of(&app.doc().shape_on_page(c).expect("c")).expect("joined to d");
         assert_eq!((k.from, k.to), (a, d));
-        // Away from every anchor: let go.
+        // On d away from its anchors: joined right there.
+        drag_end(&mut app, Point::new(66.0, 73.0));
+        let k = Connection::of(&app.doc().shape_on_page(c).expect("c")).expect("joined inside d");
+        assert_eq!((k.from, k.to), (a, d));
+        assert!((ends(&app, c).1 - Point::new(66.0, 73.0)).hypot() < 1e-6);
+        // Away from every object: let go.
         drag_end(&mut app, Point::new(200.0, 200.0));
+        assert!(Connection::of(&app.doc().shape_on_page(c).expect("c")).is_none());
+    }
+
+    /// #5264: an end of a selected connector dragged off its object with
+    /// the Shape tool stays joined while the button is held, even back
+    /// onto an anchor; it is let go only when dropped away from every
+    /// object.
+    #[test]
+    fn a_connector_end_is_let_go_only_when_dropped() {
+        let mut app = App::headless();
+        app.view.set_zoom(1.0);
+        let a = rect(&mut app, 0.0, 0.0);
+        let b = rect(&mut app, 60.0, 0.0);
+        let c = app
+            .connect(a, Point::new(20.0, 10.0), b, Point::new(60.0, 10.0), ConnectorKind::Straight)
+            .expect("connector");
+        app.refresh_connectors();
+        app.select(vec![c]);
+        let move_end = |app: &mut App, to: Point| {
+            let (qa, _) = ends(app, c);
+            let mut path = BezPath::new();
+            path.move_to(qa);
+            path.line_to(to);
+            app.run(Command::SetShapeKind {
+                shape: c,
+                kind: ShapeKind::Path { path, closed: false },
+            });
+            app.refresh_connectors();
+        };
+        app.drag = crate::app::Drag::Node {
+            last: Point::new(200.0, 200.0),
+        };
+        // Out in the open with the button held: still joined.
+        move_end(&mut app, Point::new(200.0, 200.0));
+        let k = Connection::of(&app.doc().shape_on_page(c).expect("c")).expect("held");
+        assert_eq!((k.from, k.to), (a, b));
+        // Back onto b's top anchor, then let go there: joined there.
+        let top = app.anchors_of(b).into_iter().find(|p| p.y.abs() < 1e-6).expect("top");
+        move_end(&mut app, top);
+        app.drag = crate::app::Drag::None;
+        app.refresh_connectors();
+        let k = Connection::of(&app.doc().shape_on_page(c).expect("c")).expect("joined");
+        assert_eq!((k.from, k.to), (a, b));
+        assert!(k.to_anchor.1.abs() < 1e-6, "{:?}", k.to_anchor);
+        // Dragged out again and let go there: let go.
+        app.drag = crate::app::Drag::Node {
+            last: Point::new(200.0, 200.0),
+        };
+        move_end(&mut app, Point::new(200.0, 200.0));
+        assert!(Connection::of(&app.doc().shape_on_page(c).expect("c")).is_some());
+        app.drag = crate::app::Drag::None;
+        app.refresh_connectors();
         assert!(Connection::of(&app.doc().shape_on_page(c).expect("c")).is_none());
     }
 
@@ -705,7 +887,7 @@ mod tests {
     #[test]
     fn connectors_follow_their_objects() {
         let mut app = App::headless();
-        app.view.zoom = 1.0;
+        app.view.set_zoom(1.0);
         let a = rect(&mut app, 0.0, 0.0);
         let b = rect(&mut app, 60.0, 0.0);
         // From a's right side to b's left side.
@@ -849,7 +1031,7 @@ mod tests {
     #[test]
     fn right_angle_connectors_keep_their_distance_from_objects() {
         let mut app = App::headless();
-        app.view.zoom = 1.0;
+        app.view.set_zoom(1.0);
         app.settings.connector_gap = 5.0;
         let a = rect(&mut app, 0.0, 0.0);
         let b = rect(&mut app, 60.0, 30.0);

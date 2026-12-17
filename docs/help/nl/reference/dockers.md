@@ -22,7 +22,6 @@ somt elk paneel op met de pagina die het uitlegt.
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -56,6 +55,6 @@ somt elk paneel op met de pagina die het uitlegt.
   tabblad om de panelen in te klappen.
 - De sluitknop in de titelbalk van een paneel haalt het uit de tabbladen; de
   inklapknop klapt het paneelgebied in.
-- Panelen die u open laat, komen terug als TraceDraw de volgende keer start.
+- Panelen die u open laat, komen terug als CD Draw de volgende keer start.
 - Paneelsneltoetsen schakelen: drukt u er een terwijl het paneel vooraan staat,
   dan worden de panelen verborgen.

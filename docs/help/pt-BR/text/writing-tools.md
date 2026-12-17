@@ -2,7 +2,7 @@
 
 > *Tradução automática: esta página pode estar atrasada em relação à versão em inglês.*
 
-O TraceDraw verifica ortografia e gramática, encontra sinônimos, corrige
+O CD Draw verifica ortografia e gramática, encontra sinônimos, corrige
 enquanto você digita e conserta textos que chegaram com caracteres errados. Os
 comandos ficam em [[menu.text > menu.text.writing_tools]] e no menu
 [[menu.text]].
@@ -33,7 +33,7 @@ da página ([[writing.scope_document]]) ou só os textos selecionados
 
 ### Dicionários {#dictionaries}
 
-O TraceDraw verifica a ortografia com dicionários Hunspell: para cada idioma,
+O CD Draw verifica a ortografia com dicionários Hunspell: para cada idioma,
 um arquivo `.dic` e um arquivo `.aff` com o mesmo nome, como `pt_BR.dic` e
 `pt_BR.aff`. Dicionários gratuitos para a maioria dos idiomas podem ser baixados
 dos projetos que os fazem; outros programas costumam instalá-los também.
@@ -105,7 +105,7 @@ colado ou importado nunca é alterado.
 
 ## Hífens personalizados {#custom-hyphens}
 
-[[menu.text > menu.text.custom_hyphens]] (também a engrenagem da seção
+[[menu.text > menu.text.hyphenation > menu.text.custom_hyphens]] (também a engrenagem da seção
 Parágrafo do painel [[docker.text]]) define onde suas próprias palavras podem
 quebrar, como nomes de produtos. Essas palavras quebram só ali quando a
 hifenização está ativada.
@@ -154,6 +154,18 @@ pelas minúsculas (um x) quando o texto não tem maiúsculas. Escreva a
 altura nas unidades do desenho e clique em [[dialog.ok]]: o tamanho em
 pontos de cada carácter muda pelo mesmo fator, por isso tamanhos
 diferentes dentro de um texto mantêm as proporções. Um passo de desfazer.
+
+## Numerar em sequência {#number-in-sequence}
+
+[[menu.text > menu.text.number_texts]] numera os textos selecionados em
+sequência, na posição em que estão na página: pelas linhas a partir do
+topo, da esquerda para a direita, ou pelas colunas a partir da esquerda.
+Em cada texto o último grupo de algarismos vira o número dele, então
+"Nº 000" mantém o "Nº "; um texto sem algarismos recebe o número no fim.
+Escolha o início, o passo e quantos algarismos o número tem no mínimo
+(zeros à esquerda) e clique em [[dialog.ok]]. Textos dentro de grupos
+selecionados também são numerados e continuam editáveis. Um passo para
+desfazer.
 
 ## Estatísticas do texto {#statistics}
 

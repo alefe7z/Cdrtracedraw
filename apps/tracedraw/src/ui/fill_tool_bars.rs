@@ -419,7 +419,7 @@ mod tests {
         // the colour.
         assert!(!egui::Popup::is_any_open(&ctx), "the menu closed");
         let before = color;
-        click(&ctx, &mut color, area.min + vec2(area.width() * 0.3, 60.0));
+        click(&ctx, &mut color, area.min + vec2(area.width() * 0.3, 130.0));
         assert!(
             crate::ui::color_picker::picker_open(&ctx, picker),
             "still open"
@@ -462,7 +462,7 @@ mod tests {
         click(
             &ctx,
             &mut color,
-            picker.min + vec2(picker.width() * 0.3, 60.0),
+            picker.min + vec2(picker.width() * 0.3, 130.0),
         );
         assert_ne!(color, before, "the viewer set the colour");
         assert!(shown_picker(&ctx).is_some(), "the picker stays open");

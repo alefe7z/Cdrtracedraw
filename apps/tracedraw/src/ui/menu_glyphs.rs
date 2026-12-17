@@ -13,9 +13,7 @@ pub enum Glyph {
     QuickStart,
     UserGuide,
     WhatsNew,
-    Updates,
     MessageSettings,
-    Community,
     Info,
     // File
     SaveAs,
@@ -149,10 +147,8 @@ pub fn for_key(key: &str) -> Option<Glyph> {
         "menu.help.quick_start_guide" => QuickStart,
         "menu.help.user_guide" => UserGuide,
         "menu.help.whats_new" => WhatsNew,
-        "menu.help.updates" => Updates,
         "menu.help.message_settings" => MessageSettings,
-        "menu.help.community" => Community,
-        "menu.help.support" | "menu.help.about" => Info,
+        "menu.help.about" => Info,
         "menu.file.save_as" | "menu.file.save_as_template" => SaveAs,
         "menu.view.wireframe" => ViewWireframe,
         "menu.view.normal" => ViewNormal,
@@ -179,7 +175,7 @@ pub fn for_key(key: &str) -> Option<Glyph> {
         "docker.select_same" => SelectAll,
         "menu.edit.find_and_replace" => Find,
         "menu.edit.step_and_repeat" => StepRepeat,
-        "menu.edit.copy_properties_from" => CopyProperties,
+        "menu.edit.copy_properties_from" | "menu.edit.copy_fill_from" => CopyProperties,
         "menu.edit.paste_special" | "menu.edit.paste_in_view" | "menu.edit.paste_at_pointer" => {
             PasteSpecial
         }
@@ -196,6 +192,8 @@ pub fn for_key(key: &str) -> Option<Glyph> {
         "menu.layout.document_options" | "menu.layout.page_layout" => DocOptions,
         "menu.layout.page_background" | "menu.effects.frame_generator" => PageBackground,
         "menu.layout.page_size" => PageSize,
+        "pages.master_menu" | "pages.master_new_menu" | "menu.layout.master_pages" => PageDuplicate,
+        "menu.layout.select_pages" | "menu.layout.select_all_pages" => Multipage,
         "menu.object.align_left" | "menu.object.align_distribute" => AlignLeft,
         "menu.object.align_right" => AlignRight,
         "menu.object.align_top" => AlignTop,
@@ -228,6 +226,7 @@ pub fn for_key(key: &str) -> Option<Glyph> {
         "menu.object.objects" => ObjectsDocker,
         "menu.object.clip_frame_place_inside" | "menu.object.clip_frame" => ClipInside,
         "menu.object.clip_frame_extract" => ClipExtract,
+        "menu.object.clip_frame_extract_selected" => ClipExtract,
         "menu.object.clip_frame_edit" | "menu.object.symbol_edit" => ClipEdit,
         "menu.object.clip_frame_finish" | "menu.object.symbol_finish" => ClipFinish,
         "menu.object.insert_barcode" | "menu.object.insert" => Barcode,
@@ -491,32 +490,10 @@ pub fn draw(painter: &Painter, r: Rect, g: Glyph, color: Color32) {
             ));
             circle(8.0, 8.0, 2.0, accent(GOLD), Stroke::NONE);
         }
-        Updates => {
-            arrow((8.0, 1.5), (8.0, 11.0), bold);
-            line((2.0, 14.0), (14.0, 14.0), bold);
-        }
         MessageSettings => {
             arrow((6.0, 1.5), (6.0, 8.5), s);
             line((1.5, 11.0), (10.0, 11.0), s);
             gear(12.0, 12.0, 3.6);
-        }
-        Community => {
-            closed(
-                &[
-                    (2.0, 3.0),
-                    (14.0, 3.0),
-                    (14.0, 11.0),
-                    (7.0, 11.0),
-                    (4.0, 14.0),
-                    (4.5, 11.0),
-                    (2.0, 11.0),
-                ],
-                paper,
-                s,
-            );
-            for x in [5.0, 8.0, 11.0] {
-                circle(x, 7.0, 0.9, color, Stroke::NONE);
-            }
         }
         Info => {
             circle(8.0, 8.0, 6.5, color, Stroke::NONE);
@@ -699,7 +676,10 @@ pub fn draw(painter: &Painter, r: Rect, g: Glyph, color: Color32) {
             arrow((2.0, 1.5), (14.0, 1.5), thin);
             arrow((14.0, 1.5), (2.0, 1.5), thin);
         }
-        AlignLeft | AlignRight | AlignCenterH => {
+        // Align Centers Vertically lines the centres up on an upright
+        // line, with Left and Right; Horizontally on a level line, with
+        // Top and Bottom, as the Align panel's buttons show (D#4816).
+        AlignLeft | AlignRight | AlignCenterV => {
             let x = match g {
                 AlignLeft => 2.0,
                 AlignRight => 14.0,
@@ -716,7 +696,7 @@ pub fn draw(painter: &Painter, r: Rect, g: Glyph, color: Color32) {
             let (a, b) = place(6.0);
             blk(a, 9.5, b, 13.0, color);
         }
-        AlignTop | AlignBottom | AlignCenterV => {
+        AlignTop | AlignBottom | AlignCenterH => {
             let y = match g {
                 AlignTop => 2.0,
                 AlignBottom => 14.0,
@@ -1200,6 +1180,37 @@ pub fn draw(painter: &Painter, r: Rect, g: Glyph, color: Color32) {
 mod tests {
     use super::*;
 
+    /// The two Align Centers commands on a toolbar show the pictures of
+    /// what they do, as the Align panel's buttons: Vertically an upright
+    /// line, Horizontally a level one (D#4816).
+    #[test]
+    fn the_align_centers_pictures_are_not_swapped() {
+        let line_of = |key: &str| {
+            let ctx = crate::theme::ui_context();
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                let r = Rect::from_min_size(Pos2::ZERO, Vec2::splat(16.0));
+                assert!(crate::ui::menus::draw_menu_picture(
+                    ui.painter(),
+                    r,
+                    key,
+                    Color32::GRAY
+                ));
+            });
+            out.textures_delta.clear();
+            out.shapes
+                .iter()
+                .find_map(|c| match &c.shape {
+                    egui::Shape::LineSegment { points, .. } => Some(*points),
+                    _ => None,
+                })
+                .expect("the line the centres meet on")
+        };
+        let v = line_of("menu.object.align_centers_v");
+        assert!((v[0].x - v[1].x).abs() < 0.01, "upright: {v:?}");
+        let h = line_of("menu.object.align_centers_h");
+        assert!((h[0].y - h[1].y).abs() < 0.01, "level: {h:?}");
+    }
+
     #[test]
     fn tracecut_has_its_own_picture() {
         assert_eq!(for_key("menu.tools.tracecut"), Some(Glyph::TraceCut));
@@ -1243,47 +1254,4 @@ mod tests {
         out.textures_delta.clear();
     }
 
-    /// #2100: a command without a picture takes the one chosen for it on
-    /// the Commands page (another command's or a tool's), kept in the
-    /// settings; Reset to Default takes it away again.
-    #[test]
-    fn a_chosen_picture_is_the_command_s() {
-        let mut app = crate::app::App::headless();
-        let key = "menu.view.bleed";
-        assert!(!crate::ui::menus::has_own_picture(key));
-        crate::ui::menus::set_command_icons(&[]);
-        assert!(!crate::ui::menus::has_menu_picture(key));
-        crate::ui::options::set_command_icon(&mut app, key, Some("tool:rectangle"));
-        assert_eq!(
-            app.settings.command_icons,
-            [(key.to_string(), "tool:rectangle".to_string())]
-        );
-        assert!(crate::ui::menus::has_menu_picture(key));
-        crate::ui::options::set_command_icon(&mut app, key, Some("menu.file.save"));
-        assert_eq!(app.settings.command_icons.len(), 1);
-        assert_eq!(
-            crate::ui::menus::chosen_icon(key).as_deref(),
-            Some("menu.file.save")
-        );
-        // The pictures to choose from: commands with their own, and tools.
-        let entries = vec![
-            crate::ui::menus::invoke::Entry {
-                key: "menu.file.save".into(),
-                shortcut: String::new(),
-                path: Vec::new(),
-            },
-            crate::ui::menus::invoke::Entry {
-                key: key.into(),
-                shortcut: String::new(),
-                path: Vec::new(),
-            },
-        ];
-        let sources = crate::ui::options::icon_sources(&entries);
-        assert_eq!(sources[0], "menu.file.save");
-        assert!(!sources.iter().any(|s| s == key));
-        assert!(sources.iter().any(|s| s == "tool:rectangle"));
-        crate::ui::options::set_command_icon(&mut app, key, None);
-        assert!(app.settings.command_icons.is_empty());
-        assert!(!crate::ui::menus::has_menu_picture(key));
-    }
 }

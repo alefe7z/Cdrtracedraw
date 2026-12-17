@@ -70,8 +70,7 @@ Some effects, such as blurs, spread past the edges of a bitmap.
 - [[menu.bitmaps.edit_inside]] (or a double click on the picture with the Pick tool) opens it in the image editing mode, the whole window an image editor with its own menus, tools with icons, bars and panels, zoom and pan: selections, brush, soft eraser, clone, heal, blur, content fill, red eye, layers with opacity, merge modes and masks, quick mask, stretch and warp, restore, tint and replace colour brushes, pixel shapes, liquify, Smart Resize, adjustment layers, a histogram, a remove brush, a brush and a stamp that follow the surface of the photo, and any bitmap effect inside the selection only. Enter finishes, as one undo step.
 - [[menu.bitmaps.remove_background_local]] makes the background of a photo
   transparent on this computer (see
-  [Removing the background](remove-background.md));
-  [[menu.bitmaps.remove_background]] does it with the AI service.
+  [Removing the background](remove-background.md)).
 - [[menu.bitmaps.break_link]] and [[menu.bitmaps.update_from_link]] work on
   bitmaps linked to a file.
 - [[menu.bitmaps.save_bitmap_as]] saves a bitmap as a PNG file.

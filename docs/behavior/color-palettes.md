@@ -4,6 +4,8 @@ Two rows under the drawing window: the default palette, then the
 document palette above the status bar (Window > Color Palettes >
 Document Palette shows or hides it). The dotted grip at the start of the
 default palette moves it to another edge (on a side it is a column) or
+into a floating window with one row (see "Moving the bars" in
+`toolbars.md`); where it is put is kept across restarts. The document palette stays a row under the drawing window wherever
 into a floating window with as many rows as the Rows setting (see "Moving the bars" in
 `toolbars.md`); where it is put is kept across restarts, in the browser
 too. The document palette is a row under the drawing window wherever
@@ -177,6 +179,13 @@ opening such a file names the palette from it.
 - The No Color well comes first: white with a red diagonal.
 - The swatch under the pointer gets a white frame; the document palette's
   current swatch (the one clicked last) keeps it.
+- The document palette, when it lies along the window in one row, shows
+  its colours as named swatches instead: 160 px wide (the swatch size
+  high), each framed, with the colour's name centred in it (dark text on
+  light colours, white on dark ones), or its values in short
+  (`C100 M100 Y100 K100`, `R46 G48 B145`) when the colour has no name. It
+  has no No Color well; the scroll arrows move one swatch at a time
+  (`ui::palette::tests::named_swatches_say_the_name_or_the_short_values`).
 - An empty document palette shows "Drop colors or objects here to keep
   them with the document".
 
@@ -250,7 +259,7 @@ management converts. A CMYK drawing keeps them CMYK (#483, #620,
 | While dragging a swatch | A chip of the colour follows the pointer: filled over a fill, a ring over an outline; the pointer shows whether letting go changes anything; Esc drops nothing |
 | Scroll arrows, wheel | One swatch at a time (every row moves by one); holding an arrow keeps scrolling |
 | Ctrl+wheel | Larger (up) or smaller (down) swatches, 2 px a notch, 8 to 48 px, kept in the preferences; nothing scrolls or zooms |
-| The show-all button | Every colour of the row in a grid above it (below it, clear of every row, when the palette is along the top; beside a column, clear of every column; #610, `ui::palette::tests::every_colour_opens_clear_of_all_the_rows`); click to apply, click elsewhere or Esc to close |
+| The show-all button | Every colour of the row in a grid above it (below it, clear of every row, when the palette is along the top; beside a column, clear of every column; #610, `ui::palette::tests::every_colour_opens_clear_of_all_the_rows`); click to apply, click elsewhere or Esc to close; a palette with more colours than the window has room for (a colour library of thousands) opens as tall as the room on the side with more of it and scrolls, only the rows in sight drawn (#5674, `ui::palette::tests::a_huge_palette_opened_out_stays_in_the_window_and_scrolls`) |
 | Tooltip | The colour's name in bold, then its values one per line (`C: 60`, `M: 0`, `Y: 40`, `K: 20`; `R: 255`, `G: 0`, `B: 0`) |
 | No drawing shown (Welcome Screen, or none open) | The swatches keep their colours and their tooltips; clicks and drags do nothing and the eyedropper is off (#1082) |
 
@@ -339,7 +348,10 @@ it) are not moved: the same window opens as **Create Color Styles**.
 ## Default palette menu
 
 Open Palette... (files of `.tdpal`, `.xml`, `.gpl`, `.ase`, `.aco` and
-`.json`, the filter naming each extension; an XML palette is read as
+`.json`, the filter naming each extension; a swatches file (`.aco`)
+gives its RGB, HSB, CMYK, Lab and grey colours, with their names when
+the file has its second, named list, #5674,
+`palette::tests::swatch_files_give_lab_colours_and_their_names`; an XML palette is read as
 the document palette of a `.cdr` file, its CMYK, RGB, grey, Lab and the
 other colour models with their names; a spot colour library (a Pantone
 palette: the inks named in `<colorspaces>`, the page's colours naming an
@@ -500,6 +512,24 @@ set with Ctrl+wheel between two shown as it is); right mouse button: Context men
 outline color (default); Show the document palette (on); Automatically
 update the document palette (on).
 
+## Open Spot Colors (D#1600)
+
+A built-in palette of spot inks made by a formula, not taken from any
+colour book, so anyone can rebuild it, share it and embed it in other
+programs. Each ink is a CIE L\*a\*b\* colour (D65):
+
+- eight neutral grays, L 20 to 90 in steps of 10 (C 0);
+- lightness L 30, 45, 60, 75, 90, chroma C 20, 40, 60, 80 and hue H
+  every 30 degrees, with a\* = C cos H and b\* = C sin H rounded to two
+  decimals, kept only when the colour comes back from sRGB within half
+  a unit in each of L, a and b.
+
+The name holds the exact values, "OS L60 C40 H120", so the same colour
+can be rebuilt from the name alone. Each ink is a spot colour at full
+strength (it prints on a plate of its own), with its process stand-in
+worked out from the Lab values. Save As in the Palette Editor writes the
+palette as .ase, .gpl or .tdpal for use elsewhere.
+
 ## Checks
 
 - `ui::palette::tests::tooltips_name_the_colour_and_its_values`
@@ -538,3 +568,4 @@ update the document palette (on).
   built-in palette, other objects not taken as pictures)
 - `tracedraw_core` `engine::tests::amending_joins_the_last_step_only_right_after_it`
 - `tracedraw_cdr` `container::tests::document_palette_xml_reads_names_and_tints`
+- `tracedraw` `palette::tests::the_open_spot_palette_is_built_from_its_values`

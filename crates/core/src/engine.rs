@@ -150,12 +150,54 @@ fn isolated_text_shape(doc: &Document, cmd: &Command) -> Option<ShapeId> {
     else {
         return None;
     };
-    (o1 == o2
-        && f1 == f2
+    // The frame grown or shrunk to its text, its width and top edge kept
+    // (Options > Text > Frames grow with their text): its own lines are
+    // all that change while nothing wraps around it and no other text
+    // follows it (#6066: every new line made a full step).
+    let grown_alone = || match (f1, f2) {
+        (Some(a), Some(b)) => {
+            let top = o1.y + a.height;
+            a.width == b.width
+                && o1.x == o2.x
+                && (o2.y + b.height - top).abs() <= 1e-9 * top.abs().max(1.0)
+                && p1.inside.is_none()
+                && p2.inside.is_none()
+                && doc.frame_stands_alone(*shape)
+        }
+        _ => false,
+    };
+    (((o1 == o2 && f1 == f2) || grown_alone())
         && op1 == op2
         && p1.baseline_grid_mm == p2.baseline_grid_mm
         && p1.flow == p2.flow)
         .then_some(*shape)
+}
+
+/// When `cmd` only replaces the outline of an existing curve with another
+/// curve, and nothing follows that outline (no content link, no text
+/// wrapped around it or around a group holding it, no text fitted to it),
+/// return that shape's id (#4904). Dragging a node of one curve on a page
+/// of hundreds of long ones copied the whole drawing, every curve's
+/// nodes, at every move of the pointer; such a change needs none of the
+/// passes over the whole drawing either.
+fn isolated_path_shape(doc: &Document, cmd: &Command) -> Option<ShapeId> {
+    let Command::SetShapeKind {
+        shape,
+        kind: crate::document::ShapeKind::Path { .. },
+    } = cmd
+    else {
+        return None;
+    };
+    let s = doc.find_shape(*shape)?;
+    if !matches!(s.kind, crate::document::ShapeKind::Path { .. })
+        || s.content_link.is_some()
+        || s.wrap_text
+        || doc.shape_or_ancestor_wraps_text(*shape)
+        || doc.text_follows_path(*shape)
+    {
+        return None;
+    }
+    Some(*shape)
 }
 
 /// When `cmd` only alters the paint, opacity or hyperlink of a single
@@ -204,6 +246,7 @@ impl Engine {
         };
         let uid_state = &mut e.uid_state;
         let doc = Arc::make_mut(&mut e.doc);
+        doc.fresh_repeated_ids();
         doc.assign_uids(uid_state);
         doc.refresh_text_flow();
         e
@@ -262,6 +305,19 @@ impl Engine {
             || self.single_shape_run.is_some_and(|(id, base, now)| {
                 id == shape && base <= since_revision && now == self.revision
             })
+    }
+
+    /// True when every revision recorded since `since_revision` changed
+    /// one and the same object in its place: its characters or styles,
+    /// its outline, its paint or its link. No object came, went, moved to
+    /// another slot, was shown or hidden, or became another kind of
+    /// object, so an index of where objects of a kind sit still holds
+    /// (#6076).
+    pub fn slots_unchanged_since(&self, since_revision: u64) -> bool {
+        self.revision == since_revision
+            || self
+                .single_shape_run
+                .is_some_and(|(_, base, now)| base <= since_revision && now == self.revision)
     }
 
     fn note_single_shape_edit(&mut self, shape: ShapeId, before_rev: u64) {
@@ -468,6 +524,14 @@ impl Engine {
             self.note_single_shape_edit(id, before_rev);
             return Ok(());
         }
+        // The same for a curve's outline replaced (a node dragged, #4904).
+        if let Some(id) = isolated_path_shape(&self.doc, cmd) {
+            cmd.apply(self.doc_mut())?;
+            self.revision += 1;
+            self.step_revision = self.revision;
+            self.note_single_shape_edit(id, before_rev);
+            return Ok(());
+        }
         let single = single_shape_paint_or_link(&self.doc, cmd);
         let palette_only = matches!(cmd, Command::SetDocumentPalette { .. });
         // The step keeps the drawing from before it; the change joins it.
@@ -531,6 +595,19 @@ impl Engine {
         }
         if self.revision != self.step_revision || self.undo.is_empty() {
             return self.run_batch(label, cmds);
+        }
+        // One curve's outline replaced: changed in place, as in
+        // [`Self::amend`] (#4904).
+        if let [cmd] = cmds {
+            if let Some(id) = isolated_path_shape(&self.doc, cmd) {
+                let before_rev = self.revision;
+                cmd.apply(self.doc_mut())?;
+                self.clear_redo();
+                self.revision += 1;
+                self.step_revision = self.revision;
+                self.note_single_shape_edit(id, before_rev);
+                return Ok(());
+            }
         }
         let mut doc = Document::clone(&self.doc);
         if let Some(ids) = self.ids_ahead.clone() {
@@ -820,6 +897,16 @@ impl Engine {
         self.trim_history();
     }
 
+    /// The memory limit of the undo steps ([`Self::set_max_history_bytes`]).
+    pub fn max_history_bytes(&self) -> usize {
+        self.max_history_bytes
+    }
+
+    /// How many steps Undo can take back now.
+    pub fn undo_len(&self) -> usize {
+        self.undo.len()
+    }
+
     /// About how much memory the undo and redo steps hold. Only the undo
     /// steps count against the limit: the redo ones are steps taken back
     /// from them.
@@ -868,6 +955,12 @@ impl Engine {
 
     pub fn undo_label(&self) -> Option<&'static str> {
         self.undo.last().map(|e| e.label)
+    }
+
+    /// The label of step `id`, while it is in effect (Edit > Repeat names
+    /// what it repeats).
+    pub fn step_label(&self, id: u64) -> Option<&'static str> {
+        self.undo.iter().find(|e| e.id == id).map(|e| e.label)
     }
 
     pub fn redo_label(&self) -> Option<&'static str> {
@@ -1933,6 +2026,89 @@ mod tests {
         assert!(e.redo().is_err());
     }
 
+    /// A node dragged on one curve: the amends change that curve in place
+    /// once the drawing is not shared, the other curves keep their nodes
+    /// where they are, a picture still holding the drawing keeps it as it
+    /// was, and one Undo takes the whole drag back (#4904). A curve that
+    /// text follows takes the full path.
+    #[test]
+    fn isolated_curve_amends_change_the_curve_in_place() {
+        use crate::document::{Shape, ShapeKind};
+        use crate::geometry::BezPath;
+        let mut e = Engine::default();
+        let layer = e.document().pages[0].layers[0].id;
+        let curve = |n: usize, y: f64| {
+            let mut p = BezPath::new();
+            p.move_to((0.0, y));
+            for i in 1..n {
+                p.line_to((i as f64 * 0.1, y + (i % 2) as f64));
+            }
+            ShapeKind::Path { path: p, closed: false }
+        };
+        let mut ids = Vec::new();
+        for k in 0..3 {
+            let id = e.new_shape_id();
+            e.run(&Command::AddShape {
+                layer,
+                shape: Shape::new(id, curve(10_000, k as f64 * 5.0)),
+            })
+            .unwrap();
+            ids.push(id);
+        }
+        let ptr = |doc: &Document, id: ShapeId| match &doc.find_shape(id).unwrap().kind {
+            ShapeKind::Path { path, .. } => path.elements().as_ptr() as usize,
+            _ => panic!("a curve"),
+        };
+        let original = e.shared_document();
+        let moved = |y: f64| Command::SetShapeKind { shape: ids[0], kind: curve(10_000, y) };
+        e.run(&moved(1.0)).unwrap();
+        let rev = e.revision();
+        // A picture holds the drawing as the step left it.
+        let held = e.shared_document();
+        e.amend(&moved(2.0)).unwrap();
+        let bystander = ptr(e.document(), ids[1]);
+        for y in [3.0, 4.0, 5.0] {
+            e.amend(&moved(y)).unwrap();
+            assert_eq!(ptr(e.document(), ids[1]), bystander, "the other curves are not copied");
+            assert!(e.unchanged_except(ids[0], rev));
+        }
+        let b = e.document().find_shape(ids[0]).unwrap().bounds();
+        assert!((b.y0 - 5.0).abs() < 1e-9, "the last outline stands");
+        let hb = held.find_shape(ids[0]).unwrap().bounds();
+        assert!((hb.y0 - 1.0).abs() < 1e-9, "the held drawing is as it was");
+        e.undo().unwrap();
+        let ob = original.find_shape(ids[0]).unwrap().bounds();
+        let ub = e.document().find_shape(ids[0]).unwrap().bounds();
+        assert_eq!(ub, ob, "one Undo takes the drag back");
+        e.redo().unwrap();
+        let rb = e.document().find_shape(ids[0]).unwrap().bounds();
+        assert!((rb.y0 - 5.0).abs() < 1e-9, "Redo brings the last outline");
+        // Text fitted to the curve follows it: not the isolated path.
+        let mut doc = e.document().clone();
+        let text = Shape::new(
+            ShapeId(9_999),
+            ShapeKind::Text {
+                spans: Vec::new(),
+                origin: crate::geometry::Point::ZERO,
+                frame: None,
+                align: Default::default(),
+                para: Default::default(),
+                on_path: Some(crate::document::TextOnPath {
+                    path: BezPath::new(),
+                    source: Some(crate::text_path::PathSource {
+                        shape: ids[2],
+                        uid: crate::document::Uid(1),
+                    }),
+                    ..Default::default()
+                }),
+            },
+        );
+        doc.layer_mut(layer).unwrap().shapes.push(text);
+        assert!(doc.text_follows_path(ids[2]));
+        assert!(isolated_path_shape(&doc, &Command::SetShapeKind { shape: ids[2], kind: curve(10, 0.0) }).is_none());
+        assert!(isolated_path_shape(&doc, &Command::SetShapeKind { shape: ids[1], kind: curve(10, 0.0) }).is_some());
+    }
+
     /// A preview moves the redo stack aside instead of copying it, and
     /// puts it back when nothing recorded since cleared it.
     #[test]
@@ -1973,6 +2149,88 @@ mod tests {
         add(&mut e);
         e.keep_preview();
         assert!(e.redo_label().is_none());
+    }
+
+    /// #6066: a paragraph frame that grows with its text (width and top
+    /// edge kept) stays an edit of that text alone, so the editing
+    /// overlay keeps its background; with an object wrapping text in the
+    /// drawing the flow is worked out again, the frame now reaching it.
+    #[test]
+    fn a_frame_growing_with_its_text_stays_a_lone_text_edit() {
+        use crate::document::{ParagraphStyle, TextAlign, TextSpan};
+        use crate::geometry::{rect_path, Point, Size};
+        let mut e = Engine::default();
+        let layer = e.document().pages[0].layers[0].id;
+        let text_id = e.new_shape_id();
+        // Top edge at y = 200 (y up): each line takes 5 mm more.
+        let kind = |lines: usize| {
+            let h = 5.0 * lines as f64;
+            ShapeKind::Text {
+                spans: vec![TextSpan::new(&"line\n".repeat(lines), "Sans", 12.0)],
+                origin: Point::new(10.0, 200.0 - h),
+                frame: Some(Size::new(60.0, h)),
+                align: TextAlign::Left,
+                para: ParagraphStyle::default(),
+                on_path: None,
+            }
+        };
+        e.run(&Command::AddShape {
+            layer,
+            shape: Shape::new(text_id, kind(1)),
+        })
+        .unwrap();
+        let start_rev = e.revision();
+        e.run_with_label(
+            &Command::SetShapeKind {
+                shape: text_id,
+                kind: kind(2),
+            },
+            "Edit Text",
+        )
+        .unwrap();
+        crate::text_flow::refreshes_for_test(true);
+        for n in 3..8 {
+            e.amend(&Command::SetShapeKind {
+                shape: text_id,
+                kind: kind(n),
+            })
+            .unwrap();
+            assert!(e.unchanged_except(text_id, start_rev), "line {n}");
+        }
+        assert_eq!(crate::text_flow::refreshes_for_test(true), 0);
+        // A width change is no growth with the text.
+        let mut wider = kind(8);
+        if let ShapeKind::Text { frame, .. } = &mut wider {
+            *frame = Some(Size::new(70.0, 40.0));
+        }
+        let cmd = Command::SetShapeKind {
+            shape: text_id,
+            kind: wider,
+        };
+        assert!(isolated_text_shape(e.document(), &cmd).is_none());
+        // Something wrapping text in the drawing: the frame may reach it.
+        let wrap_id = e.new_shape_id();
+        let mut block = Shape::new(
+            wrap_id,
+            ShapeKind::Path {
+                path: rect_path(Rect::new(0.0, 100.0, 100.0, 120.0), 0.0),
+                closed: true,
+            },
+        );
+        block.wrap_text = true;
+        e.run(&Command::AddShape {
+            layer,
+            shape: block,
+        })
+        .unwrap();
+        let cmd = Command::SetShapeKind {
+            shape: text_id,
+            kind: kind(8),
+        };
+        assert!(isolated_text_shape(e.document(), &cmd).is_none());
+        let rev = e.revision();
+        e.run(&cmd).unwrap();
+        assert!(!e.unchanged_except(text_id, rev));
     }
 
     /// #3902, #3904: amending an isolated text object mutates in place
@@ -2042,6 +2300,8 @@ mod tests {
                 "unshared amend should not clone bystander paths"
             );
             assert!(e.unchanged_except(text_id, start_rev));
+            // #6076: every object is still in its slot.
+            assert!(e.slots_unchanged_since(start_rev));
         }
         // Editing another shape breaks the single-shape run.
         assert!(!e.unchanged_except(curve_id, start_rev));
@@ -2051,6 +2311,7 @@ mod tests {
         })
         .unwrap();
         assert!(!e.unchanged_except(text_id, start_rev));
+        assert!(!e.slots_unchanged_since(start_rev));
 
         // Undo the fill, then one Undo takes all four characters back.
         e.undo().unwrap();

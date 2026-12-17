@@ -536,9 +536,9 @@ mod tests {
         app.tool = crate::tools::Tool::Shape;
         app.selection = vec![t];
         let texts = bar_texts(&mut app);
-        for b in ["B", "I", "U"] {
-            assert!(texts.iter().any(|s| s == b), "{b}: {texts:?}");
-        }
+        // Bold, italic and underline are the owner's reference pictures
+        // in CD Draw; strikethrough beside them is in letters.
+        assert!(texts.iter().any(|s| s == "S"), "{texts:?}");
         let r = app
             .new_shape(ShapeKind::Rect {
                 rect: Rect::new(0.0, 0.0, 10.0, 10.0),
@@ -549,7 +549,7 @@ mod tests {
         app.tool = crate::tools::Tool::Shape;
         app.selection = vec![r];
         let texts = bar_texts(&mut app);
-        assert!(!texts.iter().any(|s| s == "B"), "{texts:?}");
+        assert!(!texts.iter().any(|s| s == "S"), "{texts:?}");
     }
 
     /// With the Shape tool, the bar reads the format of the characters

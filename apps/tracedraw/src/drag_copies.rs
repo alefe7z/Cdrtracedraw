@@ -127,7 +127,7 @@ impl App {
         let Drag::Box { current, .. } = self.drag else {
             return;
         };
-        let zoom = f64::from(self.view.zoom.max(1e-6));
+        let zoom = f64::from(self.view.zoom().max(1e-6));
         let far = self
             .drag_copies
             .as_ref()

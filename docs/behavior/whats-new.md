@@ -18,6 +18,8 @@
   submenu leading to one, and over the title of a menu leading to one.
   The rows are listed in `NEW_IN_THIS_VERSION` (`ui/menus.rs`); each
   version replaces the list with its own.
+- In this version: Window > New Window, Window > Dockers > Effects,
+  Object > Clip to Frame > Opacity Mask and Invert Mask.
 - In this version: View > Scrollbars, View > Page > Page Shadow,
   Bitmaps > Crop to Frame.
 
@@ -31,5 +33,6 @@
 - `ui::welcome::tests::a_click_opens_a_closed_release`
 
 - `ui::menus::tests::menu_commands_are_listed_and_run_by_key` (every
-  marked row is in the menus; marks show only while the item is on)
+  marked row is in the menus; marks show only while the item is on; the
+  same for the rows of Mark TraceDraw-Only Features, none listed twice)
 - The Welcome Screen is a start page, not a document: its title, captions and headings are not text to select, and a drag over them selects nothing; the What's New paragraphs stay selectable to copy (#3206, `ui::welcome::tests::the_title_is_not_selectable_text`).

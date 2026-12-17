@@ -460,20 +460,20 @@ const MEDIUM_DARK: Palette = Palette {
 };
 
 const DARK: Palette = Palette {
-    panel: rgb(0x2B2B2B),
-    menu_bar: rgb(0x1F1F1F),
-    panel_dark: rgb(0x252525),
+    panel: rgb(0x262626),
+    menu_bar: rgb(0x404040),
+    panel_dark: rgb(0x222222),
     border: rgb(0x1A1A1A),
     icon_off: rgb(0x5A5A5A),
     text: rgb(0xE0E0E0),
     text_dim: rgb(0x9A9A9A),
-    page_shadow: rgb(0x1A1A1A),
-    page_border: rgb(0x111111),
-    ruler_bg: rgb(0x2B2B2B),
-    tool_active: rgb(0x2A5C8A),
+    page_shadow: rgb(0xBFBFBF),
+    page_border: rgb(0xD6DADF),
+    ruler_bg: rgb(0x1E1E1E),
+    tool_active: rgb(0x1D416C),
     tool_hover: rgb(0x3A3A3A),
     icon: rgb(0xD8D8D8),
-    button: rgb(0x3A3A3A),
+    button: rgb(0x3C3C3C),
     control_border: rgb(0x505050),
     slider_rail: rgb(0x4A4A4A),
     field: rgb(0x1E1E1E),
@@ -487,14 +487,14 @@ const DARK: Palette = Palette {
     selected_row: rgb(0x2A5C8A),
     hovered_row: rgb(0x353535),
     selected_row_line: rgb(0x3D7AB8),
-    control_fill: rgb(0x333333),
-    tab_strip: rgb(0x252525),
-    tab: rgb(0x333333),
-    tab_active: rgb(0x2A5C8A),
+    control_fill: rgb(0x3C3C3C),
+    tab_strip: rgb(0x262626),
+    tab: rgb(0x3C3C3C),
+    tab_active: rgb(0x1D416C),
     ruler_tick: rgb(0x8A8A8A),
     ruler_label: rgb(0xA8A8A8),
     ruler_marker: rgb(0xF0F0F0),
-    desktop: rgb(0x3D3D3D),
+    desktop: rgb(0xFFFFFF),
 };
 
 pub struct Tokens;
@@ -574,6 +574,7 @@ impl Tokens {
     pub const ACCENT: Color32 = Color32::from_rgb(0x00, 0x78, 0xD7);
     pub const PAGE: Color32 = Color32::WHITE;
     /// Screen offset of the page shadow, pixels.
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     pub const PAGE_SHADOW_OFFSET: egui::Vec2 = egui::vec2(6.0, 4.0);
     pub const HANDLE: Color32 = Color32::from_rgb(0x1E, 0x1E, 0x1E);
     pub const SELECTION: Color32 = Color32::from_rgb(0x00, 0x78, 0xD7);
@@ -814,6 +815,20 @@ pub fn visuals() -> Visuals {
     v.widgets.open.weak_bg_fill = Tokens::tool_active();
     v.widgets.open.fg_stroke.color = Tokens::text();
     v.selection.bg_fill = Tokens::tool_active();
+    // Check marks and radio dots drawn firmly (egui's 1 px line looks
+    // faint next to the reference's), and on the dark themes the boxes a
+    // grey a shade lighter than the panels, as the reference has them.
+    for w in [
+        &mut v.widgets.inactive,
+        &mut v.widgets.hovered,
+        &mut v.widgets.active,
+    ] {
+        w.fg_stroke.width = 1.6;
+    }
+    if theme().is_dark() {
+        v.widgets.inactive.bg_fill = Color32::from_gray(60);
+        v.widgets.hovered.bg_fill = Color32::from_gray(72);
+    }
     // Text on the picked fill: the accent on light themes, white on dark
     // ones (the accent would not read on the dark blue).
     v.selection.stroke.color = if theme().is_dark() {
@@ -863,6 +878,70 @@ pub const BOLD: &str = "ui-bold";
 /// A bold interface font of the given size.
 pub fn bold(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name(BOLD.into()))
+}
+
+/// The faces of a text's fonts the Edit Text box draws its text in
+/// (#4553): (family, bold, italic) to the egui family holding that face
+/// and whether the face is italic itself (egui then adds no slant).
+pub type DocumentFonts =
+    std::collections::HashMap<(String, bool, bool), (egui::FontFamily, bool)>;
+
+/// The egui family that draws `family` (its bold and italic face) in
+/// the Edit Text box, so the text there shows in its own font, as on the
+/// page (#4553), and whether that face is italic itself. `None` until the
+/// face is installed in the interface's fonts (it is asked for here and
+/// comes in the next frame) or when the font is not on this computer: the
+/// box then uses the interface font, as before. Characters the face lacks
+/// come from the interface font.
+pub fn document_font(
+    ctx: &egui::Context,
+    family: &str,
+    bold: bool,
+    italic: bool,
+) -> Option<(egui::FontFamily, bool)> {
+    let key = format!("doc:{family}:{}{}", u8::from(bold), u8::from(italic));
+    let fam = egui::FontFamily::Name(key.clone().into());
+    let own_italic_id = egui::Id::new(("document_font_italic", &key));
+    if ctx.fonts(|f| f.families().contains(&fam)) {
+        let own_italic = ctx
+            .data(|d| d.get_temp::<bool>(own_italic_id))
+            .unwrap_or(false);
+        return Some((fam, own_italic));
+    }
+    // Asked once; asked again only when the fonts were set anew since
+    // (a family asked for comes in within a frame or two).
+    let asked_id = egui::Id::new(("document_font_asked", &key));
+    let pass = ctx.cumulative_pass_nr();
+    let asked = ctx.data(|d| d.get_temp::<u64>(asked_id));
+    if asked.is_some_and(|at| pass < at + 3) {
+        return None;
+    }
+    ctx.data_mut(|d| d.insert_temp(asked_id, pass));
+    let fonts = tracedraw_text::fonts();
+    let data = fonts.face_file(family, bold, italic)?;
+    let own_italic = italic
+        && fonts
+            .face_file(family, bold, false)
+            .is_none_or(|upright| upright.as_slice() != data.as_slice());
+    ctx.data_mut(|d| d.insert_temp(own_italic_id, own_italic));
+    use egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
+    ctx.add_font(FontInsert::new(
+        &key,
+        egui::FontData::from_owned(data.to_vec()),
+        vec![InsertFontFamily {
+            family: fam.clone(),
+            priority: FontPriority::Highest,
+        }],
+    ));
+    ctx.add_font(FontInsert::new(
+        &format!("{key}:fallback"),
+        egui::FontData::from_static(UI_REGULAR),
+        vec![InsertFontFamily {
+            family: fam,
+            priority: FontPriority::Lowest,
+        }],
+    ));
+    None
 }
 
 /// Install the bundled interface fonts only (headless drawing).
@@ -964,6 +1043,7 @@ pub fn install_fonts_in_background(ctx: &egui::Context) -> FontLoad {
 /// can take a moment: the splash screen builds these on a worker thread.
 pub fn font_definitions() -> egui::FontDefinitions {
     let mut defs = bundled_font_definitions();
+    system_ui_fonts(&mut defs);
     for key in fallback_fonts(&mut defs) {
         for family in [
             egui::FontFamily::Proportional,
@@ -1005,13 +1085,53 @@ pub fn bundled_font_definitions() -> egui::FontDefinitions {
     defs
 }
 
+/// On Windows the interface is set in the system's own Segoe UI, the
+/// font the reference program and the rest of the desktop use, with its
+/// Semibold for headings; Selawik (its metric twin, bundled) stays behind
+/// them for any character they lack, and is all there is elsewhere. The
+/// fonts are read from the system's font folder at start; nothing is
+/// copied or shipped.
+fn system_ui_fonts(defs: &mut egui::FontDefinitions) {
+    let Some(dir) = system_font_dir() else {
+        return;
+    };
+    let load = |names: &[&str]| names.iter().find_map(|n| std::fs::read(dir.join(n)).ok());
+    if let Some(regular) = load(&["segoeui.ttf"]) {
+        defs.font_data.insert(
+            "system-ui".into(),
+            std::sync::Arc::new(egui::FontData::from_owned(regular)),
+        );
+        if let Some(list) = defs.families.get_mut(&egui::FontFamily::Proportional) {
+            list.insert(0, "system-ui".into());
+        }
+    }
+    if let Some(semibold) = load(&["seguisb.ttf", "segoeuib.ttf"]) {
+        defs.font_data.insert(
+            "system-ui-semibold".into(),
+            std::sync::Arc::new(egui::FontData::from_owned(semibold)),
+        );
+        if let Some(list) = defs.families.get_mut(&egui::FontFamily::Name(BOLD.into())) {
+            list.insert(0, "system-ui-semibold".into());
+        }
+    }
+}
+
+/// The system's font folder (Windows only).
+fn system_font_dir() -> Option<std::path::PathBuf> {
+    if !cfg!(target_os = "windows") {
+        return None;
+    }
+    let root = std::env::var_os("WINDIR").or_else(|| std::env::var_os("SystemRoot"))?;
+    let dir = std::path::PathBuf::from(root).join("Fonts");
+    dir.is_dir().then_some(dir)
+}
+
 /// True when the interface language `code` needs a system font for its
 /// script (the bundled one covers Latin, Greek and Cyrillic).
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn needs_system_font(code: &str) -> bool {
     matches!(
         code,
-        "zh-CN" | "zh-TW" | "ja" | "ar" | "hi" | "bn" | "lo" | "vi" | "eo"
+        "zh-CN" | "zh-TW" | "ja" | "ko" | "ar" | "hi" | "bn" | "lo" | "vi" | "eo"
     )
 }
 
@@ -1023,6 +1143,7 @@ pub fn ui_script_family(code: &str) -> Option<&'static str> {
         "zh-CN" => Some("Noto Sans SC"),
         "zh-TW" => Some("Noto Sans TC"),
         "ja" => Some("Noto Sans JP"),
+        "ko" => Some("Noto Sans KR"),
         "lo" => Some("Noto Sans Lao"),
         // The bundled font lacks the Vietnamese letters with two marks
         // and the Esperanto ones with a circumflex or a breve.
@@ -1105,6 +1226,16 @@ const UI_SCRIPT_FONTS: &[&[&str]] = &[
         "Yu Gothic UI",
         "Hiragino Sans",
         "Source Han Sans",
+    ],
+    // Korean (Hangul and the Han characters in their Korean shapes).
+    &[
+        "Noto Sans CJK KR",
+        "Noto Sans KR",
+        "Malgun Gothic",
+        "Apple SD Gothic Neo",
+        "Source Han Sans K",
+        "NanumGothic",
+        "UnDotum",
     ],
     // Lao.
     &[
@@ -1199,6 +1330,7 @@ fn cjk_lead(code: &str) -> Option<&'static str> {
     match code {
         "ja" => Some("Noto Sans CJK JP"),
         "zh-TW" => Some("Noto Sans CJK TC"),
+        "ko" => Some("Noto Sans CJK KR"),
         _ => None,
     }
 }
@@ -1229,6 +1361,7 @@ fn script_groups_for(code: &str) -> Vec<&'static [&'static str]> {
 /// system fonts again in the new order when the two languages want the
 /// Han characters from different fonts (see [`script_groups_for`]).
 #[cfg(not(target_arch = "wasm32"))]
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn language_changed(ctx: &egui::Context, old: &str, new: &str) {
     if cjk_lead(old) != cjk_lead(new) {
         install_fonts(ctx);
@@ -1461,6 +1594,21 @@ mod theme_tests {
     }
 
     #[test]
+    fn dark_canvas_matches_the_owners_white_workspace_reference() {
+        let p = Theme::Dark.palette();
+        assert_eq!(p.desktop, Color32::WHITE);
+        assert_eq!(p.page_shadow, rgb(0xBFBFBF));
+        assert_eq!(p.page_border, rgb(0xD6DADF));
+        assert_eq!(p.panel, rgb(0x262626));
+        assert_eq!(Tokens::PAGE_SHADOW_OFFSET, egui::vec2(6.0, 4.0));
+
+        // An explicit desktop preference still takes precedence over the theme.
+        let mut app = crate::app::App::headless();
+        app.settings.desktop_rgb = [72, 96, 120];
+        assert_eq!(app.desktop_color(), Color32::from_rgb(72, 96, 120));
+    }
+
+    #[test]
     fn themes_have_their_names_and_dark_ones_light_text() {
         let lum = |c: Color32| c.r() as u32 + c.g() as u32 + c.b() as u32;
         for t in Theme::ALL {
@@ -1489,10 +1637,11 @@ mod theme_tests {
         };
         assert_eq!(lead("ja"), Some("Noto Sans CJK JP"));
         assert_eq!(lead("zh-TW"), Some("Noto Sans CJK TC"));
+        assert_eq!(lead("ko"), Some("Noto Sans CJK KR"));
         assert_eq!(lead("zh-CN"), Some("Noto Sans CJK SC"));
         assert_eq!(lead("en"), Some("Noto Sans CJK SC"));
         assert_eq!(script_groups_for("en"), UI_SCRIPT_FONTS.to_vec());
-        for code in ["ja", "zh-TW"] {
+        for code in ["ja", "zh-TW", "ko"] {
             let mut a = script_groups_for(code);
             let mut b = UI_SCRIPT_FONTS.to_vec();
             a.sort();
@@ -1511,7 +1660,7 @@ mod theme_tests {
     /// bundled font covers (#561), Lao among them.
     #[test]
     fn cjk_interface_languages_have_a_font_to_fetch() {
-        for code in ["zh-CN", "zh-TW", "ja", "lo", "vi"] {
+        for code in ["zh-CN", "zh-TW", "ja", "ko", "lo", "vi"] {
             assert!(needs_system_font(code));
             assert!(ui_script_family(code).is_some(), "{code}");
         }
@@ -1676,6 +1825,14 @@ mod glyph_tests {
             ("printers.rs", '\u{2019}'),
             ("printers.rs", '\u{201A}'),
             ("printers.rs", '\u{201B}'),
+            // Symbols a formula typed or pasted may hold (dot operator,
+            // cube root), read by the Math Shapes parser, never shown.
+            ("math_expr.rs", '\u{22C5}'),
+            ("math_expr.rs", '\u{221B}'),
+            // The marks around names in font collection files (#4959),
+            // written to and read from the file, never shown.
+            ("ui/font_manager.rs", '\u{2402}'),
+            ("ui/font_manager.rs", '\u{2403}'),
         ];
         // Each family's faces, read from their character maps (egui's own
         // `has_glyph` calls every character of the face holding its

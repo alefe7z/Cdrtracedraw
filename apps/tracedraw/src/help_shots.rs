@@ -2,7 +2,7 @@
 //! drawn headlessly in English on a small demo drawing, rasterised in
 //! software from egui's meshes and cropped to the window.
 //!
-//! `web/help_shots.sh` runs `cargo test -p tracedraw help_shots -- --ignored`
+//! `scripts/help/help_shots.sh` runs `cargo test -p tracedraw help_shots -- --ignored`
 //! with `HELP_SHOTS` set to the output folder (`docs/help/img`). The
 //! images are named after the Help topic they illustrate (see
 //! docs/behavior/help.md).
@@ -120,6 +120,47 @@ enum Shot {
 
 const W: usize = 1400;
 const H: usize = 1000;
+
+/// A real-UI render used to compare the catalog with the owner's reference.
+#[test]
+#[ignore]
+fn reference_catalog_shot() {
+    let Some(dir) = std::env::var_os("REFERENCE_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).expect("screenshot folder");
+    let mut sh = Shooter::new();
+    let mut app = demo_app();
+    app.settings.theme = "dark".into();
+    app.settings.language = "pt-BR".into();
+    crate::i18n::set_language("pt-BR");
+    app.show_welcome = false;
+    let mut capture = None;
+    for frame in 0..8 {
+        capture = Some(sh.frame(&mut app, |app, ctx| {
+            let id = egui::Id::new("reference_catalog_root");
+            let mut ui = egui::Ui::new(
+                ctx.clone(),
+                id,
+                egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(W as f32, H as f32),
+                )),
+            );
+            if frame >= 3 {
+                egui::Popup::open_id(
+                    ctx,
+                    egui::Id::new(("docker_add_menu", crate::app::DockerPlace::Right as u8)),
+                );
+            }
+            crate::ui::root(app, &mut ui);
+        }));
+    }
+    capture
+        .expect("rendered catalog")
+        .save(&dir.join("catalog-pt-BR-dark.png"), (0, 0, W, H));
+}
 
 struct Shooter {
     ctx: egui::Context,
@@ -263,8 +304,6 @@ fn shots() -> Vec<(String, Shot, bool)> {
         ("menu.file.print_merge_create", false),
         ("menu.file.preflight", false),
         ("menu.file.publish_to_pdf", false),
-        ("menu.file.github_open", false),
-        ("menu.file.github_save", false),
         ("menu.edit.paste_special", false),
         ("menu.layout.insert_page", false),
         ("menu.layout.rename_page", false),
@@ -387,11 +426,6 @@ fn shots() -> Vec<(String, Shot, bool)> {
         false,
     ));
     v.push((
-        name("get-started/github#history"),
-        Shot::Dialog(|_| Dialog::GithubHistory),
-        false,
-    ));
-    v.push((
         name("text/writing-tools#change-case"),
         Shot::Dialog(|_| Dialog::ChangeCase(crate::ops2::CaseMode::Sentence)),
         false,
@@ -454,11 +488,6 @@ fn shots() -> Vec<(String, Shot, bool)> {
         Shot::Dialog(|_| Dialog::ConfirmClose),
         false,
     ));
-    v.push((
-        name("get-started/browser-version"),
-        Shot::Dialog(|_| Dialog::WebNotice),
-        false,
-    ));
     // Text > Proofing > Autocorrect: the Autocorrect tab of
     // Options > Text.
     v.push((
@@ -470,18 +499,12 @@ fn shots() -> Vec<(String, Shot, bool)> {
         }),
         false,
     ));
-    v.push((
-        name("welcome/about-and-updates#updates"),
-        Shot::Dialog(|_| Dialog::Updates),
-        false,
-    ));
     for s in [
         crate::ui::options::OptionsSet::App,
         crate::ui::options::OptionsSet::Customization,
         crate::ui::options::OptionsSet::Tools,
         crate::ui::options::OptionsSet::Global,
         crate::ui::options::OptionsSet::Workspaces,
-        crate::ui::options::OptionsSet::Ai,
         crate::ui::options::OptionsSet::Document,
     ] {
         for p in s.pages() {
@@ -499,7 +522,7 @@ fn shots() -> Vec<(String, Shot, bool)> {
     v
 }
 
-/// Draw every screenshot into `$HELP_SHOTS` (run by `web/help_shots.sh`).
+/// Draw every screenshot into `$HELP_SHOTS` (run by `scripts/help/help_shots.sh`).
 #[test]
 #[ignore]
 fn help_shots() {
@@ -715,127 +738,259 @@ fn scratch_196_window() {
     crate::i18n::set_language("en");
 }
 
-/// The real Context Menus settings and page menu, before and after a hidden row.
+/// Render the live toolbar controls, including the selected-text property bar.
 #[test]
 #[ignore]
-fn context_menu_settings_visuals() {
-    let dir = std::path::PathBuf::from(
-        std::env::var("CONTEXT_MENU_SHOTS").expect("context menu screenshot folder"),
-    );
+fn reference_catalog_shot_toolbar() {
+    let Some(dir) = std::env::var_os("REFERENCE_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
     std::fs::create_dir_all(&dir).expect("screenshot folder");
-    for lang in ["en", "zh-CN"] {
-        for theme in [crate::theme::Theme::Light, crate::theme::Theme::Dark] {
-            for (tag, size) in [("wide", [1100, 800]), ("narrow", [780, 760])] {
-                let mut app = demo_app();
-                app.settings.theme = theme.id().to_string();
-                app.settings.follow_high_contrast = false;
-                app.settings.language = lang.to_string();
-                app.options_page = OptionsPage::ContextMenus;
-                app.settings.context_menus.reset_all();
-                crate::i18n::set_language(lang);
-                crate::theme::set_theme(theme);
+    let mut sh = Shooter::new();
+    let mut app = demo_app();
+    if let Some(id) = app.new_shape(tracedraw_core::ShapeKind::Text {
+        spans: vec![tracedraw_core::TextSpan::new("Sample", "Arial", 12.0)],
+        origin: tracedraw_core::geometry::Point::new(30.0, 150.0),
+        frame: None,
+        align: Default::default(),
+        para: Default::default(),
+        on_path: None,
+    }) {
+        app.select(vec![id]);
+    }
+    app.settings.theme = "dark".into();
+    app.settings.language = "pt-BR".into();
+    crate::i18n::set_language("pt-BR");
+    app.show_welcome = false;
+    app.show_zoom_toolbar = true;
+    app.settings.colored_icons = true;
+    let mut capture = None;
+    for _ in 0..6 {
+        capture = Some(sh.frame(&mut app, |app, ctx| {
+            let mut ui = egui::Ui::new(
+                ctx.clone(),
+                egui::Id::new("reference_toolbar_root"),
+                egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(W as f32, H as f32),
+                )),
+            );
+            crate::ui::root(app, &mut ui);
+        }));
+    }
+    capture
+        .expect("rendered toolbar")
+        .save(&dir.join("toolbar-pt-BR-dark.png"), (0, 0, W, 180));
+}
+
+/// Every changed icon at native 16/24/48 px, on both backgrounds and states.
+#[test]
+#[ignore]
+fn reference_icon_matrix_shots() {
+    let Some(dir) = std::env::var_os("REFERENCE_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).expect("screenshot folder");
+    for theme in ["light", "dark"] {
+        for colored in [false, true] {
+            for side in [16.0, 24.0, 48.0] {
                 let mut sh = Shooter::new();
-                if crate::theme::needs_system_font(lang) {
-                    crate::theme::install_fonts(&sh.ctx);
-                }
-                let mut canvas = None;
-                for _ in 0..5 {
-                    canvas = Some(sh.frame_sized(&mut app, size, |app, ctx| {
-                        let mut close = false;
-                        crate::ui::options::options_dialog(app, ctx, &mut close);
-                        assert!(!close, "settings remain open while photographed");
-                    }));
-                }
-                let [width, height] = size;
-                canvas.expect("rendered settings").save(
-                    &dir.join(format!(
-                        "context-menu-settings-{lang}-{}-{tag}.png",
-                        theme.id()
-                    )),
-                    (0, 0, width, height),
-                );
-                crate::ui::context_menu_editor::set_test_view(
-                    &sh.ctx,
-                    "canvas_object",
-                    "menu.bitmaps.trace",
-                );
-                canvas = None;
-                app.settings.context_menus.set_order(
-                    "canvas_object",
-                    "menu.bitmaps.trace",
-                    &[
-                        "menu.bitmaps.outline_trace",
-                        "menu.bitmaps.centerline_trace",
-                        "menu.bitmaps.quick_trace",
-                        "menu.bitmaps.repeat_last_trace",
-                        "menu.bitmaps.last_trace_settings",
-                    ],
-                );
-                for _ in 0..4 {
-                    canvas = Some(sh.frame_sized(&mut app, size, |app, ctx| {
-                        let mut close = false;
-                        crate::ui::options::options_dialog(app, ctx, &mut close);
-                    }));
-                }
-                canvas.expect("rendered menu tree").save(
-                    &dir.join(format!("context-menu-tree-{lang}-{}-{tag}.png", theme.id())),
-                    (0, 0, width, height),
-                );
-            }
-            for (tag, visible) in [("before", true), ("after", false)] {
                 let mut app = demo_app();
-                app.settings.theme = theme.id().to_string();
-                app.settings.follow_high_contrast = false;
-                app.settings.language = lang.to_string();
-                app.settings.context_menus.reset_all();
-                app.settings.context_menus.set_visible(
-                    "canvas_page",
-                    "menu.layout.rename_page",
-                    visible,
-                );
-                app.select(Vec::new());
-                app.tool = crate::tools::Tool::Pick;
-                app.context_menu = Some((
-                    egui::pos2(32.0, 32.0),
-                    tracedraw_core::Point::new(190.0, 200.0),
-                ));
-                crate::i18n::set_language(lang);
-                crate::theme::set_theme(theme);
-                let mut sh = Shooter::new();
-                if crate::theme::needs_system_font(lang) {
-                    crate::theme::install_fonts(&sh.ctx);
-                }
-                let mut canvas = None;
-                for _ in 0..5 {
-                    canvas = Some(sh.frame_sized(&mut app, [640, 620], |app, ctx| {
-                        let mut root = egui::Ui::new(
-                            ctx.clone(),
-                            egui::Id::new("context_menu_visuals_root"),
-                            egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(
+                app.settings.theme = theme.into();
+                app.settings.colored_icons = colored;
+                let mut capture = None;
+                for _ in 0..3 {
+                    capture = Some(sh.frame(&mut app, |app, ctx| {
+                        crate::ui::icons::set_colored(app.settings.colored_icons);
+                        let painter = ctx.layer_painter(egui::LayerId::new(
+                            egui::Order::Foreground,
+                            egui::Id::new("icon_matrix"),
+                        ));
+                        painter.rect_filled(
+                            egui::Rect::from_min_size(
                                 egui::Pos2::ZERO,
-                                egui::vec2(640.0, 620.0),
-                            )),
+                                egui::vec2(W as f32, H as f32),
+                            ),
+                            0.0,
+                            crate::theme::Tokens::panel(),
                         );
-                        egui::CentralPanel::default()
-                            .frame(egui::Frame::new().fill(crate::theme::Tokens::desktop()))
-                            .show(&mut root, |ui| {
-                                let response =
-                                    ui.allocate_rect(ui.max_rect(), egui::Sense::hover());
-                                crate::ui::context::context_menu(app, ui, &response);
-                            });
+                        for (i, name) in crate::ui::reference_icons::NAMES
+                            .iter()
+                            .copied()
+                            .chain(["selection", "freehand-selection"])
+                            .enumerate()
+                        {
+                            let x = 12.0 + (i % 8) as f32 * 173.0;
+                            let y = 12.0 + (i / 8) as f32 * 142.0;
+                            painter.text(
+                                egui::pos2(x, y),
+                                egui::Align2::LEFT_TOP,
+                                format!("{name} ({side:.0})"),
+                                egui::FontId::proportional(11.0),
+                                crate::theme::Tokens::text(),
+                            );
+                            for (offset, color) in [
+                                (0.0, crate::theme::Tokens::icon()),
+                                (80.0, crate::theme::Tokens::icon_off()),
+                            ] {
+                                let r = egui::Rect::from_min_size(
+                                    egui::pos2(x + offset, y + 28.0),
+                                    egui::Vec2::splat(side),
+                                );
+                                match name {
+                                    "selection" => crate::ui::icons::draw(
+                                        &painter,
+                                        r,
+                                        crate::tools::Tool::Pick,
+                                        color,
+                                    ),
+                                    "freehand-selection" => crate::ui::icons::draw(
+                                        &painter,
+                                        r,
+                                        crate::tools::Tool::FreeformPick,
+                                        color,
+                                    ),
+                                    _ => {
+                                        assert!(crate::ui::reference_icons::draw(
+                                            &painter, r, name, color
+                                        ));
+                                    }
+                                }
+                            }
+                        }
                     }));
                 }
-                assert!(app.context_menu.is_some(), "real page menu remains open");
-                canvas.expect("rendered page menu").save(
-                    &dir.join(format!(
-                        "context-menu-canvas-page-{lang}-{}-{tag}.png",
-                        theme.id()
-                    )),
-                    (0, 0, 640, 620),
+                capture.expect("icon matrix").save(
+                    &dir.join(format!("icons-{theme}-{side:.0}-colored-{colored}.png")),
+                    (0, 0, W, 720),
                 );
             }
         }
     }
-    crate::i18n::set_language("en");
-    crate::theme::set_theme(crate::theme::Theme::Light);
+}
+
+#[test]
+#[ignore = "Manual rendering of the object size window"]
+fn smart_size_shot() {
+    use tracedraw_core::{geometry::Rect, Color, Fill, ShapeKind};
+    let mut app = App::headless();
+    crate::i18n::set_language("pt-BR");
+    let mut circle = |r: f64, color: Color| {
+        app.new_shape_styled(
+            ShapeKind::Ellipse {
+                rect: Rect::new(100. - r, 100. - r, 100. + r, 100. + r),
+                arc: None,
+            },
+            |s| {
+                s.stroke = None;
+                s.fill = Fill::Solid(color);
+            },
+        )
+        .unwrap()
+    };
+    let id = circle(2.5, Color::rgb8(34, 30, 31));
+    circle(0.875, Color::rgb8(204, 37, 44));
+    app.select(vec![id]);
+    app.object_origin = (1, 1);
+    app.view = crate::view::View::new(36., egui::pos2(205. - 3600., 220. + 3600.));
+    app.scale_locked = true;
+    app.units = crate::app::Units::Millimeters;
+    app.dialog = crate::ui::dialogs::object_size_dialog(&app).unwrap();
+    let mut shooter = Shooter::new();
+    app.settings.language = "pt-BR".into();
+    crate::i18n::set_language("pt-BR");
+    for _ in 0..6 {
+        let shot = shooter.frame_sized(&mut app, [800, 440], |app, ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            crate::canvas::draw_canvas(app, &painter, ctx.content_rect());
+            crate::ui::dialogs::show(app, ctx);
+        });
+        if let Some(file) = std::env::var_os("SIZE_SHOT") {
+            shot.save(std::path::Path::new(&file), (0, 0, 800, 440));
+        }
+    }
+}
+
+#[test]
+#[ignore = "Render the reference mirror controls and canvas in Portuguese"]
+fn reference_mirror_shot() {
+    use crate::ui::reference_mirror as mirror;
+    use tracedraw_core::{BezPath, Color, Fill, ShapeKind};
+    let mut shooter = Shooter::new();
+    let mut app = App::headless();
+    app.settings.language = "pt-BR".into();
+    crate::i18n::set_language("pt-BR");
+    app.settings.theme = "dark".into();
+    app.show_welcome = false;
+    let mut add = |path: BezPath, color| {
+        app.new_shape_styled(ShapeKind::Path { path, closed: true }, |s| {
+            s.fill = Fill::Solid(color);
+            s.stroke = Some(tracedraw_core::Stroke::new(Color::rgb8(60, 40, 48), 0.18));
+        })
+        .unwrap()
+    };
+    let mut base = BezPath::new();
+    base.move_to((15., 40.));
+    base.line_to((15., 15.));
+    base.curve_to((45., 17.), (119., 28.), (119., 50.));
+    base.curve_to((119., 72.), (45., 83.), (15., 85.));
+    base.line_to((15., 60.));
+    base.curve_to((30., 78.), (36., 50.), (48., 51.));
+    base.line_to((86., 54.));
+    base.line_to((86., 46.));
+    base.line_to((48., 49.));
+    base.curve_to((36., 50.), (30., 22.), (15., 40.));
+    base.close_path();
+    add(base, Color::rgb8(255, 193, 12));
+    let mut detail = BezPath::new();
+    detail.move_to((16., 16.));
+    detail.line_to((16., 27.));
+    detail.curve_to((29., 29.), (40., 30.), (64., 23.));
+    detail.curve_to((43., 19.), (30., 17.), (16., 16.));
+    detail.close_path();
+    let pink = Color::rgb8(230, 0, 127);
+    let a = add(detail, pink);
+    let mut dot = BezPath::new();
+    dot.move_to((87., 35.));
+    dot.curve_to((84., 29.), (97., 33.), (103., 39.));
+    dot.curve_to((92., 37.), (88., 37.), (87., 35.));
+    dot.close_path();
+    let b = add(dot, pink);
+    app.select(vec![a, b]);
+    app.view = crate::view::View::new(5., egui::pos2(10., 550.));
+    mirror::open(&mut app);
+    mirror::pick_fixture(&mut app);
+    for _ in 0..4 {
+        let shot = shooter.frame_sized(&mut app, [1040, 620], |app, ctx| {
+            let rect = egui::Rect::from_min_max(egui::pos2(0., 42.), egui::pos2(700., 620.));
+            let painter = ctx
+                .layer_painter(egui::LayerId::background())
+                .with_clip_rect(rect);
+            crate::canvas::draw_canvas(app, &painter, rect);
+            mirror::paint(app, &painter);
+            egui::Area::new(egui::Id::new("mirror bar shot"))
+                .fixed_pos(egui::Pos2::ZERO)
+                .show(ctx, |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        ui.set_min_width(1030.);
+                        ui.horizontal(|ui| mirror::controls(app, ui, true));
+                    });
+                    mirror::overlay(app, ui, rect);
+                });
+            egui::Area::new(egui::Id::new("mirror docker shot"))
+                .fixed_pos(egui::pos2(700., 42.))
+                .show(ctx, |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        ui.set_width(324.);
+                        ui.set_min_height(570.);
+                        crate::ui::transform_docker::transformations(app, ui);
+                    });
+                });
+        });
+        if let Some(file) = std::env::var_os("MIRROR_SHOT") {
+            shot.save(std::path::Path::new(&file), (0, 0, 1040, 620));
+        }
+    }
 }

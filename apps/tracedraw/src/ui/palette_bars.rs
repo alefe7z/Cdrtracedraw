@@ -15,11 +15,15 @@
 //! toolbox, the default palette, a docker column, a palette bar) it goes
 //! just outside or just inside that bar ([`side_target`], [`place_bar`]).
 //!
-//! Along the top a bar lies beside the drawing, or among the toolbars:
-//! dropped on the line between two rows of toolbars (or over or under
-//! them all) it lies there, across the window, as a row of its own
-//! between the toolbars (`PaletteBarPrefs::toolbar_row`); its menu's
-//! Position > Top, Among the Toolbars puts it under them all.
+//! Along the top a bar lies beside the drawing, or among the toolbars
+//! as freely as a toolbar (owner, 2026-12-16): dropped over a row of
+//! toolbars it lies in that row, beside them, at the place the pointer
+//! shows, and takes the room they leave; dropped on the line between two
+//! rows (or over or under them all) it starts a row of its own there.
+//! Its place is kept with the toolbars' (`BarLayout::rows`, under its
+//! palette's key, see [`sync_rows`]); `PaletteBarPrefs::toolbar_row` says
+//! it lies among them. Its menu's Position > Top, Among the Toolbars puts
+//! it under them all.
 //!
 //! The default palette floating is drawn here too, so it flows and
 //! resizes the same way; it keeps the bars' drag (see `bars.rs`) and its
@@ -132,6 +136,8 @@ pub fn set_dock(app: &mut App, which: Row, dock: Dock, at: Option<Pos2>) {
                     b.pos = [p.x, p.y];
                 }
             }
+            // Out of the rows of toolbars.
+            sync_rows(app);
         }
         // The document palette row moves as a bar of its own.
         Row::Document => {
@@ -159,7 +165,18 @@ pub fn set_among_toolbars(app: &mut App, which: Row, row: u32) {
             if let Some(b) = app.settings.palette_bars.get_mut(k) {
                 b.dock = Dock::Top;
                 b.toolbar_row = Some(row.min(crate::settings::MAX_TOOLBAR_ROW));
+                b.slot = None;
             }
+            sync_rows(app);
+            let rows = app.settings.bars.rows_at(Dock::Top).len();
+            let bar = Bar::PaletteBar(u8::try_from(k).unwrap_or(u8::MAX));
+            app.settings.bars.place_in_row(
+                bar,
+                crate::ui::bars::RowTarget::NewRow {
+                    dock: Dock::Top,
+                    at: (row as usize).min(rows),
+                },
+            );
         }
         Row::Document => {
             if let Some(k) = detach_document_row(app) {
@@ -167,6 +184,82 @@ pub fn set_among_toolbars(app: &mut App, which: Row, row: u32) {
             }
         }
         Row::Main => {}
+    }
+}
+
+/// The palette bar `k` put into the rows of toolbars at `target` (a
+/// row's place beside its toolbars, or a row of its own).
+pub fn place_in_rows(app: &mut App, k: usize, target: crate::ui::bars::RowTarget) {
+    let Ok(slot) = u8::try_from(k) else {
+        return;
+    };
+    if target.dock() != Dock::Top {
+        return;
+    }
+    if k >= app.settings.palette_bars.len() {
+        return;
+    }
+    // Its key first, then its place (so `sync_rows` finds it placed).
+    sync_rows(app);
+    app.settings.bars.place_in_row(Bar::PaletteBar(slot), target);
+    let row = app
+        .settings
+        .bars
+        .rows_at(Dock::Top)
+        .iter()
+        .position(|r| r.contains(&Bar::PaletteBar(slot)))
+        .unwrap_or(0);
+    if let Some(b) = app.settings.palette_bars.get_mut(k) {
+        b.dock = Dock::Top;
+        b.slot = None;
+        b.toolbar_row = Some(u32::try_from(row).unwrap_or(0).min(crate::settings::MAX_TOOLBAR_ROW));
+    }
+}
+
+/// Keep the places of the palette bars among the toolbars in step with
+/// the bars open (run each frame before the rows are drawn): each bar's
+/// key in `BarLayout::rows` by its index, the places of bars no longer
+/// among the toolbars (or closed) forgotten, and a bar among them with
+/// no place yet (put there by an older version, or by a workspace) given
+/// a row of its own over the row of toolbars it names.
+pub fn sync_rows(app: &mut App) {
+    let keys: Vec<String> = app
+        .settings
+        .palette_bars
+        .iter()
+        .map(|b| crate::ui::bars::BarLayout::palette_key(&b.palette))
+        .collect();
+    let live: std::collections::HashSet<String> = app
+        .settings
+        .palette_bars
+        .iter()
+        .zip(&keys)
+        .filter(|(b, _)| b.among_toolbars())
+        .map(|(_, key)| key.clone())
+        .collect();
+    let layout = &mut app.settings.bars;
+    layout.palette_keys = keys.clone();
+    layout
+        .rows
+        .retain(|key, _| !key.starts_with("palette:") || live.contains(key));
+    let missing: Vec<(usize, u32)> = app
+        .settings
+        .palette_bars
+        .iter()
+        .zip(&keys)
+        .enumerate()
+        .filter(|(_, (b, key))| b.among_toolbars() && !app.settings.bars.rows.contains_key(*key))
+        .filter_map(|(k, (b, _))| Some((k, b.toolbar_row?)))
+        .collect();
+    for (k, row) in missing {
+        let Ok(slot) = u8::try_from(k) else {
+            continue;
+        };
+        let at = (row as usize).min(app.settings.bars.rows_at(Dock::Top).len());
+        app.settings.bars.place_in_row(
+            Bar::PaletteBar(slot),
+            crate::ui::bars::RowTarget::NewRow { dock: Dock::Top, at },
+        );
     }
 }
 
@@ -195,20 +288,6 @@ pub fn toolbar_bands(app: &App) -> Vec<(u32, usize)> {
         .collect();
     bands.sort();
     bands
-}
-
-/// The palette bar `k` among the toolbars, over their row `row`: a band
-/// across the window. Where it was drawn goes to `app.palette_bands` for
-/// the drops of a dragged palette bar.
-pub fn toolbar_band(app: &mut App, ui: &mut Ui, k: usize, row: u32) {
-    let which = Row::Extra(k);
-    let resp = egui::Panel::top(egui::Id::new(("palette_extra", which)))
-        .exact_size(crate::ui::palette::thickness(app, which))
-        .resizable(false)
-        .show_separator_line(true)
-        .frame(egui::Frame::new().fill(Tokens::panel()))
-        .show(ui, |ui| crate::ui::palette::strip(app, ui, which, false));
-    app.palette_bands.push((row, resp.response.rect));
 }
 
 /// Where a palette bar dropped at `p` goes among the toolbars along the
@@ -398,7 +477,7 @@ pub fn open_bar_items(app: &mut App, ui: &mut Ui) {
         }
         crate::ui::menus::sep(ui);
         for i in 0..app.palettes.len() {
-            let shown = app.visible_palettes.contains(&i);
+            let shown = app.palette_on_screen(i);
             let name = app.palette_name(i);
             if item_label_keyed(ui, "palette.open_as_bar", &name, "", !shown) {
                 let id = crate::settings::palette_id(&app.palettes[i]);
@@ -412,6 +491,7 @@ pub fn open_bar_items(app: &mut App, ui: &mut Ui) {
 pub fn close_bar(app: &mut App, k: usize) {
     if k < app.settings.palette_bars.len() {
         app.settings.palette_bars.remove(k);
+        sync_rows(app);
         if app
             .palette_expanded
             .is_some_and(|w| matches!(w, Row::Extra(_)))
@@ -1121,13 +1201,27 @@ pub fn drag_overlay(app: &mut App, ctx: &egui::Context, menu_h: f32) {
         egui::Order::Tooltip,
         egui::Id::new("palette_bar_drag_overlay"),
     ));
-    // On the line between two rows of toolbars along the top: a row of
-    // its own there, among them.
-    if let Some((row, mark)) = toolbar_target(&app.bar_rows, &app.palette_bands, p) {
-        painter.rect_filled(mark, 1.0, Color32::from_rgb(0x1E, 0x78, 0xD7));
+    // Over a row of toolbars along the top: in that row, beside them,
+    // where the pointer is; on the line between two rows, a row of its
+    // own there. The bar follows the pointer as a ghost (as the toolbars
+    // do).
+    let bar = Bar::PaletteBar(u8::try_from(drag.bar).unwrap_or(u8::MAX));
+    if let Some(t) = crate::ui::bars::row_target(&app.bar_rows, bar, p) {
+        let ghost_size = vec2(
+            crate::ui::palette::natural_len(app, Row::Extra(drag.bar)).min(420.0),
+            crate::ui::palette::thickness(app, Row::Extra(drag.bar)),
+        );
+        crate::ui::bars::paint_drop(
+            &painter,
+            &app.bar_rows,
+            t,
+            bar,
+            Rect::from_min_size(p - drag.grab, ghost_size),
+            &bar_title(app, Row::Extra(drag.bar)),
+        );
         if !down {
             app.palette_bar_drag = None;
-            set_among_toolbars(app, Row::Extra(drag.bar), row);
+            place_in_rows(app, drag.bar, t);
         }
         return;
     }
@@ -1993,5 +2087,81 @@ mod rename_tests {
         b.slot = Some(BarSlot::Inner);
         b.sanitize();
         assert_eq!(b.slot, None);
+    }
+
+    /// Owner, 2026-12-16 (as in CorelDRAW): a palette bar dropped over a
+    /// row of toolbars lies in that row beside them, where it was put;
+    /// it keeps that place when another palette bar closes, leaves the
+    /// rows when put elsewhere, and a bar among the toolbars from an
+    /// older version gets a row of its own over the row it names.
+    #[test]
+    fn a_palette_bar_lies_in_a_row_beside_the_toolbars() {
+        use crate::ui::bars::RowTarget;
+        let mut app = App::headless();
+        let first = crate::settings::palette_id(&app.palettes[2]);
+        let second = crate::settings::palette_id(&app.palettes[3]);
+        app.open_palette_bar(&first);
+        app.open_palette_bar(&second);
+        sync_rows(&mut app);
+        let rows = app.settings.bars.rows_at(Dock::Top);
+        let zoom_row = rows.iter().position(|r| r.contains(&Bar::Zoom)).expect("zoom row");
+        // The second bar, after the zoom toolbar in its row.
+        place_in_rows(
+            &mut app,
+            1,
+            RowTarget::Into {
+                dock: Dock::Top,
+                row: zoom_row,
+                before: None,
+            },
+        );
+        let rows = app.settings.bars.rows_at(Dock::Top);
+        let row = &rows[zoom_row];
+        let zoom = row.iter().position(|b| *b == Bar::Zoom).expect("zoom");
+        assert_eq!(row.get(zoom + 1), Some(&Bar::PaletteBar(1)), "{rows:?}");
+        assert!(among_toolbars(&app, Row::Extra(1)));
+        // Closing the first bar: the other is bar 0 now, in the same place.
+        close_bar(&mut app, 0);
+        let rows = app.settings.bars.rows_at(Dock::Top);
+        assert!(rows[zoom_row].contains(&Bar::PaletteBar(0)), "{rows:?}");
+        // Floating: out of the rows.
+        set_dock(&mut app, Row::Extra(0), Dock::Floating, None);
+        let rows = app.settings.bars.rows_at(Dock::Top);
+        assert!(!rows.iter().flatten().any(|b| b.is_palette()), "{rows:?}");
+        // An older file's bar among the toolbars, over the second row.
+        app.settings.palette_bars[0].dock = Dock::Top;
+        app.settings.palette_bars[0].toolbar_row = Some(1);
+        sync_rows(&mut app);
+        let rows = app.settings.bars.rows_at(Dock::Top);
+        assert_eq!(rows[1], vec![Bar::PaletteBar(0)], "{rows:?}");
+    }
+
+    /// The default palette goes into a row of toolbars too, beside them,
+    /// and out again when docked elsewhere.
+    #[test]
+    fn the_default_palette_lies_in_a_row_beside_the_toolbars() {
+        use crate::ui::bars::{PaletteSpot, RowTarget};
+        let mut app = App::headless();
+        sync_rows(&mut app);
+        let rows = app.settings.bars.rows_at(Dock::Top);
+        let zoom_row = rows.iter().position(|r| r.contains(&Bar::Zoom)).expect("zoom row");
+        app.settings.bars.place_in_row(
+            Bar::Palette,
+            RowTarget::Into {
+                dock: Dock::Top,
+                row: zoom_row,
+                before: Some(Bar::Zoom),
+            },
+        );
+        assert!(app.settings.bars.palette_in_rows());
+        assert_eq!(app.settings.bars.dock(Bar::Palette), Dock::Top);
+        let rows = app.settings.bars.rows_at(Dock::Top);
+        let row = &rows[zoom_row];
+        let zoom = row.iter().position(|b| *b == Bar::Zoom).expect("zoom");
+        assert_eq!(row[zoom - 1], Bar::Palette, "{rows:?}");
+        crate::ui::bars::move_palette(&mut app, Dock::Right, PaletteSpot::Edge, None);
+        assert!(!app.settings.bars.palette_in_rows());
+        let rows = app.settings.bars.rows_at(Dock::Top);
+        assert!(!rows.iter().flatten().any(|b| b.is_palette()), "{rows:?}");
     }
 }

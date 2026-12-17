@@ -1,47 +1,37 @@
 <p align="center">
-  <img src="assets/icon/tracedraw-256.png" alt="TraceDraw" width="120">
+  <img src="assets/icon/tracedraw-256.png" alt="CD Draw" width="120">
 </p>
 
-<h1 align="center">TraceDraw</h1>
+<h1 align="center">CD Draw</h1>
 
 <p align="center">
   <b>Vector illustration, page layout and print; an open-source, clean-room vector editor written from scratch in pure Rust.</b><br>
   Pages and layers, curves and nodes, artistic and paragraph text, fills and outlines, live effects, symbols, PDF/X and real <code>.cdr</code> files,<br>
-  in one native program for Windows, macOS and Linux, and in the browser.
+  in one native program for Windows, macOS and Linux that works entirely offline.
 </p>
 
 <p align="center">
   <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-b7410e?style=flat-square&logo=rust">
-  <img alt="Windows, macOS, Linux and the browser" src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Web-native-1f6fc5?style=flat-square">
+  <img alt="Windows, macOS and Linux, offline" src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-offline-1f6fc5?style=flat-square">
   <img alt="License: MIT or Apache-2.0" src="https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-444444?style=flat-square">
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-d97706?style=flat-square">
   <img alt="21 interface languages" src="https://img.shields.io/badge/interface-21%20languages-7b5cff?style=flat-square">
 </p>
 
 <p align="center">
-  <a href="https://github.com/tracedraw/tracedraw/releases"><b>Download</b></a> &middot;
-  <a href="https://apps.microsoft.com/detail/9P50L12VHF33">Microsoft Store</a>* &middot;
-  <a href="https://tracedraw.github.io/tracedraw/">Open it in the browser</a> &middot;
+  <a href="https://github.com/alefe7z/Cdrtracedraw/releases"><b>Download</b></a> &middot;
   <a href="docs/features.md">Feature status</a> &middot;
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center">
-  <a href="https://apps.microsoft.com/detail/9P50L12VHF33"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="200"></a>
-</p>
-
-<p align="center">
-  <sub>* The <a href="https://apps.microsoft.com/detail/9P50L12VHF33">Microsoft Store</a> version is signed and updates itself, but each version must pass the Store's certification first (hours to days), so it is often one or more releases behind the <a href="https://github.com/tracedraw/tracedraw/releases/latest">latest download</a>.</sub>
-</p>
-
-<p align="center">
-  <sub>Alpha: expect bugs. A <code>.cdr</code> file that does not open right? <a href="https://github.com/tracedraw/tracedraw/issues/new?template=cdr_file.yml">Send it in an issue</a>: sample files are what improves the reader most.</sub>
+  <sub>Alpha: expect bugs. A <code>.cdr</code> file that does not open right? <a href="https://github.com/alefe7z/Cdrtracedraw/issues/new?template=cdr_file.yml">Send it in an issue</a>: sample files are what improves the reader most.</sub>
 </p>
 
 <br>
 
 <p align="center">
-  <img src="docs/images/tracedraw-hero.jpg" alt="TraceDraw with an illustrated poster of a lake at dusk: the title is selected, the property bar shows its font, size and alignment, and the Objects panel lists the five layers and their named objects" width="100%">
+  <img src="docs/images/tracedraw-hero.jpg" alt="CD Draw with an illustrated poster of a lake at dusk: the title is selected, the property bar shows its font, size and alignment, and the Objects panel lists the five layers and their named objects" width="100%">
   <br>
   <sub>A poster drawn on five layers, its title selected, every object named in the Objects panel.</sub>
 </p>
@@ -63,19 +53,19 @@
   <tr>
     <td width="25%" valign="top">
       <h3>A full desktop workspace</h3>
-      Menu bar, context-sensitive property bar, toolbox with flyouts, 49 dockable panels, colour palette, rulers, guides and a page navigator, all set out for long working sessions.
+      Menu bar, context-sensitive property bar, toolbox with flyouts, 40 dockable panels, colour palette, rulers, guides and a page navigator, all set out for long working sessions.
     </td>
     <td width="25%" valign="top">
       <h3>Native and light</h3>
-      One program per platform built with egui, a CPU renderer for exact output and no runtime to install. No Electron, no web view; it runs on PCs from 2010 with OpenGL 2.1, and the same code runs in the browser as WebAssembly.
+      One program per platform built with egui, a CPU renderer for exact output and no runtime to install. No Electron, no web view, no network: nothing leaves your computer.
     </td>
     <td width="25%" valign="top">
       <h3>Opens your files</h3>
       A clean-room <code>.cdr</code> reader for format versions 1 to 27 and a writer for versions 7 to 27, plus SVG, PDF, AI, EPS and PostScript, DXF, PSD, EMF, WMF, HPGL, PMD, spreadsheets and text documents.
     </td>
     <td width="25%" valign="top">
-      <h3>Ready for scripts and agents</h3>
-      Every change is a command with undo, so the same engine answers the window, the command line, JavaScript and an MCP server.
+      <h3>Ready for scripts</h3>
+      Every change is a command with undo, so the same engine answers the window, the command line, JavaScript and VBA macros.
     </td>
   </tr>
 </table>
@@ -84,7 +74,7 @@
 
 ## Features
 
-Every screenshot is TraceDraw itself, captured headless by
+Every screenshot is CD Draw itself, captured headless by
 `scripts/visual/readme_shots.sh` from drawings made from scratch by
 `apps/tracedraw-cli/examples/showcase.rs`. Some are in the Dark and
 Medium Dark themes (Options &rsaquo; Customization &rsaquo; Appearance,
@@ -137,7 +127,7 @@ or the moon button at the right of the status bar).
       <h3>Bitmaps, too</h3>
       Place PNG, JPEG, BMP, GIF, TIFF, WebP and JPEG XL images, or turn vectors into a bitmap, then use 111 bitmap effects in seventeen groups, each with its own dialog and a before and after preview. Effects stay in the object's list in the Properties panel, where they can be changed, hidden or removed.
       <br><br>
-      Colour modes, a colour mask, background removal on this computer (no AI needed), straighten, crop and resample complete the set.
+      Colour modes, a colour mask, background removal on this computer, straighten, crop and resample complete the set.
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/tracedraw-trace.jpg" alt="The Trace Bitmap dialog with the Flat Colors preset: the bitmap before and its traced curves after, with the detail, smoothing and colour settings" width="100%">
@@ -158,7 +148,7 @@ or the moon button at the right of the status bar).
       Print goes through a PDF, with imposition, booklets, marks, separations and Preflight checks; Data Merge fills a design from a CSV or XLSX file.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/tracedraw-languages.jpg" alt="The page of type in TraceDraw with the interface in Japanese: menus, property bar, Text panel and status bar" width="100%">
+      <img src="docs/images/tracedraw-languages.jpg" alt="The page of type in CD Draw with the interface in Japanese: menus, property bar, Text panel and status bar" width="100%">
       <br>
       <sub>The same page with the interface in Japanese.</sub>
       <h3>In your language</h3>
@@ -174,11 +164,8 @@ or the moon button at the right of the status bar).
       Blank pages in the usual sizes and designed templates (business cards, flyers, a poster, a letterhead, a certificate, an invoice, a banner, a social post, a label), every part an ordinary editable object. Search them, filter by category, and keep your own: File &rsaquo; Save as Template puts a drawing in the list.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/tracedraw-ai.jpg" alt="The AI Generate docker in the dark theme with a prompt, the Watercolor style and the Warm palette picked, next to the poster" width="100%">
-      <br>
-      <sub>The AI Generate docker, in the dark theme.</sub>
-      <h3>AI with your own keys</h3>
-      Create pictures from a prompt with aspect ratio, style and palette presets, remix a selected picture, create vectors (a generated illustration traced into curves), remove a picture's background, and draw shapes from a request in words. TraceDraw has no AI of its own and no account: Tools &rsaquo; Options &rsaquo; AI connects the services you choose (Google Gemini, OpenAI or compatible APIs, local servers included), and nothing is sent until you ask.
+      <h3>Offline by design</h3>
+      CD Draw never connects to the internet: no accounts, no online services, no update checks, no telemetry, no downloads. The Help is installed with the program and opens from disk, and your drawings stay where you save them. The program contains no networking code at all.
     </td>
   </tr>
   <tr>
@@ -242,8 +229,8 @@ or the moon button at the right of the status bar).
       Pick &middot; Freehand Pick &middot; Free Transform &middot; Shape &middot; Smooth &middot; Smear &middot; Twirl &middot; Attract &middot; Repel &middot; Smudge &middot; Roughen &middot; Variable Outline &middot; Join &middot; Crop &middot; Knife &middot; Segment Delete &middot; Eraser &middot; Shape Builder &middot; Zoom &middot; Pan &middot; Freehand &middot; 2-Point Line &middot; Bezier &middot; Pen &middot; B-Spline &middot; Curvature Pen &middot; Polyline &middot; 3-Point Curve &middot; Shape Recognition &middot; Sketch &middot; Brush Strokes (preset, brush, sprayer, calligraphic, expression) &middot; Painterly Brush (twelve brushes) &middot; Rectangle and 3-Point Rectangle &middot; Ellipse and 3-Point Ellipse &middot; Polygon &middot; Star &middot; Spiral &middot; Common Shapes &middot; Action Lines &middot; Speech Balloon &middot; Graph Paper &middot; Shape Generator &middot; Text &middot; Table &middot; five dimension tools &middot; three connectors &middot; Edit Anchor &middot; Drop Shadow &middot; Inner Shadow &middot; Contour &middot; Blend &middot; Distort &middot; Envelope &middot; Extrude &middot; Block Shadow &middot; Transparency &middot; two eyedroppers &middot; Interactive Fill &middot; Area Fill &middot; Mesh Fill &middot; Outline Pen &middot; Outline Colour
     </td>
     <td width="33%" valign="top">
-      <h4>49 panels</h4>
-      Properties &middot; Objects &middot; Hints &middot; Transformations &middot; Undo &middot; Align and Distribute &middot; Combine Shapes &middot; Repeat Copies &middot; Text &middot; Glyphs &middot; Colour &middot; Colour Styles &middot; Object Styles &middot; Find and Replace &middot; Scripts &middot; Palettes &middot; Lens &middot; Blend &middot; Contour &middot; Envelope &middot; Extrude &middot; Bevel &middot; Brush Strokes &middot; Color Mask &middot; Object Data &middot; Links &middot; Symbols &middot; Pages &middot; Guidelines &middot; Fonts &middot; Font Sampler &middot; Corners &middot; Join Curves &middot; Fit Objects to Path &middot; Coordinates &middot; Vector Mosaic &middot; Picture Mosaic &middot; Shape Generator &middot; Symbol Scatter &middot; Frame Generator &middot; Mockup &middot; 3D Revolve and Inflate &middot; Shelf &middot; Effects &middot; Export &middot; Comments &middot; AI Generate (with Draw with words) &middot; Macro Manager &middot; Data Merge, plus eight more in the picture editing mode
+      <h4>41 panels</h4>
+      Properties &middot; Objects &middot; Hints &middot; Transformations &middot; Undo &middot; Align and Distribute &middot; Shaping &middot; Step and Repeat &middot; Text &middot; Glyphs &middot; Colour &middot; Colour Styles &middot; Object Styles &middot; Find and Replace &middot; Scripts &middot; Palettes &middot; Lens &middot; Blend &middot; Contour &middot; Envelope &middot; Extrude &middot; Bevel &middot; Brush Strokes &middot; Bitmap Mask &middot; Object Data &middot; Links &middot; Symbols &middot; Pages &middot; Guidelines &middot; Fonts &middot; Font Sampler &middot; Corners &middot; Join Curves &middot; Coordinates &middot; Vector Mosaic &middot; Picture Mosaic &middot; Shelf &middot; Effects &middot; Export &middot; Comments
     </td>
     <td width="33%" valign="top">
       <h4>Documents and pages</h4>
@@ -273,7 +260,7 @@ or the moon button at the right of the status bar).
     </td>
     <td width="33%" valign="top">
       <h4>Generators</h4>
-      Shape Generator (24 generators, from dot grids and tilings to waves and iso blocks), Symbol Scatter, Frame Generator, product mockups, 3D Revolve and Inflate, charts from data, formulas, QR codes, barcodes, light flares and page numbers, each an ordinary editable object.
+      Shape Generator (24 generators, from dot grids and tilings to waves and iso blocks), Math Shapes (a Cartesian plane with the curves of your formulas, and figures from their measures), Symbol Scatter, Frame Generator, product mockups, 3D Revolve and Inflate, charts from data, formulas, QR codes, barcodes, light flares and page numbers, each an ordinary editable object.
     </td>
     <td width="33%" valign="top">
       <h4>Print and production</h4>
@@ -286,8 +273,7 @@ or the moon button at the right of the status bar).
 
 ## .cdr files, read and written independently
 
-TraceDraw's `.cdr` support lives in its own crates (`crates/cdr-format`
-for the file structure, `crates/cdr` for reading and writing drawings), written
+CD Draw's `.cdr` support lives in its own crate (`crates/cdr`), written
 from public format notes and from files we own, never from decompiled
 programs or other implementations. `CLEANROOM.md` records where each piece
 of format knowledge comes from and when; `docs/cdr-format.md` records what
@@ -306,7 +292,7 @@ is confirmed and what is still assumed.
   document palette; what the reader cannot map yet is counted and
   reported, never silently dropped.
 - **Writing back, in the version you need:** drawings save as `.cdr` in
-  any version from 7 to 27, as well as in TraceDraw's own JSON format. A
+  any version from 7 to 27, as well as in CD Draw's own JSON format. A
   drawing opened from a `.cdr` saves in its own version unless you pick
   another. Save As offers every version from 7 to 27. From version 16 the file can carry the drawing's CMYK
   colour profile and the fonts its text uses (when their licence allows
@@ -318,11 +304,11 @@ is confirmed and what is still assumed.
 ## Made to be automated
 
 Every menu item, tool and panel builds a command for one engine, with undo
-and redo. The window, the command line, the JavaScript object model and the
-MCP server all go through it, so anything a click can do, a script can do.
+and redo. The window, the command line, the JavaScript object model and
+VBA macros all go through it, so anything a click can do, a script can do.
 
 ```sh
-# Convert between any format TraceDraw opens and any it writes
+# Convert between any format CD Draw opens and any it writes
 tracedraw-cli convert poster.cdr poster.pdf
 TRACEDRAW_DPI=300 tracedraw-cli convert poster.tdraw poster.png
 TRACEDRAW_PAGE=2 tracedraw-cli convert brochure.cdr page2.png
@@ -339,11 +325,6 @@ tracedraw-cli info drawing.cdr
 TRACEDRAW_OBJECTS=1 tracedraw-cli info drawing.cdr   # every object
 tracedraw-cli check saved.cdr   # what a reader would stumble on in a file TraceDraw wrote
 
-# Serve the editor to an AI agent over the Model Context Protocol
-tracedraw --mcp
-# ... or let the agent edit the drawing open in the window (Options >
-# Global > General > Let AI agents on this computer edit the open drawing)
-tracedraw --mcp-window
 ```
 
 The Scripts panel runs JavaScript against an object model of documents,
@@ -358,19 +339,9 @@ for (let i = 0; i < 12; i++) {
 }
 ```
 
-See [`docs/behavior/mcp.md`](docs/behavior/mcp.md) for the MCP tools.
-
 **VBA macros** run inside the editor: open a macro project (`.gms`, or
 `.bas`, `.cls` and `.frm` modules with their forms) in the Macro Manager,
-run, step and edit it in the macro editor, on every platform and in the
-browser. See [`docs/behavior/vba.md`](docs/behavior/vba.md).
-
-**Draw with words** (a mode of the AI Generate docker) writes those scripts for you: describe
-what to draw or change, and an AI service you set up with your own key
-(the Messages API, any chat completions service, or a model server on
-your own computer) writes the script, which runs as one undo step without
-access to your files. TraceDraw has no AI service or account of its own;
-see [`docs/behavior/ai-drawing.md`](docs/behavior/ai-drawing.md).
+run, step and edit it in the macro editor, on every platform. See [`docs/behavior/vba.md`](docs/behavior/vba.md).
 
 ## Under the hood
 
@@ -387,7 +358,8 @@ see [`docs/behavior/ai-drawing.md`](docs/behavior/ai-drawing.md).
   renderer by itself.
 - **Real text:** fonts from the system through fontdb, shaping with
   rustybuzz, a paragraph engine of its own.
-- **Runs in the browser:** the whole editor compiles to WebAssembly.
+- **Offline only:** no HTTP, TLS or socket code in the workspace; the
+  Help ships with the program.
 - **Clean-room:** format support from public notes and owned files only;
   no proprietary code or assets.
 - **Tested:** more than 6,000 tests, including format round trips,
@@ -397,7 +369,7 @@ see [`docs/behavior/ai-drawing.md`](docs/behavior/ai-drawing.md).
 ## Get started
 
 ```sh
-git clone https://github.com/tracedraw/tracedraw
+git clone https://github.com/alefe7z/Cdrtracedraw
 cd tracedraw
 cargo run --release -p tracedraw                  # the editor
 cargo run --release -p tracedraw -- drawing.cdr   # open a file
@@ -428,13 +400,13 @@ New contributors and AI agents: start with [`AGENTS.md`](AGENTS.md), then
 
 > [!IMPORTANT]
 > **Status: alpha.** Most of what a vector editor is expected to do is in
-> place and covered by tests, but TraceDraw is young and has barely met
+> place and covered by tests, but CD Draw is young and has barely met
 > real users: expect bugs and rough edges,
 > some formats and effects that are close in look rather than identical,
 > and gaps listed in [`docs/blueprint-gaps.md`](docs/blueprint-gaps.md).
 > [`docs/features.md`](docs/features.md) is the honest, row-by-row picture.
 > Issues with a sample file and a screenshot are the most helpful; there
-> are [templates](https://github.com/tracedraw/tracedraw/issues/new/choose)
+> are [templates](https://github.com/alefe7z/Cdrtracedraw/issues/new/choose)
 > for bugs, `.cdr` files and feature requests.
 >
 > Issues are looked at every day, in the maintainer's spare time, so
@@ -446,19 +418,19 @@ New contributors and AI agents: start with [`AGENTS.md`](AGENTS.md), then
 Anyone who wants to help is welcome, with or without writing code:
 
 - **Try it on your own files.** A `.cdr` that does not open right, sent
-  in [an issue](https://github.com/tracedraw/tracedraw/issues/new?template=cdr_file.yml),
+  in [an issue](https://github.com/alefe7z/Cdrtracedraw/issues/new?template=cdr_file.yml),
   improves the reader more than anything else (only files you may share).
   Files of versions 4 and 6, and old files that use perspective,
   pattern or PostScript fills, with a picture of how they look, are the
   most wanted: those are the parts still read from few samples.
-- **Open our test files in the program you use for `.cdr` files.** The
-  [`interop` branch](https://github.com/tracedraw/tracedraw/tree/interop/bundles)
-  holds small `.cdr` files saved by TraceDraw in versions 7 to 15; telling
-  us which ones open (and which do not) is what lets TraceDraw save
+- **Open our test files in your copy of the reference program.** The
+  [`interop` branch](https://github.com/alefe7z/Cdrtracedraw/tree/interop/bundles)
+  holds small `.cdr` files saved by CD Draw in versions 7 to 15; telling
+  us which ones open (and which do not) is what lets CD Draw save
   versions 7 to 13 again. Releases from 2021 on open version 15 and newer only,
   so versions 7 to 14 need a release from 2020 or older.
 - **Report bugs** with the steps and a screenshot
-  ([bug report](https://github.com/tracedraw/tracedraw/issues/new?template=bug_report.yml)).
+  ([bug report](https://github.com/alefe7z/Cdrtracedraw/issues/new?template=bug_report.yml)).
 - **Review a translation** in your language (`apps/tracedraw/lang/`):
   native speakers catch what no test does.
 - **Pick a row** of [`docs/features.md`](docs/features.md) that is not
@@ -477,7 +449,7 @@ sign-off line and how pull requests are checked.
 ## Downloads
 
 Each version gets a release with installers for every platform: take the
-[latest release](https://github.com/tracedraw/tracedraw/releases/latest)
+[latest release](https://github.com/alefe7z/Cdrtracedraw/releases/latest)
 (what changed is in [`CHANGELOG.md`](CHANGELOG.md)). Every push to `main`
 also refreshes the **Nightly build** pre-release. `<version>` in the file
 names is the version number.
@@ -495,13 +467,13 @@ For the newest fixes, take the installer below.
 | Windows (x64) | [Microsoft Store](https://apps.microsoft.com/detail/9P50L12VHF33) (signed, may lag behind the latest release), `tracedraw-<version>-windows-x86_64-setup.exe` (installer), `tracedraw-<version>-windows-x86_64-portable.zip` (keeps its settings in the `tracedraw-settings` folder beside the program; not signed yet: if SmartScreen warns, More info > Run anyway); with Chocolatey, `choco install tracedraw` once the package is accepted in its community repository (the release carries `tracedraw.<version>.nupkg`) |
 | Windows 10 (32-bit) | `tracedraw-<version>-windows-x86-setup.exe` (for 32-bit Windows; on 64-bit Windows it asks first and the x64 files are better), `tracedraw-<version>-windows-x86-portable.zip`. Not in the Microsoft Store. A 32-bit program can use at most 2 GB of memory, so very large drawings are better opened on 64-bit Windows |
 | macOS (Apple silicon, Intel) | `tracedraw-<version>-macos-arm64.dmg`, `tracedraw-<version>-macos-x86_64.dmg` (unsigned for now: right-click, Open) |
-| Linux (x86_64, arm64) | `.deb` (`_amd64` or `_arm64`), `tracedraw-<version>-linux-amd64.AppImage` or `-linux-arm64.AppImage`, `tracedraw-<version>-linux-x86_64.tar.gz` or `-linux-arm64.tar.gz`, `tracedraw-<version>-linux-x86_64.flatpak` (`flatpak install --user <file>`; the release also carries the Flathub manifest). The AppImage carries its update information, so AppImageUpdate and Gear Lever update it from the release's `.AppImage.zsync` file, downloading only what changed |
-| Android (64-bit ARM; x86_64 Chromebooks) | `tracedraw-<version>-android-arm64-v8a-debug.apk` (`-x86_64-` for Chromebooks) in the releases and the nightly, signed with a debug key (remove the installed one before installing a build of another run); `scripts/android/build.sh` builds debug-signed APKs and an App Bundle for Google Play, and CI keeps them with each run as the `android-apk` and `android-aab` artifacts after starting the app on Android emulators (see [`docs/behavior/android.md`](docs/behavior/android.md) and [`docs/android-play.md`](docs/android-play.md)) |
-| Web | no download: [open it in the browser](https://tracedraw.github.io/tracedraw/), nothing to install; on an Android tablet, an iPad or a desktop the browser can also install the page as an app that opens full screen and starts offline (see [`docs/behavior/web.md`](docs/behavior/web.md), Installing on a tablet) |
+| Linux (x86_64) | `.deb`, `tracedraw-<version>-linux-x86_64.AppImage`, `tracedraw-<version>-linux-x86_64.tar.gz` |
 
-Each download includes `tracedraw-cli` next to the editor. Packaging sources
-are in [`packaging/`](packaging/); the browser build is described in
-[`docs/behavior/web.md`](docs/behavior/web.md).
+Each download includes `tracedraw-cli` and the Help next to the editor.
+Packaging sources are in [`packaging/`](packaging/). Installers of any
+commit (Windows `.exe`, `.AppImage`, `.deb`, `.rpm`) can be asked for with
+`scripts/request-packages.sh` (see [`packages.yml`](.github/workflows/packages.yml)
+and [`docs/packages.md`](docs/packages.md)).
 
 ## Code signing policy
 
@@ -518,23 +490,16 @@ is described in [`docs/code-signing.md`](docs/code-signing.md).
 | Committers and reviewers | the organization's `maintainers` and `reviewers` teams (see [Roles](CONTRIBUTING.md#roles)) |
 | Approvers | the owners of the [`tracedraw`](https://github.com/tracedraw) organization |
 
-Privacy policy: this program will not transfer any information to other
-networked systems unless specifically requested by the user or the person
-installing or operating it. TraceDraw opens web pages (help, the project's
-pages) in your browser only when you choose to. The one automatic
-connection is the update check: the first time TraceDraw starts it asks
-whether to check for updates (Always check / Never check) and connects to
-nothing before you answer; with Always check it asks GitHub
-(`api.github.com`) once a day whether a newer release is out, sending no
-data about you or your drawings. Turn it off at any time in Tools >
-Options > Global > General, "Check for updates at start". The full policy is in
+Privacy policy: CD Draw never transfers any information to other networked
+systems; it makes no network connections at all. The Help opens from disk
+in your browser. The full policy is in
 [`PRIVACY.md`](PRIVACY.md).
 
 ## Documentation
 
 | Document | What it covers |
 |---|---|
-| [User Help](https://tracedraw.github.io/tracedraw/help/en/index.html) | the manual, with screenshots; every "?" button and F1 in the app open its page in the interface language |
+| [User Help](docs/help/en/index.md) | the manual, with screenshots; every "?" button and F1 in the app open its page in the interface language |
 | [`docs/features.md`](docs/features.md) | every capability and its status |
 | [`docs/behavior/`](docs/behavior/) | defaults, shortcuts and formulas, tool by tool |
 | [`docs/architecture.md`](docs/architecture.md) | crates, data flow, units, rendering, text |
@@ -553,7 +518,7 @@ Options > Global > General, "Check for updates at start". The full policy is in
 
 ## License and credits
 
-TraceDraw is dual-licensed under [MIT](LICENSE-MIT) or
+CD Draw is dual-licensed under [MIT](LICENSE-MIT) or
 [Apache-2.0](LICENSE-APACHE), at your option.
 Copyright &copy; 2026 TraceDraw members and contributors.
 
@@ -568,26 +533,12 @@ Code contributed by others is listed, person by person, in
 Bundled fonts, icons and other assets keep their own open licenses; each
 is listed with its author, source and license in
 [ATTRIBUTION.md](ATTRIBUTION.md). Every drawing in the screenshots was made
-for TraceDraw.
+for CD Draw.
 
-## Star History
-
-<a href="https://www.star-history.com/?repos=tracedraw%2Ftracedraw&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=tracedraw/tracedraw&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=tracedraw/tracedraw&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=tracedraw/tracedraw&type=date&legend=top-left" />
- </picture>
-</a>
-
-<sub>TraceDraw is an independent open-source project, not affiliated
-with, endorsed by or sponsored by Corel Corporation, Alludo or any other
-software vendor. CorelDRAW is a registered trademark of Corel Corporation.
-<code>.cdr</code> support is implemented independently, from public format
-notes and files the contributors own, for interoperability; no code,
-documentation or content of any other product is used. Other trademarks and
+<sub>CD Draw is an independent open-source project, not affiliated with,
+sponsored by or endorsed by any other software vendor. Trademarks and
 product names belong to their owners; file format names such as
 <code>.cdr</code>, <code>.ai</code>, <code>.psd</code> and <code>.pdf</code>
-are used only to describe the files TraceDraw reads and writes. The
+are used only to describe the files CD Draw reads and writes. The
 software is provided "as is", without warranty of any kind, as the
 licenses state.</sub>

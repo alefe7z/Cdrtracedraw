@@ -20,6 +20,10 @@ mod window_start;
 // clipboard text read (see vendor/README.md, #1488).
 pub(crate) mod paste_gate;
 
+// TraceDraw: the physical keys of the window's key events, for the
+// application's shortcuts on keys egui has no name for (vendor/README.md).
+pub(crate) mod raw_keys;
+
 // TraceDraw: windows are centred where the primary monitor lies on the
 // desktop (see vendor/README.md, #1800).
 pub(crate) mod monitor_place;
@@ -27,6 +31,14 @@ pub(crate) mod monitor_place;
 // TraceDraw: input kept while the window is minimized keeps one list of
 // hovered files (see vendor/README.md, #3058).
 mod pending_input;
+
+// TraceDraw: a program run from a macOS app bundle leaves the Dock the
+// bundle's own icon (see vendor/README.md, #5985).
+pub(crate) mod app_bundle;
+
+// TraceDraw: a lost graphics card stops the painting, not the program
+// (see vendor/README.md, #5610).
+pub(crate) mod card_lost;
 
 #[cfg(feature = "glow")]
 mod glow_integration;

@@ -25,7 +25,7 @@ Customization > Commands lists them and takes shortcuts of your own
 | Ctrl+A, Delete or Backspace | Select all (with a guideline selected: every guideline of the page, #1753), Delete |
 | Ctrl+Shift+I | Edit > Invert Selection (#2201; the browser version leaves the key to the browser, see `web.md`) |
 | Ctrl+F, Ctrl+J, Ctrl+W | Find and Replace panel, Options, Refresh window |
-| Ctrl+Shift+P | Help > Search Commands: find a menu command by typing part of its name and run it (see `command-search.md`) |
+| Ctrl+Shift+P | Help > Find Functions: find a menu command, tool, panel or setting by typing part of its name and run it (see `command-search.md`) |
 
 
 ### Repeat
@@ -130,6 +130,7 @@ original, #471). Checks:
 | Ctrl+Shift+A | Paste Style From: a dialog with Outline pen, Outline color, Fill and Text properties (all ticked at first, kept), then a click on the object to copy them from to the other selected objects, one undo step; a right click or Esc cancels the wait (#1345, `pick_drag_tests::ctrl_shift_a_copies_the_ticked_properties_from_the_object_clicked`). They are read from the object clicked inside a group or clip frame and written as the Attributes Eyedropper writes them (see `eyedroppers.md`; #1550, `pick_drag_tests::copying_properties_from_a_group_takes_the_object_clicked`) |
 | Alt+F7, Alt+F8, Alt+F9, Alt+F10 | Transformations panel on Position, Rotate, Scale and Mirror, Size |
 | Ctrl+M | Merge table cells |
+| Alt+Shift+F8, Alt+F11 | Run Macro, Macro Editor (Tools > Scripts > Macros) |
 | Ctrl+Shift+L | Text > Bullets On/Off: bullets on or off for the selected paragraph text, or for the paragraphs at the caret while typing; the bullet keeps its settings (#3593, `pick_drag_tests::ctrl_shift_l_turns_bullets_on_and_off`) |
 | Ctrl+Shift+F3 | Edit Contents of the selected clip frame; while its contents are edited, Finish Editing (Object > Clip to Frame, the canvas context menu; #1273, `pick_drag_tests::the_context_menu_and_a_key_edit_and_extract_clip_frame_contents`) |
 | Alt+Shift+F8, Alt+F11 | Run Macro, Macro Editor (Tools > Macros) |
@@ -341,10 +342,11 @@ name.
 
 - Clicking a command's button ("Set shortcut") makes it wait for keys:
   the next key pressed, with the Ctrl, Alt and Shift held at the time,
-  becomes its shortcut (shown as `Ctrl+Alt+Shift+Key`). Esc, Tab,
-  Enter, Backspace and Space alone are not taken (they edit text, move
-  focus or close dialogs); Esc stops the wait without closing the
-  options. Changing page or closing the options stops it too.
+  becomes its shortcut (shown as `Ctrl+Alt+Shift+Key`). Any key is
+  taken, Esc, Tab, Enter, Backspace and Space alone too (Esc then does
+  not close the options), and so is Shift, Ctrl, Alt or the Windows key
+  tapped alone (see "Any key"). Clicking the button again, changing page
+  or closing the options stops the wait.
 - A shortcut of your own runs its command wherever the command's menu
   item would: the menus are walked without being shown and the item
   reports a click, so the command does exactly what the menu does. A
@@ -443,19 +445,17 @@ Finder's search (Command+Space, Command+Option+Space), Force Quit
 (Command+Option+Esc), the screenshots (Command+Shift+3, 4 and 5) and
 hiding the Dock (Command+Option+D) (`shortcuts::MAC_SYSTEM_KEYS`). The
 commands whose key on the other systems is one of these have another key
-in the macOS desktop app, which the menus, context menus, tips, hints and
-Options > Customization > Commands show there (#1409; they write
-Command as Ctrl and Option as Alt, so Option+Shift+C shows as
-Alt+Shift+C):
+in the macOS desktop app (#1409). Menus, toolbar tips and the shortcut
+editor use Cmd and Option for the Mac modifier names (#6000):
 
 | Command | Other systems | macOS desktop app |
 |---|---|---|
-| Convert to Curves | Ctrl+Q | Option+Shift+C |
-| Convert Outline to Object | Ctrl+Shift+Q | Option+Shift+Q |
-| Merge Cells (table) | Ctrl+M | Command+Shift+M |
-| The Pick tool from any tool | Ctrl+Space | Command+Shift+Space |
-| Force justify, while typing text | Ctrl+H | Command+Shift+H |
-| File > Exit | Alt+F4 | Command+Q (the application menu's Quit; Option+F4 still works) |
+| Convert to Curves | Ctrl+Q | Shift+Option+C |
+| Convert Outline to Object | Ctrl+Shift+Q | Shift+Option+Q |
+| Merge Cells (table) | Ctrl+M | Shift+Cmd+M |
+| The Pick tool from any tool | Ctrl+Space | Shift+Cmd+Space |
+| Force justify, while typing text | Ctrl+H | Shift+Cmd+H |
+| File > Exit | Alt+F4 | Cmd+Q (the application menu's Quit; Option+F4 still works) |
 
 The keys macOS keeps do nothing in the window should one arrive (a
 Command+Q never converts to curves), and Options > Customization >
@@ -505,3 +505,52 @@ a key there),
 - Alt and a title's letter opens that menu, except E, S, X, Q and Z,
   which commands use with Alt.
 - While any menu or list is open, the drawing's shortcuts do not run.
+
+## Any key
+
+Every key of the keyboard can be a shortcut, alone or with Ctrl, Alt and
+Shift (`shortcuts.rs`, `extra_keys.rs`):
+
+- The keys egui reports: letters, digits, F1 to F35, arrows, Home, End,
+  PgUp, PgDn, Insert, Delete, punctuation, Esc, Tab, Enter, Backspace,
+  Space, the ISO key beside the left Shift and Browser Back.
+- Keys egui does not report, read from Windows every frame while the
+  window has the focus (on Linux, X11 and Wayland, and on macOS, from
+  the window's own key events, which the patched eframe keeps by their
+  physical key: `eframe::take_raw_keys`, vendor/README.md): Pause, CapsLock, PrintScreen, ScrollLock,
+  NumLock, Menu (the context menu key), Numpad0 to Numpad9,
+  NumpadMultiply, NumpadAdd, NumpadSubtract, NumpadDecimal,
+  NumpadDivide, Clear, Help, Select, Execute, Sleep, the browser keys
+  (BrowserForward, BrowserRefresh, BrowserStop, BrowserSearch,
+  BrowserFavorites, BrowserHome), the volume and media keys (VolumeMute,
+  VolumeDown, VolumeUp, MediaNext, MediaPrevious, MediaStop,
+  MediaPlayPause), LaunchMail, LaunchMedia, LaunchApp1, LaunchApp2 and
+  the input method keys Convert, NonConvert, Kana and Kanji. A keypad key
+  is its own key: `Numpad1` is not `1`, and a shortcut on it takes the
+  digit it would also type. Execute has no key of its own outside
+  Windows. A desktop that keeps a key for itself (the volume keys,
+  Print Screen) may not let the window see it; where it does, the
+  shortcut runs.
+- A modifier tapped alone, left and right apart: `LShift`, `RShift`,
+  `LCtrl`, `RCtrl`, `LAlt`, `RAlt`, `LWin`, `RWin`. A tap is a press and
+  release with no other key, click or wheel between, so Ctrl+E is not
+  also a tap of Ctrl; other modifiers held with it come along
+  (`Ctrl+RAlt`).
+
+The system keeps some keys before the program sees them: Windows opens
+the Start menu on a tap of the Windows key and takes Ctrl+Alt+Del,
+Alt+Tab and Win+L; Print Screen may also save a screenshot. Those still
+run their shortcut where Windows lets the key through.
+
+Shortcuts on these keys run like the others (the command's menu item,
+or the tool), from `extra_keys::frame`, which `ui::show` calls before
+`App::keyboard`; they run only when no dialog, field, text edit or menu
+has the keyboard.
+
+No key is held back for the program: F1 opens the help only alone and
+only while no one else has it (Shift+F1, Alt+F1 and F1 given to a command
+or a tool run that), and Alt with Shift or Ctrl and a menu's letter runs
+the user's shortcut rather than opening the menu.
+`extra_keys::tests::every_key_with_every_modifier_can_be_a_shortcut`
+gives every key egui reports, alone and with every mix of Ctrl, Alt and
+Shift, to a tool and presses it as a keyboard does.

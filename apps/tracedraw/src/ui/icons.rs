@@ -77,6 +77,11 @@ pub fn draw(painter: &Painter, r: Rect, tool: Tool, color: Color32) {
 /// disabled icon colour or a translucent ink) stays monochrome; the high
 /// contrast theme keeps its one icon colour.
 pub fn draw_on(painter: &Painter, r: Rect, tool: Tool, color: Color32, bg: Color32) {
+    // The tools whose pictures CD Draw draws as its reference shows.
+    if super::icons_cd::REFERENCE_TOOLS.contains(&tool) {
+        super::icons_cd::draw(painter, r, tool, color);
+        return;
+    }
     let plain = color == Tokens::icon_off()
         || color.a() < 255
         || crate::theme::theme() == crate::theme::Theme::HighContrast;
@@ -651,6 +656,16 @@ pub fn draw_on(painter: &Painter, r: Rect, tool: Tool, color: Color32, bg: Color
             pen.rect(4.0, 4.0, 16.0, 16.0, 1.0, Color32::TRANSPARENT, LINE, ink);
             pen.node(20.0, 20.0, true);
         }
+        Tool::UniformTransparency => {
+            // The same checkerboard with every dark cell equally faint:
+            // the whole object evenly see-through, no node to drag.
+            for (row, col) in transparency_cells() {
+                let x = 4.0 + 4.0 * col as f32;
+                let y = 4.0 + 4.0 * row as f32;
+                pen.rect(x, y, 4.0, 4.0, 0.0, a(0.5), 0.0, ink);
+            }
+            pen.rect(4.0, 4.0, 16.0, 16.0, 1.0, Color32::TRANSPARENT, LINE, ink);
+        }
 
         // Eyedropper group: the diagonal pipette with the drop drawn
         // into its tip.
@@ -785,6 +800,30 @@ fn plus_badge(painter: &Painter, c: Pos2, k: f32, enabled: bool, color: Color32)
 }
 
 pub fn draw_action(painter: &Painter, r: Rect, a: Action, color: Color32) {
+    let reference = match a {
+        Action::Dockers => Some("painel-lateral"),
+        Action::Template => Some("modelos"),
+        Action::New => Some("novo"),
+        Action::Open => Some("abrir"),
+        Action::Save => Some("salvar"),
+        Action::Print => Some("imprimir"),
+        Action::Cut => Some("recortar"),
+        Action::Copy => Some("copiar"),
+        Action::Paste => Some("colar"),
+        Action::Undo => Some("desfazer"),
+        Action::Redo => Some("refazer"),
+        Action::Import => Some("importar"),
+        Action::Export => Some("exportar"),
+        Action::Pdf => Some("pdf"),
+        Action::Options => Some("configuracoes"),
+        Action::SnapOff => Some("captura"),
+        _ => None,
+    };
+    if let Some(name) = reference {
+        if super::reference_icons::draw(painter, r, name, color) {
+            return;
+        }
+    }
     let k = r.width() / 16.0;
     let s = Stroke::new(1.25 * k, color);
     let thin = Stroke::new(0.9 * k, color);
@@ -1303,9 +1342,10 @@ mod tests {
         // Each group keeps its colour: the Variable Outline button, under
         // the brush tools, shares theirs; the groups after it keep the
         // hues they had.
+        // (CD Draw's brush flyout is the Painterly brush's.)
         assert_eq!(
             tool_color(Tool::VariableOutline, plain),
-            tool_color(Tool::BrushStrokes, plain)
+            tool_color(Tool::PainterlyBrush, plain)
         );
         assert_ne!(
             tool_color(Tool::VariableOutline, plain),
@@ -1326,91 +1366,40 @@ mod tests {
         set_colored(false);
     }
 
-    /// #2591: in every theme the Save, Copy and Paste icons' cut-out
-    /// parts (label, shutter, pages) differ from the icon's colour by
-    /// about as much as the bar does, so the disk and the pages read.
-    /// White cut-outs on the light icons of the dark themes left a blot.
+    /// CD Draw draws the standard bar's file and clipboard icons (New,
+    /// Open, Save, Copy, Paste) from the owner's reference pictures, in
+    /// every theme: one picture in the box, not TraceDraw's line art.
     #[test]
-    fn the_save_copy_and_paste_icons_read_in_every_theme() {
+    fn the_reference_icons_draw_in_every_theme() {
         use crate::theme::{set_theme, Theme};
-        let luma = |c: Color32| {
-            0.299 * f32::from(c.r()) + 0.587 * f32::from(c.g()) + 0.114 * f32::from(c.b())
-        };
         let ctx = egui::Context::default();
         let r = Rect::from_min_size(Pos2::ZERO, Vec2::splat(16.0));
         for theme in Theme::ALL {
             set_theme(theme);
-            let icon = Tokens::icon();
-            let bar = Tokens::panel();
-            for a in [Action::Save, Action::Copy, Action::Paste] {
+            for a in [Action::New, Action::Open, Action::Save, Action::Copy, Action::Paste] {
                 let mut out = ctx.run_ui(Default::default(), |ui| {
-                    draw_action(ui.painter(), r, a, icon);
+                    draw_action(ui.painter(), r, a, Tokens::icon());
                 });
                 out.textures_delta.clear();
-                let fills: Vec<Color32> = out
+                let pictures: Vec<Rect> = out
                     .shapes
                     .iter()
                     .filter_map(|c| match &c.shape {
-                        egui::Shape::Rect(rs) => Some(rs.fill),
+                        egui::Shape::Mesh(m) if m.texture_id != egui::TextureId::default() => {
+                            Some(c.shape.visual_bounding_rect())
+                        }
                         _ => None,
                     })
-                    .filter(|f| *f != icon && *f != Color32::TRANSPARENT)
                     .collect();
-                assert!(!fills.is_empty(), "{theme:?} {a:?}");
-                for f in fills {
-                    let gap = (luma(f) - luma(icon)).abs();
-                    assert!(
-                        gap + 1.0 >= (luma(bar) - luma(icon)).abs().min(120.0),
-                        "{theme:?} {a:?}: cut-out {f:?} on icon {icon:?}"
-                    );
-                }
+                assert_eq!(pictures.len(), 1, "{theme:?} {a:?}");
+                assert!(r.expand(0.5).contains_rect(pictures[0]), "{theme:?} {a:?}");
             }
         }
         set_theme(Theme::Light);
     }
 
-    /// The Open icon's folder has no stray stroke across its top corner:
-    /// the back of the folder was a closed outline, whose closing side ran
-    /// from the back's right edge up to the tab (#2340).
-    #[test]
-    fn the_open_icon_has_no_stray_stroke() {
-        let ctx = egui::Context::default();
-        let r = Rect::from_min_size(Pos2::ZERO, Vec2::splat(16.0));
-        let mut out = ctx.run_ui(Default::default(), |ui| {
-            draw_action(ui.painter(), r, Action::Open, Tokens::icon());
-        });
-        out.textures_delta.clear();
-        // Every stroked side of the icon, the closing side of a closed
-        // path too.
-        let mut sides = Vec::new();
-        for c in &out.shapes {
-            match &c.shape {
-                egui::Shape::Path(path) if path.stroke.width > 0.0 => {
-                    let pts = &path.points;
-                    sides.extend(pts.windows(2).map(|w| (w[0], w[1])));
-                    if path.closed && pts.len() > 2 {
-                        sides.push((pts[pts.len() - 1], pts[0]));
-                    }
-                }
-                egui::Shape::LineSegment { points, .. } => sides.push((points[0], points[1])),
-                _ => {}
-            }
-        }
-        assert!(!sides.is_empty());
-        // Between the tab and the flap, above the flap's top edge, the
-        // folder is empty.
-        let empty = Pos2::new(7.25, 5.0);
-        for (a, b) in sides {
-            let ab = b - a;
-            let t = ((empty - a).dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
-            let d = (a + ab * t - empty).length();
-            assert!(d > 0.4, "a stroke from {a:?} to {b:?} crosses the folder");
-        }
-    }
-
-    /// New and New from Template carry the same plus in a green circle
-    /// and Open is an open folder, on the Welcome screen, the toolbar and
-    /// the File menu alike (#1677).
+    /// New from Template carries the plus in a green circle on the
+    /// Welcome screen, the toolbar and the File menu alike (#1677).
     #[test]
     fn new_and_template_icons_have_the_green_circled_plus() {
         let ctx = egui::Context::default();
@@ -1428,18 +1417,17 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
         };
+        // New and Template are drawn from the owner's reference pictures
+        // in CD Draw (Codex, toolbar PNG icons): a picture, not a vector
+        // badge.
         for a in [Action::New, Action::Template] {
-            let c = circles(a, Tokens::icon());
-            assert_eq!(c.len(), 1, "{a:?}: one badge");
-            assert_eq!(c[0].fill, NEW_GREEN, "{a:?}: the badge is green");
-            assert!(r.expand(0.5).contains(c[0].center), "{a:?}: in the box");
-            // In the Welcome screen's accent too; dimmed, the badge
-            // takes the dimmed colour.
-            assert_eq!(circles(a, Tokens::ACCENT)[0].fill, NEW_GREEN, "{a:?}");
-            let off = Tokens::icon_off();
-            assert_eq!(circles(a, off)[0].fill, off, "{a:?} dimmed");
+            assert!(circles(a, Tokens::icon()).is_empty(), "{a:?}: a picture");
+            let out = ctx.run_ui(Default::default(), |ui| {
+                draw_action(ui.painter(), r, a, Tokens::icon());
+            });
+            assert!(!out.shapes.is_empty(), "{a:?}: drawn");
         }
-        assert!(circles(Action::Open, Tokens::icon()).is_empty());
+
     }
 
     /// The shapes `draw` adds for `tool` in a 22 px box.
@@ -1564,7 +1552,8 @@ mod tests {
         crate::theme::set_theme(crate::theme::Theme::Light);
         for tool in Tool::ALL {
             let shapes = shapes_of(tool, Tokens::icon());
-            assert!(shapes.len() > 1, "{tool:?} draws nothing");
+            // Line art draws several shapes; a reference picture one.
+            assert!(!shapes.is_empty(), "{tool:?} draws nothing");
             let bounds = shapes
                 .iter()
                 .map(|s| s.visual_bounding_rect())

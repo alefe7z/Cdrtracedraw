@@ -27,9 +27,29 @@ decompressed, anything else is read as the plain JSON of every earlier
 version, and `blobs` is optional. GitHub (File > GitHub) still writes
 plain JSON, which diffs as text.
 
+A file written by Save or Save As also carries a small picture of its
+first page (256 pixels on the long side, with what lies beside the page)
+for file managers (#1740): a PNG file, or a JPEG file when the PNG is
+over 60 000 bytes, in the gzip header's extra field as the subfield
+`TD` (RFC 1952: `T`, `D`, the length as two bytes, the picture). Every
+gzip reader skips the field, so the drawing reads as before, in older
+versions too. The Windows thumbnail provider, the Quick Look extension
+and `tracedraw-cli thumbnail` (the Linux thumbnailer) show that picture
+when it is at least as large as the one asked for
+(`document::tdraw_preview`, `file_preview.rs`), reading only the first
+66 000 bytes of a file over 16 MB; a larger thumbnail is drawn from the
+drawing, as it is for a file without the picture (auto-backups,
+templates, files written by the command line and by versions before
+0.60). The Windows provider read files of up to 256 MB whole and gave
+no thumbnail past that; a drawing with large pictures is easily larger.
+
 A file of 8 MB or more opens on a worker thread (`opening.rs`); after
 half a second a window shows how much of it is read, then that the
-drawing is being built, with Cancel.
+drawing is being built, with Cancel. A `.cdr` or `.cmx` opens the same
+way whatever its size: a file of many objects can be small and still
+take the interface down with it. Pictures of a `.cdr` are sampled to
+the free RAM and the 32 768 px pixmap side as they are read, and large
+bitmaps decode their rows across parallel bands.
 
 Groups inside groups: a file may nest 16,384 brackets deep
 (`MAX_JSON_DEPTH`), some 5,000 groups inside groups, and a drawing nested
@@ -44,6 +64,19 @@ nests too deep to open again, and the file on disk stays as it was
 
 | Version | First written by | Change |
 |---|---|---|
+| 0 | CD Draw 0.4 | The current layout. Files from 0.4 have no `format_version`; from 0.10 on it is written as 0. |
+
+CD Draw 0.5 to 0.9 wrote `format_version: 1` for this same layout; it
+is read as 0, and the next real change of layout takes number 2, so
+those files are never mistaken for it.
+
+While there is one version Save As shows it ("v0") with nothing to
+choose. Once there are more it offers every version, newest first ("v2
+(CD Draw 1.0)", from `TDRAW_RELEASES`); an older one is written by
+taking the current layout down one step at a time
+(`Document::to_json_version`; `DOWN_STEPS[i]` takes version `i + 1` to
+`i`). A drawing keeps the version it was opened in or last saved as, so
+Save writes the same version again.
 | 0 | TraceDraw 0.4 | The layout of the drawing. Files from 0.4 have no `format_version`; from 0.10 on it is written as 0. |
 | 2 | TraceDraw 0.47 | The same layout, packed: pictures and fonts once in `blobs`, JPEGs kept, the file gzip-compressed (#2849). TraceDraw 0.46 and older do not open it. |
 
@@ -59,15 +92,15 @@ version `i + 1` to `i`).
 
 ## The promise
 
-- Every `.tdraw` file TraceDraw has written opens in every later
-  TraceDraw. A file of an older version is brought up to date on
+- Every `.tdraw` file CD Draw has written opens in every later
+  CD Draw. A file of an older version is brought up to date on
   reading, one step per version (`migrate`; `STEPS[i]` takes version `i`
   to `i + 1`).
 - A new field always comes with a default, so files without it read as
   before; adding one does not raise the version.
 - A field renamed, moved or given another meaning raises
   `TDRAW_FORMAT_VERSION` and adds the step that rewrites older files.
-- A file from a newer TraceDraw opens as far as this one knows it: fields
+- A file from a newer CD Draw opens as far as this one knows it: fields
   it does not know are left out (saving it again drops them).
 
 ## Checks

@@ -1,5 +1,22 @@
 # Toolbox
 
+- One button per flyout, top to bottom (the last one, the Variable
+  Outline tool, after the Fill flyout), about 30 px apart with 17 px
+  icons. A docked toolbox has no separator lines except one before the
+  "+"; the floating grid keeps a line after the Shape, Zoom, Polygon,
+  Text, Connector, Transparency and Fill groups. A button shows the tool
+  last used from its flyout (kept in the settings); the active tool sits
+  on a 24 px blue rounded square (`#1C4670`), a hovered one on a grey one.
+- Buttons with a flyout have a small triangle at the bottom-right of the
+  square. Clicking
+  the arrow, right-clicking, dragging, or pressing and holding the button
+  for 0.4 s opens the flyout; a click elsewhere picks the tool the button
+  shows. While a flyout is open, hovering another flyout button opens that
+  one instead; moving away from the toolbox or clicking elsewhere closes
+  it.
+- A flyout lists its tools vertically: a check mark beside the tool the
+  button shows, the icon, the name and the shortcut at the right.
+  Separators split Pick and Freehand Pick from Free Transform; Polygon, Star, Spiral and Common
 - One button per flyout, top to bottom, with separator lines after the
   Shape, Zoom, Polygon, Text, Connector, Transparency and Fill groups
   (before the "+"). The Variable Outline tool has a button of its own,
@@ -33,8 +50,6 @@
   counts once it stops (#4081,
   `ui::toolbox::tests::heading_for_the_open_list_never_swaps_it`).
   Moving away from the toolbox or clicking elsewhere closes it.
-- A flyout lists its tools vertically: a check mark beside the tool the
-  button shows, the icon, the name and the shortcut at the right.
   Separators split Pick and Freehand Pick from Free Transform; Crop, Knife
   and Segment Delete from Eraser, and the Eraser from Shape Builder
   (#1149); Polygon, Star, Spiral and Common
@@ -175,6 +190,9 @@ Each tool's pointer says which tool is active (code: `ui/cursors.rs`):
 | Interactive Fill | the move arrows over a handle of the selected object's fountain fill (and while one is dragged), else the cross hair with the tool's icon |
 | Every other tool (shapes, dimensions, connectors, effects, fills, Crop, Knife, Table, ...) | the cross hair with the tool's icon at its lower right on a light patch |
 
+The cross hair, the arrows and the I-beam are the system's own; the
+icons, nibs and drawn pointers are painted by CD Draw above the
+drawing. The icon on the light patch is painted in the pointers' own
 The arrows (pointing, moving, resizing) are the system's own. The cross
 hair and the text I-beam are painted by TraceDraw, black on a white
 halo, with the system pointer hidden, so they show on a page of any

@@ -34,6 +34,7 @@ once, each in its own format, to one folder.
 ## Export
 
 - Export (n) writes the ticked assets to the chosen folder (Browse...
+  chooses it; the first Export asks for one).
   chooses it; the first Export asks for one). In the browser and the
   Android app no folder can be picked: the folder row says the assets go
   out as one zip file, named after the drawing with every asset in a
@@ -43,7 +44,7 @@ once, each in its own format, to one folder.
 - File names are the asset names with `/ \ : * ? " < > |` and control
   characters replaced by `_`; an empty name is "asset". Two assets that
   would write the same file (ignoring case) get " (2)", " (3)" and so on.
-- Each asset is exported as File > Export would with its format,
+- Each asset is exported as File > Export > Export would with its format,
   resolution and colour mode (raster formats on a transparent background where the
   format allows it). The status bar says how many files were written, or
   the first error.

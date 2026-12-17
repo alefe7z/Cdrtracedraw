@@ -22,7 +22,6 @@
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -56,5 +55,5 @@
   الأمامية يطوي اللوحات.
 - زر الإغلاق في شريط عنوان اللوحة يخرجها من علامات التبويب؛ وزر الطي يطوي
   منطقة اللوحات.
-- تعود اللوحات التي تتركها مفتوحة في المرة التالية التي يبدأ فيها TraceDraw.
+- تعود اللوحات التي تتركها مفتوحة في المرة التالية التي يبدأ فيها CD Draw.
 - اختصارات اللوحات تبديلية: الضغط على أحدها ولوحته في الأمام يخفي اللوحات.

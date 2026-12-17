@@ -9,7 +9,7 @@ menu.tools.scripts_docker]]).
 
 ## Pisanie i uruchamianie skryptów {#run}
 
-Skrypt działa na obiektach TraceDraw: `Application`, `ActiveDocument`,
+Skrypt działa na obiektach CD Draw: `Application`, `ActiveDocument`,
 `ActivePage`, `ActiveLayer` oraz kształtach, wypełnieniach, konturach,
 kolorach, krzywych i efektach. Na przykład:
 
@@ -42,20 +42,6 @@ i [[menu.file.export]]. Kliknij [[docker.install_filter]], aby go zachować;
 [[docker.script_filters]] zawiera listę zainstalowanych filtrów z przyciskami
 [[docker.edit]] i [[docker.remove]].
 
-## Asystenci AI (MCP) {#mcp}
-
-TraceDraw obsługuje protokół Model Context Protocol, dzięki czemu asystenci AI
-na Twoim komputerze mogą otwierać, edytować, badać, eksportować i zapisywać
-rysunki:
-
-- `tracedraw --mcp` uruchamia TraceDraw bez okna dla asystenta.
-- Aby pozwolić asystentowi edytować rysunek otwarty w Twoim oknie, włącz
-  [[options.mcp_window]] na stronie [[options.general]] w
-  [[menu.tools > menu.tools.options > menu.tools.options_global]] i podaj
-  asystentowi polecenie `tracedraw --mcp-window`. Każda zmiana to jeden krok
-  cofania, który możesz wycofać. Połączyć się mogą tylko programy na Twoim
-  komputerze, które mają tajny token zapisywany przez TraceDraw.
-
 ## Narzędzie wiersza poleceń {#cli}
 
 Każde pobranie zawiera też `tracedraw-cli`, które konwertuje rysunki między
@@ -63,7 +49,7 @@ formatami bez otwierania programu, do pracy wsadowej.
 
 ## Makra {#macros}
 
-TraceDraw uruchamia projekty makr VBA napisane dla programów do rysowania (wersja na komputer). [[menu.tools > menu.tools.macros > menu.tools.macros_load]] dodaje projekt (`.gms`) lub pliki modułów (`.bas`, `.cls`, `.frm`); projekty są zachowywane i wczytywane przy starcie. Panel [[docker.macros]] pokazuje ich makra: kliknij dwukrotnie makro lub użyj [[menu.tools > menu.tools.macros > menu.tools.macros_run]] (<kbd>Alt+Shift+F8</kbd>), aby je uruchomić. Formularze, okna komunikatów i okna wprowadzania makra pojawiają się na ekranie, <kbd>Esc</kbd> lub [[menu.tools > menu.tools.macros > menu.tools.macros_stop]] je zatrzymuje, a wszystko, co zmieni jedno uruchomienie, to jeden krok cofania. [[menu.tools > menu.tools.macros > menu.tools.macro_editor]] (<kbd>Alt+F11</kbd>) pokazuje i edytuje kod. Makra wywołujące funkcje Windows lub model obiektów samego edytora nie działają.
+CD Draw uruchamia projekty makr VBA napisane dla programów do rysowania (wersja na komputer). [[menu.tools > menu.tools.macros > menu.tools.macros_load]] dodaje projekt (`.gms`) lub pliki modułów (`.bas`, `.cls`, `.frm`); projekty są zachowywane i wczytywane przy starcie. Panel [[docker.macros]] pokazuje ich makra: kliknij dwukrotnie makro lub użyj [[menu.tools > menu.tools.macros > menu.tools.macros_run]] (<kbd>Alt+Shift+F8</kbd>), aby je uruchomić. Formularze, okna komunikatów i okna wprowadzania makra pojawiają się na ekranie, <kbd>Esc</kbd> lub [[menu.tools > menu.tools.macros > menu.tools.macros_stop]] je zatrzymuje, a wszystko, co zmieni jedno uruchomienie, to jeden krok cofania. [[menu.tools > menu.tools.macros > menu.tools.macro_editor]] (<kbd>Alt+F11</kbd>) pokazuje i edytuje kod. Makra wywołujące funkcje Windows lub model obiektów samego edytora nie działają.
 
 ## Przepływ pracy {#workflow}
 

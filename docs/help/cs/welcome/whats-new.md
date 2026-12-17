@@ -1,6 +1,6 @@
 # Co je nového
 
-Každá verze TraceDraw přináší funkce a opravy. Tato stránka vysvětluje, jak
+Každá verze CD Draw přináší funkce a opravy. Tato stránka vysvětluje, jak
 zjistit, co se změnilo, a uvádí hlavní novinky posledních verzí.
 
 ## Novinky v programu {#in-the-program}
@@ -14,7 +14,7 @@ zjistit, co se změnilo, a uvádí hlavní novinky posledních verzí.
   označí, co je v této verzi nové: na konci každého nového příkazu se objeví
   malá tečka, také vedle šipky podnabídky, která k němu vede, a nad názvem
   nabídky, která ho obsahuje. Značky zmizí, když příkaz vypnete, a při příštím
-  spuštění TraceDraw je příkaz opět vypnutý.
+  spuštění CD Draw je příkaz opět vypnutý.
 - Úplný seznam změn každé verze je v
   [seznamu změn](https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md)
   projektu.
@@ -22,7 +22,7 @@ zjistit, co se změnilo, a uvádí hlavní novinky posledních verzí.
 ## Hlavní novinky posledních verzí {#highlights}
 
 - **Vysunutí, stíny a řada oprav.** [[menu.effects > menu.effects.extrude]] drží těleso otočené v prostoru na místě a zkosení na textu se už nepřekládají; stíny zachovávají otvory prstenců a padají z vysunutého objektu i s tělesem; [[menu.edit > menu.edit.select_similar]] hledá i ve skupinách; [[menu.bitmaps > menu.bitmaps.convert_to_bitmap]] zachová místo obrázku v pořadí; [[menu.view > menu.view.navigator]] je příkaz nabídky s klávesou N; soubory .cdr se otevírají s tabulkami a thajské názvy souborů ukazují svá písmena.
-- **Dráhy CNC, export a výběr.** [[menu.tools > menu.tools.tracecut]] vytvoří G-kód pro CNC frézku a nakreslí průchodky, krabice s cinkovými spoji a ohýbané kazety; [[menu.file > menu.file.export]] se nejprve zeptá na soubor a pak ukáže volby formátu, [[menu.file > menu.file.export_with_options]] je ukáže vždy; [[menu.edit > menu.edit.select_similar]] a [[menu.edit > menu.edit.invert_selection]] mění výběr; [[menu.object > menu.object.insert > menu.object.add_dimensions]] okótuje výběr; nové jsou procedurální výplně, tlačítka OpenType a rozhraní v laoštině.
+- **Dráhy CNC, export a výběr.** [[menu.tools > menu.tools.tracecut]] vytvoří G-kód pro CNC frézku a nakreslí průchodky, krabice s cinkovými spoji a ohýbané kazety; [[menu.file > menu.file.export_group > menu.file.export]] se nejprve zeptá na soubor a pak ukáže volby formátu, [[menu.file > menu.file.export_group > menu.file.export_with_options]] je ukáže vždy; [[menu.edit > menu.edit.select_similar]] a [[menu.edit > menu.edit.invert_selection]] mění výběr; [[menu.object > menu.object.insert > menu.object.add_dimensions]] okótuje výběr; nové jsou procedurální výplně, tlačítka OpenType a rozhraní v laoštině.
 - **Protilehlé stránky a propojený text.** [[menu.layout > menu.layout.facing_pages]] zobrazí stránky vedle sebe jako dvoustrany; [[menu.text > menu.text.link_content]] propojí texty, aby psaní v jednom měnilo ostatní; vícestránkové PDF se ptá, které stránky importovat; [[menu.edit > menu.edit.step_and_repeat]] umí vyplnit stránku kopiemi.
 - **Dotyk a telefony.** Tlačítka Shift, Ctrl a Alt na standardním panelu
   zůstávají pro prst stisknutá; v systému Android se rozhraní vyhýbá výřezu
@@ -48,7 +48,7 @@ zjistit, co se změnilo, a uvádí hlavní novinky posledních verzí.
   nastaví velikost. Viz [Uspořádání objektů a vrstev](../objects/objects-and-layers.md#objects-docker).
 - **Nápověda ve vašem jazyce.** Každé tlačítko **?** a <kbd>F1</kbd> otevřou
   stránku této nápovědy o dialogovém okně, panelu nebo nástroji před vámi, v
-  jazyce nastaveném v TraceDraw.
+  jazyce nastaveném v CD Draw.
 - **Vlastnosti dokumentu.**
   [[menu.file > menu.file.document_properties]] uchovává jazyk, název,
   předmět, autora, autorská práva, štítky, poznámky a hodnocení kresby, nad

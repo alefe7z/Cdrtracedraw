@@ -40,6 +40,9 @@ pub struct PlotterSettings {
     pub destination: Destination,
     /// The port path: `/dev/ttyUSB0`, `COM3`.
     pub port: String,
+    /// The port's speed and handshake, set before each job (#4626); a
+    /// speed of 0 leaves the port as the system has it.
+    pub port_setup: crate::tracecut_send::PortSetup,
     /// The cutter on the network: `host` or `host:port`.
     pub host: String,
     /// The side of the test cut's square (mm).
@@ -54,6 +57,7 @@ impl Default for PlotterSettings {
             inner_first: true,
             destination: Destination::File,
             port: crate::tracecut_send::default_port(),
+            port_setup: Default::default(),
             host: String::new(),
             test_size: 20.0,
         }
@@ -227,6 +231,9 @@ pub enum Change {
         fill: Fill,
         stroke: Option<Stroke>,
     },
+    /// A nesting layout with copies, bleeds, cut lines, crop marks or a
+    /// page for each sheet (#4460).
+    Nest(Box<crate::tracecut_nest::NestPlan>),
 }
 
 /// How new objects look.
@@ -281,7 +288,7 @@ fn invert(t: Affine) -> Option<Affine> {
 }
 
 /// True when every subpath of `path` is closed.
-fn all_closed(path: &BezPath) -> bool {
+pub(crate) fn all_closed(path: &BezPath) -> bool {
     let els = path.elements();
     let starts = els
         .iter()
@@ -456,7 +463,7 @@ impl App {
                     return;
                 }
                 self.status = trf("tracecut.sending", &[("to", &target)]);
-                crate::tracecut_send::start(dest, target, bytes, ctx);
+                crate::tracecut_send::start_with(dest, target, bytes, s.port_setup, ctx);
             }
         }
     }
@@ -659,8 +666,19 @@ impl App {
 
     /// Weeding lines, boxes and frame around the selection.
     pub fn tracecut_weeding(&self, spec: &WeedSpec) -> Changes {
+        self.tracecut_weeding_with(spec, &[])
+    }
+
+    /// Weeding with the lines put in by clicks in the preview: each the
+    /// page point and whether it runs up and down (#5722).
+    pub fn tracecut_weeding_with(&self, spec: &WeedSpec, clicks: &[(Point, bool)]) -> Changes {
         let outlines = self.tracecut_outlines(&self.tracecut_targets());
-        let paths = weed::weeding(&outlines, spec);
+        let mut paths = weed::weeding(&outlines, spec);
+        paths.extend(
+            clicks
+                .iter()
+                .filter_map(|(at, up)| weed::click_line(&outlines, spec, *at, *up)),
+        );
         let summary = if paths.is_empty() {
             tr("tracecut.nothing_to_cut")
         } else {
@@ -1099,6 +1117,11 @@ impl App {
                     added.push(g.id);
                     cmds.push(Command::AddShape { layer, shape: g });
                 }
+                Change::Nest(plan) => {
+                    let (more, new) = self.tracecut_nest_commands(plan);
+                    cmds.extend(more);
+                    added.extend(new);
+                }
                 Change::AddNested { name, parts } => {
                     let Some(layer) = self.active_layer() else {
                         continue;
@@ -1129,7 +1152,7 @@ impl App {
     }
 
     /// A group of new objects drawn from `paths`.
-    fn tracecut_group(
+    pub(crate) fn tracecut_group(
         &mut self,
         _layer: LayerId,
         name: &str,
@@ -1169,7 +1192,7 @@ impl App {
     }
 
     /// A group of `children` named by the i18n key `name`.
-    fn tracecut_group_of(&mut self, name: &str, children: Vec<Shape>) -> Shape {
+    pub(crate) fn tracecut_group_of(&mut self, name: &str, children: Vec<Shape>) -> Shape {
         let id = self.engine.new_shape_id();
         let mut g = Shape::new(id, ShapeKind::Group { children });
         g.fill = Fill::None;
@@ -1181,7 +1204,7 @@ impl App {
 
 /// The area `shape` covers (page space; its outlines welded into one,
 /// holes kept), for a cut line round it or a bleed (#2098).
-fn outer_area(shape: &Shape) -> BezPath {
+pub(crate) fn outer_area(shape: &Shape) -> BezPath {
     let mut area = BezPath::new();
     for p in tracedraw_tracecut::outlines(shape) {
         if !all_closed(&p) || p.elements().is_empty() {
@@ -1199,7 +1222,7 @@ fn outer_area(shape: &Shape) -> BezPath {
 /// The colour a bleed takes: the object's fill (a gradient's first
 /// colour), the first of a group's members that has one, else its
 /// outline's, else black.
-fn object_color(shape: &Shape) -> Color {
+pub(crate) fn object_color(shape: &Shape) -> Color {
     fn fill_color(s: &Shape) -> Option<Color> {
         match &s.fill {
             Fill::Solid(c) => return Some(*c),
@@ -1301,7 +1324,7 @@ mod tests {
         // Working it out and showing it change nothing.
         let rev = app.engine.revision();
         let mut settings = crate::tracecut::ToolSettings::default();
-        settings.cnc = spec;
+        settings.cnc = spec.clone();
         let w = app.tracecut_work_out(crate::tracecut::ToolId::CncToolpath, &settings);
         let scene = app.tracecut_scene(Some(&w));
         assert_eq!(scene.marked.len(), 2);

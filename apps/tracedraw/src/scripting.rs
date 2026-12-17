@@ -13,8 +13,8 @@
 //! Implementation: one native dispatcher `__td(method, argsJson)` works on
 //! a snapshot of the document and records commands; the JS prelude builds
 //! the object model on top. After the script the commands run as one
-//! undo step. Scripts an AI service wrote run untrusted
-//! ([`run_untrusted`]): without file access, with limits, all or nothing.
+//! undo step. Script filters run untrusted: without file access, with
+//! limits, all or nothing.
 
 mod extra;
 pub mod vba_files;
@@ -41,13 +41,16 @@ struct HostInner {
     layer: Option<LayerId>,
     selection: Vec<ShapeId>,
     commands: Vec<Command>,
+    /// The commands before this one are not changes of the drawing the
+    /// macro works on (`Document.Dirty` after `Duplicate`, #4512).
+    clean_at: usize,
     output: Vec<String>,
     next_id: u64,
     trust: Trust,
     /// The drawing's file, when it has one (`Document.FullFileName`).
     file: Option<String>,
     /// The object model of VBA macros (see `scripting/vg.rs`) instead of
-    /// TraceDraw's own JavaScript one.
+    /// CD Draw's own JavaScript one.
     vg: bool,
     /// What the app shows that macros read: see [`vg::AppView`].
     view: vg::AppView,
@@ -58,6 +61,9 @@ struct HostInner {
     /// The view steps a script asked for (#4020), taken once its objects
     /// are in the drawing.
     view_steps: Vec<crate::view_steps::Taken>,
+    /// The macro's project as it changed it through `Application.VBE`
+    /// (#5175), for the app to keep.
+    vbe: Option<Value>,
     /// What a macro's `Copy` or `Cut` took, for its `Paste`: the macro's
     /// own, not the system clipboard, which macros do not reach.
     clip: Vec<Shape>,
@@ -89,8 +95,8 @@ enum Trust {
     /// The user's own scripts: every method; the changes made before an
     /// error are kept.
     User,
-    /// Scripts an AI service wrote (AI Drawing): no file access, loops,
-    /// recursion and changes limited, nothing kept unless all of it runs.
+    /// Script filters: no file access, loops, recursion and changes
+    /// limited, nothing kept unless all of it runs.
     Untrusted,
 }
 
@@ -103,6 +109,29 @@ const UNTRUSTED_MAX_CHANGES: usize = 20_000;
 const FILE_METHODS: [&str; 2] = ["export", "import_bitmap"];
 
 struct Host(RefCell<HostInner>);
+
+/// Fresh ids for every object inside `s` (its own id is given when it is
+/// added), so a file's objects never share ids with the drawing's.
+fn renumber_children(s: &mut Shape, next: &mut dyn FnMut() -> ShapeId) {
+    let each = |c: &mut Shape, next: &mut dyn FnMut() -> ShapeId| {
+        c.id = next();
+        renumber_children(c, next);
+    };
+    match &mut s.kind {
+        ShapeKind::Group { children } => {
+            for c in children.iter_mut() {
+                each(c, next);
+            }
+        }
+        ShapeKind::ClipFrame { frame, contents } => {
+            each(frame, next);
+            for c in contents.iter_mut() {
+                each(c, next);
+            }
+        }
+        _ => {}
+    }
+}
 
 impl boa_engine::gc::Finalize for Host {}
 // The host holds no garbage-collected values.
@@ -157,7 +186,7 @@ class __DocData {
 }
 "#;
 
-/// TraceDraw's own JavaScript object model (lengths in millimetres).
+/// CD Draw's own JavaScript object model (lengths in millimetres).
 const PRELUDE: &str = r#"
 class Color {
   constructor(v) { this.v = v || {model:'rgb', r:0, g:0, b:0}; }
@@ -246,6 +275,15 @@ class Shape {
   get LabelSize() { const s = __call('dimension_style', {id:this.id}); return s ? s.text_size : null; }
   set LabelSize(v) { this.SetDimensionStyle({text_size:Number(v)}); }
   get Children() { return __call('shape_children', {id:this.id}).children.map(c => Object.assign(new Shape(c.id), {IsText:c.is_text, ChildType:c.type, Box:c.bbox})); }
+  // Clip frames (Object > Clip to Frame): put this object into a frame,
+  // take it out again, read what a frame holds and where an object sits.
+  PlaceInsideFrame(frame, centered) { __call('place_inside_frame', {ids:[this.id], frame:frame.id, centered:!!centered}); return new Shape(frame.id); }
+  ExtractFromFrame() { return __call('extract_from_frame', {id:this.id}).ids.map(i => new Shape(i)); }
+  get IsClipFrame() { return __call('frame_info', {id:this.id}).is_frame; }
+  get FrameContents() { return __call('frame_info', {id:this.id}).contents.map(i => new Shape(i)); }
+  get IsInsideFrame() { return __call('frame_info', {id:this.id}).parent !== null; }
+  get FrameShape() { const p = __call('frame_info', {id:this.id}).parent; return p === null ? null : new Shape(p); }
+  FitToFrame(mode) { __call('fit_to_frame', {id:this.id, mode:mode||'proportional'}); }
   CreateSymbol(name) { return __call('create_symbol', {ids:[this.id], name:name||''}); }
   // Every group that draws the same as this one (text aside) becomes an
   // instance of one symbol; groups with text keep it editable.
@@ -327,6 +365,7 @@ class ShapeRange {
   DistributeSpacingHorizontally() { this.Distribute('spacing_h'); }
   DistributeSpacingVertically() { this.Distribute('spacing_v'); }
   CreateSelection() { __call('select', {ids:this.ids, add:false}); }
+  PlaceInsideFrame(frame, centered) { __call('place_inside_frame', {ids:this.ids, frame:frame.id, centered:!!centered}); return new Shape(frame.id); }
   // The dimensions among these objects take the style's settings (#4026).
   SetDimensionStyle(style) { return __call('set_dimension_style', {ids:this.ids, style:style}).count; }
   set LabelSize(v) { this.SetDimensionStyle({text_size:Number(v)}); }
@@ -367,6 +406,7 @@ class Layer {
   CreateCurveSegment(points) { return this.CreateCurve(points, false); }
   CreatePath(d) { return new Shape(__call('create_path', {layer:this.id, d:d}).id); }
   ImportBitmap(path) { return new Shape(__call('import_bitmap', {layer:this.id, path:path}).id); }
+  CreateClipFrame(x, y, w, h) { return new Shape(__call('create_clip_frame', {layer:this.id, x:x, y:y, w:w, h:h}).id); }
   CreateLinearDimension(kind, x1, y1, x2, y2, tx, ty) { return new Shape(__call('create_dimension', {layer:this.id, kind:kind, x1:x1, y1:y1, x2:x2, y2:y2, tx:tx, ty:ty}).id); }
   CreateParallelDimension(x1, y1, x2, y2, tx, ty) { return this.CreateLinearDimension('parallel', x1, y1, x2, y2, tx, ty); }
   CreateHorizontalDimension(x1, y1, x2, y2, tx, ty) { return this.CreateLinearDimension('horizontal', x1, y1, x2, y2, tx, ty); }
@@ -440,7 +480,11 @@ class Document {
   CreateArtisticText(x, y, t, f, s) { return this.ActiveLayer.CreateArtisticText(x, y, t, f, s); }
   CreatePath(d) { return this.ActiveLayer.CreatePath(d); }
   get Symbols() { return __call('symbols', {}).symbols.map(e => ({Index:e.index, Name:e.name})); }
-  Export(path, format) { __call('export', {path:path, format:format||''}); }
+  // selectionOnly: the selected objects alone, on a page their size.
+  Export(path, format, selectionOnly) { __call('export', {path:path, format:format||'', selection:!!selectionOnly}); }
+  // Save As: the drawing (or the selected objects) written to the file,
+  // in the format its name gives (.tdraw, .cdr).
+  SaveAs(path, selectionOnly) { this.Export(path, '', selectionOnly); }
   BeginCommandGroup(name) { }
   EndCommandGroup() { }
 }
@@ -451,7 +495,7 @@ const Application = {
   get ActiveShape() { const s = new Document().Selection; return s.Count ? s.Item(1) : null; },
   get ActiveSelection() { return new Document().Selection; },
   get Version() { return __call('version', {}).version; },
-  get Name() { return 'TraceDraw'; },
+  get Name() { return 'CD Draw'; },
   CreateColor: Color,
   ZoomToFit() { __call('view_step', {step:'fit_all'}); },
   ZoomToPage() { __call('view_step', {step:'fit_page'}); },
@@ -487,18 +531,6 @@ pub fn run_vgcore(app: &mut App, src: &str, label: &'static str) -> Result<Vec<S
     run_host(app, src, Trust::User, label, true).map(|(output, _)| output)
 }
 
-/// Run a script an AI service wrote: no file access, loops, call depth
-/// and changes limited, and nothing applied unless the whole script runs.
-/// Its changes are one undo step named `label`. Returns the printed lines
-/// and the number of changes.
-pub fn run_untrusted(
-    app: &mut App,
-    src: &str,
-    label: &'static str,
-) -> Result<(Vec<String>, usize), String> {
-    run_with(app, src, Trust::Untrusted, label)
-}
-
 fn host_for(app: &App, trust: Trust) -> HostInner {
     HostInner {
         doc: app.engine.document().clone(),
@@ -506,6 +538,7 @@ fn host_for(app: &App, trust: Trust) -> HostInner {
         layer: app.active_layer(),
         selection: app.selection.clone(),
         commands: Vec::new(),
+        clean_at: 0,
         output: Vec::new(),
         next_id: app.engine.ids().peek_next(),
         trust,
@@ -515,6 +548,7 @@ fn host_for(app: &App, trust: Trust) -> HostInner {
         status: None,
         simulate_overprints: None,
         view_steps: Vec::new(),
+        vbe: None,
         clip: Vec::new(),
         dims: DimSettings {
             style: app.dimension_style.clone(),
@@ -856,6 +890,7 @@ fn blank_host(doc: Document, trust: Trust) -> HostInner {
         layer,
         selection: Vec::new(),
         commands: Vec::new(),
+        clean_at: 0,
         output: Vec::new(),
         next_id,
         trust,
@@ -865,6 +900,7 @@ fn blank_host(doc: Document, trust: Trust) -> HostInner {
         status: None,
         simulate_overprints: None,
         view_steps: Vec::new(),
+        vbe: None,
         clip: Vec::new(),
         dims: DimSettings::default(),
     }
@@ -1217,6 +1253,16 @@ fn dispatch(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<Js
     Ok(JsValue::from(js_string!(out.to_string())))
 }
 
+/// A path a macro gives, as this system writes it: macros written for
+/// Windows join folders with `\`, which elsewhere becomes `/` when the
+/// path does not exist as given (#4512).
+pub(crate) fn macro_path(p: &str) -> String {
+    if cfg!(windows) || !p.contains('\\') || std::path::Path::new(p).exists() {
+        return p.to_string();
+    }
+    p.replace('\\', "/")
+}
+
 pub(super) fn id_arg(a: &Value, key: &str) -> Result<u64, String> {
     a.get(key)
         .and_then(|v| v.as_u64())
@@ -1306,6 +1352,10 @@ fn replacement_from_json(a: &Value) -> Result<tracedraw_core::find::Replacement,
         if !f.trim().is_empty() {
             r.font = Some(f.trim().to_string());
         }
+    }
+    // The replaced text's new size in points (#5597).
+    if let Some(v) = a.get("new_font_size").and_then(|v| v.as_f64()) {
+        r.font_size = Some(v);
     }
     // Only the numbers or the letters take the new font (#2585).
     if let Some(c) = a.get("font_chars").and_then(|v| v.as_str()) {
@@ -1448,7 +1498,15 @@ impl HostInner {
             "set_page_size" => {
                 let page = PageId(id_arg(a, "page")?);
                 let size = tracedraw_core::Size::new(num(a, "w", 210.0), num(a, "h", 297.0));
-                self.run(Command::ResizePage { page, size })?;
+                // The master page (id 0) sizes every page (#4512).
+                let pages: Vec<PageId> = if page.raw() == 0 {
+                    self.doc.pages.iter().map(|p| p.id).collect()
+                } else {
+                    vec![page]
+                };
+                for page in pages {
+                    self.run(Command::ResizePage { page, size })?;
+                }
                 json!({})
             }
             "activate_page" => {
@@ -1562,6 +1620,11 @@ impl HostInner {
                 self.layer = Some(LayerId(id_arg(a, "layer")?));
                 json!({})
             }
+            "active_layer" if id_arg(a, "page")? == 0 => {
+                // The master page's layer: the top one (#4512).
+                let id = self.doc.master.last().map(|l| l.id).ok_or("no layer")?;
+                json!({"id": id.raw()})
+            }
             "active_layer" => {
                 let p = self
                     .doc
@@ -1572,6 +1635,20 @@ impl HostInner {
                     .filter(|l| p.layers.iter().any(|x| x.id == *l))
                     .or_else(|| p.layers.last().map(|l| l.id))
                     .ok_or("no layer")?;
+                json!({"id": id.raw()})
+            }
+            "create_layer" if id_arg(a, "page")? == 0 => {
+                // A layer on the master page: on every page (#4512).
+                let name = a
+                    .get("name")
+                    .and_then(|n| n.as_str())
+                    .unwrap_or("Layer")
+                    .to_string();
+                self.run(Command::AddMasterLayer {
+                    name,
+                    scope: tracedraw_core::document::MasterScope::All,
+                })?;
+                let id = self.doc.master.last().map(|l| l.id).ok_or("no layer")?;
                 json!({"id": id.raw()})
             }
             "create_layer" => {
@@ -1604,6 +1681,10 @@ impl HostInner {
                     .layer(LayerId(id_arg(a, "layer")?))
                     .map_err(|e| e.to_string())?;
                 json!({"ids": l.shapes.iter().map(|s| s.id.raw()).collect::<Vec<_>>()})
+            }
+            "page_shapes" if id_arg(a, "page")? == 0 => {
+                // The master page's objects (#4512).
+                json!({"ids": self.doc.master.iter().flat_map(|l| l.shapes.iter().map(|s| s.id.raw())).collect::<Vec<_>>()})
             }
             "page_shapes" => {
                 let p = self
@@ -1880,15 +1961,19 @@ impl HostInner {
                                 }
                             }
                         }
+                        // A group or frame in the range has all it holds
+                        // in it (#6439: the texts of a group named were
+                        // skipped, their own ids not being in the range).
+                        let inner: &Option<Vec<ShapeId>> = if wanted { &None } else { only };
                         match &s.kind {
                             ShapeKind::Group { children } => children
                                 .iter()
-                                .for_each(|c| go(c, only, needle, mc, ww, out)),
+                                .for_each(|c| go(c, inner, needle, mc, ww, out)),
                             ShapeKind::ClipFrame { frame, contents } => {
-                                go(frame, only, needle, mc, ww, out);
+                                go(frame, inner, needle, mc, ww, out);
                                 contents
                                     .iter()
-                                    .for_each(|c| go(c, only, needle, mc, ww, out));
+                                    .for_each(|c| go(c, inner, needle, mc, ww, out));
                             }
                             _ => {}
                         }
@@ -2306,6 +2391,7 @@ impl HostInner {
                 }
                 self.run(Command::Combine {
                     shapes: ids.clone(),
+                    style: None,
                 })?;
                 // The objects became one: the result keeps the id of the
                 // topmost, and the others name nothing now.
@@ -2688,30 +2774,53 @@ impl HostInner {
                 let s = Shape::new(ShapeId(0), ShapeKind::Path { path, closed });
                 self.add(layer, s)?
             }
+            "vg_file_exists" => {
+                let path = macro_path(a.get("path").and_then(|p| p.as_str()).unwrap_or(""));
+                json!({"yes": !path.is_empty() && std::path::Path::new(&path).is_file()})
+            }
             "import_bitmap" => {
+                // Pictures and drawings alike, as File > Import reads them
+                // (#5230): several objects come as one group.
                 let layer = self.layer_for(a)?;
-                let path = a
-                    .get("path")
-                    .and_then(|p| p.as_str())
-                    .ok_or("missing path")?;
-                let img = crate::files::open_image(path)
-                    .map_err(|e| e.to_string())?
-                    .to_rgba8();
-                let (w, h) = img.dimensions();
-                let png = crate::bitmap_fx::encode(&img).ok_or("encode failed")?;
-                let mm_w = w as f64 * 25.4 / 96.0;
-                let mm_h = h as f64 * 25.4 / 96.0;
-                let s = Shape::new(
-                    ShapeId(0),
-                    ShapeKind::Bitmap {
-                        rect: Rect::new(0.0, 0.0, mm_w, mm_h),
-                        width_px: w,
-                        height_px: h,
-                        png: png.into(),
-                        fx: None,
-                    },
+                let path = macro_path(
+                    a.get("path")
+                        .and_then(|p| p.as_str())
+                        .ok_or("missing path")?,
                 );
+                let p = std::path::Path::new(&path);
+                let mut shapes = crate::app::App::read_file_objects(p)?;
+                if shapes.is_empty() {
+                    return Err(format!("nothing could be read from {path}"));
+                }
+                let mut s = if shapes.len() == 1 {
+                    shapes.remove(0)
+                } else {
+                    let mut g = Shape::new(ShapeId(0), ShapeKind::Group { children: Vec::new() });
+                    g.fill = tracedraw_core::Fill::None;
+                    g.stroke = None;
+                    g.name = p.file_stem().map(|s| s.to_string_lossy().to_string());
+                    g.kind = ShapeKind::Group { children: shapes };
+                    g
+                };
+                renumber_children(&mut s, &mut || self.new_id());
                 self.add(layer, s)?
+            }
+            "export" if a.get("selection").and_then(|v| v.as_bool()) == Some(true)
+                || !matches!(
+                    std::path::Path::new(a.get("path").and_then(|p| p.as_str()).unwrap_or(""))
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .map(|e| e.to_ascii_lowercase())
+                        .as_deref(),
+                    Some("svg" | "pdf" | "tdraw" | "png")
+                ) =>
+            {
+                // The other formats, and the selection alone, as macros
+                // export them (#5134).
+                match self.vg_call("vg_export", a)? {
+                    Some(v) => v,
+                    None => return Err("export failed".into()),
+                }
             }
             "export" => {
                 let path = a
@@ -2806,6 +2915,28 @@ fn text_style_script(id: u64, spans: &[TextSpan]) -> Option<String> {
         "background": first.background,
     });
     Some(format!("__call('set_text_style', {style});\n"))
+}
+
+/// The recorded line of a File > Save or Save As to `path`
+/// (`selection_only`: Save As with only the selected objects) (#5134).
+pub fn save_script_line(path: &std::path::Path, selection_only: bool) -> String {
+    let p = serde_json::to_string(&path.to_string_lossy()).unwrap_or_default();
+    if selection_only {
+        format!("doc.SaveAs({p}, true);\n")
+    } else {
+        format!("doc.SaveAs({p});\n")
+    }
+}
+
+/// The recorded line of a File > Export to `path` (`selection_only`:
+/// only the selected objects) (#5134).
+pub fn export_script_line(path: &std::path::Path, selection_only: bool) -> String {
+    let p = serde_json::to_string(&path.to_string_lossy()).unwrap_or_default();
+    if selection_only {
+        format!("doc.Export({p}, '', true);\n")
+    } else {
+        format!("doc.Export({p});\n")
+    }
 }
 
 /// Turn recorded commands into a script the user can edit and replay.
@@ -3039,6 +3170,7 @@ mod tests {
                 offset: kurbo::Vec2::new(1.0, -1.0),
                 color: Color::BLACK,
                 gap: 0.0,
+                expand: 0.0,
             };
             2
         ];
@@ -3516,6 +3648,33 @@ mod tests {
             })
             .collect();
         assert_eq!(texts, vec!["um".to_string(), "two".to_string()]);
+    }
+
+    /// A range holding a group replaces in the texts the group holds
+    /// (#6439: both were skipped).
+    #[test]
+    fn replace_text_in_a_range_reaches_into_its_groups() {
+        let mut a = app();
+        run(
+            &mut a,
+            "const a = ActiveLayer.CreateArtisticText(0, 0, 'one', 'Arial', 12);\n\
+             const b = ActiveLayer.CreateArtisticText(0, 40, 'done', 'Arial', 12);\n\
+             new ShapeRange([a.id, b.id]).Group();\n\
+             ActiveLayer.CreateArtisticText(0, 80, 'one', 'Arial', 12);\n\
+             const g = ActiveLayer.Shapes.Item(1);\n\
+             print(new ShapeRange([g.id]).ReplaceText('one', 'um'));",
+        )
+        .map(|out| assert_eq!(out[0], "2", "both texts of the group"))
+        .unwrap();
+        let shapes = &a.doc().pages[0].layers[0].shapes;
+        let loose = shapes
+            .iter()
+            .find_map(|s| match &s.kind {
+                ShapeKind::Text { spans, .. } => Some(spans[0].text.clone()),
+                _ => None,
+            })
+            .expect("the loose text");
+        assert_eq!(loose, "one", "outside the range");
     }
 
     /// A range replaces only what it holds.

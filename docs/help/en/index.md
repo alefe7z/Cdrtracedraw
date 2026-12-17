@@ -1,11 +1,11 @@
-# Welcome to TraceDraw Help
+# Welcome to CD Draw Help
 
-TraceDraw is a free, open-source vector drawing program. You use it to draw
+CD Draw is a free, open-source vector drawing program. You use it to draw
 illustrations, logos, diagrams, layouts and print work made of shapes, lines
 and text that stay sharp at any size, and to combine them with bitmaps. The
-same program runs on Windows, macOS and Linux and in a web browser.
+program runs on Windows, macOS and Linux, entirely offline.
 
-This Help explains how to do things in TraceDraw, step by step, and what
+This Help explains how to do things in CD Draw, step by step, and what
 every dialog box, panel and tool does.
 
 ## How this Help is organized {#organization}
@@ -18,15 +18,15 @@ The contents on the left follow the way you work:
 - **Special effects**, **Text**, **Templates and styles**, **Pages and
   layout** and **Bitmaps** cover the rest of the drawing work.
 - **Printing**, **Web graphics** and **File formats** cover getting your
-  work out of TraceDraw.
-- **Customize and automate** covers the options, workspaces, scripts and AI
-  features, and **Reference** lists every menu command, tool, panel and
+  work out of CD Draw.
+- **Customize and automate** covers the options, workspaces and scripts,
+  and **Reference** lists every menu command, tool, panel and
   keyboard shortcut.
 
 Use the **Search** tab to find a page by any word it contains, and the
 language list at the top to read the same page in another language.
 
-## Getting help inside TraceDraw {#in-the-app}
+## Getting help inside CD Draw {#in-the-app}
 
 - Press <kbd>F1</kbd> to open the page about what is in front of you: the
   dialog box that is open, otherwise the panel on show, otherwise the active
@@ -34,19 +34,22 @@ language list at the top to read the same page in another language.
 - Click the **?** button at the bottom of a dialog box or an options page to
   open its page.
 - Choose [[menu.help > menu.help.help_topics]] to open this page.
-- Press <kbd>Ctrl+Shift+P</kbd> (Search Commands, in the Help menu) and type
-  part of a name to find a menu command or a setting. Choose a command to
-  run it; choose a setting to open its page of the options or of the
+- Press <kbd>Ctrl+Shift+P</kbd> (Find Functions, in the Help menu, or the field at the
+  right of the menu bar) and type part of a name to find a menu command,
+  a tool, a panel or a setting. Choose a command to run it, a tool to pick
+  it, a panel to open it; choose a setting to open its page of the options or of the
   document setup, with the setting framed for a moment. A setting is also
   found by the words of its tip.
 - The [[docker.hints]] panel describes the active tool while you work; its
   [[hint.learn_more]] link opens the tool's page here. See
   [Hints](get-started/hints.md).
 
-Pages open in your web browser, in the language TraceDraw is set to.
+Pages open in your web browser from the copy of the Help installed with
+CD Draw, in the language CD Draw is set to; no internet connection is
+needed.
 
 ## Where to begin {#begin}
 
-If TraceDraw is new to you, read [The workspace](get-started/workspace.md),
+If CD Draw is new to you, read [The workspace](get-started/workspace.md),
 then [Creating a drawing](get-started/new-document.md) and
 [Drawing lines and curves](lines-shapes/lines.md).

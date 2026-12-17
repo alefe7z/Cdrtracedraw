@@ -23,7 +23,6 @@ l'explique.
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -59,6 +58,6 @@ l'explique.
   onglets ; le bouton de réduction replie la zone des panneaux ;
   ses flèches pointent vers le côté de la fenêtre où elle se replie (à gauche
   pour les panneaux ancrés à gauche).
-- Les panneaux laissés ouverts reviennent au prochain démarrage de TraceDraw.
+- Les panneaux laissés ouverts reviennent au prochain démarrage de CD Draw.
 - Les raccourcis des panneaux basculent : appuyer sur l'un quand son panneau
   est au premier plan masque les panneaux.

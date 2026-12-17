@@ -21,11 +21,7 @@ pub(crate) fn children(scene: &str, parent: &str) -> &'static [&'static str] {
         ("canvas_object" | "objects_object", "menu.bitmaps.outline_trace") => &[
             "menu.bitmaps.trace_line_art",
             "menu.bitmaps.trace_logo",
-            "menu.bitmaps.trace_detailed_logo",
-            "menu.bitmaps.trace_clipart",
-            "menu.bitmaps.trace_low_quality",
             "menu.bitmaps.trace_high_quality",
-            "menu.bitmaps.trace_optimized",
         ],
         ("canvas_object" | "objects_object", "menu.edit.select_similar") => &[
             "menu.edit.similar_fill",
@@ -70,6 +66,8 @@ pub(crate) fn children(scene: &str, parent: &str) -> &'static [&'static str] {
             "context.wrap_offset",
         ],
         ("toolbar", "bars.customize") => &[
+            "bars.item_properties",
+            "bars.tool_options",
             "bars.default_button_size",
             "bars.toolbox_toolbar",
             "menu.window.workspace",
@@ -155,6 +153,7 @@ pub(crate) fn children(scene: &str, parent: &str) -> &'static [&'static str] {
 }
 
 /// Stable path for a sibling group's preferences. The root uses an empty key.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn path_key(parents: &[&str]) -> String {
     parents.join("/")
 }
@@ -162,6 +161,7 @@ pub(crate) fn path_key(parents: &[&str]) -> String {
 /// Direct editor rows, including conditional operations known to this version.
 /// A complete parent path distinguishes repeated operations in separate branches.
 /// Invalid paths do not turn into root menus or expose unrelated children.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn siblings(scene: &str, parents: &[&str]) -> Vec<&'static str> {
     let Some(menu) = super::context_menus::CATALOG
         .iter()
@@ -194,6 +194,7 @@ pub(crate) fn siblings(scene: &str, parents: &[&str]) -> Vec<&'static str> {
     items
 }
 
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 fn order_roots(scene: &str, items: &mut [&'static str]) {
     let document = matches!(scene, "palette_document" | "palette_document_swatch");
     let swatch = matches!(scene, "palette_swatch" | "palette_document_swatch");
@@ -254,6 +255,7 @@ fn order_roots(scene: &str, items: &mut [&'static str]) {
 
 /// Target names remain managed by their owning document or library. The editor
 /// marks these parents as branches without inventing persistent target keys.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub(crate) fn is_dynamic_branch(scene: &str, key: &str) -> bool {
     matches!(
         (scene, key),
@@ -379,11 +381,7 @@ mod tests {
             "menu.bitmaps.trace_line_drawing",
             "menu.bitmaps.trace_line_art",
             "menu.bitmaps.trace_logo",
-            "menu.bitmaps.trace_detailed_logo",
-            "menu.bitmaps.trace_clipart",
-            "menu.bitmaps.trace_low_quality",
             "menu.bitmaps.trace_high_quality",
-            "menu.bitmaps.trace_optimized",
         ]);
         assert!(!has_visible_children(
             "canvas_object",
@@ -402,9 +400,6 @@ mod tests {
             "menu.bitmaps.trace_technical",
             "menu.bitmaps.trace_line_drawing",
             "menu.bitmaps.trace_logo",
-            "menu.bitmaps.trace_detailed_logo",
-            "menu.bitmaps.trace_clipart",
-            "menu.bitmaps.trace_low_quality",
             "menu.bitmaps.trace_high_quality",
         ]);
         assert!(has_visible_children(

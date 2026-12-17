@@ -160,7 +160,7 @@ selected group finds the other groups (#2203).
 | Outline | the outline is equal (width, colour, dashes, caps, arrows...), or both have none |
 | Text Formatting (Font and Size) | both are text and share a font family (any case) and size (to 0.01 pt) in some of their characters |
 | Object Type | the same shape kind (rectangle, ellipse, polygon, curve, text, group, bitmap, clip frame, table, symbol), artistic and paragraph text apart |
-| Close Look | within the Tolerance (a field at the bottom of the submenu, in the Edit menu and the right-click menu, 0 to 100 %, 10 at first, `settings.similar_tolerance`): solid fills whose red, green and blue each differ by at most the tolerance of 255 (any other fill equal), outlines both none or with colours that close and widths within the tolerance of the wider, and opacity within the tolerance; also under Repeat on Similar (`select_similar::tests::close_look_picks_what_looks_alike_within_the_tolerance`) |
+| Similar Appearance | within the Tolerance (a field at the bottom of the submenu, in the Edit menu and the right-click menu, 0 to 100 %, 10 at first, `settings.similar_tolerance`): solid fills whose red, green and blue each differ by at most the tolerance of 255 (any other fill equal), outlines both none or with colours that close and widths within the tolerance of the wider, and opacity within the tolerance; also under Repeat on Similar (`select_similar::tests::close_look_picks_what_looks_alike_within_the_tolerance`) |
 
 Nothing selected, or no object alike: the selection stays. The status
 bar tells how many objects are selected.
@@ -181,12 +181,15 @@ Checks: `select_similar::tests::invert_selection_takes_the_others_and_undo_puts_
 
 ## Node tracking
 
-Options > Display > Enable node tracking (off by default): with the Pick
+Options > Nodes and Handles > Enable node tracking (off by default): with the Pick
 tool, the pointer over a node of a selected curve takes the Shape tool's
 arrow with the node mark, and a drag there moves that node (snapping
 like the Shape tool's node drags; Ctrl keeps it horizontal or vertical;
 one undo step). The object can then no longer be moved by dragging it at
-one of its nodes. Not in rotate mode.
+one of its nodes. Not in rotate mode. Only with one object selected:
+with several selected a drag moves them all wherever it begins, also on
+one of their node marks (#5687,
+`pick_drag_tests::node_tracking_leaves_a_selection_of_several_objects_whole`).
 
 ## Dragging the selection
 
@@ -209,6 +212,23 @@ stays at the selection's box as it was when the drag began, so the
 change can be judged against it; the handles and the box take the new
 size on release (#3949,
 `canvas::tests::a_frame_stays_where_a_live_transform_started`).
+
+A move (no scale, turn or slant) of plain objects (no effects, shadow,
+transparency mask, overprint or text wrap) with nothing drawn over them
+in the window is shown from two pictures drawn once at its start, on a
+thread: the page without them, and they alone; each frame lays the
+second over the first, moved by whole screen pixels, and nothing is
+drawn again, so a move close up, where the objects fill the window,
+keeps up with the pointer. The picture drawn on release puts them at
+the exact spot. With Show objects while transforming off (only the
+outline follows the pointer), the same two pictures are drawn while the
+move lasts, and the frame it is let go shows the objects at their new
+place at once, while the page is drawn anew (the objects stayed where
+they were for as long as the window took to draw). Any other drag draws
+its frames as before (#5757,
+`raster::tests::a_move_let_go_shows_the_objects_at_their_new_place_at_once`,
+`raster::tests::frames_of_a_large_move_draw_nothing_once_the_layers_are_in`,
+`raster::tests::moved_objects_laid_over_the_page_match_the_page_drawn_so`).
 
 A move grabbed on a mark (see below) carries that point: a node,
 midpoint, centre or the point of an edge lands on other objects' points
@@ -282,7 +302,7 @@ original; it stays drawn after the right click until the left button
 goes up; the move arrows for the centre of rotation; the handle's resize arrows, the turning arrow, the slant
 arrows, the arrows across a guideline being moved or dragged out of a
 ruler, the cross hair while the ruler origin is dragged). Resize and move arrows are the system's own; the moving
-arrow, the turning and slant arrows are drawn by TraceDraw, black on a
+arrow, the turning and slant arrows are drawn by CD Draw, black on a
 white halo.
 
 ## Dragging with the right mouse button
@@ -405,3 +425,24 @@ break instead.
 - `drop_menu::tests::fill_outline_and_properties_go_onto_the_target`
 - `drop_menu::tests::place_inside_makes_the_target_a_clip_frame`
 - `drop_menu::tests::a_ctrl_drag_keeps_to_one_direction`
+
+## Selection flyout and shortcuts
+
+The first toolbox flyout contains exactly two rows: Pick (`1`) and
+Freehand Pick (`Shift+1`). The current tool has a framed icon tile;
+shortcuts align at the right, with no checkmark column or separator.
+The icons are monochrome, with a pointer for Pick and a lasso for
+Freehand Pick. Free Transform remains available in command customization.
+The flyout opens with the arrow, right click, drag or a held press;
+choosing a row activates the tool and closes it. Escape dismisses it.
+
+Space and Ctrl+Space still switch to Pick. Space during a transform
+keeps dropping a copy; Space during Bezier drawing finishes the curve
+before switching to Pick. The default `1` tool shortcut takes precedence
+over recalling selection group 1; assign Pick a different shortcut to
+restore plain `1` group recall. Ctrl+1 and Alt+1 still store/add the group.
+
+Regression coverage: `selection_reference_shortcuts_preserve_selection_and_space_alias`,
+`selection_flyout_has_only_the_two_reference_tools`, and the existing
+freehand lasso, move-copy and Bezier Space tests. Visual comparison in
+the native application is still required for this screenshot adjustment.

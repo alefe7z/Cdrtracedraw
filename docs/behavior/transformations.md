@@ -4,7 +4,7 @@ Five pages, chosen with the picture buttons at the top of the panel:
 Position, Rotate, Scale and Mirror, Size and Skew. Alt+F7, Alt+F8,
 Alt+F9 and Alt+F10 open the panel on Position, Rotate, Scale and Mirror
 and Size (pressed again on the page shown, they close the docker
-column); Object > Transformations opens any of the five.
+column); Window > Dockers opens the panel.
 
 Each page is laid out the same way: a line under the
 picture buttons, the page's name with a colon (Rotate shows a turning
@@ -56,6 +56,17 @@ positive), scales in percent.
   about that point again.
 - With nothing selected the fields, the boxes, Copies and Apply are pale;
   the page buttons stay usable.
+
+## Object Size
+
+Object > Transformations > Object Size... (#3799, #3890) is a small box
+with the selection's width and height and the proportion lock; the Width
+box takes the keyboard at once, so a shortcut given in Customization, the
+numbers and Enter resize without the mouse. "Show on the selection" (off
+by default, kept in `Settings::object_size_live`) puts the size on the
+selection as it is typed, as a preview: OK keeps it as one undo step,
+Cancel, Esc or the close button put the size back
+(`ui::dialogs::tests::object_size_box_shows_the_size_on_the_selection_when_ticked`).
 
 ## Rotate by Two Lines (#2870)
 

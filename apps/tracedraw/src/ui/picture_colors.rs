@@ -100,8 +100,35 @@ impl PictureColorsState {
                 // Vectors only, no more colours than asked for: theirs.
                 self.exact.clone()
             } else if self.sample.is_empty() {
+                // Vectors only, more colours than asked for: the objects'
+                // own colours nearest the colours they average to, so a
+                // style made of one is the colour its objects have and
+                // they follow it when it changes (#6109: the averages
+                // matched no object, and changing the harmony recoloured
+                // nothing).
                 let rgb: Vec<[u8; 3]> = self.exact.iter().map(|c| c.to_rgb8()).collect();
-                crate::ops2::picture_colors_from_sample(&rgb, self.count)
+                let picked = crate::ops2::picture_colors_from_sample(&rgb, self.count);
+                let mut out: Vec<Color> = Vec::new();
+                for c in picked {
+                    let [r, g, b] = c.to_rgb8();
+                    let d = |e: &[u8; 3]| {
+                        let dr = i32::from(e[0]) - i32::from(r);
+                        let dg = i32::from(e[1]) - i32::from(g);
+                        let db = i32::from(e[2]) - i32::from(b);
+                        dr * dr + dg * dg + db * db
+                    };
+                    let near = self
+                        .exact
+                        .iter()
+                        .zip(&rgb)
+                        .filter(|(e, _)| !out.contains(e))
+                        .min_by_key(|(_, e)| d(e))
+                        .map(|(e, _)| *e);
+                    if let Some(e) = near {
+                        out.push(e);
+                    }
+                }
+                out
             } else {
                 let mut sample = self.sample.as_ref().clone();
                 sample.extend(self.exact.iter().map(|c| c.to_rgb8()));
@@ -187,6 +214,19 @@ impl App {
     /// The pointer is over the Color Styles docker with objects selected:
     /// a move let go now makes colour styles of their colours instead of
     /// moving them (#2625).
+    /// The layer of the Objects docker row under the pointer, while
+    /// objects are dragged from the drawing (#4838).
+    pub fn objects_layer_drop_target(&self) -> Option<tracedraw_core::LayerId> {
+        if self.selection.is_empty() || !self.has_document() {
+            return None;
+        }
+        let p = self.pointer_screen?;
+        self.objects_layer_rows
+            .iter()
+            .find(|(_, r)| r.contains(p))
+            .map(|(l, _)| *l)
+    }
+
     pub fn color_styles_drop_target(&self) -> bool {
         !self.selection.is_empty()
             && self.has_document()
@@ -663,7 +703,8 @@ mod tests {
     /// colour styles and stay where they were; their fill and outline
     /// colours are offered exactly (a CMYK one stays CMYK) while they are
     /// no more than the number asked for, fewer ones are worked out past
-    /// it; OK makes them styles in one harmony, Harmony 1, then Harmony 2
+    /// it, each one of the objects' own colours (#6109); OK makes them
+    /// styles in one harmony, Harmony 1, then Harmony 2
     /// for the next ones, skipping colours that are styles already
     /// (#2625).
     #[test]
@@ -692,8 +733,11 @@ mod tests {
         ));
         moving(&mut app, egui::pos2(100.0, 100.0));
         assert!(!app.color_styles_drop_target());
+        assert!(!app.over_drop_bar(egui::pos2(100.0, 100.0)));
         moving(&mut app, egui::pos2(1100.0, 200.0));
         assert!(app.color_styles_drop_target());
+        // Over the docker the view stays put (#6022).
+        assert!(app.over_drop_bar(egui::pos2(1100.0, 200.0)));
         app.end_drag();
         let crate::ui::dialogs::Dialog::PictureColors(st) = &mut app.dialog else {
             panic!("no window: {:?}", app.dialog);
@@ -706,6 +750,12 @@ mod tests {
         }
         st.count = 2;
         assert_eq!(st.colors().len(), 2);
+        // Fewer than the objects have: still their own colours, so the
+        // objects follow the styles made of them (#6109).
+        let own = st.exact.clone();
+        for c in st.colors().to_vec() {
+            assert!(own.contains(&c), "{c:?} is none of the objects' {own:?}");
+        }
         assert_eq!(
             app.doc().find_shape(a).expect("a").transform,
             before.transform,
@@ -732,6 +782,61 @@ mod tests {
         );
         assert_eq!(app.add_color_styles(&[Color::rgb8(1, 2, 3)], false), 1);
         assert_eq!(app.doc().color_styles.last().expect("style").harmony, None);
+    }
+
+    /// #4838: objects dragged from the drawing and let go on a layer row
+    /// of the Objects docker go to that layer, where they were on the
+    /// page, in one undo step.
+    #[test]
+    fn objects_dropped_on_a_layer_row_go_to_that_layer() {
+        let (mut app, _) = app_with_picture();
+        let a = app
+            .new_shape(tracedraw_core::ShapeKind::Rect {
+                rect: tracedraw_core::geometry::Rect::new(0.0, 0.0, 10.0, 10.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("a");
+        let from = app.active_layer().expect("layer");
+        app.run(tracedraw_core::Command::AddLayer {
+            page: app.page,
+            name: "Other".into(),
+        });
+        let to = app
+            .doc()
+            .page(app.page)
+            .unwrap()
+            .layers
+            .iter()
+            .map(|l| l.id)
+            .find(|l| *l != from)
+            .expect("another layer");
+        app.select(vec![a]);
+        let before = app.doc().find_shape(a).unwrap().transform;
+        app.objects_layer_rows = vec![(
+            to,
+            egui::Rect::from_min_size(egui::pos2(1000.0, 100.0), egui::vec2(200.0, 22.0)),
+        )];
+        moving(&mut app, egui::pos2(100.0, 100.0));
+        assert_eq!(app.objects_layer_drop_target(), None);
+        app.objects_docker_rect = Some(egui::Rect::from_min_size(
+            egui::pos2(990.0, 50.0),
+            egui::vec2(220.0, 400.0),
+        ));
+        moving(&mut app, egui::pos2(1100.0, 110.0));
+        assert_eq!(app.objects_layer_drop_target(), Some(to));
+        // Over the docker the view stays put and the row is framed.
+        assert!(app.over_drop_bar(egui::pos2(1100.0, 110.0)));
+        assert!(crate::ui::objects_docker::canvas_drag_over(
+            &app,
+            app.objects_layer_rows[0].1
+        ));
+        app.end_drag();
+        let (layer, s) = app.doc().shape(a).expect("still there");
+        assert_eq!(layer.id, to, "on the layer it was let go on");
+        assert_eq!(s.transform, before, "where it was on the page");
+        app.undo();
+        assert_eq!(app.doc().shape(a).unwrap().0.id, from, "one undo step");
     }
 
     /// A picture let go on the Color Styles docker offers its colours as

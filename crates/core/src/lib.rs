@@ -1,4 +1,4 @@
-//! tracedraw-core: the pure-data heart of TraceDraw.
+//! tracedraw-core: the pure-data heart of CD Draw.
 //!
 //! Everything in this crate is independent of any UI or file format.
 //! The UI, the CLI and the importers all talk to the engine through
@@ -8,12 +8,14 @@
 //! bottom-left corner of the page and the Y axis pointing up. Renderers flip to screen space as needed.
 
 #![allow(clippy::should_implement_trait)]
+pub mod clip;
 pub mod alpha_outline;
 pub mod bitmap_warp;
 pub mod bytes;
 pub mod color;
 pub mod color_convert;
 pub mod command;
+pub mod data_format;
 pub mod corner_cut;
 pub mod distort;
 pub mod document;
@@ -28,6 +30,7 @@ pub mod fit;
 pub mod geometry;
 pub mod icc;
 pub mod id;
+pub mod file_preview;
 pub mod jpeg_source;
 pub mod join;
 pub mod linked_text;
@@ -40,7 +43,9 @@ pub mod painterly;
 pub mod paragraphs;
 pub mod parallel;
 pub mod patch;
+pub mod path_pattern;
 pub mod picture_inks;
+pub mod png_repair;
 mod press;
 pub mod procedural;
 pub mod rough;
@@ -58,6 +63,7 @@ pub mod text_flow;
 pub mod text_path;
 pub mod tiles;
 pub mod toc;
+pub mod workers;
 
 pub use bytes::SharedBytes;
 pub use color::Color;
@@ -67,13 +73,13 @@ pub use document::{
     spans_apply, spans_char_count, spans_delete, spans_insert, spans_text, split_spans_at,
     Baseline, BitmapEffect, BitmapFxStack, BulletStyle, ColorStyle, CornerKind, Corners,
     DefaultKind, DefaultProperties, Document, DocumentFont, DocumentProfile, EllipseArc,
-    FollowBlack, FontVariation, Layer, LeadingUnit, LineStyle, MasterScope, Metadata, Numbering,
+    FollowBlack, FontVariation, Layer, LeadingUnit, LineStyle, UnderlineAdjust, MasterScope, Metadata, Numbering,
     ObjectDefaults, ObjectStyle, Page, ParagraphStyle, PathTextOrientation, PathTextVertical,
-    QrCode, QrKind, QrSymbol, Shadow, Shape, ShapeKind, StyleParts, StyleText, Symbol, TabKind, TabStop, Table,
-    TableCell, TextAlign, TextDirection, Kashida, TextOnPath, CurvePreset, TextPosition, TextSpan, TimeTracker,
+    EmbeddedFile, QrCode, QrEc, QrEyeStyle, QrFrame, QrKind, QrLogo, QrModuleStyle, QrSymbol, Shadow, Shape, ShapeKind, StyleParts, StyleText, Symbol, TabKind, TabStop, Table,
+    TableCell, TextAlign, TextDirection, Kashida, Digits, TextOnPath, CurvePreset, TextPosition, TextSpan, TimeTracker,
     TrackedTask, VerticalAlign, VerticalColumns, DEFAULT_TAB_STEP,
 };
-pub use document::{BulletPart, CommonShapeParams, MAX_LIST_LEVEL};
+pub use document::{BulletPart, CommonShapeParams, LiveArea, MasterPage, MAX_LIST_LEVEL};
 pub use engine::Engine;
 pub use geometry::{Affine, BezPath, Point, Rect, Size, Vec2};
 pub use icc::{Intent as RenderingIntent, Profile as IccProfile, Transform as IccTransform};
@@ -86,8 +92,19 @@ pub use style::{
     OutlinePosition, Pattern, PatternTile, Procedural, ProceduralParam, ProceduralParams,
     ProceduralPattern, Stop, Stroke, Texture, TextureKind, WidthNode,
 };
-pub use table::{BorderSet, CellBorders, CellMargins, CellSide, EdgeBorder, TableHit};
+pub use table::{
+    BorderSet, CellBorders, CellMargins, CellSide, EdgeBorder, RoundCorners, TableHit, TableRounding,
+};
 pub use text_flow::{TextWrap, WrapMode, WrapSide};
+
+/// Forget every picture and outline the core keeps between frames (when
+/// the last drawing closes, so the memory goes back, #5513).
+pub fn forget_kept() {
+    alpha_outline::forget_kept();
+    bitmap_warp::forget_kept();
+    live::forget_kept_cast();
+    shaping::forget_kept_bands();
+}
 
 /// Convenience result type for the core crate.
 pub type Result<T> = std::result::Result<T, Error>;
@@ -132,6 +149,8 @@ pub enum Error {
     SelectionQueryInBatch,
     #[error("symbol {0} not found")]
     SymbolNotFound(usize),
+    #[error("master page {0:?}: no such master page, or the name is taken or empty")]
+    MasterPage(String),
     #[error("symbol {0} cannot hold an instance of itself")]
     SymbolCycle(usize),
     #[error("serialization error: {0}")]

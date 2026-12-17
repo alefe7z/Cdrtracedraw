@@ -2,7 +2,7 @@
 //! holds and the faces of font files in folders the user adds, with what
 //! the manager shows and filters by (technology, embedding rights, weight,
 //! width, slant, scripts, OpenType features), plus installing font files
-//! for TraceDraw and drawing a face's sample. See
+//! for CD Draw and drawing a face's sample. See
 //! docs/behavior/font-manager.md.
 
 use crate::{FontKind, FontSystem};
@@ -122,7 +122,7 @@ pub struct FaceRecord {
     pub path: Option<PathBuf>,
     /// Its index in a collection file.
     pub index: u32,
-    /// In the font database: the system's or one installed for TraceDraw.
+    /// In the font database: the system's or one installed for CD Draw.
     pub installed: bool,
     /// A font of the operating system's own folders: never uninstalled.
     pub system: bool,
@@ -535,7 +535,7 @@ impl FontSystem {
         out
     }
 
-    /// Install font files for TraceDraw (this session; the application
+    /// Install font files for CD Draw (this session; the application
     /// installs them again at the next start): files already loaded and
     /// files that do not read as fonts are skipped. Returns the families
     /// added.
@@ -649,7 +649,7 @@ impl FontSystem {
     }
 
     /// Take the faces of the font file `path` out of the database (fonts
-    /// installed for TraceDraw; the system's own stay). True when some
+    /// installed for CD Draw; the system's own stay). True when some
     /// were removed.
     pub fn uninstall_path(&self, path: &Path) -> bool {
         self.uninstall_paths(&[path.to_path_buf()]) > 0
@@ -723,7 +723,6 @@ impl FontSystem {
         families.sort();
         families.dedup();
         *self.families.write().unwrap_or_else(|e| e.into_inner()) = families;
-        self.cache.lock().unwrap_or_else(|e| e.into_inner()).clear();
         self.faces.lock().unwrap_or_else(|e| e.into_inner()).clear();
         self.fonts_changed();
         files

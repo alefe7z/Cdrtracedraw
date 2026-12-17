@@ -1,10 +1,18 @@
 # Menu bar, standard toolbar and property bar
 
 Interface text is 13 px for menus, labels, lists and the status bar, in
-the bundled interface font. Toolbars,
+the bundled interface font (on Windows, the system's Segoe UI, and Segoe
+UI Semibold for bold text, when they are installed). Toolbars,
 panels, palettes, the status bar and dialog bodies are `#F4F4F4`; light
 lines between bands are `#D8D8D8`.
 
+In the dark theme the menu bar is `#404040`; toolbars, panels, dockers,
+the tab strip and the status bar are `#262626`; rulers `#1E1E1E`; lists,
+buttons, combo boxes and inactive document tabs `#3C3C3C`; the active tab
+and the active tool `#1D416C`; lines between bands `#525252`.
+
+Check boxes are a 13 px grey box with a 7 px check mark inside it, the
+label 5 px after; radio buttons a 13 px circle with a dot of about 5 px.
 ## Icon buttons
 
 Every icon button (toolbox, standard toolbar, property bar and its
@@ -251,6 +259,8 @@ split by thin lines:
    on (see Icon buttons above).
 7. Snap Off (Alt+Q), pressed while snapping is off; Snap To with the
    snapping list.
+8. Options (the CD Draw options).
+9. Launch: Font Manager, Welcome Screen, Color Management.
 8. Options (the TraceDraw options); Panels (a window with a side panel),
    pressed while the dockers show: shows or hides them (the Touch
    workspace starts without them, #1611).
@@ -261,7 +271,7 @@ Buttons that need a drawing, and Snap To, are disabled on the Welcome
 Screen, also when drawings are open behind it; the property bar and the
 toolbox are pale there too, so the page fields cannot be changed
 (`pick_drag_tests::the_page_bar_does_nothing_on_the_welcome_screen`).
-New, Open, Options, Launch and AI Generate stay on. Hovered buttons are
+New, Open, Options and Launch stay on. Hovered buttons are
 light blue with a light blue frame.
 
 ## Property bar
@@ -447,6 +457,72 @@ the bar and work as there (the bar is drawn once). A bar that fits shows
 no buttons; the slide is worked out again when the window changes size
 (`ui::overflow::tests`).
 
+### Property bar icons only
+
+Window > Toolbars > Property Bar Icons Only (off at first; also in
+Options > Customization > Command Bars, under Other) makes the property
+bar's buttons that have a picture show it without their name; the name
+shows under the pointer (#4567). Buttons with no picture keep their
+name. The grey hint sentences that end some bars (the eraser, the
+eyedropper, the contour, extrude, distort and crop bars and others) go
+to the status bar, after the tool's hint, instead of taking room on the
+bar. Only the property bar changes; the other toolbars and the menus
+keep their names
+(`ui::bars::tests::icons_only_drops_the_names_and_moves_the_hint`).
+
+### Less used controls under "···"
+
+The object bar (the property bar with objects picked) ends with a "···"
+button (#4568). It holds the nudge distances (Nudge, Super nudge and
+Micro nudge, the steps of the arrow keys), which are settings rather
+than something changed while drawing, and a Show on the Bar list with a
+box for each group it can hold: the nudge distances and the shaping
+commands. With several objects picked, the seven shaping commands (Weld
+to Boundary) are one drop-down on the bar until Shaping is ticked, which
+puts them back as seven buttons. What is ticked is kept in
+`settings.bar_items["property_on_bar"]`
+(`ui::propbar::tests::less_used_controls_wait_under_more`).
+
+The Drop Shadow, Shape, Action Lines and Dimension bars end with the
+same "···" button (`ui::propbar::more_menu`, #4568). Each group not on
+the bar shows under its name in the popup, then Show on the Bar has a
+box for each group and Reset takes them all off the bar again:
+
+- Drop Shadow: the feather direction, the feather edges and the merge
+  mode (Feather and merge).
+- Shape tool (a curve picked): the bulge field and button, the
+  stretch, rotate and align node buttons (Transform nodes), and the
+  reflect and elastic buttons (Reflect and elastic).
+- Action Lines: the length, width and spacing variations and the taper
+  (Variation).
+- Dimension tools: the prefix and suffix (Prefix and suffix) and the
+  drawing scale. The Show units and Round ends boxes are in the bar's
+  Options menu with the other dimension options.
+
+(`ui::propbar::tests::every_tool_bar_with_less_used_controls_has_more`.)
+
+### The property bar wraps
+
+The property bar docked at the top or the bottom does not slide: when
+its controls are longer than the window, the groups that do not fit go
+on to a second row, and a third if needed (#4566). The band grows by
+the rows it takes and shrinks again when the window gets wider or the
+bar's controls get fewer. A row ends only between two groups (at a
+separator line, or between two items of the Text bar's "+" list), never
+in the middle of one, so a field stays beside its label and the X and Y
+boxes stay together. The rows are worked out from the groups' lengths
+in the frame before, so they never change while the pointer is over the
+bar. A bar that would need more than three rows slides on one row as
+the other bars do, and wraps again once three rows hold it.
+
+Window > Toolbars > Wrap the Property Bar (on at first; also in
+Options > Customization > Command Bars, under Other) turns this off:
+the property bar then stays on one row and slides as above. The
+floating property bar keeps one row
+(`ui::bars::tests::the_property_bar_wraps_to_more_rows_when_it_does_not_fit`,
+`ui::bars::tests::a_wrapped_property_bar_keeps_its_items_in_the_window`,
+`ui::overflow::tests::a_wrapping_bar_breaks_between_groups`).
+
 On a touch screen a finger dragged along a bar longer than its room
 slides the bar with the finger (#1997): once the finger has moved past a
 tap's distance (6 px), more along the bar than across it, the bar follows
@@ -610,7 +686,7 @@ bar move (`ui/bars.rs`).
   take (a dot at the current one); every bar with a check at each one
   shown, as Window > Toolbars lists them (`menus::toolbars_list`: the
   menu bar, always on; the standard toolbar, the property bar, the
-  toolbox, the colour palette, the AI prompt bar, the status bar, the
+  toolbox, the colour palette, the status bar, the
   Text, Zoom and Transform toolbars, the time tracker); Customize; Lock
   Toolbars and Reset Bar Positions. Window > Toolbars has the same list,
   Lock Toolbars and Reset Bar Positions. A right click on the buttons and
@@ -683,8 +759,7 @@ bar move (`ui/bars.rs`).
 - Lock Toolbars hides the grips, stops every drag and greys the places in
   the menu. Reset Bar Positions puts every bar at its first place and
   shows it; the lock stays as it was.
-- The layout and the lock are kept in the preferences (`bars`; in the
-  browser, its local storage) as soon as they change; older preferences
+- The layout and the lock are kept in the preferences (`bars`) as soon as they change; older preferences
   without it start with the first places. Layouts of version 1
   (`bars.version`), whose palette stood at the right edge by default,
   put a palette found there back at the bottom once; a palette anywhere
@@ -719,3 +794,38 @@ bar move (`ui/bars.rs`).
 - `ui::bars::tests::the_layout_survives_the_preferences`
 - `raster::tests::a_canvas_that_moves_renders_again`: moving a bar moves
   the drawing window; the drawing is rendered again for its new place.
+
+## Dark drawing workspace (reference 2026-11-13)
+
+The owner's screenshot uses a white desktop around the white page even
+with dark interface panels. The Dark theme therefore uses `#FFFFFF`
+for the default desktop, `#D6DADF` for the thin page outline and a flat
+`#BFBFBF` shadow, offset 6 interface points right and 4 down. There is
+no blur. The dark panels remain `#262626`. Explicit custom desktop
+colours still override the theme. Other themes and page dimensions are
+unchanged. This corrects page appearance, not the entire reference layout.
+
+## Reference SVG artwork (reviewed 2026-10-31)
+
+The 32 toolbar SVGs in `assets/icons/reference-bar/` are hand-drawn
+lines, arcs and filled contours on a 24-unit grid. The previous
+screenshot-derived opacity mosaics have been replaced. Mirror controls
+show two reflected shapes and an axis; PDF uses outlined letters and an
+unfilled badge so it also remains readable in monochrome mode.
+
+The caller supplies the foreground and disabled colour. New, PDF,
+bullets, columns and Snap Off retain optional green, cyan or red accents
+when coloured icons are enabled. Disabled and high-contrast controls use
+only the theme colour. Selection SVGs are white coverage masks tinted
+with the caller colour. Both render paths cache failed loads as well as
+successful textures at physical display resolution.
+
+The Zoom toolbar retains its 25 %, 50 %, 100 %, 200 % and 400 % buttons
+next to the editable percentage list and icon commands. Existing
+commands, editable values, shortcuts and docking remain unchanged.
+
+Validation includes the 32 vectors and both selection icons at native
+16, 24 and 48 px in light/dark, enabled/disabled and coloured/monochrome
+states (`reference_icon_matrix_shots`). The original application's
+vectors are not available, and this does not claim a pixel-identical
+replica of its complete toolbar layout.

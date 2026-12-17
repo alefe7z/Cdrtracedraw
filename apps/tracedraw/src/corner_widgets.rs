@@ -300,7 +300,7 @@ impl App {
             }
             let only_chosen =
                 many || (!chosen.is_empty() && !self.settings.nodes.corner_one_at_a_time);
-            let zoom = f64::from(self.view.zoom);
+            let zoom = f64::from(self.view.zoom());
             for spot in list {
                 let is_chosen = spot.nodes.iter().any(|n| chosen.contains(n));
                 if only_chosen && !is_chosen {
@@ -1520,7 +1520,7 @@ mod tests {
         app.select(vec![id]);
         app.tool = Tool::Shape;
         app.settings.nodes.corner_widgets = true;
-        app.view.zoom = 4.0;
+        app.view.set_zoom(4.0);
         let at = Point::new(60.0, 60.0);
         let w = app
             .corner_widgets()
@@ -1590,7 +1590,7 @@ mod tests {
         app.tool = Tool::Shape;
         app.settings.nodes.corner_widgets = true;
         // Seen at 4 px to the millimetre, about the whole page.
-        app.view.zoom = 4.0;
+        app.view.set_zoom(4.0);
         let path_of = |app: &App| match &app.doc().find_shape(id).expect("curve").kind {
             ShapeKind::Path { path, .. } => path.clone(),
             _ => panic!("a curve"),

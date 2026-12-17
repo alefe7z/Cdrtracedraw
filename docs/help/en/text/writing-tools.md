@@ -1,6 +1,6 @@
 # Proofing
 
-TraceDraw checks spelling and grammar, finds synonyms, corrects as you type,
+CD Draw checks spelling and grammar, finds synonyms, corrects as you type,
 and fixes text that came in with the wrong characters. The commands are in
 [[menu.text > menu.text.writing_tools]] and the [[menu.text]] menu.
 
@@ -30,7 +30,7 @@ selected texts ([[writing.scope_selection]]).
 
 ### Dictionaries {#dictionaries}
 
-TraceDraw checks spelling with Hunspell dictionaries: for each language a
+CD Draw checks spelling with Hunspell dictionaries: for each language a
 `.dic` file and an `.aff` file with the same name, such as `pt_BR.dic` and
 `pt_BR.aff`. Free dictionaries for most languages can be downloaded from the
 projects that make them; other programs often install them too.
@@ -100,7 +100,7 @@ you paste or import is never changed.
 
 ## Custom hyphens {#custom-hyphens}
 
-[[menu.text > menu.text.custom_hyphens]] (also the gear of the Paragraph
+[[menu.text > menu.text.hyphenation > menu.text.custom_hyphens]] (also the gear of the Paragraph
 section of the [[docker.text]] panel) defines where your own words may break,
 such as product names. Those words break only there when hyphenation is on.
 
@@ -149,6 +149,17 @@ their small letters (an x) when a text has no capitals. Type the height
 in the drawing's units and click [[dialog.ok]]: every character's point
 size changes by the same factor, so different sizes inside a text keep
 their proportions. One step to undo.
+
+## Number in sequence {#number-in-sequence}
+
+[[menu.text > menu.text.number_texts]] numbers the selected texts in a
+run, as they lie on the page: along the rows from the top, left to right,
+or down the columns from the left. In each text the last group of digits
+becomes its number, so "Nº 000" keeps its "Nº "; a text without digits
+gets the number at its end. Set where the run starts, the step, and how
+many digits a number has at least (zeros go in front), then click
+[[dialog.ok]]. Texts inside selected groups are numbered too, and the
+texts stay editable. One step to undo.
 
 ## Word count {#statistics}
 

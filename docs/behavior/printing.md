@@ -2,6 +2,34 @@
 
 File > Print (Ctrl+P) builds a print-ready PDF of the sheets and sends
 it to the printer chosen in the dialog, or opens it in the system
+viewer, where the printer is chosen. `export::print` builds it; the sheets come from
+`imposition.rs`.
+
+## Printers
+
+The Printer list holds the system's printers, the default one first,
+then "PDF viewer (system)". Each printer comes with its status, location
+and comment, shown under the list (`printers.rs`).
+
+- Linux and macOS: `lpstat -l -p -d` lists the CUPS printers when the
+  dialog opens (`parse_lpstat`, which also reads the Description and
+  Location lines), and a print on one of them hands the PDF to `lp -d`
+  with the number of copies and their collation (`lp_args`) and the
+  drawing's name as the job title; the status bar says "Sent to printer
+  name", or what `lp` complained about.
+- Windows: PowerShell lists `Win32_Printer` as CSV
+  (`parse_windows_printers`: name, default, status, offline, location,
+  comment). A print hands the PDF to the PDF program's "Print to" verb
+  for that printer; with no program that can, the PDF opens in the
+  viewer.
+- The gear beside the list opens the system's settings of the printer:
+  the driver's preferences on Windows (`printui.dll,PrintUIEntry /e`),
+  the printer settings elsewhere.
+
+The dialog starts on the printer printed to last when the system still
+has it, else on the default printer, else on the PDF viewer
+(`starting_printer`); the printer is remembered with the other print
+choices (Options > Global > Printing).
 viewer, where the printer is chosen (in the browser the PDF is
 downloaded; on Android it goes to the system's print service, whose
 dialog chooses the printer, the copies and the paper, #1398).
@@ -12,7 +40,6 @@ printers' plugins draw the PDF on a transparent bitmap, and one that
 drops the alpha printed whatever the sheet leaves unpainted black
 (#2663, `export::tests::android_prints_go_out_on_white_paper`).
 
-## Printers
 
 The Printer list holds the system's printers in name order (ignoring
 case; the default stays where its name puts it), then "System printer
@@ -111,14 +138,65 @@ the printer chosen (empty for the PDF viewer and the files, #614).
 
 ## Print dialog
 
-Tabs: General, Color, Composite, Layout, Prepress, PostScript and the
-preflight's Issues ("No Issues" or the count; hidden when Options >
-Global > Printing turns the preflight off). Under them Print Preview
-(hands the settings to the preview), Print, Cancel and Apply (keeps the
-settings as Options > Global > Printing's). The dialog starts with those
-preferences, and with the drawing's own bleed as the bleed limit when it
-has one.
+One window of a fixed size (`ui/print_dialog.rs`) with seven tabs:
+General, Color, Separations, Layout, Prepress, PostScript and the
+preflight's issues ("No Issues", "1 Issue" or "n Issues"). The tab in
+front is blue. Along the bottom: help (?), Print Preview, the side
+preview button (the first sheet beside the tabs), then Print (blue, the
+default button), Cancel and Apply (keeps the settings as Options >
+Global > Printing's). Labels underline their access letter. The dialog
+starts with those preferences, and with the drawing's own bleed as the
+bleed limit when it has one.
 
+- General: Destination (Printer and its gear, Orientation, Use PPD,
+  Status, Location, Comment; Print to file writes a PostScript file, with
+  Single file, pages or plates to separate files). Print range: Current
+  document, Documents (with more than one open), Current page,
+  Selection, Pages (a list such as `1-3, 5, 8-`) and Even & Odd, Even or
+  Odd pages. Copies: the number, the picture of the sets and Collate.
+  Print as bitmap at a resolution. Print style: Custom while the
+  settings match no saved style, Default print settings and the saved
+  styles; Save As names a new style (kept in the preferences).
+- Color: Composite or separations; the document's or the proof's color
+  settings, the conversions, the output colors, Convert spot colors to
+  CMYK (spot inks print as their CMYK mix at their tint), the profile,
+  Preserve CMYK numbers and pure black, the rendering intent, and a note.
+- Separations: document overprints, screen frequency, In-RIP trapping,
+  Print text in black (fills, outlines and character colours of every
+  text), Always overprint black (100 % black fills and outlines
+  overprint), Print separations in color, Advanced (the inks' screens),
+  Show empty plates, and the plates with their ink and a box each: a
+  plate unticked is left out of the separations
+  (`export::separations_doc`). Advanced stages inclusion, screen frequency
+  (10–600 lpi) and per-ink angles (0–180 degrees) until OK. Cancel or
+  Escape discards the draft. PostScript separations use these screens
+  through `export::page_screens` and `export::with_screens`.
+- Layout: As in document, Fit to page (with printer's marks) or
+  Reposition images to a corner or the centre; the settings for a page
+  (position, size, scale and tiles); tiled pages with marks and overlap;
+  the bleed limit (how far beyond the page objects print, 4 mm by
+  default); the imposition layout and Edit, which opens the preview with
+  the imposition tool.
+- Prepress: Invert and Mirror (the whole sheet, marks included; Invert
+  prints a negative, the sheet's empty paper black too,
+  `export::tests::black_text_prints_black_and_a_negative_blackens_the_sheet`);
+  registration marks and their style; Print file information (with its
+  text, the drawing's name when left empty), Print page numbers and
+  Position within page; color calibration bar, densitometer scales and
+  their densities; crop/fold marks (exterior only); bitmap downsampling;
+  marks to objects.
+- PostScript: the language level written in a PostScript file's header
+  (2 or 3), DSC, bitmap compression and JPEG quality, OPI and DCS links,
+  Type 1 fonts, PDF marks, flatness, fountain steps and fountain fills.
+- Issues: what the preflight finds; a picked issue shows its hint and
+  "Don't check for this issue in the future"; the gear opens the
+  preflight settings.
+
+Options kept but not yet changing the output: Use PPD, Print to file's
+separate files, the color conversions, profile and intent, overprints,
+screens, trapping, Reposition, tiling, the registration mark style,
+Position within page, Exterior only, downsampling, marks to objects, DSC,
+compression, OPI, DCS, fonts, PDF marks, flatness and fountain steps.
 - General:
   - Destination: Printer is one of the system's printers (above), the
     system PDF viewer (which owns the printer and the copy count; in the
@@ -162,7 +240,7 @@ has one.
 - Color: Composite, with Grayscale under it, or Separations (one grey
   page per ink and sheet: C, M, Y, K, then the spot inks; black = full
   ink). Grayscale (#1657) prints every colour of the sheets as its grey,
-  its luminance `0.299 R + 0.587 G + 0.114 B` as Bitmaps > Mode >
+  its luminance `0.299 R + 0.587 G + 0.114 B` as Bitmaps > Color Mode >
   Grayscale gives it: fills, outlines, text, gradients, meshes, patterns,
   live effects, shadows, lens colours and the marks (registration colour
   stays), and every picture as its grey pixels (a CMYK picture's own
@@ -219,7 +297,7 @@ has one.
   its ink channels (a CMYK image of a `.cdr` file) prints each ink as it
   holds it, so cyan ink alone prints on the cyan plate alone and black
   ink alone on the black plate; any other picture (RGB, greyscale, or
-  made CMYK by Convert Colors or Image > Mode, whose pixels changed) has
+  made CMYK by Convert Colors or Image > Color Mode, whose pixels changed) has
   its pixels converted to CMYK with the drawing's colour management, the
   conversion vector colours take: RGB red prints magenta and yellow, a
   grey picture black ink alone (while neutral greys go to black). A spot
@@ -256,7 +334,6 @@ has one.
   (how far beyond the page objects print, 4 mm by default); the
   imposition, sheet, gap, the paper margins (left, right, top, bottom,
   the same as Print Preview's; #909) and the sketch (below).
-- Prepress: Invert and Mirror (the whole sheet, marks included; Invert
   prints a negative, the sheet's empty paper black too, so black ink
   shows clear rather than white on white paper,
   `export::tests::black_text_prints_black_and_a_negative_blackens_the_sheet`); Print
@@ -280,8 +357,45 @@ has one.
 File > Print Preview, or Print Preview in the Print dialog (which hands
 over its settings), fills the window with the sheets exactly as Print
 sends them: the imposition, the marks, Mirror and Invert, built by the
-same function (`export::print_sheets`).
+same function (`export::print_sheets`). Closing it (Esc, the last
+button of the bar, File > Close Print Preview) goes back to the Print
+dialog when it came from there.
 
+- Menu bar: File (Print, Save and Delete Print Style, Print Options,
+  Close), View (Full Screen Preview, Enable Color, To Page, To Width, To
+  Height, Actual Size), Settings (Print Options, composite or
+  separations, Invert, Mirror) and Help.
+- First bar: the print style, save (+) and delete (-) a style, Print
+  Options (the Print dialog's tabs with OK, Cancel and Apply), Print
+  (Ctrl+P), the zoom (To Page, To Width, To Height, 10 to 800 %), full
+  screen (Esc leaves it), Enable Color (plates in their ink's colour),
+  Invert, Mirror and Close.
+- Second bar: the imposition layout, then what the tool in use sets:
+  with Pick or Zoom the objects' position and size, the scale and the
+  units; with the imposition layout tool the columns, rows, gutter and
+  sheet; with the marks placement tool the printer's marks. The tile
+  button turns tiled pages on.
+- Left: Pick, Imposition Layout, Marks Placement and Zoom (click zooms
+  in, Shift+click zooms out, Ctrl and the wheel zoom too).
+- Right-click the preview canvas with any tool for General (Ctrl+E),
+  Layout (Ctrl+L), Separations (Ctrl+S), Prepress (Ctrl+M), zoom in
+  (Ctrl++), zoom out (F3), Go to sheet (Ctrl+G), Full Screen (Ctrl+U),
+  View Color, View Separations, Print (Ctrl+P), Print This Sheet Now
+  (Ctrl+T) and Close Preview (Alt+C). Go to uses one-based physical
+  sheet numbers and keeps the selected ink when available.
+- Auto follows the output settings. Color and Grayscale override the
+  view. Viewing a single ink leaves all configured job plates enabled.
+  Ctrl+T in preview prints the current physical sheet with the job's
+  copies and plates. In the Print dialog it selects Current Page.
+- The sheet on the desktop with the printable area dashed, 3.5 mm in.
+- Bottom: first, previous, "n of m", next and last, then a tab per sheet,
+  or with separations per plate that prints ("Page 1 - Cyan"; empty
+  plates only with Show empty plates, unticked plates left out); Page Up
+  and Page Down go through them. A plate shows the ink's coverage,
+  in the ink's colour with Enable Color, else in grey (black = full ink);
+  registration colour shows on every plate.
+- Status bar: the selection, the printer, and "CMYK Seps" or
+  "Composite".
 - Print sends the job and leaves the preview open, so pages or sheets
   can be sent one at a time (to collate by hand); Print and Close,
   beside it, sends the job and closes the preview (#4072). Print This
@@ -507,6 +621,26 @@ same function (`export::print_sheets`).
     51 and 76 on the first sheet, 25, 50, 75 and 100 on the last; 10
     pages 4 up: 1 4 7 10, 2 5 8 and 3 6 9 over three sheets, the last
     cell of the last two empty.
+- Repeat the pages to fill the sheet (several pages per sheet, #4806,
+  `imposition::Options::repeat_sequence`,
+  `imposition::tests::a_page_sequence_repeats_until_the_sheet_is_full`):
+  the places run on past the last page and take the pages again from the
+  first, in the chosen page order, until every place of every sheet is
+  taken (three labels 2 x 3: 1 2 3 1 2 3). The sheets stay as many as
+  the pages need (ceil(T / N)); each copy is a page of its own with its
+  own crop marks and gaps.
+- Pages per sheet (#4735, `imposition::grid_for_count`,
+  `imposition::most_that_fit`,
+  `imposition::tests::up_to_108_pages_go_on_a_sheet_in_the_grid_that_fits_best`):
+  the menu beside the grid offers 2, 4, 8, 16, 32, 64 and 108 up. Each
+  sets the columns and rows whose product is that count and that print
+  the pages largest on the chosen sheet, min(sheet width / grid width,
+  sheet height / grid height), the gap counted (108 A7 pages on A0:
+  12 x 9); on a sheet fitted to the pages, the squarest grid. Most that
+  fit sets the most pages that fit at their own size: floor((room +
+  gap) / (page + 2 bleed + gap)) each way, the room being the sheet less
+  its margins and the marks' margin, and turns on Keep page size (A8 on
+  A0: 16 x 16). The grid goes up to 32 x 32.
 - Layout presets (#1796): the Preset row at the top of the layout fields
   (Print dialog's Layout tab and Print Preview) lists the layouts saved
   under a name; choosing one sets the imposition, columns and rows, page

@@ -1,4 +1,4 @@
-# Build the MSIX package of TraceDraw for the Microsoft Store.
+# Build the MSIX package of CD Draw for the Microsoft Store.
 #
 # The Store signs the package itself, so this package is not signed. The
 # identity comes from the app's Product identity page in Partner Center,
@@ -61,8 +61,7 @@ New-Item -ItemType Directory -Force (Join-Path $stage 'Assets') | Out-Null
 
 Copy-Item (Join-Path $SrcDir 'tracedraw.exe') $stage
 Copy-Item (Join-Path $SrcDir 'tracedraw-cli.exe') $stage
-# The thumbnail provider the manifest declares for .tdraw files.
-Copy-Item (Join-Path $SrcDir 'tracedraw_thumbnailer.dll') $stage
+Copy-Item -Recurse (Join-Path $SrcDir 'help') (Join-Path $stage 'help')
 foreach ($f in 'README.md', 'LICENSE-MIT', 'LICENSE-APACHE') {
     Copy-Item (Join-Path $root $f) $stage
 }

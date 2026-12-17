@@ -19,9 +19,14 @@ interface. Choose one in [[menu.window > menu.window.workspace]], or on the
   larger, rulers, panels and the status bar are hidden, and two fingers pan
   and pinch to zoom with any tool. Drawings keep their real size.
 
+**Window > Workspace > Custom** is your own layout. Arrange the bars and
+panels as you like and use **Window > Workspace > Save Layout as Custom**;
+from then on Custom is ticked, and choosing Custom after another workspace
+brings that layout back, with any changes you made while Custom was in use.
+
 ## What is kept {#kept}
 
-Everything you change is kept when TraceDraw closes and comes back the next
+Everything you change is kept when CD Draw closes and comes back the next
 time: the options, where each bar sits and which bars show, the tool each
 toolbox group shows, the panels that are open, units, snapping, the settings
 new objects take and what the window shows.

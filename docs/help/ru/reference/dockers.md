@@ -22,7 +22,6 @@
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -56,6 +55,6 @@
   сворачивает панели.
 - Кнопка закрытия в заголовке панели убирает её из вкладок; кнопка сворачивания
   сворачивает область панелей.
-- Оставленные открытыми панели вернутся при следующем запуске TraceDraw.
+- Оставленные открытыми панели вернутся при следующем запуске CD Draw.
 - Сочетания клавиш панелей переключают: нажатие, когда панель впереди,
   скрывает панели.

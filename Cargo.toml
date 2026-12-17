@@ -18,12 +18,12 @@ members = [
 ]
 
 [workspace.package]
-version = "0.53.0"
+version = "0.61.0"
 edition = "2021"
 authors = ["TraceDraw members and contributors"]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/tracedraw/tracedraw"
-homepage = "https://github.com/tracedraw/tracedraw"
+repository = "https://github.com/alefe7z/Cdrtracedraw"
+homepage = "https://github.com/alefe7z/Cdrtracedraw"
 rust-version = "1.89"
 
 [workspace.dependencies]
@@ -61,13 +61,6 @@ opt-level = 3
 lto = "thin"
 codegen-units = 4
 
-# The browser build (wasm32): size matters more than the last percent of speed.
-[profile.web]
-inherits = "release"
-opt-level = "s"
-lto = true
-codegen-units = 1
-
 [profile.dev.package."*"]
 opt-level = 2
 
@@ -76,6 +69,9 @@ opt-level = 2
 # vendor/README.md. Drop it when moving to egui 0.37 or later.
 [patch.crates-io]
 eframe = { path = "vendor/eframe" }
+# egui 0.36.2: a button that shows its frame only under the pointer keeps
+# its size (#6328); see vendor/README.md.
+egui = { path = "vendor/egui" }
 # winit 0.30.13 reporting a graphics tablet's pen pressure on X11 and
 # macOS as a touch with a force (#850); see vendor/README.md. Drop it
 # when a winit release carries pen pressure on those platforms.

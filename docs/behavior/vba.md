@@ -7,7 +7,7 @@ VBA macros for drawing suites use (`scripting::run_vgcore`,
 `apps/tracedraw/src/scripting/vg_model.js` over the `vg_*` host methods
 in `scripting/vg.rs`). Member names, argument names and order, 1-based
 indexes and the `cdr*` constants are the ones those macros are written
-against, so the compiled code calls them unchanged. TraceDraw's own
+against, so the compiled code calls them unchanged. CD Draw's own
 JavaScript object model (the Scripts panel, lengths in millimetres) is
 separate and unchanged.
 
@@ -45,7 +45,7 @@ selection as one object, type `cdrSelectionShape`, with `Shapes`),
 font families by name, from 1: `Count`, `Item`, For Each),
 `ActiveWindow` (`Refresh` accepted without effect; `ActiveView`, below),
 `Documents` (the active drawing only), `Version` "27.0", `VersionMajor`
-27, `VersionMinor`, `Name` "TraceDraw", `Visible`, `Optimization`,
+27, `VersionMinor`, `Name` "CD Draw", `Visible`, `Optimization`,
 `EventsEnabled`, `Refresh`, `CreateColor(ColorString)` ("#RRGGBB",
 "RGB255,USER,r,g,b", "CMYK100,USER,c,m,y,k", "GRAY255,USER,v"),
 `CreateRGBColor`, `CreateCMYKColor`, `CreateGrayColor`,
@@ -58,6 +58,27 @@ and `OpenDocument` raise an error: a macro works on the active drawing.
 the text and percentage go to the status line), `ColorManager`
 (`DefaultColorContext` profile names, `ColorEngine`), `CorelScript`
 (`RedrawScreen`, no effect), `UILanguage`, `CreateStructCreateOptions`.
+
+`VBE` (#5175) is the running macro's own project, enough for a macro
+that installs its form from code: `VBProjects` (that project only) and
+`ActiveVBProject`, with `Name` and `VBComponents` (`Count`, `Item` by
+number or name, For Each, `Add(1)` a module, `Add(2)` a class, `Add(3)`
+a form, `Remove`). A component has `Name` (settable), `Type`,
+`Properties("Caption")`, `("Width")`, `("Height")`, `CodeModule`
+(`CountOfLines`, `CountOfDeclarationLines`, `Lines`, `AddFromString`,
+`InsertLines`, `DeleteLines`, `ReplaceLine`) and, for a form,
+`Designer`: `Caption`, `Width`, `Height` and `Controls` (`Add(ProgID,
+Name)` with `Forms.Label.1`, `Forms.TextBox.1`, `Forms.CommandButton.1`,
+`Forms.CheckBox.1`, `Forms.OptionButton.1`, `Forms.ToggleButton.1`,
+`Forms.ComboBox.1`, `Forms.ListBox.1`; `Remove`, `Count`, `Item`), each
+control with `Name`, `Left`, `Top`, `Width`, `Height`, `Caption`,
+`Text`/`Value`, `ControlTipText`, `Tag`, `Enabled`, `Visible`,
+`Default`, `Cancel`, `MultiLine`, `WordWrap`, `GroupName`, `Font` and
+`AddItem`. What the macro changes is kept in the project and its copy
+when the run ends (or waits for the user): the new form compiles with
+the project and shows with `Show` from the next run on, in later
+sessions too. A script of the Scripts panel has no project, and
+`VBE` raises an error there.
 
 ### Document
 
@@ -95,7 +116,9 @@ name, the page takes that size in its orientation), `LeftX`, `RightX`, `TopY`, `
 ### Layer
 
 `Shapes`, `Name`, `Visible`, `Printable`, `Editable`, `Master`,
-`IsSpecialLayer`, `Page`, `Index`, `Activate`, `Delete`, and the
+`IsSpecialLayer`, `Page`, `Index`, `Activate`, `Delete`,
+`MoveAbove(Layer)` and `MoveBelow(Layer)` (next to a layer of the same
+page, #5176), and the
 creation methods, which give new objects no fill and the default
 outline:
 
@@ -193,8 +216,17 @@ Shared with ranges and the selection:
     Nodes have `PositionX`, `PositionY`, `SetPosition`, `Move`, `Type`
     (`cdrCuspNode`, `cdrSmoothNode`, `cdrSymmetricalNode`), `IsEnding`,
     `SubPathIndex`, `Index` and `Delete`; subpaths have `Nodes`,
-    `Closed`, `StartNode` and `EndNode`; segments have `StartNode` and
-    `EndNode`.
+    `Closed`, `StartNode`, `EndNode`, `Segments` and `Length`; segments
+    (of the curve or of one subpath, in the order of the nodes, a closed
+    subpath ending with the segment back to its first node) have
+    `StartNode`, `EndNode`, `SubPath`, `Index`, `Type`
+    (`cdrLineSegment`, `cdrCurveSegment`), `Length` (along the curve),
+    `StartingControlPointX/Y`, `EndingControlPointX/Y` (a straight
+    segment's are its ends) and `GetPointPositionAt x, y, Offset,
+    OffsetType`, which puts into x and y the point at `Offset` along the
+    segment: `cdrRelativeSegmentOffset` (the default) a share of its
+    length from 0 to 1, `cdrAbsoluteSegmentOffset` a length from its
+    start, `cdrParamSegmentOffset` the curve's own parameter (#5176).
   - `Text`: `Type`, `Replace(OldText, NewText, CaseSensitive)` and
     `Story`, with `Text`, `Font`, `Size` in points, `Bold`, `Italic`,
     `Underline`, `BackgroundColor` (the colour behind the characters,
@@ -252,7 +284,13 @@ Creatable with `New`.
   `Count`, `For Each`.
 - **`Document.Palette`**: the drawing's own palette.
 - **`Palette`:** `Name`, `ColorCount`, `Color(Index)` (1-based, the
-  colour with its name), `Colors`, `FindColor(Name)`.
+  colour with its name), `Colors`, `FindColor(Name)`. On the document
+  palette also `RemoveColor(Index)` and `AddColor(Color, [Index])`; the
+  Palette Manager's palettes are read only.
+- **`Document.AddColorsToDocPalette([AddBitmapColors], [MaxBitmapColors])`**:
+  every colour the drawing's objects use joins the document palette after
+  the colours already there; with `AddBitmapColors`, also the colours each
+  picture uses most, up to `MaxBitmapColors` a picture (16 when left out).
 - A spot colour a macro applies (`ApplyUniformFill`) whose ink the
   drawing does not have yet joins the drawing's ink list under its
   palette name, so exports print it on a plate of its own.
@@ -267,7 +305,7 @@ Creatable with `New`.
   its `StaticID`, so a macro tells it from the rings.
 - **`Outline.ConvertToObject`:** a filled curve of the outline's shape
   and colour right above the object, which loses its outline (the same
-  geometry as Object > Convert Outline to Object).
+  geometry as Object > Convert > Convert Outline to Object).
 - **`CopyToLayer(Layer)`** on a shape, range or selection: copies on that
   layer, in the same place on the page.
 
@@ -309,7 +347,7 @@ member, `cdrWEBP`, added in a later version of the object model), `cdrImageType`
 `cdrEffectType`, `cdrAlignment`, `cdrFontLine`, `cdrFontCase`,
 `cdrSegmentType`, `cdrOutlineType`, `cdrOutlineLineCaps`, `cdrMergeMode`,
 `cdrTransparencyAppliedTo`, `cdrDistributeArea`, `cdrAlignDistributeH`,
-`cdrAlignShapesTo`, and the members TraceDraw defines of
+`cdrAlignShapesTo`, and the members CD Draw defines of
 `cdrTextLanguage` and `cdrCursorShape`.
 
 Checked against published type definitions, not the enumeration pages:
@@ -331,13 +369,13 @@ checked for `CreateRectangle`, `CreateRectangle2`, `CreateEllipse2`,
 `SetPosition`, `SetSize`, `SetSizeEx`, `Move`, `Rotate`, `Duplicate`,
 `ApplyUniformFill`, `ApplyFountainFill`, `RGBAssign`, `CMYKAssign`,
 `CopyAssign`, `ConvertToBitmapEx`, `Resample`, `FindShapes`, `Export`,
-`ExportEx` and `ExportBitmap`. Trailing parameters TraceDraw has no use
+`ExportEx` and `ExportBitmap`. Trailing parameters CD Draw has no use
 for are accepted and ignored.
 
 ### Coverage from published macros
 
 Four published macro projects (60 modules) were read only to count
-which members they call; none of their code is in TraceDraw. The members
+which members they call; none of their code is in CD Draw. The members
 called three times or more, with what they do here (W works; N works with
 no visible effect, because the feature it controls is a window mode or
 does not exist; E raises an error that names the member; F belongs to
@@ -354,6 +392,7 @@ other libraries):
 | Text, Story, Words, Range, Size, Bold, Italic, Font, LineSpacing, Overflow, IsArtisticText | 100, 12, 3, 5, 9, 9, 9, 3, 8, 4, 3 | W (`LanguageID`: E) |
 | Bitmap, ResolutionX, ResolutionY, Mode, ConvertTo, Resample, ExternallyLinked, Resolution | 51, 12, 12, 7, 14, 5, 3, 4 | W |
 | ConvertToBitmapEx, ConvertToCurves | 6, 4 | W |
+| Bitmap.Trace, TraceSettings (Smoothing, CornerSmoothness, DetailLevelPercent, ColorMode, ColorCount, RemoveBackground, MergeAdjacentObjects, RemoveOverlap, GroupObjectsByColor, DeleteOriginalObject), Finish | issue #4537 | W: Finish traces the bitmap with the preset `cdrTrace*` names and the values set, as Image > Trace places it |
 | ClipFrame, ClipFrameParent | 44, 8 | W |
 | EnterEditMode, LeaveEditMode | 3, 3 | N |
 | Effects, DropShadow, Separate, Clear | 14, 6, 7, 14 | W (a separated shadow loses its blur) |
@@ -392,7 +431,7 @@ The remaining rarer members follow the same rules:
   and `DrawingOriginY` (0: the origin is the page corner).
 - Raise a named error: `GetUserClick`, `GetUserArea`, `DesktopLayer`,
   `UserAssignEx`, `PasteSpecial`, `StartShape`, `Fill.Pattern`,
-  `GetPixelColor`, `Quit`, `VBE`.
+  `GetPixelColor`, `Quit` (`VBE` works since #5175, see Application).
 
 Two more published macro projects (#4315: a booklet set-up and a
 batch maker of ID cards from a list) were checked the same way, without
@@ -426,6 +465,43 @@ running them. What they call now works too:
   Title)` picks a folder. The suite's other name for `ScriptTools` is an
   alias (below).
 
+From the booklet imposition and badge macros of #4512:
+
+- `GlobalUserData(Name, Index)` reads and sets values a macro keeps
+  between runs (kept with the app's other macro settings), with
+  `Exists`, `Delete` and `Set`.
+- `GetVolumeInformation` (declared from kernel32) writes a stable serial
+  number, made from the computer's and user's names, into its fourth
+  argument, so licence checks that show or compare it go on.
+- `List() = Split(...)` sets the whole array.
+- `Document.MasterPage`: `SetSize` resizes every page, `ActiveLayer`,
+  `CreateLayer` (a master layer, on every page), `Shapes` and
+  `Layers("name")`; `Layers.Item` also finds master layers and retries
+  without case.
+- `Page.Next`, `Page.Previous` (Nothing at the ends) and `Page.Autofit`
+  (the page takes the size of its drawing, which moves to the corner).
+- Drawing, importing or pasting on another page's layer makes that page
+  the active page, as `ActivePage` and `ActiveSelectionRange` then show.
+- `ShapeRange.Group` of one object gives a group of one;
+  `ShapeRange.All`; `Layer.FindShape` and `Layer.FindShapes`.
+- `ObjectData("Name")` is the object's name.
+- Queries take `@com.Layer.Name`, `@com.Layer.Master`,
+  `@com.Layer.IsSpecialLayer`, the clip frame's `IsNull` (by its own
+  name or the suite's alias; the `com.` prefix is optional) and a bare `!@prop`; a recursive find does not
+  look inside a clip frame's own frame.
+- `Document.Duplicate` opens a copy in a new tab and goes on there;
+  `Document.Name = "..."` sets the tab's title (neither marks the drawing
+  changed).
+- `StructSaveAsOptions` and `StructImportOptions` with their
+  `CreateStruct...` functions; `ImportEx` raises "File not found" at once
+  when the file is missing.
+- `WshShell.SpecialFolders()` with no argument gives the (empty)
+  collection.
+- File paths written with backslashes work on Linux and macOS when no
+  file of that exact name exists.
+- `Unload` asks the form's `UserForm_QueryClose` first (CloseMode 1),
+  and a handler that sets Cancel keeps the form loaded.
+
 Left to keeping going: `FitToFrame`, `ConvertToParagraph`,
 `ConvertToArtistic`, `PrintSettings`, `PrintOut`, the export filter's
 profile flags, and the Windows functions a licence check calls.
@@ -445,7 +521,9 @@ clip frame members).
   `Documents` beyond the active drawing.
 - `Undo` and `Redo` inside a run, `Paste` and `PasteSpecial`.
 - Window and interactive members: `GetUserClick`, `GetUserArea`,
-  `FrameWork`, `VBE`, `Quit`, and the colour picker (`UserAssignEx`).
+  `FrameWork`, `Quit`, and the colour picker (`UserAssignEx`). `VBE`
+  reaches only the running macro's own project, and not the code
+  windows, references or other projects.
 - Arrowheads: `StartArrow` and `EndArrow` read as nothing and setting
   them is ignored.
 - The text's own language (`Story.LanguageID`), texture resolutions,
@@ -508,7 +586,7 @@ clip frame members).
 ## Language
 
 The `tracedraw-vba` crate compiles VBA modules (`.bas`, `.cls`, `.frm`
-code) to JavaScript that runs on the same engine as TraceDraw scripts,
+code) to JavaScript that runs on the same engine as CD Draw scripts,
 over the same object model. This page covers the language; the object
 model is documented with scripting.
 
@@ -632,7 +710,7 @@ lists them; a click on one opens the Macro Editor at its line.
 ### Not supported
 
 These compile and fail at run time with error 445
-`Not supported in TraceDraw: ...` (or 429 for objects):
+`Not supported in CD Draw: ...` (or 429 for objects):
 
 - `Declare` and any Windows API call, except ShellExecute (declared
   under any name, `Alias "ShellExecuteA"` or `"ShellExecuteW"`): a web
@@ -683,7 +761,7 @@ These compile and fail at run time with error 445
 ## Macro files and forms
 
 The `tracedraw-vba-project` crate (`crates/vba-project`) reads the files
-VBA macros come in, so their code and forms can run in TraceDraw. It
+VBA macros come in, so their code and forms can run in CD Draw. It
 follows the public MS-OVBA and MS-OFORMS specifications.
 
 ### Project files
@@ -739,7 +817,7 @@ follows the public MS-OVBA and MS-OFORMS specifications.
 ### Exported module files
 
 - `read_files` takes files and folders, `read_named` (file name, bytes)
-  pairs (for the browser, which has no folders). A folder stands for the
+  pairs. A folder stands for the
   `.bas`, `.cls`, `.frm` and `.frx` files in it; a compound file among
   the files adds its modules.
 - `.bas`: a standard module. `.cls`: a class, its `VERSION 1.0 CLASS`
@@ -843,6 +921,7 @@ follows the public MS-OVBA and MS-OFORMS specifications.
 
 Macro projects written for other drawing suites load and run in the
 desktop app (`apps/tracedraw/src/macros.rs`, `scripting/vba_run.rs`,
+`ui/macros_ui.rs`).
 `ui/macros_ui.rs`). The browser build has no threads to run them on:
 there every macro command (Macro Manager, Run Macro, Macro Editor, Load
 Macro Project, a macro in the menu) opens a message that macros run in
@@ -864,14 +943,14 @@ the desktop version, with OK and a button to the desktop downloads.
   button (vbDefaultButton2 to 4), and returns vbOK (1) to vbNo (7).
   Enter picks the default button; Esc and the close box answer Cancel
   when there is one and OK for a lone OK; Yes No and Abort Retry Ignore
-  must be answered with a button. The title is "TraceDraw" when the
+  must be answered with a button. The title is "CD Draw" when the
   macro gives none.
 - InputBox shows the prompt, a text field with the default, OK and
   Cancel; Cancel, Esc and the close box return "".
 - Debug.Print lines go to the Scripts panel's output.
 - While a macro runs, after a moment a notice at the bottom says so with
   a Stop button. Stop, Esc (with no message or modal form open) and
-  Tools > Macros > Stop Macro end it at its next statement (a loop
+  Tools > Scripts > Macros > Stop Macro end it at its next statement (a loop
   checks every 256 statements), also while it waits for a message or a
   form. What it changed until then stays, as one undo step, and the
   status line says it was stopped.
@@ -926,11 +1005,13 @@ the desktop version, with OK and a button to the desktop downloads.
 
 ### Macro Manager
 
-- Tools > Macros > Macro Manager opens a docker (also in Window >
+- Tools > Scripts > Macros > Macro Manager opens a docker (also in Window >
   Panels) with the loaded projects as a tree: each project, its modules
   with their kind (module, class, form, document), and each module's
   macros (public Subs without arguments).
 - A padlock marks a password-protected project (its code is still
+  read) and modules saved without their code, which cannot run.
+- Load... (Tools > Scripts > Macros > Load Macro Project...) takes a `.gms`
   read) and modules saved without their code, which cannot run. A
   `.gms` whose code is stored packed or encrypted by its maker (no
   project after its header) is not loaded, and the message says it is a
@@ -952,10 +1033,10 @@ the desktop version, with OK and a button to the desktop downloads.
   FileCopy, Dir...), Shell, objects other than `Scripting.Dictionary`
   given to CreateObject, modules without code, and protection. A "!"
   beside the project shows them too.
-- Tools > Macros > Run Macro... (Alt+Shift+F8; Alt+F8 stays the Transformations panel's Rotate) lists every macro of every
+- Tools > Scripts > Macros > Run Macro... (Alt+Shift+F8; Alt+F8 stays the Transformations panel's Rotate) lists every macro of every
   project as "Project > Module.Macro" with a search field; Run, Edit,
   Cancel; Enter runs the chosen one.
-- Tools > Macros also lists each project as a submenu of its macros.
+- Tools > Scripts > Macros also lists each project as a submenu of its macros.
   These are commands: Options > Customization > Commands has them under
   the Macros category (and under Tools), so each macro can get a
   shortcut key. The app has no toolbar editing for any command, so
@@ -963,7 +1044,7 @@ the desktop version, with OK and a button to the desktop downloads.
 
 ### Macro Editor
 
-- Tools > Macros > Macro Editor... (Alt+F11) opens a window on the
+- Tools > Scripts > Macros > Macro Editor... (Alt+F11) opens a window on the
   chosen project (the first one, or a new "Macros" project with a sample
   module when none is loaded): the modules on the left, the code on
   the right with line numbers and VBA colouring (keywords, comments,
@@ -1057,6 +1138,14 @@ JavaScript tabs, Compatibility and Fix.
 
 ### Checks (tests in `macros.rs` and `ui/macros_ui.rs`)
 
+- Given a macro that keeps a count in `GlobalUserData`, reads the volume
+  serial, splits into `parts()`, resizes the master page, walks pages,
+  draws on page 2, names through ObjectData, groups one object, queries,
+  fits the page, imports a missing file, then duplicates and renames the
+  document, then each step prints what VBA would and a second tab named
+  "Badges" opens (#4512).
+- `Unload` of a loaded form fires QueryClose with CloseMode 1; Cancel
+  keeps it, the next Unload goes through (#4512).
 - Given a macro that asks with MsgBox (vbYesNo + vbQuestion, title
   "Ask") and InputBox, when the test answers Yes and "Frame", then the
   box shows style 36 and the default text, the rectangle it draws is

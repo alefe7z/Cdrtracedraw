@@ -39,6 +39,7 @@ pub fn show(app: &mut App, ui: &mut Ui, tab: DockerTab) {
         DockerTab::SelectSame => crate::ui::select_same_docker::select_same(app, ui),
         DockerTab::Scripts => scripts(app, ui),
         DockerTab::Palettes => palettes(app, ui),
+        DockerTab::FillGallery => crate::ui::fill_gallery::fill_gallery(app, ui),
         DockerTab::Lens => lens(app, ui),
         DockerTab::Blend => blend(app, ui),
         DockerTab::Contour => contour(app, ui),
@@ -52,6 +53,7 @@ pub fn show(app: &mut App, ui: &mut Ui, tab: DockerTab) {
         DockerTab::Symbols => symbols(app, ui),
         DockerTab::Pages => pages(app, ui),
         DockerTab::Guidelines => guidelines(app, ui),
+        DockerTab::Grid => crate::ui::grid_docker::grid_panel(app, ui),
         DockerTab::Fonts => fonts(app, ui),
         DockerTab::FontSampler => crate::ui::font_sampler::font_sampler(app, ui),
         DockerTab::Corners => corners(app, ui),
@@ -61,17 +63,22 @@ pub fn show(app: &mut App, ui: &mut Ui, tab: DockerTab) {
         DockerTab::VectorMosaic => crate::ui::vector_mosaic_docker::vector_mosaic(app, ui),
         DockerTab::PictureMosaic => crate::ui::picture_mosaic_docker::picture_mosaic(app, ui),
         DockerTab::ShapeGenerator => crate::ui::shape_gen_docker::shape_generator(app, ui),
+        DockerTab::PathPattern => crate::ui::path_pattern_docker::path_pattern(app, ui),
+        DockerTab::PaletteGenerator => crate::ui::palette_gen_docker::palette_generator(app, ui),
+        DockerTab::ColorHub => crate::ui::color_hub::color_hub(app, ui),
+        DockerTab::MathShapes => crate::ui::math_shapes_docker::math_shapes(app, ui),
         DockerTab::SymbolScatter => crate::ui::symbol_scatter_docker::symbol_scatter(app, ui),
         DockerTab::FrameGenerator => crate::ui::frame_gen_docker::frame_generator(app, ui),
         DockerTab::Mockup => crate::ui::mockup_docker::mockup(app, ui),
         DockerTab::Shape3d => crate::ui::shape3d_docker::shape_3d(app, ui),
         DockerTab::Shelf => crate::ui::shelf_docker::shelf(app, ui),
         DockerTab::Export => crate::ui::export_docker::export_docker(app, ui),
+        DockerTab::QuickExport => crate::ui::quick_export_docker::quick_export_docker(app, ui),
         DockerTab::Comments => crate::ui::comments_docker::comments_docker(app, ui),
-        DockerTab::AiGenerate => crate::ui::ai_generate_docker::ai_generate(app, ui),
         DockerTab::Effects => crate::ui::effects_docker::effects_docker(app, ui),
         DockerTab::Macros => crate::ui::macros_ui::manager(app, ui),
         DockerTab::PrintMerge => crate::ui::print_merge_docker::print_merge(app, ui),
+        DockerTab::TraceCut => crate::ui::tracecut::docker(app, ui),
         DockerTab::PixelLayers
         | DockerTab::PixelSelection
         | DockerTab::PixelRetouch
@@ -79,7 +86,12 @@ pub fn show(app: &mut App, ui: &mut Ui, tab: DockerTab) {
         | DockerTab::PixelEffects
         | DockerTab::PixelImage
         | DockerTab::PixelHistogram
-        | DockerTab::PixelHints => crate::ui::pixel_mode::docker_body(app, ui, tab),
+        | DockerTab::PixelHints
+        | DockerTab::PixelNavigator
+        | DockerTab::PixelHistory
+        | DockerTab::PixelChannels
+        | DockerTab::PixelColor
+        | DockerTab::PixelInfo => crate::ui::pixel_mode::docker_body(app, ui, tab),
         _ => {}
     }
 }
@@ -612,6 +624,9 @@ fn styles_list(app: &mut App, ui: &mut Ui) {
     let mut changed = false;
     let mut remove = None;
     let mut apply = None;
+    let mut keep = None;
+    let mut add_lib: Vec<usize> = Vec::new();
+    let mut drop_lib = None;
     for (i, os) in st.iter_mut().enumerate() {
         ui.horizontal(|ui| {
             style_swatches(ui, &os.fill, &os.stroke);
@@ -694,8 +709,64 @@ fn styles_list(app: &mut App, ui: &mut Ui) {
             {
                 remove = Some(i);
             }
+            // Kept for every drawing, new ones starting with it (#4416).
+            if ui
+                .add(crate::ui::btn_icons::Ib::new("docker.style_keep_for_all").small())
+                .rich_tip(crate::ui::tips::keyed("docker.style_keep_for_all"))
+                .clicked()
+            {
+                keep = Some(i);
+            }
         });
         ui.add_space(2.0);
+    }
+    if let Some(i) = keep {
+        app.keep_style_for_all(i);
+    }
+    // The styles kept for every drawing that this one lacks (#4416).
+    let missing = app.library_styles_missing();
+    if !missing.is_empty() {
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.strong(tr("docker.style_library"));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .add(crate::ui::btn_icons::Ib::new("docker.style_add_all").small())
+                    .rich_tip(crate::ui::tips::keyed("docker.style_add_all"))
+                    .clicked()
+                {
+                    add_lib = missing.clone();
+                }
+            });
+        });
+        for &k in &missing {
+            let st = app.settings.object_style_library[k].clone();
+            ui.horizontal(|ui| {
+                style_swatches(ui, &st.fill, &st.stroke);
+                ui.label(&st.name);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .small_button("\u{00D7}")
+                        .rich_tip(tr("docker.style_library_remove"))
+                        .clicked()
+                    {
+                        drop_lib = Some(k);
+                    }
+                    if ui
+                        .add(crate::ui::btn_icons::Ib::new("docker.style_add_to_drawing").small())
+                        .rich_tip(crate::ui::tips::keyed("docker.style_add_to_drawing"))
+                        .clicked()
+                    {
+                        add_lib = vec![k];
+                    }
+                });
+            });
+        }
+    }
+    if let Some(k) = drop_lib {
+        app.settings.object_style_library.remove(k);
+    } else if !add_lib.is_empty() {
+        app.add_library_styles(&add_lib);
     }
     if let Some(i) = remove {
         st.remove(i);
@@ -837,9 +908,34 @@ fn find_replace(app: &mut App, ui: &mut Ui) {
                 "find.properties",
                 "find.properties_desc",
             ));
+        ui.radio_value(&mut st.kind, 3, tr("find.colors"))
+            .rich_tip(crate::ui::tips::keyed("find.colors"));
     });
     if st.kind == 2 {
         find_properties(app, ui, &mut st);
+        app.find_state = st;
+        return;
+    }
+    if st.kind == 3 {
+        // Colours are found and replaced by Replace Color (one colour for
+        // another, in the drawing or the selection) and changed to another
+        // colour model by Convert Colors (#4729, #4704).
+        ui.label(egui::RichText::new(tr("find.colors_note")).weak());
+        ui.horizontal_wrapped(|ui| {
+            let on = app.has_document();
+            if ui
+                .add_enabled(on, crate::ui::btn_icons::Ib::new("menu.tools.replace_color"))
+                .clicked()
+            {
+                app.replace_color_dialog();
+            }
+            if ui
+                .add_enabled(on, crate::ui::btn_icons::Ib::new("menu.tools.convert_colors"))
+                .clicked()
+            {
+                app.convert_colors_dialog();
+            }
+        });
         app.find_state = st;
         return;
     }
@@ -1128,6 +1224,19 @@ fn find_properties(app: &mut App, ui: &mut Ui, st: &mut crate::ui::dialogs::Find
                 }
             });
             ui.end_row();
+            // A new size with the new font, or alone (#5597).
+            ui.checkbox(&mut pf.set_size, tr("find.font_size"))
+                .rich_tip(crate::ui::tips::pair("find.font_size", "find.set_size_desc"));
+            ui.add_enabled_ui(pf.set_size, |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut pf.new_size)
+                        .range(0.5..=3000.0)
+                        .speed(0.1)
+                        .suffix(" pt"),
+                )
+                .rich_tip(crate::ui::tips::pair("find.font_size", "find.set_size_desc"));
+            });
+            ui.end_row();
             // Which characters take the new font (#2585).
             ui.label("");
             ui.add_enabled_ui(pf.set_font, |ui| {
@@ -1397,13 +1506,25 @@ fn scripts(app: &mut App, ui: &mut Ui) {
         .show(ui, |ui| script_editor(app, ui));
     ui.separator();
     ui.strong(tr("docker.output"));
+    // One read-only text box, so a drag or Ctrl+A selects every line and
+    // Ctrl+C copies them all; it takes the docker's free height, so a
+    // taller docker shows more of a long output (#5599).
+    let out_height = (ui.available_height() - 48.0).max(140.0);
     egui::ScrollArea::vertical()
         .id_salt("script_out")
-        .max_height(140.0)
+        .max_height(out_height)
+        .stick_to_bottom(true)
         .show(ui, |ui| {
-            for line in &app.scripts_output {
-                ui.label(egui::RichText::new(line).monospace().size(11.0));
-            }
+            let text = script_output_text(&app.scripts_output);
+            ui.add(
+                egui::TextEdit::multiline(&mut text.as_str())
+                    .id_salt("script_out_text")
+                    .font(egui::FontId::monospace(11.0))
+                    .desired_width(f32::INFINITY)
+                    .desired_rows(1)
+                    .frame(egui::Frame::NONE),
+            )
+            .on_hover_text(tr("docker.output_tip"));
         });
     dim(
         ui,
@@ -1413,6 +1534,12 @@ fn scripts(app: &mut App, ui: &mut Ui) {
             "docker.scripts_hint"
         }),
     );
+}
+
+/// The Scripts docker's output as one text, a line for each printed
+/// line (#5599).
+fn script_output_text(lines: &[String]) -> String {
+    lines.join("\n")
 }
 
 /// Continue, Step and Stop for a script in the debugger, where it is,
@@ -1549,12 +1676,7 @@ fn current_effect<F: Fn(&Effect) -> bool>(app: &App, f: F) -> Option<Effect> {
 }
 
 fn lens(app: &mut App, ui: &mut Ui) {
-    if let Some(Effect::Lens(l)) = current_effect(app, |e| matches!(e, Effect::Lens(_))) {
-        if app.lens_synced_to != app.selection.first().copied() {
-            app.lens = crate::lens::LensSettings::from_lens(&l);
-            app.lens_synced_to = app.selection.first().copied();
-        }
-    }
+    app.sync_lens_panel();
     let keys = crate::lens::LENS_KEYS;
     crate::ui::keynav::ComboBox::from_id_salt("lens_kind")
         .selected_text(tr(keys[app.lens.kind]))
@@ -1562,6 +1684,9 @@ fn lens(app: &mut App, ui: &mut Ui) {
             for (i, k) in keys.iter().enumerate() {
                 if ui.selectable_label(app.lens.kind == i, tr(k)).clicked() {
                     app.lens.kind = i;
+                    // Transparency starts with the object's own colour
+                    // (#5654).
+                    app.lens_takes_fill();
                     // Tinted grayscale starts black: plain grays (#2800).
                     if i == 9 && app.lens.color == tracedraw_core::Color::WHITE {
                         app.lens.color = tracedraw_core::Color::BLACK;
@@ -1810,42 +1935,16 @@ fn blend_pic(
 
 use egui::Color32;
 
-/// Where the blend's start and end objects sit along its path, in % of
-/// its length: changing either moves the object there (#2946).
-pub(crate) fn blend_path_ends(app: &mut App, ui: &mut Ui, opt: &tracedraw_core::live::BlendOptions) {
-    let (a, b) = opt.path_ends();
-    let (mut from, mut to) = (a * 100.0, b * 100.0);
-    let mut moved = false;
-    for (key, v) in [
-        ("docker.blend_path_start", &mut from),
-        ("docker.blend_path_end", &mut to),
-    ] {
-        ui.horizontal(|ui| {
-            ui.label(tr(key));
-            moved |= ui
-                .add(
-                    crate::ui::field::NumField::new(v)
-                        .range(0.0..=100.0)
-                        .speed(0.5)
-                        .max_decimals(1)
-                        .suffix(" %"),
-                )
-                .rich_tip(crate::ui::tips::keyed(key))
-                .changed();
-        });
-    }
-    if moved {
-        app.set_blend_path_ends(from / 100.0, to / 100.0);
-    }
-}
-
-/// The Blend docker: steps or spacing, rotation with Loop, the path
-/// options, the acceleration of objects and colours (with Apply to
-/// sizing, Link acceleration and Reset), the way the colours turn, and
-/// Apply for two selected objects.
+/// The Blend docker, laid out as the owner's reference: the steps and
+/// spacing pictures, the steps and spacing fields, the rotation with
+/// Loop and the path options, Acceleration (Object, Colour, Apply sizing,
+/// Link acceleration, Reset), Colour Blend, Apply, a folding part with
+/// Map Nodes, Split and the fuse buttons, and the start, end and path
+/// menus at the bottom.
 fn blend(app: &mut App, ui: &mut Ui) {
-    use crate::ui::docker_form::section;
     use tracedraw_core::live::{BlendOptions, ColorBlend};
+    // Where the fields and check boxes begin, from the panel's left.
+    const COL: f32 = 70.0;
     let cur = app.selected_blends().into_iter().next().map(|(_, e)| e);
     let (mut steps, mut accel_o, mut accel_c, mut rot, mut rotate_on_path, has_path, mut opt) =
         match &cur {
@@ -1882,8 +1981,42 @@ fn blend(app: &mut App, ui: &mut Ui) {
     // apply.
     let follows = has_path || opt.bend.is_some();
     let mut spacing_mm = opt.spacing.unwrap_or(app.blend_spacing_mm);
-    // Steps or spacing: spacing needs a path.
+    let left = ui.max_rect().left();
+    let full = ui.available_width();
+    // A thin line across the panel.
+    let line = |ui: &mut Ui| {
+        let (r, _) = ui.allocate_exact_size(egui::vec2(full, 9.0), egui::Sense::hover());
+        ui.painter()
+            .hline(r.x_range(), r.center().y, egui::Stroke::new(1.0, Tokens::border()));
+    };
+    // A heading with its line running to the panel's right edge.
+    let heading = |ui: &mut Ui, text: String| {
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            let t = ui.label(text);
+            let y = t.rect.center().y;
+            let x0 = t.rect.right() + 8.0;
+            let x1 = left + full;
+            if x1 > x0 {
+                ui.painter()
+                    .hline(x0..=x1, y, egui::Stroke::new(1.0, Tokens::border()));
+            }
+        });
+        ui.add_space(2.0);
+    };
+    // Moves the cursor of a row to `x` from the panel's left.
+    let to = |ui: &mut Ui, x: f32| {
+        let gap = left + x - ui.cursor().left();
+        if gap > 0.0 {
+            ui.add_space(gap);
+        }
+    };
+    let field_w = (full - COL - 40.0).clamp(60.0, 170.0);
+
+    // The steps and spacing pictures.
+    ui.add_space(2.0);
     ui.horizontal(|ui| {
+        to(ui, COL + 8.0);
         let by_spacing = opt.spacing.is_some();
         if blend_pic(
             ui,
@@ -1926,12 +2059,26 @@ fn blend(app: &mut App, ui: &mut Ui) {
             changed = true;
         }
     });
+    line(ui);
+
+    // The steps, with their picture, and the spacing under them.
     ui.horizontal(|ui| {
-        ui.label(tr("docker.steps"));
+        to(ui, COL - 22.0);
+        small_pic(ui, opt.spacing.is_none(), |p, r, c| {
+            let s = egui::Stroke::new(1.0, c);
+            let a = egui::Rect::from_min_size(r.left_top(), egui::vec2(6.0, 6.0));
+            let b = egui::Rect::from_min_size(r.right_bottom() - egui::vec2(6.0, 6.0), egui::vec2(6.0, 6.0));
+            p.rect_stroke(a, 0.0, s, egui::StrokeKind::Inside);
+            p.rect_stroke(b, 0.0, s, egui::StrokeKind::Inside);
+            p.line_segment([a.right_bottom(), b.left_top()], s);
+        });
+        to(ui, COL);
         changed |= ui
             .add_enabled(
                 opt.spacing.is_none(),
-                crate::ui::field::NumField::new(&mut steps).range(1..=999),
+                crate::ui::field::NumField::new(&mut steps)
+                    .width(field_w)
+                    .range(1..=999),
             )
             .rich_tip(crate::ui::tips::pair(
                 "docker.steps",
@@ -1940,15 +2087,27 @@ fn blend(app: &mut App, ui: &mut Ui) {
             .changed();
     });
     ui.horizontal(|ui| {
-        ui.label(tr("docker.blend_spacing"));
+        to(ui, COL - 22.0);
+        small_pic(ui, opt.spacing.is_some(), |p, r, c| {
+            let s = egui::Stroke::new(1.0, c);
+            let y = r.center().y;
+            p.line_segment([egui::pos2(r.left(), y), egui::pos2(r.right(), y)], s);
+            for (x, d) in [(r.left(), 3.0), (r.right(), -3.0)] {
+                p.line_segment([egui::pos2(x, y), egui::pos2(x + d, y - 3.0)], s);
+                p.line_segment([egui::pos2(x, y), egui::pos2(x + d, y + 3.0)], s);
+            }
+        });
+        to(ui, COL);
         let units = app.units;
         let mut v = units.from_mm(spacing_mm);
         if ui
             .add_enabled(
                 opt.spacing.is_some(),
                 crate::ui::field::NumField::new(&mut v)
+                    .width(field_w)
                     .speed(0.1)
-                    .max_decimals(3)
+                    .max_decimals(4)
+                    .local_decimals()
                     .suffix(format!(" {}", units.short())),
             )
             .rich_tip(crate::ui::tips::keyed("docker.blend_spacing"))
@@ -1961,71 +2120,105 @@ fn blend(app: &mut App, ui: &mut Ui) {
         }
     });
     app.blend_spacing_mm = spacing_mm;
+    line(ui);
+
+    // The rotation, then Loop and the path options.
     ui.horizontal(|ui| {
-        ui.label(tr("docker.rotation"));
+        to(ui, COL - 18.0);
+        small_pic(ui, true, |p, r, c| {
+            let s = egui::Stroke::new(1.0, c);
+            let ctr = r.center();
+            let pts: Vec<egui::Pos2> = (0..=10)
+                .map(|k| {
+                    let a = std::f32::consts::PI * (0.9 + 1.3 * k as f32 / 10.0);
+                    ctr + egui::vec2(a.cos(), a.sin()) * 6.0
+                })
+                .collect();
+            let end = *pts.last().unwrap_or(&ctr);
+            p.add(egui::Shape::line(pts, s));
+            p.line_segment([end, end + egui::vec2(-3.0, 0.0)], s);
+            p.line_segment([end, end + egui::vec2(0.0, 3.0)], s);
+            p.rect_stroke(
+                egui::Rect::from_center_size(ctr, egui::vec2(5.0, 5.0)),
+                0.0,
+                s,
+                egui::StrokeKind::Inside,
+            );
+        });
+        to(ui, COL + 4.0);
         changed |= ui
             .add(
                 crate::ui::field::NumField::new(&mut rot)
+                    .width(field_w - 4.0)
                     .range(-3600.0..=3600.0)
                     .speed(1.0)
-                    .max_decimals(1)
-                    .suffix("\u{b0}"),
+                    .fixed_decimals(1)
+                    .local_decimals(),
             )
             .rich_tip(crate::ui::tips::pair(
                 "docker.rotation",
                 "toolbar.blend_rotation_desc",
             ))
             .changed();
+        ui.label("\u{b0}");
     });
-    changed |= ui
-        .add_enabled(
-            rot != 0.0,
-            egui::Checkbox::new(&mut opt.loop_rotation, tr("docker.blend_loop")),
-        )
-        .rich_tip(crate::ui::tips::keyed("docker.blend_loop"))
-        .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_loop"))
-        .changed();
-    changed |= ui
-        .add_enabled(
-            has_path,
-            egui::Checkbox::new(&mut opt.full_path, tr("docker.blend_full_path")),
-        )
-        .rich_tip(crate::ui::tips::keyed("docker.blend_full_path"))
-        .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_full_path"))
-        .changed();
-    changed |= ui
-        .add_enabled(
-            follows,
-            egui::Checkbox::new(&mut rotate_on_path, tr("docker.rotate_all_objects")),
-        )
-        .rich_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
-        .rich_disabled_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
-        .changed();
-    // Two groups: object by object, each in its own colours.
-    changed |= ui
-        .checkbox(&mut opt.by_parts, tr("docker.blend_by_parts"))
-        .rich_tip(crate::ui::tips::keyed("docker.blend_by_parts"))
-        .changed();
-    // A bent line (the round handle in its middle, Blend tool) made
-    // straight again.
-    if opt.bend.is_some()
-        && ui
-            .ibutton("docker.blend_straighten")
-            .rich_tip(crate::ui::tips::keyed("docker.blend_straighten"))
-            .clicked()
-    {
-        opt.bend = None;
-        changed = true;
-    }
-    if has_path {
-        blend_path_ends(app, ui, &opt);
-    }
-    section(ui, Some(&tr("docker.blend_acceleration")));
-    ui.spacing_mut().slider_width = (ui.available_width() - 80.0).clamp(80.0, 200.0);
     ui.horizontal(|ui| {
-        ui.label(tr("docker.blend_object"));
+        to(ui, COL + 4.0);
+        ui.vertical(|ui| {
+            changed |= ui
+                .add_enabled(
+                    rot != 0.0,
+                    egui::Checkbox::new(&mut opt.loop_rotation, tr("docker.blend_loop")),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.blend_loop"))
+                .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_loop"))
+                .changed();
+            changed |= ui
+                .add_enabled(
+                    has_path,
+                    egui::Checkbox::new(&mut opt.full_path, tr("docker.blend_full_path")),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.blend_full_path"))
+                .rich_disabled_tip(crate::ui::tips::keyed("docker.blend_full_path"))
+                .changed();
+            changed |= ui
+                .add_enabled(
+                    follows,
+                    egui::Checkbox::new(&mut rotate_on_path, tr("docker.rotate_all_objects")),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
+                .rich_disabled_tip(crate::ui::tips::keyed("docker.rotate_all_objects"))
+                .changed();
+        });
+    });
+
+    // Acceleration.
+    heading(ui, tr("docker.blend_acceleration"));
+    let slider_row = |ui: &mut Ui, label: String, add: &mut dyn FnMut(&mut Ui)| {
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(COL - 4.0, 22.0),
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| {
+                    ui.set_min_width(COL - 4.0);
+                    ui.label(label);
+                },
+            );
+            to(ui, COL + 4.0);
+            ui.spacing_mut().slider_width = (left + full - ui.cursor().left() - 4.0).max(40.0);
+            add(ui);
+        });
+    };
+    let link_on = app.blend_link_accel;
+    slider_row(ui, tr("docker.blend_object"), &mut |ui| {
         if ui
-            .add(crate::ui::Slider::new(&mut accel_o, -1.0..=1.0).show_value(false))
+            .add(
+                crate::ui::Slider::new(&mut accel_o, -1.0..=1.0)
+                    .show_value(false)
+                    .ticks(false)
+                    .trailing_fill(true)
+                    .round_thumb(true),
+            )
             .rich_tip(crate::ui::tips::pair(
                 "docker.blend_object",
                 "docker.object_acceleration_desc",
@@ -2033,17 +2226,20 @@ fn blend(app: &mut App, ui: &mut Ui) {
             .changed()
         {
             changed = true;
-            if app.blend_link_accel {
+            if link_on {
                 accel_c = accel_o;
             }
         }
     });
-    ui.horizontal(|ui| {
-        ui.label(tr("docker.blend_color"));
+    slider_row(ui, tr("docker.blend_color"), &mut |ui| {
         if ui
             .add_enabled(
-                !app.blend_link_accel,
-                crate::ui::Slider::new(&mut accel_c, -1.0..=1.0).show_value(false),
+                !link_on,
+                crate::ui::Slider::new(&mut accel_c, -1.0..=1.0)
+                    .show_value(false)
+                    .ticks(false)
+                    .trailing_fill(true)
+                    .round_thumb(true),
             )
             .rich_tip(crate::ui::tips::pair(
                 "docker.blend_color",
@@ -2054,34 +2250,41 @@ fn blend(app: &mut App, ui: &mut Ui) {
             changed = true;
         }
     });
-    changed |= ui
-        .checkbox(&mut opt.accel_sizing, tr("docker.blend_apply_sizing"))
-        .rich_tip(crate::ui::tips::keyed("docker.blend_apply_sizing"))
-        .changed();
-    let mut link = app.blend_link_accel;
-    if ui
-        .checkbox(&mut link, tr("docker.blend_link_accel"))
-        .rich_tip(crate::ui::tips::keyed("docker.blend_link_accel"))
-        .changed()
-    {
-        app.blend_link_accel = link;
-        if link && accel_c != accel_o {
-            accel_c = accel_o;
-            changed = true;
-        }
-    }
-    // One row high: laid out right to left over the whole rest of the
-    // panel, it pushed Color Blend out of sight (#815).
+    ui.horizontal(|ui| {
+        to(ui, COL + 4.0);
+        ui.vertical(|ui| {
+            changed |= ui
+                .checkbox(&mut opt.accel_sizing, tr("docker.blend_apply_sizing"))
+                .rich_tip(crate::ui::tips::keyed("docker.blend_apply_sizing"))
+                .changed();
+            let mut link = app.blend_link_accel;
+            if ui
+                .checkbox(&mut link, tr("docker.blend_link_accel"))
+                .rich_tip(crate::ui::tips::keyed("docker.blend_link_accel"))
+                .changed()
+            {
+                app.blend_link_accel = link;
+                if link && accel_c != accel_o {
+                    accel_c = accel_o;
+                    changed = true;
+                }
+            }
+        });
+    });
     ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), 24.0),
+        egui::vec2(full, 28.0),
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
             if ui
                 .add_enabled(
                     accel_o != 0.0 || accel_c != 0.0,
-                    crate::ui::btn_icons::Ib::new("docker.reset").min_size(egui::vec2(90.0, 22.0)),
+                    egui::Button::new(tr("docker.reset")).min_size(egui::vec2(70.0, 24.0)),
                 )
                 .rich_tip(crate::ui::tips::pair(
+                    "docker.reset",
+                    "docker.blend_reset_desc",
+                ))
+                .rich_disabled_tip(crate::ui::tips::pair(
                     "docker.reset",
                     "docker.blend_reset_desc",
                 ))
@@ -2093,8 +2296,11 @@ fn blend(app: &mut App, ui: &mut Ui) {
             }
         },
     );
-    section(ui, Some(&tr("docker.blend_color_blend")));
+
+    // Colour Blend.
+    heading(ui, tr("docker.blend_color_blend"));
     ui.horizontal(|ui| {
+        to(ui, COL + 4.0);
         for (how, key) in [
             (ColorBlend::Direct, "docker.blend_direct"),
             (ColorBlend::Clockwise, "docker.blend_clockwise"),
@@ -2105,24 +2311,21 @@ fn blend(app: &mut App, ui: &mut Ui) {
         ] {
             let on = opt.color_blend == how;
             if blend_pic(ui, &tr(key), on, true, |p, r, c| {
-                let s = egui::Stroke::new(1.3, c);
+                let s = egui::Stroke::new(1.2, c);
                 let ctr = r.center();
                 let rad = r.width().min(r.height()) / 2.0;
+                // A circle with a smaller one inside and the way round.
+                p.circle_stroke(ctr, rad, s);
+                p.circle_stroke(ctr, rad * 0.45, s);
                 match how {
                     ColorBlend::Direct => {
-                        p.line_segment([r.left_bottom(), r.right_top()], s);
+                        p.line_segment([ctr + egui::vec2(-rad, rad), ctr], s);
                     }
                     _ => {
-                        let pts: Vec<egui::Pos2> = (0..=12)
-                            .map(|k| {
-                                let a = std::f32::consts::PI * (0.15 + 1.4 * k as f32 / 12.0);
-                                let a = if how == ColorBlend::Clockwise { -a } else { a };
-                                ctr + egui::vec2(a.cos(), a.sin()) * rad
-                            })
-                            .collect();
-                        let end = *pts.last().unwrap_or(&ctr);
-                        p.add(egui::Shape::line(pts, s));
-                        p.circle_filled(end, 2.2, c);
+                        let sign = if how == ColorBlend::Clockwise { 1.0 } else { -1.0 };
+                        let a = ctr + egui::vec2(-rad * 0.7, rad * 0.7);
+                        p.line_segment([a, a + egui::vec2(sign * 3.0, 0.0)], s);
+                        p.line_segment([a, a + egui::vec2(0.0, -sign * 3.0)], s);
                     }
                 }
             }) && !on
@@ -2136,25 +2339,30 @@ fn blend(app: &mut App, ui: &mut Ui) {
     // changes once in both ends (#1568).
     if let Some((_, linked)) = app.blend_text_ends() {
         let mut on = linked;
-        if ui
-            .checkbox(&mut on, tr("docker.blend_link_text"))
-            .rich_tip(crate::ui::tips::keyed("docker.blend_link_text"))
-            .changed()
-        {
-            app.set_blend_text_link(on);
-        }
+        ui.horizontal(|ui| {
+            to(ui, COL + 4.0);
+            if ui
+                .checkbox(&mut on, tr("docker.blend_link_text"))
+                .rich_tip(crate::ui::tips::keyed("docker.blend_link_text"))
+                .changed()
+            {
+                app.set_blend_text_link(on);
+            }
+        });
     }
+    line(ui);
+
     // Apply: two objects selected and no blend yet, a blend between them
     // with these settings (#815).
-    let two = cur.is_none() && app.selection.len() == 2;
+    let two = cur.is_none() && app.selection.len() >= 2;
     let apply = ui
         .allocate_ui_with_layout(
-            egui::vec2(ui.available_width(), 28.0),
+            egui::vec2(full, 28.0),
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
                 ui.add_enabled(
                     two,
-                    crate::ui::btn_icons::Ib::new("docker.apply").min_size(egui::vec2(90.0, 22.0)),
+                    egui::Button::new(tr("docker.apply")).min_size(egui::vec2(84.0, 24.0)),
                 )
                 .rich_tip(crate::ui::tips::pair(
                     "docker.apply",
@@ -2173,75 +2381,258 @@ fn blend(app: &mut App, ui: &mut Ui) {
     if apply {
         app.blend_selection(steps, accel_o, accel_c, rot);
     }
-    if let Some(Effect::Blend { .. }) = cur {
-        if changed {
-            app.change_blends("Blend", |e| {
-                let mut e = e.clone();
-                if let Effect::Blend {
-                    steps: s,
-                    accel_objects,
-                    accel_colors,
-                    rotation,
-                    rotate_on_path: r,
-                    options,
-                    ..
-                } = &mut e
-                {
-                    *s = steps;
-                    *accel_objects = accel_o;
-                    *accel_colors = accel_c;
-                    *rotation = rot;
-                    *r = rotate_on_path;
-                    *options = opt;
+    let is_blend = matches!(cur, Some(Effect::Blend { .. }));
+    if is_blend && changed {
+        app.change_blends("Blend", |e| {
+            let mut e = e.clone();
+            if let Effect::Blend {
+                steps: s,
+                accel_objects,
+                accel_colors,
+                rotation,
+                rotate_on_path: r,
+                options,
+                ..
+            } = &mut e
+            {
+                *s = steps;
+                *accel_objects = accel_o;
+                *accel_colors = accel_c;
+                *rotation = rot;
+                *r = rotate_on_path;
+                *options = opt;
+            }
+            Some(e)
+        });
+    }
+
+    // The folding part: a chevron, then Map Nodes, Fuse Start, Split and
+    // Fuse End.
+    let open_id = egui::Id::new("blend_docker_more_open");
+    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
+    let (cr, chev) = ui.allocate_exact_size(egui::vec2(full, 12.0), egui::Sense::click());
+    {
+        let c = cr.center();
+        let ink = if chev.hovered() {
+            Tokens::text()
+        } else {
+            Tokens::text_dim()
+        };
+        let s = egui::Stroke::new(1.0, ink);
+        let d = if open { -2.0 } else { 2.0 };
+        ui.painter()
+            .line_segment([c + egui::vec2(-4.0, -d), c + egui::vec2(0.0, d)], s);
+        ui.painter()
+            .line_segment([c + egui::vec2(0.0, d), c + egui::vec2(4.0, -d)], s);
+    }
+    if chev
+        .rich_tip(crate::ui::tips::keyed("docker.blend_more"))
+        .clicked()
+    {
+        open = !open;
+        ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
+    }
+    if open {
+        let half = ((full - 6.0) / 2.0).max(40.0);
+        for keys in [
+            ["docker.blend_map_nodes", "docker.blend_fuse_start"],
+            ["docker.blend_split", "docker.blend_fuse_end"],
+        ] {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for key in keys {
+                    // Not in CD Draw yet: shown as the reference has them.
+                    ui.add_enabled(
+                        false,
+                        egui::Button::new(tr(key)).min_size(egui::vec2(half, 24.0)),
+                    )
+                    .rich_disabled_tip(crate::ui::tips::keyed(key));
                 }
-                Some(e)
             });
         }
-        section(ui, None);
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .ibutton("docker.new_path")
-                .rich_tip(crate::ui::tips::keyed("docker.new_path"))
-                .clicked()
-            {
+    }
+    line(ui);
+
+    // The start, end and path menus.
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let start = menu_pic(ui, has_path && is_blend, "docker.blend_start_menu", |p, r, c| {
+            let s = egui::Stroke::new(1.2, c);
+            p.vline(r.left() + 1.0, r.y_range(), s);
+            let y = r.center().y;
+            p.line_segment([egui::pos2(r.left() + 3.0, y), egui::pos2(r.right(), y)], s);
+            p.line_segment([egui::pos2(r.left() + 3.0, y), egui::pos2(r.left() + 7.0, y - 4.0)], s);
+            p.line_segment([egui::pos2(r.left() + 3.0, y), egui::pos2(r.left() + 7.0, y + 4.0)], s);
+        });
+        let end = menu_pic(ui, has_path && is_blend, "docker.blend_end_menu", |p, r, c| {
+            let s = egui::Stroke::new(1.2, c);
+            p.vline(r.right() - 1.0, r.y_range(), s);
+            let y = r.center().y;
+            p.line_segment([egui::pos2(r.left(), y), egui::pos2(r.right() - 3.0, y)], s);
+            p.line_segment([egui::pos2(r.right() - 3.0, y), egui::pos2(r.right() - 7.0, y - 4.0)], s);
+            p.line_segment([egui::pos2(r.right() - 3.0, y), egui::pos2(r.right() - 7.0, y + 4.0)], s);
+        });
+        let path = menu_pic(ui, true, "docker.blend_path_menu", |p, r, c| {
+            let s = egui::Stroke::new(1.2, c);
+            let pts: Vec<egui::Pos2> = (0..=10)
+                .map(|k| {
+                    let t = k as f32 / 10.0;
+                    egui::pos2(
+                        r.left() + t * r.width(),
+                        r.bottom() - (t * std::f32::consts::PI).sin() * r.height() * 0.8,
+                    )
+                })
+                .collect();
+            p.add(egui::Shape::line(pts, s));
+        });
+        let menu = |resp: &egui::Response, id: &str, body: &mut dyn FnMut(&mut Ui)| {
+            egui::Popup::menu(resp)
+                .id(egui::Id::new(id))
+                .style(crate::ui::menus::menu_popup_style)
+                .show(|ui| {
+                    ui.set_min_width(200.0);
+                    body(ui);
+                });
+        };
+        menu(&start, "blend_start_menu", &mut |ui| {
+            blend_path_end(app, ui, &opt, true);
+        });
+        menu(&end, "blend_end_menu", &mut |ui| {
+            blend_path_end(app, ui, &opt, false);
+        });
+        menu(&path, "blend_path_menu", &mut |ui| {
+            use crate::ui::menus::item;
+            if item(ui, "docker.new_path", "", is_blend) {
                 app.pending_blend_path = true;
                 app.status = tr("status.click_blend_path");
             }
-            if has_path
-                && ui
-                    .ibutton("docker.detach_path")
-                    .rich_tip(crate::ui::tips::keyed("docker.detach_path"))
-                    .clicked()
-            {
+            if item(ui, "docker.detach_path", "", is_blend && has_path) {
                 app.detach_blend_path();
             }
+            // A bent line (the round handle in its middle, Blend tool)
+            // made straight again.
+            if item(ui, "docker.blend_straighten", "", is_blend && opt.bend.is_some()) {
+                let mut o = opt;
+                o.bend = None;
+                app.blend_options = o;
+                app.change_blends("Blend", |e| {
+                    let mut e = e.clone();
+                    if let Effect::Blend { options, .. } = &mut e {
+                        options.bend = None;
+                    }
+                    Some(e)
+                });
+            }
+            crate::ui::menus::sep(ui);
+            // Two groups: object by object, each in its own colours.
+            let mut parts = opt.by_parts;
             if ui
-                .ibutton("docker.clear_blend")
-                .rich_tip(crate::ui::tips::keyed("docker.clear_blend"))
-                .clicked()
+                .checkbox(&mut parts, tr("docker.blend_by_parts"))
+                .rich_tip(crate::ui::tips::keyed("docker.blend_by_parts"))
+                .changed()
             {
+                let mut o = app.blend_options;
+                o.by_parts = parts;
+                app.blend_options = o;
+                if is_blend {
+                    app.change_blends("Blend", |e| {
+                        let mut e = e.clone();
+                        if let Effect::Blend { options, .. } = &mut e {
+                            options.by_parts = parts;
+                        }
+                        Some(e)
+                    });
+                }
+            }
+            crate::ui::menus::sep(ui);
+            if item(ui, "docker.clear_blend", "", is_blend) {
                 app.clear_blend();
             }
-            if ui
-                .ibutton("docker.break_apart")
-                .rich_tip(crate::ui::tips::pair(
-                    "docker.break_apart",
-                    "toolbar.effect_break_apart_desc",
-                ))
-                .clicked()
-            {
+            if item(ui, "docker.break_apart", "", is_blend) {
                 app.break_effect_groups();
             }
         });
+    });
+    if !is_blend && !two {
+        dim(ui, tr("docker.blend_hint"));
+    }
+}
+
+/// A 16-point picture beside a Blend docker field.
+fn small_pic(ui: &mut Ui, on: bool, draw: impl Fn(&egui::Painter, egui::Rect, Color32)) {
+    let (r, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+    let ink = if on { Tokens::text() } else { Tokens::text_dim() };
+    draw(ui.painter(), r.shrink(1.0), ink);
+}
+
+/// A picture button with the small corner mark of a menu, at the bottom
+/// of the Blend docker; its response opens the menu.
+fn menu_pic(
+    ui: &mut Ui,
+    enabled: bool,
+    tip: &str,
+    draw: impl Fn(&egui::Painter, egui::Rect, Color32),
+) -> egui::Response {
+    let sense = if enabled {
+        egui::Sense::click()
     } else {
-        let two = app.selection.len() == 2;
-        let tip = crate::ui::tips::pair("docker.apply", "docker.blend_apply_desc");
-        if crate::ui::docker_form::wide_button(ui, "docker.apply", two, &tip) {
-            app.blend_selection(steps, accel_o, accel_c, rot);
-        }
-        if !two {
-            dim(ui, tr("docker.blend_hint"));
-        }
+        egui::Sense::hover()
+    };
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(28.0, 24.0), sense);
+    let ink = if enabled {
+        Tokens::text()
+    } else {
+        Tokens::text_dim()
+    };
+    if enabled && resp.hovered() {
+        ui.painter().rect_stroke(
+            r,
+            2.0,
+            egui::Stroke::new(1.0, Tokens::border()),
+            egui::StrokeKind::Inside,
+        );
+    }
+    draw(ui.painter(), r.shrink2(egui::vec2(7.0, 6.0)), ink);
+    let m = r.right_bottom() + egui::vec2(-3.0, -3.0);
+    ui.painter().add(egui::Shape::convex_polygon(
+        vec![m, m + egui::vec2(-4.0, 0.0), m + egui::vec2(0.0, -4.0)],
+        ink,
+        egui::Stroke::NONE,
+    ));
+    resp.rich_tip(crate::ui::tips::keyed(tip))
+}
+
+/// Where the blend's start (or end) object sits along its path, in % of
+/// its length, in the start (or end) menu (#2946).
+fn blend_path_end(
+    app: &mut App,
+    ui: &mut Ui,
+    opt: &tracedraw_core::live::BlendOptions,
+    start: bool,
+) {
+    let (a, b) = opt.path_ends();
+    let (mut from, mut to) = (a * 100.0, b * 100.0);
+    let (key, v) = if start {
+        ("docker.blend_path_start", &mut from)
+    } else {
+        ("docker.blend_path_end", &mut to)
+    };
+    let mut moved = false;
+    ui.horizontal(|ui| {
+        ui.label(tr(key));
+        moved |= ui
+            .add(
+                crate::ui::field::NumField::new(v)
+                    .range(0.0..=100.0)
+                    .speed(0.5)
+                    .max_decimals(1)
+                    .suffix(" %"),
+            )
+            .rich_tip(crate::ui::tips::keyed(key))
+            .changed();
+    });
+    if moved {
+        app.set_blend_path_ends(from / 100.0, to / 100.0);
     }
 }
 
@@ -2798,15 +3189,37 @@ fn object_data(app: &mut App, ui: &mut Ui) {
     let mut data = s.data.clone();
     let mut changed = false;
     let mut remove = None;
-    egui::Grid::new("objdata").num_columns(3).show(ui, |ui| {
-        ui.strong(tr("docker.field"));
-        ui.strong(tr("docker.value"));
+    // The fields' formats (#4506): a value shows by its field's format.
+    let formats = app.doc().metadata.data_formats.clone();
+    let mut new_format: Option<tracedraw_core::data_format::DataFieldFormat> = None;
+    // The Field and Value columns are dragged wider or narrower by their
+    // headings, a double-click fits them again (#5489).
+    let widths_id = egui::Id::new("object_data_widths");
+    let mut widths: [f32; 2] = ui.data(|d| d.get_temp(widths_id)).unwrap_or(OBJDATA_WIDTHS);
+    egui::Grid::new("objdata").num_columns(4).show(ui, |ui| {
+        for (k, key) in ["docker.field", "docker.value"].into_iter().enumerate() {
+            let head = ui
+                .add_sized(
+                    [widths[k], ui.spacing().interact_size.y],
+                    egui::Label::new(egui::RichText::new(tr(key)).strong()).sense(egui::Sense::click_and_drag()),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.data_column_width"));
+            if head.hovered() || head.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeColumn);
+            }
+            if head.dragged() {
+                widths[k] = resized_column(widths[k], head.drag_delta().x);
+            }
+            if head.double_clicked() {
+                widths[k] = OBJDATA_WIDTHS[k];
+            }
+        }
         ui.label("");
         ui.end_row();
         for (i, (k, v)) in data.iter_mut().enumerate() {
             let field = egui::Id::new(("object_data_field", i));
             let (_, typed) = kept_text(ui, field, s.id, &k.clone(), |ui, text| {
-                ui.add(egui::TextEdit::singleline(text).desired_width(90.0))
+                ui.add(egui::TextEdit::singleline(text).desired_width(widths[0]))
                     .rich_tip(crate::ui::tips::pair(
                         "docker.field",
                         "docker.data_field_desc",
@@ -2817,17 +3230,32 @@ fn object_data(app: &mut App, ui: &mut Ui) {
                 changed = true;
             }
             let field = egui::Id::new(("object_data_value", i));
-            let (_, typed) = kept_text(ui, field, s.id, &v.clone(), |ui, text| {
-                ui.add(egui::TextEdit::singleline(text).desired_width(120.0))
-                    .rich_tip(crate::ui::tips::pair(
-                        "docker.value",
-                        "docker.data_value_desc",
-                    ))
-            });
+            let format = formats
+                .iter()
+                .find(|f| f.field == *k && f.kind != tracedraw_core::data_format::DataKind::Text);
+            let (resp, typed) = data_value_field(ui, field, s.id, &v.clone(), format, widths[1]);
+            resp.rich_tip(crate::ui::tips::pair(
+                "docker.value",
+                "docker.data_value_desc",
+            ));
             if let Some(value) = typed {
                 *v = value;
                 changed = true;
             }
+            // The field's format: as typed, number, money, percentage or
+            // date (#4506).
+            let mut f = formats
+                .iter()
+                .find(|f| f.field == *k)
+                .cloned()
+                .unwrap_or_else(|| tracedraw_core::data_format::DataFieldFormat::new(k));
+            ui.imenu_button("docker.data_format", |ui| {
+                if data_format_menu(ui, &mut f, v) {
+                    new_format = Some(f.clone());
+                }
+            })
+            .response
+            .rich_tip(crate::ui::tips::keyed("docker.data_format"));
             if ui
                 .small_button("x")
                 .rich_tip(crate::ui::tips::keyed("docker.data_remove"))
@@ -2838,6 +3266,7 @@ fn object_data(app: &mut App, ui: &mut Ui) {
             ui.end_row();
         }
     });
+    ui.data_mut(|d| d.insert_temp(widths_id, widths));
     if let Some(i) = remove {
         data.remove(i);
         changed = true;
@@ -2863,8 +3292,25 @@ fn object_data(app: &mut App, ui: &mut Ui) {
             }
         }
     });
+    // Empty every value of the selected objects in one step (#4497).
+    let any_value = app
+        .selected_shapes()
+        .iter()
+        .any(|s| s.data.iter().any(|(_, v)| !v.is_empty()));
+    if any_value
+        && ui
+            .ibutton("docker.data_clear_all")
+            .rich_tip(crate::ui::tips::keyed("docker.data_clear_all"))
+            .clicked()
+    {
+        clear_object_data(app);
+        return;
+    }
+    if let Some(f) = new_format {
+        set_data_format(app, f);
+    }
     if changed {
-        app.run(Command::SetObjectData { shape: s.id, data });
+        set_object_data(app, s.id, data);
     }
     // Copy the fields to the other selected objects (#3262).
     if app.selected_shapes().len() > 1
@@ -2878,19 +3324,39 @@ fn object_data(app: &mut App, ui: &mut Ui) {
     {
         app.copy_object_data_to_selection();
     }
-    // Summary of a cost field across the selection.
-    let total: f64 = app
-        .selected_shapes()
-        .iter()
-        .filter_map(|s| {
-            s.data
-                .iter()
-                .find(|(k, _)| k == "Cost")
-                .and_then(|(_, v)| v.parse::<f64>().ok())
-        })
-        .sum();
+    // Summary of a cost field across the selection; a group without a
+    // cost of its own counts the costs of its objects, so grouping them
+    // keeps the total (#5488).
+    let total: f64 = app.selected_shapes().iter().map(group_cost).sum();
     if total > 0.0 {
         ui.label(trf("docker.total_cost", &[("v", &format!("{total:.2}"))]));
+    }
+}
+
+/// The Field and Value columns' widths at first.
+const OBJDATA_WIDTHS: [f32; 2] = [90.0, 120.0];
+
+/// A column `w` wide dragged by `dx`, kept between a narrow and a wide
+/// limit.
+fn resized_column(w: f32, dx: f32) -> f32 {
+    (w + dx).clamp(SHEET_MIN_W, SHEET_MAX_W * 2.0)
+}
+
+/// The Cost of `s`: its own Cost field, else for a group (or clip frame)
+/// the costs of its objects added up.
+fn group_cost(s: &tracedraw_core::Shape) -> f64 {
+    if let Some(v) = s
+        .data
+        .iter()
+        .find(|(k, _)| k == "Cost")
+        .and_then(|(_, v)| sheet_number(v))
+    {
+        return v;
+    }
+    match &s.kind {
+        ShapeKind::Group { children } => children.iter().map(group_cost).sum(),
+        ShapeKind::ClipFrame { contents, .. } => contents.iter().map(group_cost).sum(),
+        _ => 0.0,
     }
 }
 
@@ -2967,23 +3433,82 @@ fn sheet_number(v: &str) -> Option<f64> {
     t.parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
-/// The total of column `col` over the top rows (depth 0, so a group and
-/// its objects are not counted twice): `None` unless some value is a
-/// number and every filled one is.
+/// The total of column `col`: each listed object's value counted once,
+/// a group's own value standing for its objects', and the objects of a
+/// group without one counted instead (#3928: groups of priced parts
+/// showed no total). `None` unless some value is a number and every
+/// filled one counted is.
 fn sheet_total(rows: &[SheetRow], col: &str) -> Option<f64> {
     let mut sum = 0.0;
     let mut any = false;
-    for r in rows.iter().filter(|r| r.depth == 0) {
-        let Some((_, v)) = r.data.iter().find(|(k, _)| k == col) else {
-            continue;
-        };
-        if v.trim().is_empty() {
-            continue;
+    // For each depth above the row: whether the object there was counted.
+    let mut counted: Vec<bool> = Vec::new();
+    for r in rows {
+        counted.truncate(r.depth);
+        let under_counted = counted.iter().any(|c| *c);
+        let value = r
+            .data
+            .iter()
+            .find(|(k, _)| k == col)
+            .map(|(_, v)| v.trim())
+            .filter(|v| !v.is_empty());
+        let take = !under_counted && value.is_some();
+        if take {
+            sum += sheet_number(value.unwrap_or_default())?;
+            any = true;
         }
-        sum += sheet_number(v)?;
-        any = true;
+        counted.push(take);
     }
     any.then_some(sum)
+}
+
+/// A column's total as the sheet shows it: in the column's format when
+/// it is a number's (#4506), else with two decimals.
+fn sheet_total_text(app: &App, col: &str, t: f64) -> String {
+    use tracedraw_core::data_format::DataKind;
+    match app.doc().metadata.data_format(col) {
+        Some(f) if f.kind != DataKind::Date => f.show(&t.to_string()),
+        _ => format!("{t:.2}"),
+    }
+}
+
+/// The sheet as rows of text to print (#4634): the headings, each object
+/// numbered as the sheet numbers it (the objects of its groups
+/// indented), and the totals.
+fn sheet_table(
+    rows: &[SheetRow],
+    cols: &[String],
+    total: impl Fn(&str, f64) -> String,
+) -> Vec<Vec<String>> {
+    let mut out = vec![std::iter::once("#".to_string()).chain(cols.iter().cloned()).collect()];
+    let mut n = 0;
+    for r in rows {
+        let num = if r.depth == 0 {
+            n += 1;
+            n.to_string()
+        } else {
+            format!("{}-", "  ".repeat(r.depth))
+        };
+        let mut line = vec![num];
+        for c in cols {
+            line.push(
+                r.data
+                    .iter()
+                    .find(|(k, _)| k == c)
+                    .map(|(_, v)| v.clone())
+                    .unwrap_or_default(),
+            );
+        }
+        out.push(line);
+    }
+    let totals: Vec<String> = cols
+        .iter()
+        .map(|c| sheet_total(rows, c).map(|t| total(c, t)).unwrap_or_default())
+        .collect();
+    if totals.iter().any(|t| !t.is_empty()) {
+        out.push(std::iter::once(tr("docker.data_sheet_total")).chain(totals).collect());
+    }
+    out
 }
 
 /// The object data sheet: the fields of the selected objects (or of the
@@ -3005,7 +3530,14 @@ fn data_sheet_window(app: &mut App, ctx: &egui::Context, open: &mut bool) {
     };
     let rows = sheet_rows(&roots, levels);
     let cols = sheet_columns(&rows);
+    // The columns' widths (#4495): each as wide as its longest value or
+    // its name, unless dragged wider or narrower by its heading (a
+    // double-click on the heading fits it again).
+    let widths_id = egui::Id::new("object_data_sheet_widths");
+    let mut set_widths: std::collections::HashMap<String, f32> =
+        ctx.data(|d| d.get_temp(widths_id)).unwrap_or_default();
     let mut edit: Option<(ShapeId, String, String)> = None;
+    let mut print_sheet = false;
     egui::Window::new(tr("docker.data_sheet"))
         .id(egui::Id::new("object_data_sheet"))
         .open(open)
@@ -3015,6 +3547,11 @@ fn data_sheet_window(app: &mut App, ctx: &egui::Context, open: &mut bool) {
             ui.horizontal(|ui| {
                 ui.label(tr("docker.data_sheet_levels"));
                 ui.add(egui::DragValue::new(&mut levels).range(0..=9));
+                // The sheet as a table in a drawing of its own, to print
+                // (#4634).
+                if ui.add(crate::ui::btn_icons::Ib::new("dialog.print")).clicked() {
+                    print_sheet = true;
+                }
             });
             ui.separator();
             egui::ScrollArea::both().show(ui, |ui| {
@@ -3022,9 +3559,47 @@ fn data_sheet_window(app: &mut App, ctx: &egui::Context, open: &mut bool) {
                     .striped(true)
                     .num_columns(cols.len() + 1)
                     .show(ui, |ui| {
+                        let font = egui::TextStyle::Body.resolve(ui.style());
+                        let text_w = |ui: &Ui, t: &str| {
+                            ui.painter()
+                                .layout_no_wrap(t.to_string(), font.clone(), egui::Color32::WHITE)
+                                .size()
+                                .x
+                        };
+                        let widths: Vec<f32> = cols
+                            .iter()
+                            .map(|c| {
+                                set_widths.get(c).copied().unwrap_or_else(|| {
+                                    sheet_fit_width(
+                                        std::iter::once(text_w(ui, c)).chain(rows.iter().map(|r| {
+                                            r.data
+                                                .iter()
+                                                .find(|(k, _)| k == c)
+                                                .map_or(0.0, |(_, v)| text_w(ui, v))
+                                        })),
+                                    )
+                                })
+                            })
+                            .collect();
                         ui.label("");
-                        for c in &cols {
-                            ui.strong(c);
+                        for (c, w) in cols.iter().zip(&widths) {
+                            let head = ui.add_sized(
+                                [*w, ui.spacing().interact_size.y],
+                                egui::Label::new(egui::RichText::new(c).strong())
+                                    .sense(egui::Sense::click_and_drag()),
+                            );
+                            if head.hovered() || head.dragged() {
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeColumn);
+                            }
+                            if head.dragged() {
+                                set_widths.insert(
+                                    c.clone(),
+                                    (w + head.drag_delta().x).clamp(SHEET_MIN_W, SHEET_MAX_W * 2.0),
+                                );
+                            }
+                            if head.double_clicked() {
+                                set_widths.remove(c);
+                            }
                         }
                         ui.end_row();
                         let mut n = 0;
@@ -3045,11 +3620,22 @@ fn data_sheet_window(app: &mut App, ctx: &egui::Context, open: &mut bool) {
                                     .find(|(k, _)| k == c)
                                     .map(|(_, v)| v.clone())
                                     .unwrap_or_default();
-                                let field = egui::Id::new(("object_data_sheet_cell", ci));
-                                let (_, typed) =
-                                    kept_text(ui, field, (r.id, ci), &stored, |ui, text| {
-                                        ui.add(egui::TextEdit::singleline(text).desired_width(80.0))
-                                    });
+                                // Each cell keeps its own typing: one key a
+                                // column let the rows above wipe what was
+                                // typed in a lower row, so only formatted
+                                // fields such as Cost could be edited
+                                // (#5494).
+                                let field = egui::Id::new(("object_data_sheet_cell", r.id, ci));
+                                let w = widths.get(ci).copied().unwrap_or(SHEET_MIN_W);
+                                let format = app.doc().metadata.data_format(c).cloned();
+                                let (_, typed) = data_value_field(
+                                    ui,
+                                    field,
+                                    (r.id, ci),
+                                    &stored,
+                                    format.as_ref(),
+                                    w,
+                                );
                                 if let Some(v) = typed {
                                     edit = Some((r.id, c.clone(), v));
                                 }
@@ -3059,7 +3645,7 @@ fn data_sheet_window(app: &mut App, ctx: &egui::Context, open: &mut bool) {
                         ui.strong(tr("docker.data_sheet_total"));
                         for c in &cols {
                             match sheet_total(&rows, c) {
-                                Some(t) => ui.strong(format!("{t:.2}")),
+                                Some(t) => ui.strong(sheet_total_text(app, c, t)),
                                 None => ui.label(""),
                             };
                         }
@@ -3067,7 +3653,14 @@ fn data_sheet_window(app: &mut App, ctx: &egui::Context, open: &mut bool) {
                     });
             });
         });
-    ctx.data_mut(|d| d.insert_temp(levels_id, levels));
+    ctx.data_mut(|d| {
+        d.insert_temp(levels_id, levels);
+        d.insert_temp(widths_id, set_widths);
+    });
+    if print_sheet {
+        let table = sheet_table(&rows, &cols, |c, t| sheet_total_text(app, c, t));
+        app.print_data_sheet(&table);
+    }
     if let Some((id, field, value)) = edit {
         if let Some(s) = app.doc().find_shape(id) {
             let mut data = s.data.clone();
@@ -3075,9 +3668,70 @@ fn data_sheet_window(app: &mut App, ctx: &egui::Context, open: &mut bool) {
                 Some((_, v)) => *v = value,
                 None => data.push((field, value)),
             }
-            app.run(Command::SetObjectData { shape: id, data });
+            set_object_data(app, id, data);
         }
     }
+}
+
+/// Give object `id` the fields `data`, in one undo step. A Name field
+/// typed or changed names the object too, as the Objects docker shows it
+/// (#4504).
+pub(crate) fn set_object_data(app: &mut App, id: ShapeId, data: Vec<(String, String)>) {
+    let field = |d: &[(String, String)]| {
+        d.iter()
+            .find(|(k, _)| k == "Name")
+            .map(|(_, v)| v.trim().to_string())
+    };
+    let before = app.doc().find_shape(id).and_then(|s| field(&s.data));
+    let name = field(&data).filter(|n| Some(n) != before.as_ref());
+    let mut cmds = vec![Command::SetObjectData { shape: id, data }];
+    if let Some(n) = name {
+        cmds.push(Command::SetShapeName {
+            shape: id,
+            name: (!n.is_empty()).then_some(n),
+        });
+    }
+    if let Err(e) = app.engine.run_batch("Object Data", &cmds) {
+        app.status = e.to_string();
+    }
+}
+
+/// Empty every field value of the selected objects, keeping the field
+/// names, as one undo step (#4497). An emptied Name field clears the
+/// object's name too.
+pub(crate) fn clear_object_data(app: &mut App) {
+    let mut cmds = Vec::new();
+    for s in app.selected_shapes() {
+        if s.data.iter().all(|(_, v)| v.is_empty()) {
+            continue;
+        }
+        let named = s.data.iter().any(|(k, v)| k == "Name" && !v.trim().is_empty());
+        let data = s.data.iter().map(|(k, _)| (k.clone(), String::new())).collect();
+        cmds.push(Command::SetObjectData { shape: s.id, data });
+        if named {
+            cmds.push(Command::SetShapeName {
+                shape: s.id,
+                name: None,
+            });
+        }
+    }
+    if cmds.is_empty() {
+        return;
+    }
+    if let Err(e) = app.engine.run_batch("Clear Object Data", &cmds) {
+        app.status = e.to_string();
+    }
+}
+
+/// The narrowest and the widest a data sheet column fits itself to.
+const SHEET_MIN_W: f32 = 60.0;
+const SHEET_MAX_W: f32 = 360.0;
+
+/// The width of a data sheet column whose texts (its name and values)
+/// are `texts` wide: the widest with the field's margins, kept between
+/// [`SHEET_MIN_W`] and [`SHEET_MAX_W`] (#4495).
+fn sheet_fit_width(texts: impl Iterator<Item = f32>) -> f32 {
+    (texts.fold(0.0f32, f32::max) + 12.0).clamp(SHEET_MIN_W, SHEET_MAX_W)
 }
 
 /// The Hyperlink field of the Links and Bookmarks docker.
@@ -3091,6 +3745,113 @@ pub fn hyperlink_field_id() -> egui::Id {
 /// elsewhere), the text typed when it differs from `stored`. `of` names
 /// what the field shows the text of (the object selected), so text typed
 /// for one object is never shown or stored for another.
+/// A value field of Object Data: shown in its field's format while it
+/// is not being typed in, as typed while it is (#4506). What was typed,
+/// once the field is left, comes back as with [`kept_text`].
+fn data_value_field(
+    ui: &mut Ui,
+    field: egui::Id,
+    of: impl std::hash::Hash + std::fmt::Debug + Clone,
+    stored: &str,
+    format: Option<&tracedraw_core::data_format::DataFieldFormat>,
+    width: f32,
+) -> (egui::Response, Option<String>) {
+    let of_id = egui::Id::new(of.clone());
+    let edit_id = field.with(of_id);
+    let key = field.with("typed");
+    let typing = ui.memory(|m| m.has_focus(edit_id))
+        || ui
+            .data(|d| d.get_temp::<(egui::Id, String)>(key))
+            .is_some_and(|(o, _)| o == of_id);
+    if let Some(f) = format.filter(|_| !typing) {
+        let mut shown = f.show(stored);
+        let resp = ui.add(
+            egui::TextEdit::singleline(&mut shown)
+                .id(edit_id)
+                .desired_width(width),
+        );
+        // Clicked into: the value as typed from the next frame on.
+        if resp.has_focus() {
+            ui.data_mut(|d| d.insert_temp(key, (of_id, stored.to_string())));
+        }
+        return (resp, None);
+    }
+    let mut out = None;
+    let (_, typed) = kept_text(ui, field, of, stored, |ui, text| {
+        let r = ui.add(
+            egui::TextEdit::singleline(text)
+                .id(edit_id)
+                .desired_width(width),
+        );
+        out = Some(r.clone());
+        r
+    });
+    let resp = out.unwrap_or_else(|| ui.label(""));
+    (resp, typed)
+}
+
+/// The format menu of an Object Data field (#4506): its kind and the
+/// kind's choices, with `sample` shown as it would be. True when
+/// something changed.
+fn data_format_menu(
+    ui: &mut Ui,
+    f: &mut tracedraw_core::data_format::DataFieldFormat,
+    sample: &str,
+) -> bool {
+    use tracedraw_core::data_format::{DataKind, DATE_LAYOUTS};
+    let before = f.clone();
+    ui.set_min_width(200.0);
+    for k in DataKind::ALL {
+        ui.radio_value(&mut f.kind, k, tr(k.key()));
+    }
+    match f.kind {
+        DataKind::Number | DataKind::Currency | DataKind::Percent => {
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label(tr("data_format.decimals"));
+                ui.add(egui::DragValue::new(&mut f.decimals).range(0..=6));
+            });
+            ui.checkbox(&mut f.thousands, tr("data_format.thousands"));
+            ui.checkbox(&mut f.decimal_comma, tr("data_format.decimal_comma"));
+            if f.kind == DataKind::Currency {
+                ui.horizontal(|ui| {
+                    ui.label(tr("data_format.symbol"));
+                    ui.add(egui::TextEdit::singleline(&mut f.symbol).desired_width(48.0));
+                });
+                ui.checkbox(&mut f.symbol_after, tr("data_format.symbol_after"));
+            }
+        }
+        DataKind::Date => {
+            ui.separator();
+            for l in DATE_LAYOUTS {
+                ui.radio_value(&mut f.date, l.to_string(), l);
+            }
+        }
+        DataKind::Text => {}
+    }
+    if !sample.trim().is_empty() {
+        ui.separator();
+        ui.label(
+            egui::RichText::new(f.show(sample))
+                .color(crate::theme::Tokens::text_dim()),
+        );
+    }
+    *f != before
+}
+
+/// Keep `f` as the format of its field, in the drawing, as one undo
+/// step (#4506); a field shown as typed keeps no format.
+pub(crate) fn set_data_format(app: &mut App, f: tracedraw_core::data_format::DataFieldFormat) {
+    let mut metadata = app.doc().metadata.clone();
+    metadata.data_formats.retain(|o| o.field != f.field);
+    if f.kind != tracedraw_core::data_format::DataKind::Text {
+        metadata.data_formats.push(f);
+    }
+    if metadata != app.doc().metadata {
+        app.run(Command::SetMetadata { metadata });
+    }
+}
+
 pub(crate) fn kept_text(
     ui: &mut Ui,
     field: egui::Id,
@@ -3231,7 +3992,7 @@ fn symbols(app: &mut App, ui: &mut Ui) {
             .rich_disabled_tip(crate::ui::tips::keyed("docker.new_symbol"))
             .clicked()
         {
-            app.create_symbol_from_selection();
+            app.create_symbol_and_name();
         }
         // Every group copying the selected one becomes an instance where
         // it stood, labels staying text (#2343).
@@ -3251,6 +4012,12 @@ fn symbols(app: &mut App, ui: &mut Ui) {
             app.revert_symbol_instances();
         }
     });
+    // A double-click on an instance edits it where it stands (#5088).
+    ui.checkbox(&mut app.settings.symbols_in_place, tr("docker.symbols_in_place"))
+        .rich_tip(crate::ui::tips::pair(
+            "docker.symbols_in_place",
+            "docker.symbols_in_place_desc",
+        ));
     let syms: Vec<(usize, String)> = app
         .doc()
         .symbols
@@ -3263,116 +4030,52 @@ fn symbols(app: &mut App, ui: &mut Ui) {
     let mut thumbs = std::mem::take(&mut app.symbol_thumbs);
     thumbs.begin_frame();
     let drawing = (app.engine.instance(), app.engine.revision());
+    let four = app.settings.symbols_four_lines;
     for (i, name) in syms {
+        if four {
+            // Four lines a symbol (#3497): the picture at the left
+            // spanning them, then the name, the uses, and the buttons
+            // two to a line, each half the room, so a narrow panel cuts
+            // none of them.
+            ui.horizontal_top(|ui| {
+                symbol_picture_sized(app, ui, &mut thumbs, drawing, i, SYMBOL_PICTURE_TALL);
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    symbol_name(app, ui, i, &name);
+                    let uses = symbol_uses(app.doc(), i);
+                    dim(ui, trf("docker.instances_n", &[("n", &uses.to_string())]));
+                    let half = ((ui.available_width() - ui.spacing().item_spacing.x) / 2.0).max(40.0);
+                    ui.horizontal(|ui| {
+                        if editing == Some(i) {
+                            symbol_finish_cancel(app, ui, Some(half));
+                        } else {
+                            symbol_insert(app, ui, i, Some(half));
+                            symbol_edit(app, ui, i, Some(half));
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        symbol_duplicate(app, ui, i, Some(half));
+                        symbol_replace(app, ui, i, count, Some(half));
+                    });
+                });
+            });
+            ui.add_space(4.0);
+            continue;
+        }
         ui.horizontal(|ui| {
             // What the symbol draws, beside its name (#3249).
             symbol_picture(app, ui, &mut thumbs, drawing, i);
-            // A double click on the name renames the symbol in place.
-            let renaming = app
-                .symbol_rename
-                .as_ref()
-                .filter(|(idx, _)| *idx == i)
-                .map(|(_, s)| s.clone());
-            if let Some(mut text) = renaming {
-                let resp = ui.add(egui::TextEdit::singleline(&mut text).desired_width(90.0));
-                if !resp.has_focus() && !resp.lost_focus() {
-                    resp.request_focus();
-                }
-                if ui.input(|inp| inp.key_pressed(egui::Key::Escape)) {
-                    app.symbol_rename = None;
-                } else if resp.lost_focus() || ui.input(|inp| inp.key_pressed(egui::Key::Enter)) {
-                    app.rename_symbol(i, text.clone());
-                    app.symbol_rename = None;
-                } else {
-                    app.symbol_rename = Some((i, text));
-                }
-            } else {
-                let resp = ui.label(&name).rich_tip(tr("docker.rename_symbol_tip"));
-                if resp.double_clicked() {
-                    app.symbol_rename = Some((i, name.clone()));
-                }
-            }
-            if ui
-                .small_button(tr("docker.insert"))
-                .rich_tip(crate::ui::tips::pair(
-                    "docker.insert",
-                    "docker.insert_symbol_desc",
-                ))
-                .clicked()
-            {
-                app.insert_symbol_instance(i);
-            }
+            symbol_name(app, ui, i, &name);
+            symbol_insert(app, ui, i, None);
             // Edit: the symbol's objects edited on the page; Finish while
             // they are (#1980).
             if editing == Some(i) {
-                if ui
-                    .small_button(tr("clip.finish"))
-                    .rich_tip(tr("menu.object.symbol_finish"))
-                    .clicked()
-                {
-                    app.finish_clip_frame_edit();
-                }
-                // Cancel: the edit ends and the symbol stays as it was
-                // (#3437).
-                if ui
-                    .small_button(tr("docker.cancel_symbol_edit"))
-                    .rich_tip(tr("docker.cancel_symbol_edit_tip"))
-                    .clicked()
-                {
-                    app.cancel_symbol_edit();
-                }
-            } else if ui
-                .add_enabled(
-                    app.clip_frame_edit.is_none(),
-                    crate::ui::btn_icons::Ib::new("docker.edit_symbol").small(),
-                )
-                .rich_tip(crate::ui::tips::pair(
-                    "docker.edit_symbol",
-                    "docker.edit_symbol_desc",
-                ))
-                .clicked()
-            {
-                app.edit_symbol(i);
-            }
-            // A copy of the symbol, placed nowhere (#3437).
-            if ui
-                .add_enabled(
-                    app.clip_frame_edit.is_none(),
-                    crate::ui::btn_icons::Ib::new("docker.duplicate_symbol").small(),
-                )
-                .rich_tip(tr("docker.duplicate_symbol_tip"))
-                .clicked()
-            {
-                app.duplicate_symbol(i);
-            }
-            // Replace: merge this symbol into another. The first press
-            // picks the source, a press on another symbol's button merges
-            // the source into it.
-            let picking = app.symbol_replace_source;
-            let label = if picking == Some(i) {
-                tr("dialog.cancel")
-            } else if picking.is_some() {
-                tr("docker.replace_target")
+                symbol_finish_cancel(app, ui, None);
             } else {
-                tr("docker.replace_symbol")
-            };
-            if ui
-                .add_enabled(
-                    count > 1 && app.clip_frame_edit.is_none(),
-                    egui::Button::new(label).small(),
-                )
-                .rich_tip(tr("docker.replace_symbol_tip"))
-                .clicked()
-            {
-                match picking {
-                    Some(src) if src == i => app.symbol_replace_source = None,
-                    Some(src) => {
-                        app.merge_symbols(src, i);
-                        app.symbol_replace_source = None;
-                    }
-                    None => app.symbol_replace_source = Some(i),
-                }
+                symbol_edit(app, ui, i, None);
             }
+            symbol_duplicate(app, ui, i, None);
+            symbol_replace(app, ui, i, count, None);
             let uses = symbol_uses(app.doc(), i);
             dim(ui, trf("docker.instances_n", &[("n", &uses.to_string())]));
         });
@@ -3396,6 +4099,159 @@ fn symbols(app: &mut App, ui: &mut Ui) {
     }
 }
 
+/// A button of a symbol's row, `width` wide when given (the four-line
+/// layout, #3497), small as before otherwise.
+fn symbol_button(
+    ui: &mut Ui,
+    enabled: bool,
+    button: impl FnOnce(bool) -> egui::Button<'static>,
+    width: Option<f32>,
+) -> egui::Response {
+    match width {
+        Some(w) => ui.add_enabled_ui(enabled, |ui| ui.add_sized([w, 20.0], button(false))).inner,
+        None => ui.add_enabled(enabled, button(true)),
+    }
+}
+
+/// A text button of a symbol's row (see [`symbol_button`]).
+fn symbol_text_button(ui: &mut Ui, enabled: bool, text: String, width: Option<f32>) -> egui::Response {
+    symbol_button(
+        ui,
+        enabled,
+        |small| {
+            let b = egui::Button::new(text);
+            if small {
+                b.small()
+            } else {
+                b
+            }
+        },
+        width,
+    )
+}
+
+/// The symbol's name; a double click renames it in place.
+fn symbol_name(app: &mut App, ui: &mut Ui, i: usize, name: &str) {
+    let renaming = app
+        .symbol_rename
+        .as_ref()
+        .filter(|(idx, _)| *idx == i)
+        .map(|(_, s)| s.clone());
+    if let Some(mut text) = renaming {
+        let resp = ui.add(egui::TextEdit::singleline(&mut text).desired_width(90.0));
+        if !resp.has_focus() && !resp.lost_focus() {
+            resp.request_focus();
+        }
+        if ui.input(|inp| inp.key_pressed(egui::Key::Escape)) {
+            app.symbol_rename = None;
+        } else if resp.lost_focus() || ui.input(|inp| inp.key_pressed(egui::Key::Enter)) {
+            app.rename_symbol(i, text.clone());
+            app.symbol_rename = None;
+        } else {
+            app.symbol_rename = Some((i, text));
+        }
+    } else {
+        let resp = ui.label(name).rich_tip(tr("docker.rename_symbol_tip"));
+        if resp.double_clicked() {
+            app.symbol_rename = Some((i, name.to_string()));
+        }
+    }
+}
+
+fn symbol_insert(app: &mut App, ui: &mut Ui, i: usize, width: Option<f32>) {
+    if symbol_text_button(ui, true, tr("docker.insert"), width)
+        .rich_tip(crate::ui::tips::pair(
+            "docker.insert",
+            "docker.insert_symbol_desc",
+        ))
+        .clicked()
+    {
+        app.insert_symbol_instance(i);
+    }
+}
+
+/// Finish and Cancel while the symbol's objects are edited (#1980,
+/// #3437): Cancel leaves the symbol as it was.
+fn symbol_finish_cancel(app: &mut App, ui: &mut Ui, width: Option<f32>) {
+    if symbol_text_button(ui, true, tr("clip.finish"), width)
+        .rich_tip(tr("menu.object.symbol_finish"))
+        .clicked()
+    {
+        app.finish_clip_frame_edit();
+    }
+    if symbol_text_button(ui, true, tr("docker.cancel_symbol_edit"), width)
+        .rich_tip(tr("docker.cancel_symbol_edit_tip"))
+        .clicked()
+    {
+        app.cancel_symbol_edit();
+    }
+}
+
+fn symbol_edit(app: &mut App, ui: &mut Ui, i: usize, width: Option<f32>) {
+    let enabled = app.clip_frame_edit.is_none();
+    let resp = match width {
+        Some(w) => symbol_text_button(ui, enabled, tr("docker.edit_symbol"), Some(w)),
+        None => ui.add_enabled(
+            enabled,
+            crate::ui::btn_icons::Ib::new("docker.edit_symbol").small(),
+        ),
+    };
+    if resp
+        .rich_tip(crate::ui::tips::pair(
+            "docker.edit_symbol",
+            "docker.edit_symbol_desc",
+        ))
+        .clicked()
+    {
+        app.edit_symbol(i);
+    }
+}
+
+/// A copy of the symbol, placed nowhere (#3437).
+fn symbol_duplicate(app: &mut App, ui: &mut Ui, i: usize, width: Option<f32>) {
+    let enabled = app.clip_frame_edit.is_none();
+    let resp = match width {
+        Some(w) => symbol_text_button(ui, enabled, tr("docker.duplicate_symbol"), Some(w)),
+        None => ui.add_enabled(
+            enabled,
+            crate::ui::btn_icons::Ib::new("docker.duplicate_symbol").small(),
+        ),
+    };
+    if resp.rich_tip(tr("docker.duplicate_symbol_tip")).clicked() {
+        app.duplicate_symbol(i);
+    }
+}
+
+/// Replace: merge this symbol into another. The first press picks the
+/// source, a press on another symbol's button merges the source into it.
+fn symbol_replace(app: &mut App, ui: &mut Ui, i: usize, count: usize, width: Option<f32>) {
+    let picking = app.symbol_replace_source;
+    let label = if picking == Some(i) {
+        tr("dialog.cancel")
+    } else if picking.is_some() {
+        tr("docker.replace_target")
+    } else {
+        tr("docker.replace_symbol")
+    };
+    if symbol_text_button(ui, count > 1 && app.clip_frame_edit.is_none(), label, width)
+        .rich_tip(tr("docker.replace_symbol_tip"))
+        .clicked()
+    {
+        match picking {
+            Some(src) if src == i => app.symbol_replace_source = None,
+            Some(src) => {
+                app.merge_symbols(src, i);
+                app.symbol_replace_source = None;
+            }
+            None => app.symbol_replace_source = Some(i),
+        }
+    }
+}
+
+/// The side of a symbol's picture in the four-line layout (#3497):
+/// as tall as its four lines.
+const SYMBOL_PICTURE_TALL: f32 = 84.0;
+
 /// The side of a symbol's picture in the Symbols docker, points.
 const SYMBOL_PICTURE: f32 = 28.0;
 
@@ -3408,7 +4264,19 @@ fn symbol_picture(
     drawing: (u64, u64),
     index: usize,
 ) {
-    let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(SYMBOL_PICTURE), egui::Sense::hover());
+    symbol_picture_sized(app, ui, thumbs, drawing, index, SYMBOL_PICTURE);
+}
+
+/// [`symbol_picture`] in a tile `side` points wide.
+fn symbol_picture_sized(
+    app: &App,
+    ui: &mut Ui,
+    thumbs: &mut crate::object_thumbs::ObjectThumbs,
+    drawing: (u64, u64),
+    index: usize,
+    side: f32,
+) {
+    let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(side), egui::Sense::hover());
     let p = ui.painter();
     p.rect_filled(r, 2.0, egui::Color32::WHITE);
     p.rect_stroke(
@@ -3489,13 +4357,30 @@ fn pages(app: &mut App, ui: &mut Ui) {
             .rich_tip(crate::ui::tips::keyed("menu.view.page_sorter"))
             .clicked()
         {
-            app.page_sorter = !app.page_sorter;
+            app.set_page_sorter(!app.page_sorter);
         }
     });
+    // The master pages and what they are applied to (#4733).
+    crate::master_pages::master_section(app, ui);
+    // Pages chosen together and what is done to them (#4739).
+    crate::page_batch::batch_section(app, ui);
     let revision = app.engine.revision();
     for (i, (id, name, size)) in pages.iter().enumerate() {
         ui.horizontal_wrapped(|ui| {
             let active = *id == app.page;
+            // A box to choose the page with others (#4739).
+            let mut chosen = app.page_is_chosen(*id);
+            if ui
+                .checkbox(&mut chosen, "")
+                .rich_tip(tr("pages.batch_choose_tip"))
+                .changed()
+            {
+                if ui.input(|i| i.modifiers.shift) {
+                    app.choose_page_range(*id);
+                } else {
+                    app.toggle_page_choice(*id);
+                }
+            }
             // The page's miniature, so a page is found by what it shows,
             // not by its number alone (#2932).
             let (r, resp) =
@@ -3512,8 +4397,13 @@ fn pages(app: &mut App, ui: &mut Ui) {
             {
                 app.goto_page(i);
             }
+            // The page's master page letter (#4733).
+            let label = match app.master_prefix_of(*id) {
+                Some(p) => format!("{}. {name}  [{p}]", i + 1),
+                None => format!("{}. {name}", i + 1),
+            };
             if ui
-                .selectable_label(active, format!("{}. {name}", i + 1))
+                .selectable_label(active, label)
                 .rich_tip_with(|| format!("{name}\n{}", tr("docker.page_list_desc")))
                 .clicked()
             {
@@ -3617,93 +4507,165 @@ fn fonts(app: &mut App, ui: &mut Ui) {
 /// the result on the drawing.
 fn corners(app: &mut App, ui: &mut Ui) {
     use crate::corners::CornerOp;
+    use crate::ui::tips::RichTip;
     let u = app.units;
-    let field = |ui: &mut Ui, label: &str, tip: String, mm: &mut f64| {
-        ui.horizontal(|ui| {
-            ui.label(label);
-            let mut v = u.world_from_mm(*mm);
-            if ui
-                .add_sized(
-                    [90.0, 22.0],
-                    crate::ui::field::NumField::new(&mut v)
-                        .range(0.0..=100_000.0)
-                        .max_decimals(3)
-                        .suffix(format!(" {}", u.short()))
-                        .unit_mm(u.mm()),
-                )
-                .rich_tip(tip)
-                .changed()
-            {
-                *mm = u.world_to_mm(v);
+    let width = ui.available_width();
+    let mut c = app.corners;
+    let chamfer = c.op == CornerOp::Chamfer;
+    // A length field with its arrows, `enabled` or greyed.
+    let field = |ui: &mut Ui, mm: f64, tip: String, enabled: bool| -> Option<f64> {
+        let mut v = u.world_from_mm(mm);
+        let resp = ui
+            .add_enabled(
+                enabled,
+                crate::ui::field::NumField::new(&mut v)
+                    .range(0.0..=100_000.0)
+                    .max_decimals(3)
+                    .local_decimals()
+                    .suffix(format!(" {}", u.short()))
+                    .unit_mm(u.mm())
+                    .width(120.0),
+            )
+            .rich_tip(tip.clone())
+            .rich_disabled_tip(tip);
+        resp.changed().then(|| u.world_to_mm(v))
+    };
+    let line = |ui: &mut Ui| {
+        let (r, _) = ui.allocate_exact_size(egui::vec2(width, 9.0), egui::Sense::hover());
+        ui.painter().hline(
+            r.x_range(),
+            r.center().y,
+            egui::Stroke::new(1.0, Tokens::border()),
+        );
+    };
+
+    // The operations at the left, a picture of the corner at the right
+    // (as the owner's reference shows them).
+    ui.horizontal_top(|ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 14.0;
+            for (op, key, under) in [
+                (CornerOp::Fillet, "docker.corners_fillet", 0usize),
+                (CornerOp::Scallop, "docker.corners_scallop", 0),
+                (CornerOp::Chamfer, "docker.corners_chamfer", 1),
+            ] {
+                // The access letter underlined, as the reference shows.
+                let text = tr(key);
+                let marked: String = text
+                    .chars()
+                    .enumerate()
+                    .flat_map(|(i, ch)| {
+                        let amp = (i == under).then_some('&');
+                        amp.into_iter().chain(std::iter::once(ch))
+                    })
+                    .collect();
+                let job = crate::ui::print_dialog::underlined(&marked, true);
+                if ui
+                    .add(egui::RadioButton::new(c.op == op, job))
+                    .rich_tip(crate::ui::tips::keyed(key))
+                    .clicked()
+                {
+                    c.op = op;
+                }
             }
         });
-    };
-    ui.strong(tr("docker.corners_operation"));
-    for (op, key) in [
-        (CornerOp::Fillet, "docker.corners_fillet"),
-        (CornerOp::Scallop, "docker.corners_scallop"),
-        (CornerOp::Chamfer, "docker.corners_chamfer"),
-    ] {
-        ui.radio_value(&mut app.corners.op, op, tr(key))
-            .rich_tip(crate::ui::tips::keyed(key));
-    }
-    ui.add_space(6.0);
-    let mut c = app.corners;
-    if c.op == CornerOp::Chamfer {
-        ui.strong(tr("docker.corners_chamfer_distance"));
-        field(
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+            let (r, pic) = ui.allocate_exact_size(egui::vec2(72.0, 64.0), egui::Sense::click());
+            corner_picture(ui.painter(), r, c.op);
+            let pic = pic.rich_tip(crate::ui::tips::keyed("docker.corners_preview"));
+            // The preview on the drawing is switched from the picture's
+            // menu, so the panel itself stays as the reference shows it.
+            pic.context_menu(|ui| {
+                ui.checkbox(&mut app.settings.corners_preview, tr("dialog.preview"))
+                    .rich_tip(crate::ui::tips::keyed("docker.corners_preview"));
+            });
+        });
+    });
+    line(ui);
+
+    // The radius, for fillet and scallop.
+    ui.horizontal(|ui| {
+        ui.add_space(28.0);
+        ui.add_enabled(!chamfer, egui::Label::new(tr("docker.corners_radius")));
+        if let Some(v) = field(
             ui,
-            "A:",
-            crate::ui::tips::keyed("docker.corners_a"),
-            &mut c.a,
-        );
-        ui.horizontal(|ui| {
-            ui.add_enabled_ui(!c.lock, |ui| {
-                ui.label("B:");
-                let mut v = u.world_from_mm(if c.lock { c.a } else { c.b });
-                if ui
-                    .add_sized(
-                        [90.0, 22.0],
-                        crate::ui::field::NumField::new(&mut v)
-                            .range(0.0..=100_000.0)
-                            .max_decimals(3)
-                            .suffix(format!(" {}", u.short()))
-                            .unit_mm(u.mm()),
-                    )
-                    .rich_tip(crate::ui::tips::keyed("docker.corners_b"))
-                    .rich_disabled_tip(crate::ui::tips::keyed("docker.corners_b"))
-                    .changed()
-                {
-                    c.b = u.world_to_mm(v);
+            c.radius,
+            crate::ui::tips::pair("docker.corners_radius", "docker.corners_radius_desc"),
+            !chamfer,
+        ) {
+            c.radius = v;
+        }
+    });
+
+    // The chamfer's distances, A and B joined by a bracket with the lock.
+    ui.add_enabled(
+        chamfer,
+        egui::Label::new(tr("docker.corners_chamfer_distance")),
+    );
+    let rows = ui.horizontal(|ui| {
+        ui.add_space(28.0);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 14.0;
+            ui.horizontal(|ui| {
+                ui.add_enabled_ui(chamfer, |ui| {
+                    ui.add_sized([14.0, 20.0], egui::Label::new("A:"));
+                });
+                if let Some(v) = field(ui, c.a, crate::ui::tips::keyed("docker.corners_a"), chamfer) {
+                    c.a = v;
                 }
             });
-            if crate::ui::propbar::pic_button(
-                ui,
-                crate::ui::propbar::Pic::Lock(c.lock),
-                &tr("docker.corners_lock"),
-                true,
-                c.lock,
-            )
-            .clicked()
-            {
-                c.lock = !c.lock;
-            }
-        });
+            ui.horizontal(|ui| {
+                ui.add_enabled_ui(chamfer, |ui| {
+                    ui.add_sized([14.0, 20.0], egui::Label::new("B:"));
+                });
+                let b = if c.lock { c.a } else { c.b };
+                if let Some(v) = field(
+                    ui,
+                    b,
+                    crate::ui::tips::keyed("docker.corners_b"),
+                    chamfer && !c.lock,
+                ) {
+                    c.b = v;
+                }
+            });
+        })
+        .response
+        .rect
+    });
+    // The bracket from A to B, the lock in its middle.
+    let fields = rows.inner;
+    let x = fields.right() + 8.0;
+    let (top, bottom) = (fields.top() + 11.0, fields.bottom() - 11.0);
+    let ink = if chamfer {
+        Tokens::icon()
     } else {
-        field(
-            ui,
-            &tr("docker.corners_radius"),
-            crate::ui::tips::pair("docker.corners_radius", "docker.corners_radius_desc"),
-            &mut c.radius,
-        );
+        Tokens::icon_off()
+    };
+    let st = egui::Stroke::new(1.0, ink);
+    let p = ui.painter();
+    p.line_segment([egui::pos2(x, top), egui::pos2(x + 6.0, top)], st);
+    p.line_segment([egui::pos2(x + 6.0, top), egui::pos2(x + 6.0, top + 8.0)], st);
+    p.line_segment([egui::pos2(x, bottom), egui::pos2(x + 6.0, bottom)], st);
+    p.line_segment([egui::pos2(x + 6.0, bottom), egui::pos2(x + 6.0, bottom - 8.0)], st);
+    let lock = egui::Rect::from_center_size(
+        egui::pos2(x + 6.0, (top + bottom) / 2.0),
+        egui::vec2(18.0, 18.0),
+    );
+    let resp = ui
+        .interact(lock, ui.id().with("corners_lock"), egui::Sense::click())
+        .rich_tip(tr("docker.corners_lock"));
+    crate::ui::propbar::draw_pic(
+        ui.painter(),
+        lock.shrink(2.0),
+        crate::ui::propbar::Pic::Lock(c.lock),
+        ink,
+    );
+    if chamfer && resp.clicked() {
+        c.lock = !c.lock;
     }
     app.corners = c;
-    ui.add_space(6.0);
-    ui.checkbox(&mut app.settings.corners_preview, tr("dialog.preview"))
-        .rich_tip(crate::ui::tips::pair(
-            "dialog.preview",
-            "docker.corners_preview_desc",
-        ));
+    line(ui);
+
     // Preview what Apply would do, unless Preview is off (#1759).
     let preview = app.corner_preview();
     let valid = !preview.is_empty();
@@ -3712,22 +4674,97 @@ fn corners(app: &mut App, ui: &mut Ui) {
     } else {
         Vec::new()
     };
-    ui.add_space(8.0);
-    if ui
-        .add_enabled(valid, crate::ui::btn_icons::Ib::new("docker.apply"))
-        .rich_tip(crate::ui::tips::pair(
-            "docker.apply",
-            "docker.corners_apply_desc",
-        ))
-        .rich_disabled_tip(crate::ui::tips::pair(
-            "docker.apply",
-            "docker.corners_apply_desc",
-        ))
-        .clicked()
-    {
-        app.apply_corners();
-        app.docker_preview.clear();
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+        if ui
+            .add_enabled(
+                valid,
+                egui::Button::new(tr("docker.apply")).min_size(egui::vec2(84.0, 26.0)),
+            )
+            .rich_tip(crate::ui::tips::pair(
+                "docker.apply",
+                "docker.corners_apply_desc",
+            ))
+            .rich_disabled_tip(crate::ui::tips::pair(
+                "docker.apply",
+                "docker.corners_apply_desc",
+            ))
+            .clicked()
+        {
+            app.apply_corners();
+            app.docker_preview.clear();
+        }
+    });
+}
+
+/// The Corners docker's picture of a corner as `op` cuts it: the shape's
+/// edges in black (dotted where they are cut away), the new corner in
+/// red and its size in blue.
+fn corner_picture(p: &egui::Painter, r: egui::Rect, op: crate::corners::CornerOp) {
+    use crate::corners::CornerOp;
+    use egui::{pos2, vec2, Color32, Stroke};
+    p.rect_filled(r, 0.0, Color32::WHITE);
+    // The dark bands above and below, as in the reference.
+    p.rect_filled(egui::Rect::from_min_size(r.min, vec2(r.width(), 5.0)), 0.0, Color32::from_gray(40));
+    p.rect_filled(
+        egui::Rect::from_min_size(pos2(r.left(), r.bottom() - 5.0), vec2(r.width(), 5.0)),
+        0.0,
+        Color32::from_gray(40),
+    );
+    let black = Stroke::new(2.0, Color32::BLACK);
+    let red = Stroke::new(2.0, Color32::from_rgb(0xE0, 0x20, 0x20));
+    let blue = Stroke::new(1.5, Color32::from_rgb(0x20, 0x90, 0xE0));
+    let corner = pos2(r.left() + 12.0, r.top() + 16.0);
+    let size = 24.0;
+    let end_h = pos2(corner.x + size, corner.y);
+    let end_v = pos2(corner.x, corner.y + size);
+    // The kept edges.
+    p.line_segment([end_h, pos2(r.right() - 8.0, corner.y)], black);
+    p.line_segment([end_v, pos2(corner.x, r.bottom() - 9.0)], black);
+    // The cut-away part, dotted.
+    for k in 0..6 {
+        let t = k as f32 * 4.0;
+        p.circle_filled(pos2(corner.x + t, corner.y), 1.0, Color32::BLACK);
+        p.circle_filled(pos2(corner.x, corner.y + t), 1.0, Color32::BLACK);
     }
+    let arc = |center: egui::Pos2, from: f32, to: f32| -> Vec<egui::Pos2> {
+        (0..=16)
+            .map(|k| {
+                let a = from + (to - from) * k as f32 / 16.0;
+                center + vec2(a.cos(), a.sin()) * size
+            })
+            .collect()
+    };
+    use std::f32::consts::PI;
+    let (center, mid) = match op {
+        CornerOp::Fillet => {
+            let center = pos2(corner.x + size, corner.y + size);
+            p.add(egui::epaint::PathShape::line(arc(center, PI, 1.5 * PI), red));
+            (center, center + vec2(-1.0, -1.0).normalized() * size)
+        }
+        CornerOp::Scallop => {
+            p.add(egui::epaint::PathShape::line(arc(corner, 0.0, 0.5 * PI), red));
+            (corner, corner + vec2(1.0, 1.0).normalized() * size)
+        }
+        CornerOp::Chamfer => {
+            p.line_segment([end_h, end_v], red);
+            let m = pos2((end_h.x + end_v.x) / 2.0, (end_h.y + end_v.y) / 2.0);
+            (corner, m)
+        }
+    };
+    // The size: an arrow from the centre to the curve, with its letter.
+    p.line_segment([center, mid], blue);
+    let dir = (mid - center).normalized();
+    let side = vec2(-dir.y, dir.x);
+    p.line_segment([mid, mid - dir * 5.0 + side * 3.0], blue);
+    p.line_segment([mid, mid - dir * 5.0 - side * 3.0], blue);
+    let label = if op == CornerOp::Chamfer { "A" } else { "r" };
+    p.text(
+        center + (mid - center) * 0.45 + side * 7.0,
+        egui::Align2::CENTER_CENTER,
+        label,
+        egui::FontId::proportional(13.0),
+        blue.color,
+    );
 }
 
 /// Join Curves: the joint (Extend, Chamfer, Fillet, Bezier Curve), the
@@ -4248,6 +5285,7 @@ fn fit_to_path(app: &mut App, ui: &mut Ui) {
                 app.release_live_fit(path);
             }
         }
+        crate::sprayer_presets::controls(app, ui);
         return;
     }
     if f != app.fit_path {
@@ -4271,6 +5309,9 @@ fn fit_to_path(app: &mut App, ui: &mut Ui) {
         .clicked()
     {
         app.fit_objects_to_path();
+        app.docker_preview.clear();
+    }
+    if crate::sprayer_presets::controls(app, ui) {
         app.docker_preview.clear();
     }
 }
@@ -4402,6 +5443,172 @@ mod data_sheet_tests {
         assert_eq!(sheet_total(&rows, "Name"), None);
         assert_eq!(sheet_total(&rows, "Size"), None);
         assert_eq!(sheet_number("$1,250.50"), Some(1250.5));
+        // #3928: a group without a cost of its own totals its objects'.
+        let parts = vec![obj(
+            4,
+            &[("Name", "KIT")],
+            vec![
+                obj(5, &[("Cost", "10")], vec![]),
+                obj(6, &[("Cost", "2.5")], vec![]),
+            ],
+        )];
+        let rows2 = sheet_rows(&parts, 1);
+        assert_eq!(sheet_total(&rows2, "Cost"), Some(12.5));
+        // #4634: the sheet as rows to print, numbered, with the totals.
+        let table = sheet_table(&rows, &sheet_columns(&rows), |_, t| format!("{t:.2}"));
+        assert_eq!(table[0], ["#", "Name", "Cost", "Comments", "Size"]);
+        assert_eq!(table[1][..3], ["1", "ART", "$15.00"]);
+        assert_eq!(table[3][0], "  -");
+        let last = table.last().unwrap();
+        assert_eq!(last[2], "83.00");
+        assert_eq!(table.len(), 5);
+    }
+
+    /// #4504: a Name field typed in Object Data names the object, as the
+    /// Objects docker shows it; one undo step takes both back.
+    #[test]
+    fn the_name_field_names_the_object() {
+        let mut app = App::headless();
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: tracedraw_core::Rect::new(0.0, 0.0, 10.0, 10.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("a layer");
+        set_object_data(&mut app, id, vec![("Name".into(), "Sign A".into())]);
+        let s = app.doc().find_shape(id).cloned().unwrap();
+        assert_eq!(s.name.as_deref(), Some("Sign A"));
+        assert_eq!(s.data, vec![("Name".to_string(), "Sign A".to_string())]);
+        // Another field changed leaves a name given since alone.
+        app.run(Command::SetShapeName {
+            shape: id,
+            name: Some("Renamed".into()),
+        });
+        set_object_data(
+            &mut app,
+            id,
+            vec![("Name".into(), "Sign A".into()), ("Cost".into(), "5".into())],
+        );
+        assert_eq!(app.doc().find_shape(id).and_then(|s| s.name.clone()).as_deref(), Some("Renamed"));
+        app.undo();
+        app.undo();
+        app.undo();
+        assert_eq!(app.doc().find_shape(id).and_then(|s| s.name.clone()), None);
+    }
+
+    /// #4497: Clear all fields empties every value of the selected
+    /// objects, keeps the field names, and one undo brings them back.
+    #[test]
+    fn clear_all_fields_empties_the_selection() {
+        let mut app = App::headless();
+        let rect = || ShapeKind::Rect {
+            rect: tracedraw_core::Rect::new(0.0, 0.0, 10.0, 10.0),
+            radius: 0.0,
+            corners: None,
+        };
+        let a = app.new_shape(rect()).expect("a layer");
+        let b = app.new_shape(rect()).expect("a layer");
+        set_object_data(&mut app, a, vec![("Name".into(), "A".into()), ("Cost".into(), "5".into())]);
+        set_object_data(&mut app, b, vec![("Cost".into(), "7".into())]);
+        app.select(vec![a, b]);
+        clear_object_data(&mut app);
+        let sa = app.doc().find_shape(a).cloned().unwrap();
+        let sb = app.doc().find_shape(b).cloned().unwrap();
+        assert_eq!(sa.data, vec![("Name".to_string(), String::new()), ("Cost".to_string(), String::new())]);
+        assert_eq!(sa.name, None);
+        assert_eq!(sb.data, vec![("Cost".to_string(), String::new())]);
+        app.undo();
+        let sa = app.doc().find_shape(a).cloned().unwrap();
+        assert_eq!(sa.data[1].1, "5");
+        assert_eq!(sa.name.as_deref(), Some("A"));
+    }
+
+    /// #4506: a field's format is kept with the drawing as one undo
+    /// step, and a field set back to "as typed" keeps none.
+    #[test]
+    fn a_field_format_is_kept_with_the_drawing() {
+        use tracedraw_core::data_format::{DataFieldFormat, DataKind};
+        let mut app = App::headless();
+        let money = DataFieldFormat {
+            kind: DataKind::Currency,
+            ..DataFieldFormat::new("Cost")
+        };
+        set_data_format(&mut app, money.clone());
+        let f = app.doc().metadata.data_format("Cost").cloned().expect("kept");
+        assert_eq!(f.show("1250.5"), "$1,250.50");
+        assert!(app.doc().metadata.data_format("Name").is_none());
+        set_data_format(&mut app, DataFieldFormat::new("Cost"));
+        assert!(app.doc().metadata.data_formats.is_empty());
+        app.undo();
+        assert_eq!(app.doc().metadata.data_format("Cost"), Some(&money));
+        // The panel and its format menu draw.
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: tracedraw_core::Rect::new(0.0, 0.0, 10.0, 10.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("a layer");
+        set_object_data(&mut app, id, vec![("Cost".into(), "1250.5".into())]);
+        app.select(vec![id]);
+        let ctx = crate::theme::ui_context();
+        for _ in 0..2 {
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                object_data(&mut app, ui);
+                let mut f = money.clone();
+                data_format_menu(ui, &mut f, "1250.5");
+            });
+            out.textures_delta.clear();
+        }
+    }
+
+    /// #5488: a group without a cost of its own counts its objects'
+    /// costs, so the total stays when they are grouped; #5489: a column
+    /// dragged by its heading stays within bounds.
+    #[test]
+    fn a_group_counts_its_objects_costs_and_columns_resize() {
+        let part = |id: u64, cost: &str| {
+            let mut s = tracedraw_core::Shape::new(
+                ShapeId(id),
+                ShapeKind::Rect {
+                    rect: tracedraw_core::geometry::Rect::new(0.0, 0.0, 1.0, 1.0),
+                    radius: 0.0,
+                    corners: None,
+                },
+            );
+            s.data = vec![("Cost".into(), cost.into())];
+            s
+        };
+        let group = tracedraw_core::Shape::new(
+            ShapeId(9),
+            ShapeKind::Group {
+                children: vec![part(1, "2.50"), part(2, "$1,000")],
+            },
+        );
+        assert_eq!(group_cost(&group), 1002.5);
+        let mut priced = group.clone();
+        priced.data = vec![("Cost".into(), "7".into())];
+        assert_eq!(group_cost(&priced), 7.0);
+        assert_eq!(resized_column(90.0, 30.0), 120.0);
+        assert_eq!(resized_column(90.0, -500.0), SHEET_MIN_W);
+    }
+
+    /// #5494: a value typed in any row of the data sheet is kept: each
+    /// cell has its own key.
+    #[test]
+    fn every_row_of_the_data_sheet_keeps_its_own_typing() {
+        let a = egui::Id::new(("object_data_sheet_cell", ShapeId(1), 0usize));
+        let b = egui::Id::new(("object_data_sheet_cell", ShapeId(2), 0usize));
+        assert_ne!(a.with("typed"), b.with("typed"));
+    }
+
+    /// #4495: a data sheet column fits its widest text, within bounds.
+    #[test]
+    fn data_sheet_columns_fit_their_text() {
+        assert_eq!(sheet_fit_width([10.0, 20.0].into_iter()), SHEET_MIN_W);
+        assert_eq!(sheet_fit_width([10.0, 150.0, 40.0].into_iter()), 162.0);
+        assert_eq!(sheet_fit_width([900.0].into_iter()), SHEET_MAX_W);
     }
 }
 
@@ -4453,6 +5660,19 @@ mod blend_docker_tests {
         };
         let color = find(&texts, "docker.blend_color_blend").expect("Color Blend shown");
         let apply = find(&texts, "docker.apply").expect("Apply shown");
+        let acceleration = find(&texts, "docker.blend_acceleration").expect("Acceleration shown");
+        // The rotation field has a picture, no name: its Loop box under it.
+        let rotation = find(&texts, "docker.blend_loop").expect("Loop shown");
+        assert!(rotation.bottom() < acceleration.top());
+        assert!(acceleration.bottom() < color.top());
+        assert!(color.bottom() < apply.top());
+        assert_eq!(
+            texts
+                .iter()
+                .filter(|(t, _)| *t == tr("docker.apply"))
+                .count(),
+            1
+        );
         assert!(
             color.bottom() < 600.0 && apply.bottom() < 600.0,
             "{color:?} {apply:?}"
@@ -4586,7 +5806,7 @@ mod find_properties_tests {
 mod corners_docker_tests {
     use super::*;
 
-    /// The Corners panel's Preview box hides the dashed result on the
+    /// The Corners picture's Preview switch hides the dashed result on the
     /// drawing and brings it back; it is on at first, kept in the
     /// settings, and Apply still works with it off (#1759).
     #[test]
@@ -4623,6 +5843,22 @@ mod corners_docker_tests {
                 .collect()
         };
         let click = |app: &mut App, key: &str| {
+            // The switch is in the corner picture's menu: right-click the
+            // picture (at its "r" label) to open it.
+            let pic = run(app, Vec::new())
+                .iter()
+                .find(|(t, _)| t == "r")
+                .map(|(_, r)| r.center())
+                .expect("the corner picture shown");
+            let right = |pressed| egui::Event::PointerButton {
+                pos: pic,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            run(app, vec![egui::Event::PointerMoved(pic)]);
+            run(app, vec![right(true)]);
+            run(app, vec![right(false)]);
             let texts = run(app, Vec::new());
             let at = texts
                 .iter()
@@ -4838,5 +6074,17 @@ mod find_field_tests {
         for (key, _) in FIND_CODES {
             assert_ne!(tr(key), key, "{key} is in the language files");
         }
+    }
+}
+
+#[cfg(test)]
+mod script_output_tests {
+    #[test]
+    fn the_output_is_one_text_of_every_line() {
+        let lines: Vec<String> = (1..=500).map(|n| format!("line {n}")).collect();
+        let text = super::script_output_text(&lines);
+        assert_eq!(text.lines().count(), 500);
+        assert!(text.starts_with("line 1\n") && text.ends_with("line 500"));
+        assert_eq!(super::script_output_text(&[]), "");
     }
 }

@@ -1,8 +1,8 @@
 # About box and start-up
 
-## About TraceDraw
+## About CD Draw
 
-Help > About TraceDraw opens the About box from the Welcome Screen as well
+Help > About CD Draw opens the About box from the Welcome Screen as well
 as from a drawing. It is a chrome dialog (white title bar with the close
 button) 480 points wide:
 
@@ -18,11 +18,30 @@ button) 480 points wide:
   GitHub.
 - The description at 13.5 px with 20 px lines, a light separator, then
   the facts as two columns with dim labels: Author, License, Source code
-  (a link that opens the repository), Developed with.
+  (a link that opens the repository), Developed with, Special thanks
+  (the GitHub names of `ui::thanks::NAMES`, each a link to its GitHub
+  page).
 - The copyright line in small dim text and a Close button (Enter or Esc).
+
+## Special thanks
+
+The ten people who helped TraceDraw the most with their reports, tests,
+code and videos are thanked by their GitHub names in Help > About and,
+once, in a card on the Welcome Screen's Get Started page, under the
+buttons: a gold star, the title, one line of thanks and the names, each
+a link to its GitHub page. The card shows on the first start that has it
+and stays for that session until its cross closes it; it does not come
+back on later starts (`thanks_card_seen` in the settings). It is a plain
+card: no animation, nothing waits for it and nothing else moves.
+
+- `ui::thanks::tests::the_card_shows_once_with_every_name`
+- `ui::thanks::tests::closing_the_card_hides_it`
+- `ui::thanks::tests::ten_distinct_names`
 
 ## Splash screen
 
+While CD Draw starts, a borderless 640 x 380 point window centred on
+the screen shows the same artwork as the About banner at a larger size
 While TraceDraw starts, a borderless 640 x 380 point window centred on
 the primary monitor (where that monitor lies on the desktop, see below)
 shows the same artwork as the About banner at a larger size
@@ -516,7 +535,7 @@ and `--reset-settings` starts open windows of their own.
 ## Back to the defaults
 
 Pressing F8 while the splash screen shows asks, once the editor is up,
-whether to reset every preference to how TraceDraw comes (Options >
+whether to reset every preference to how CD Draw comes (Options >
 Global > Reset all settings... asks the same). Reset keeps the recent
 drawings, the last folder and the window's size; Cancel changes
 nothing. `tracedraw --reset-settings` resets without asking (scripts,
@@ -633,7 +652,6 @@ forgets them.
   kept as PNG in the preferences folder under `thumbnails/`, named by a
   hash of the drawing's path (FNV-1a, the same from one run to the next).
   Saving again makes it again.
-- Clear list removes the thumbnails too. The browser version records no
-  recent drawings, so it makes no thumbnails.
+- Clear list removes the thumbnails too.
 - `thumbnails::tests::opened_and_saved_drawings_get_a_thumbnail`
 

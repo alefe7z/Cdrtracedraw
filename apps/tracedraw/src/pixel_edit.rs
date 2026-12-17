@@ -11,6 +11,18 @@
 use image::{GrayImage, Luma, Rgba, RgbaImage};
 pub use tracedraw_core::live::MergeMode;
 
+/// Mixer Brush: how much of the colour under a dab the paint on the
+/// brush takes in, and how much it is topped up with the brush colour
+/// (#5813).
+const MIXER_WET: f32 = 0.35;
+const MIXER_LOAD: f32 = 0.12;
+
+/// Whether `a` is within `tol` of `b` on every colour channel
+/// (Background Eraser, #5813).
+fn color_near(a: &Rgba<u8>, b: &Rgba<u8>, tol: u8) -> bool {
+    (0..3).all(|i| a[i].abs_diff(b[i]) <= tol)
+}
+
 /// The tools of the picture editing bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PixelTool {
@@ -87,10 +99,28 @@ pub enum PixelTool {
     ColorToClear,
     /// Paints see-through into the layer, to the level chosen.
     TransparencyBrush,
+    /// A click puts a text layer there (or edits the text clicked): its
+    /// text, font, size and colour stay changeable (#4370).
+    Text,
+    /// A box with handles over the selected pixels (all of the layer's
+    /// with no selection): moves, scales, turns, slants, narrows (in
+    /// perspective) or puts each corner anywhere; Enter applies.
+    Transform,
+    /// A box with handles over the part of the picture to keep: sized,
+    /// turned or in perspective; Enter crops.
+    Crop,
+    /// Paints with paint that mixes with the colours already there: the
+    /// brush carries the colours it passes over into the next dabs
+    /// (#5813).
+    MixerBrush,
+    /// Erases only the colour under the brush's centre (and colours near
+    /// it, by the tolerance), sampled again at each dab, so a background
+    /// goes and the edge of what stands on it stays (#5813).
+    BackgroundEraser,
 }
 
 impl PixelTool {
-    pub const ALL: [PixelTool; 42] = [
+    pub const ALL: [PixelTool; 47] = [
         PixelTool::RectSelect,
         PixelTool::EllipseSelect,
         PixelTool::Lasso,
@@ -133,6 +163,11 @@ impl PixelTool {
         PixelTool::LayerFade,
         PixelTool::ColorToClear,
         PixelTool::TransparencyBrush,
+        PixelTool::Text,
+        PixelTool::Transform,
+        PixelTool::Crop,
+        PixelTool::MixerBrush,
+        PixelTool::BackgroundEraser,
     ];
 
     /// The tool's i18n key (`pixel.tool.<name>`).
@@ -180,6 +215,11 @@ impl PixelTool {
             PixelTool::LayerFade => "pixel.tool.layer_fade",
             PixelTool::ColorToClear => "pixel.tool.color_to_clear",
             PixelTool::TransparencyBrush => "pixel.tool.transparency_brush",
+            PixelTool::Text => "pixel.tool.text",
+            PixelTool::Transform => "pixel.tool.transform",
+            PixelTool::Crop => "pixel.tool.crop",
+            PixelTool::MixerBrush => "pixel.tool.mixer_brush",
+            PixelTool::BackgroundEraser => "pixel.tool.background_eraser",
         }
     }
 
@@ -208,6 +248,18 @@ impl PixelTool {
             .is_some()
     }
 
+    /// A tool whose round brush is drawn under the pointer, its size as
+    /// it paints: the brush ring stands in for the pointer over the
+    /// picture.
+    pub fn shows_brush_ring(self) -> bool {
+        self.is_brush()
+            || self.is_liquify()
+            || matches!(
+                self,
+                PixelTool::Light | PixelTool::MaskBrush | PixelTool::Sprayer | PixelTool::Remove
+            )
+    }
+
     /// A tool painted with a round brush along a drag.
     pub fn is_brush(self) -> bool {
         matches!(
@@ -227,6 +279,8 @@ impl PixelTool {
                 | PixelTool::Tint
                 | PixelTool::ReplaceColor
                 | PixelTool::TransparencyBrush
+                | PixelTool::MixerBrush
+                | PixelTool::BackgroundEraser
         )
     }
 
@@ -287,13 +341,17 @@ pub struct BrushOpts {
     pub flow: f32,
     /// The paint colour (straight RGBA).
     pub color: [u8; 4],
+    /// The second colour, under the paint colour in the toolbox: the
+    /// gradient's far end when it does not fade to see-through.
+    pub color2: [u8; 4],
     /// Colour distance the wand and the fill take in, 0 to 255.
     pub tolerance: u8,
     /// The wand and the fill spread only to touching pixels.
     pub contiguous: bool,
     /// The sponge takes colour away instead of adding it.
     pub desaturate: bool,
-    /// The gradient goes from the colour to see-through (else to white).
+    /// The gradient goes from the colour to see-through (else to the
+    /// second colour).
     pub gradient_to_clear: bool,
     /// How the gradient spreads.
     pub gradient: crate::pixel_paint::GradientKind,
@@ -342,6 +400,91 @@ pub struct BrushOpts {
     pub fade_to: f32,
     /// The sprayer.
     pub spray: crate::pixel_spray::SprayOpts,
+    /// The clone and heal brushes (#4394): the source turned by
+    /// `clone_angle` degrees, scaled by `clone_scale` (1 as it is),
+    /// mirrored across and down, taken from the layer in use, the layers
+    /// from it down or every layer, and following the brush from stroke
+    /// to stroke (`clone_aligned`) or starting at the source each stroke.
+    pub clone_angle: f32,
+    pub clone_scale: f32,
+    pub clone_flip_h: bool,
+    pub clone_flip_v: bool,
+    pub clone_sample: CloneSample,
+    pub clone_aligned: bool,
+    /// The selection tools: new selections are feathered by this many
+    /// pixels (#4393).
+    pub sel_feather: f32,
+    /// What the brush's tip lays down (round, chalk, charcoal,
+    /// watercolour, airbrush).
+    pub tip: crate::pixel_brush::BrushTip,
+    /// Pen pressure changes the size, the opacity and the flow.
+    pub pressure_size: bool,
+    pub pressure_opacity: bool,
+    pub pressure_flow: bool,
+    /// The stabilizer's string, screen points (0 off).
+    pub stabilize: f32,
+    /// Painting in symmetry: how, the copies round the centre and the
+    /// centre as a share of the picture's width and height.
+    pub symmetry: crate::pixel_brush::Symmetry,
+    pub sym_count: u32,
+    pub sym_center: (f32, f32),
+}
+
+/// What the clone and heal brushes copy from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CloneSample {
+    /// The layer being painted.
+    #[default]
+    Layer,
+    /// The layer being painted and those beneath it.
+    Below,
+    /// Everything seen: paint on a new clear layer and keep the picture
+    /// beneath as it is.
+    All,
+}
+
+impl CloneSample {
+    pub const ALL: [CloneSample; 3] = [CloneSample::Layer, CloneSample::Below, CloneSample::All];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            CloneSample::Layer => "pixel.opt.sample_layer",
+            CloneSample::Below => "pixel.opt.sample_below",
+            CloneSample::All => "pixel.opt.sample_all",
+        }
+    }
+}
+
+/// Where the clone and heal brushes take each pixel from: the press that
+/// started copying (`anchor`) lies over the source (`src`); the rest
+/// turned, scaled and mirrored about them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CloneXform {
+    pub anchor: (f32, f32),
+    pub src: (f32, f32),
+    pub angle: f32,
+    pub scale: f32,
+    pub flip_h: bool,
+    pub flip_v: bool,
+}
+
+impl CloneXform {
+    /// The source point for the pixel centre (x, y).
+    pub fn source(&self, x: f32, y: f32) -> (f32, f32) {
+        let (mut dx, mut dy) = (x - self.anchor.0, y - self.anchor.1);
+        if self.flip_h {
+            dx = -dx;
+        }
+        if self.flip_v {
+            dy = -dy;
+        }
+        let k = 1.0 / self.scale.clamp(0.05, 20.0);
+        let (s, c) = (-self.angle).to_radians().sin_cos();
+        (
+            self.src.0 + (dx * c - dy * s) * k,
+            self.src.1 + (dx * s + dy * c) * k,
+        )
+    }
 }
 
 impl Default for BrushOpts {
@@ -352,6 +495,7 @@ impl Default for BrushOpts {
             opacity: 1.0,
             flow: 0.6,
             color: [0, 0, 0, 255],
+            color2: [255, 255, 255, 255],
             tolerance: 32,
             contiguous: true,
             desaturate: false,
@@ -381,6 +525,21 @@ impl Default for BrushOpts {
             fade_from: 1.0,
             fade_to: 0.0,
             spray: crate::pixel_spray::SprayOpts::default(),
+            clone_angle: 0.0,
+            clone_scale: 1.0,
+            clone_flip_h: false,
+            clone_flip_v: false,
+            clone_sample: CloneSample::Layer,
+            clone_aligned: true,
+            sel_feather: 0.0,
+            tip: crate::pixel_brush::BrushTip::Round,
+            pressure_size: false,
+            pressure_opacity: false,
+            pressure_flow: false,
+            stabilize: 0.0,
+            symmetry: crate::pixel_brush::Symmetry::Off,
+            sym_count: 6,
+            sym_center: (0.5, 0.5),
         }
     }
 }
@@ -409,6 +568,15 @@ pub struct PixelLayer {
     /// everything beneath it (through its mask and opacity), changeable
     /// at any time.
     pub adjust: Option<tracedraw_core::BitmapEffect>,
+    /// Its styles (shadow, glow, bevel, outline, overlays), worked out
+    /// from its see-through each time the layers are put together
+    /// (#4369).
+    pub style: Option<crate::pixel_style::LayerStyle>,
+    /// A text layer: its pixels are drawn from this text (#4370).
+    pub text: Option<crate::pixel_text::PixelText>,
+    /// A fill layer: its pixels are drawn from this colour, gradient or
+    /// pattern.
+    pub fill: Option<crate::pixel_fill::FillLayer>,
 }
 
 impl PixelLayer {
@@ -423,7 +591,15 @@ impl PixelLayer {
             mask: None,
             clip: false,
             adjust: None,
+            style: None,
+            text: None,
+            fill: None,
         }
+    }
+
+    /// Its styles, when any shows.
+    pub fn shown_style(&self) -> Option<&crate::pixel_style::LayerStyle> {
+        self.style.as_ref().filter(|s| s.shows())
     }
 }
 
@@ -828,7 +1004,7 @@ pub fn gradient(pi: &mut PixelImage, a: (f32, f32), b: (f32, f32), o: &BrushOpts
     let end = if o.gradient_to_clear {
         [o.color[0], o.color[1], o.color[2], 0]
     } else {
-        [255, 255, 255, 255]
+        o.color2
     };
     for y in bounds[1]..bounds[3] {
         for x in bounds[0]..bounds[2] {
@@ -982,7 +1158,11 @@ impl PixelImage {
     pub fn is_layered(&self) -> bool {
         self.layers.len() > 1
             || self.layers.first().is_some_and(|l| {
-                !l.visible || l.opacity < 1.0 || l.merge != MergeMode::Normal || l.mask.is_some()
+                !l.visible
+                    || l.opacity < 1.0
+                    || l.merge != MergeMode::Normal
+                    || l.mask.is_some()
+                    || l.shown_style().is_some()
             })
     }
 
@@ -1062,6 +1242,9 @@ impl PixelImage {
             n.visible = f.visible;
             n.mask = f.mask;
             n.clip = f.clip;
+            n.style = f.style;
+            n.text = f.text;
+            n.fill = f.fill;
         }
     }
 
@@ -1130,6 +1313,10 @@ impl PixelImage {
                 apply_mask_to(&mut top_pixels, m);
             }
         }
+        // Its styles become pixels.
+        if let Some(st) = top.shown_style() {
+            top_pixels = crate::pixel_style::render(&top_pixels, st);
+        }
         if top.visible {
             let (w, h) = self.img.dimensions();
             let mut base = rgba_to_pixmap(&self.img, 1.0);
@@ -1195,6 +1382,13 @@ impl PixelImage {
         self.img = offset_image(&self.img, dx, dy);
     }
 
+    /// What is seen of the layer in use and those beneath it.
+    pub fn composite_below(&self) -> RgbaImage {
+        let mut below = self.clone();
+        below.layers.truncate(self.active + 1);
+        below.composite()
+    }
+
     /// Everything seen: the layers put together, bottom first.
     pub fn composite(&self) -> RgbaImage {
         let (w, h) = self.img.dimensions();
@@ -1237,6 +1431,7 @@ impl PixelImage {
                     e,
                 ))
             });
+            let style = l.shown_style().filter(|_| l.adjust.is_none());
             let mut part = match adjusted {
                 Some(a) => a,
                 None => image::imageops::crop_imm(px, x0, y0, bw, bh).to_image(),
@@ -1245,6 +1440,20 @@ impl PixelImage {
                 let mp = image::imageops::crop_imm(m, x0, y0, bw, bh).to_image();
                 apply_mask_to(&mut part, &mp);
             }
+            // The styles, worked out on the box with room round it for
+            // what they reach, cut back to the box.
+            let styled = style.map(|st| {
+                let pad = st.reach();
+                let (px0, py0) = (x0.saturating_sub(pad), y0.saturating_sub(pad));
+                let (px1, py1) = ((x1 + pad).min(w), (y1 + pad).min(h));
+                let mut big = image::imageops::crop_imm(px, px0, py0, px1 - px0, py1 - py0).to_image();
+                if let Some(m) = &l.mask {
+                    let mp = image::imageops::crop_imm(m, px0, py0, px1 - px0, py1 - py0).to_image();
+                    apply_mask_to(&mut big, &mp);
+                }
+                let out = crate::pixel_style::render(&big, st);
+                image::imageops::crop_imm(&out, x0 - px0, y0 - py0, bw, bh).to_image()
+            });
             if clipped {
                 if let Some(b) = &base {
                     for (q, a) in part.pixels_mut().zip(b.iter()) {
@@ -1253,6 +1462,17 @@ impl PixelImage {
                 }
             } else if l.adjust.is_none() {
                 base = Some(part.pixels().map(|q| q[3]).collect());
+            }
+            if let Some(mut st) = styled {
+                // A clipped layer's styles are clipped as its pixels are.
+                if clipped {
+                    if let Some(b) = &base {
+                        for (q, a) in st.pixels_mut().zip(b.iter()) {
+                            q[3] = ((q[3] as u16 * *a as u16 + 127) / 255) as u8;
+                        }
+                    }
+                }
+                part = st;
             }
             if let Some(layer) = rgba_to_pixmap(&part, l.opacity) {
                 tracedraw_render::composite_layer(&mut target, &layer, (0, 0), l.merge);
@@ -1437,6 +1657,69 @@ pub fn border(m: &GrayImage, r: u32) -> GrayImage {
     })
 }
 
+/// The selection grown (`by` > 0) or shrunk (`by` < 0) by `by` pixels
+/// all round: its corners rounded as a circle rolled round them, the new
+/// edge smooth (Expand and Contract, #4393).
+pub fn expand(m: &GrayImage, by: f32) -> GrayImage {
+    let (w, h) = m.dimensions();
+    let (wu, hu) = (w as usize, h as usize);
+    let raw = m.as_raw();
+    if by.abs() < 0.01 || wu == 0 || hu == 0 {
+        return m.clone();
+    }
+    if by > 0.0 {
+        let d = crate::pixel_style::distance_to(wu, hu, |i| raw[i] >= 128);
+        GrayImage::from_fn(w, h, |x, y| {
+            let i = y as usize * wu + x as usize;
+            let v = ((by + 1.0 - d[i]).clamp(0.0, 1.0) * 255.0).round() as u8;
+            Luma([raw[i].max(v)])
+        })
+    } else {
+        // Shrinking eats in from the picture's edges too.
+        let by = -by;
+        let d = crate::pixel_style::distance_to(wu + 2, hu + 2, |i| {
+            let (x, y) = (i % (wu + 2), i / (wu + 2));
+            x == 0 || y == 0 || x > wu || y > hu || raw[(y - 1) * wu + x - 1] < 128
+        });
+        GrayImage::from_fn(w, h, |x, y| {
+            let i = y as usize * wu + x as usize;
+            let j = (y as usize + 1) * (wu + 2) + x as usize + 1;
+            let v = ((d[j] - by).clamp(0.0, 1.0) * 255.0).round() as u8;
+            Luma([raw[i].min(v)])
+        })
+    }
+}
+
+/// An outline `width` pixels wide drawn on the layer in use along the
+/// selection's edge, inside, centred on or outside it, in `color` at
+/// `opacity` (Edit > Stroke, #4393). Nothing without a selection.
+pub fn stroke_selection(
+    pi: &mut PixelImage,
+    color: [u8; 4],
+    width: f32,
+    at: crate::pixel_style::StrokeAt,
+    opacity: f32,
+) -> Option<Dirty> {
+    let sel = pi.sel.as_ref()?;
+    let (w, h) = sel.dimensions();
+    if (w, h) != pi.img.dimensions() || width <= 0.0 {
+        return None;
+    }
+    let alpha: Vec<f32> = sel.pixels().map(|v| v[0] as f32 / 255.0).collect();
+    let cover = crate::pixel_style::stroke_cover(&alpha, w as usize, h as usize, width, at);
+    let mut b: Option<Dirty> = None;
+    for (i, c) in cover.iter().enumerate() {
+        if *c <= 0.0 {
+            continue;
+        }
+        let (x, y) = ((i % w as usize) as u32, (i / w as usize) as u32);
+        let p = *pi.img.get_pixel(x, y);
+        pi.img.put_pixel(x, y, over(&p, color, c * opacity.clamp(0.0, 1.0)));
+        b = Some(union(b, [x, y, x + 1, y + 1]));
+    }
+    b
+}
+
 /// The selection's edge smoothed: corners rounded and specks gone, a
 /// hard edge kept.
 pub fn smooth_selection(m: &GrayImage, r: u32) -> GrayImage {
@@ -1580,7 +1863,7 @@ pub fn offset_image(img: &RgbaImage, dx: i64, dy: i64) -> RgbaImage {
 
 /// A straight-alpha picture as a premultiplied pixmap, its alpha scaled
 /// by `opacity`.
-fn rgba_to_pixmap(img: &RgbaImage, opacity: f32) -> Option<tiny_skia::Pixmap> {
+pub(crate) fn rgba_to_pixmap(img: &RgbaImage, opacity: f32) -> Option<tiny_skia::Pixmap> {
     let (w, h) = img.dimensions();
     let mut pm = tiny_skia::Pixmap::new(w, h)?;
     let k = opacity.clamp(0.0, 1.0);
@@ -1591,8 +1874,27 @@ fn rgba_to_pixmap(img: &RgbaImage, opacity: f32) -> Option<tiny_skia::Pixmap> {
     Some(pm)
 }
 
+/// The colour at (x, y) (pixel centres at whole numbers) blended from the
+/// four pixels round it, premultiplied; `None` outside the picture.
+pub fn sample_bilinear(img: &RgbaImage, x: f32, y: f32) -> Option<Rgba<u8>> {
+    let (w, h) = img.dimensions();
+    if w == 0 || h == 0 || x < -0.5 || y < -0.5 || x > w as f32 - 0.5 || y > h as f32 - 0.5 {
+        return None;
+    }
+    let (x0, y0) = (x.floor(), y.floor());
+    let (tx, ty) = (x - x0, y - y0);
+    let px = |xi: f32, yi: f32| {
+        let xi = xi.clamp(0.0, w as f32 - 1.0) as u32;
+        let yi = yi.clamp(0.0, h as f32 - 1.0) as u32;
+        *img.get_pixel(xi, yi)
+    };
+    let top = mix(&px(x0, y0), &px(x0 + 1.0, y0), tx);
+    let bottom = mix(&px(x0, y0 + 1.0), &px(x0 + 1.0, y0 + 1.0), tx);
+    Some(mix(&top, &bottom, ty))
+}
+
 /// A premultiplied pixmap back to straight alpha.
-fn pixmap_to_rgba(pm: &tiny_skia::Pixmap, w: u32, h: u32) -> Option<RgbaImage> {
+pub(crate) fn pixmap_to_rgba(pm: &tiny_skia::Pixmap, w: u32, h: u32) -> Option<RgbaImage> {
     let data: Vec<u8> = pm
         .pixels()
         .iter()
@@ -1642,12 +1944,47 @@ pub struct Stroke {
     /// the picture's top left pixel lies in it.
     original: Option<std::rc::Rc<RgbaImage>>,
     origin: (i64, i64),
+    /// Where the Restore picture's top left pixel lies in the picture as
+    /// first opened (a snapshot's own origin).
+    orig_at: (i64, i64),
     /// Replace colour: the colour under the first dab.
     target: Option<Rgba<u8>>,
     /// Scatter: the state of the dabs' random offsets.
     seed: u32,
     /// Follow surface: the relief of the photo.
     surface: Option<std::rc::Rc<crate::pixel_surface::SurfaceMap>>,
+    /// Clone and heal: the source turned, scaled and mirrored, and the
+    /// picture copied from when it is not the layer (#4394).
+    xform: Option<CloneXform>,
+    sample: Option<std::rc::Rc<RgbaImage>>,
+    /// The pen's pressure at the dab being made (1 with the mouse).
+    pressure: f32,
+    /// The stabilizer's string, and where the pointer itself last was.
+    rope: Option<crate::pixel_brush::Rope>,
+    raw: Option<(f32, f32)>,
+    /// Which way the stroke goes (a unit vector), for the streaks of the
+    /// charcoal tip.
+    dir: (f32, f32),
+    /// The tip's angle for the dab being made (symmetry turns it).
+    dab_angle: f32,
+    /// The airbrush: when it last sprayed while the pointer rested.
+    sprayed_at: Option<web_time::Instant>,
+}
+
+/// What a dab needs to work out each pixel, borrowed from the stroke so
+/// the rows of a big dab can be shared out on the cores.
+struct Shade<'a> {
+    tool: PixelTool,
+    opts: &'a BrushOpts,
+    base: &'a RgbaImage,
+    original: Option<&'a RgbaImage>,
+    origin: (i64, i64),
+    orig_at: (i64, i64),
+    target: Option<Rgba<u8>>,
+    surface: Option<&'a crate::pixel_surface::SurfaceMap>,
+    xform: Option<CloneXform>,
+    sample: Option<&'a RgbaImage>,
+    offset: (f32, f32),
 }
 
 impl Stroke {
@@ -1664,10 +2001,42 @@ impl Stroke {
             dirty: None,
             original: None,
             origin: pi.origin,
+            orig_at: (0, 0),
             target: None,
             seed: 0x9E37_79B9,
             surface: None,
+            xform: None,
+            sample: None,
+            pressure: 1.0,
+            rope: None,
+            raw: None,
+            dir: (1.0, 0.0),
+            dab_angle: opts.angle,
+            sprayed_at: None,
         }
+    }
+
+    /// The clone and heal brushes' source turned, scaled and mirrored,
+    /// copied from `sample` (else the layer).
+    pub fn with_clone(mut self, xform: CloneXform, sample: Option<std::rc::Rc<RgbaImage>>) -> Self {
+        self.xform = Some(xform);
+        self.sample = sample;
+        self
+    }
+
+    /// The stabilizer: the brush trails the pointer, from `at`, on a
+    /// string `len` picture pixels long (nothing when 0).
+    pub fn with_stabilizer(mut self, at: (f32, f32), len: f32) -> Self {
+        if len > 0.0 {
+            self.rope = Some(crate::pixel_brush::Rope::new(at, len));
+        }
+        self
+    }
+
+    /// Where the brush and the pointer are while the stabilizer holds
+    /// the brush back (for the string drawn between them).
+    pub fn rope(&self) -> Option<((f32, f32), (f32, f32))> {
+        Some((self.rope?.at, self.raw?))
     }
 
     /// The relief the brush and the stamp follow, when the option is on.
@@ -1684,6 +2053,14 @@ impl Stroke {
         self
     }
 
+    /// A snapshot for Restore, whose top left pixel lies at `at` in the
+    /// picture as first opened.
+    pub fn with_original_at(mut self, img: std::rc::Rc<RgbaImage>, at: (i64, i64)) -> Self {
+        self.original = Some(img);
+        self.orig_at = at;
+        self
+    }
+
     /// A random number from -1 to 1 (the same each stroke).
     fn jitter(&mut self) -> f32 {
         self.seed ^= self.seed << 13;
@@ -1692,57 +2069,141 @@ impl Stroke {
         (self.seed as f32 / u32::MAX as f32) * 2.0 - 1.0
     }
 
-    /// A dab at (x, y), strayed by the scatter.
+    /// A dab at (x, y), strayed by the scatter and repeated by the
+    /// symmetry.
     fn scattered_dab(&mut self, pi: &mut PixelImage, x: f32, y: f32) -> Option<Dirty> {
         let s = self.opts.scatter.max(0.0) * self.opts.size * 0.5;
-        if s > 0.0 {
+        let (x, y) = if s > 0.0 {
             let (jx, jy) = (self.jitter(), self.jitter());
-            self.dab(pi, x + jx * s, y + jy * s)
+            (x + jx * s, y + jy * s)
         } else {
-            self.dab(pi, x, y)
+            (x, y)
+        };
+        use crate::pixel_brush::Symmetry;
+        if self.opts.symmetry == Symmetry::Off || self.tool == PixelTool::Smudge {
+            self.dab_angle = self.opts.angle;
+            return self.dab(pi, x, y);
         }
+        let (w, h) = pi.img.dimensions();
+        let c = (
+            self.opts.sym_center.0 * w as f32,
+            self.opts.sym_center.1 * h as f32,
+        );
+        let mut changed: Option<Dirty> = None;
+        let pts = crate::pixel_brush::symmetry_points(
+            self.opts.symmetry,
+            self.opts.sym_count,
+            c,
+            x,
+            y,
+            self.opts.angle,
+        );
+        for (px, py, a) in pts {
+            self.dab_angle = a;
+            if let Some(b) = self.dab(pi, px, py) {
+                changed = Some(union(changed, b));
+            }
+        }
+        changed
     }
 
     /// The brush taken to (x, y): dabs along the way from the last
     /// point, the spacing apart (a quarter of the brush by default).
     pub fn to(&mut self, pi: &mut PixelImage, x: f32, y: f32) -> Option<Dirty> {
-        let step = (self.opts.size * self.opts.spacing.clamp(0.01, 5.0)).max(1.0);
-        let mut changed: Option<Dirty> = None;
-        match self.last {
-            None => {
-                changed = self.scattered_dab(pi, x, y);
-            }
-            Some((lx, ly)) => {
-                let d = ((x - lx).powi(2) + (y - ly).powi(2)).sqrt();
-                if d < step {
-                    return None;
-                }
-                let n = (d / step).floor() as usize;
-                for i in 1..=n {
-                    let t = i as f32 * step / d;
-                    let (px, py) = (lx + (x - lx) * t, ly + (y - ly) * t);
-                    if let Some(b) = self.scattered_dab(pi, px, py) {
-                        changed = Some(union(changed, b));
-                    }
-                }
-                let t = n as f32 * step / d;
-                self.last = Some((lx + (x - lx) * t, ly + (y - ly) * t));
-                if let Some(b) = changed {
-                    self.dirty = Some(union(self.dirty, b));
-                }
-                return changed;
-            }
-        }
-        self.last = Some((x, y));
+        self.to_with(pi, x, y, None)
+    }
+
+    /// The brush taken to (x, y) with the pen's pressure there (0 to 1,
+    /// `None` with the mouse), held back by the stabilizer when on.
+    pub fn to_with(
+        &mut self,
+        pi: &mut PixelImage,
+        x: f32,
+        y: f32,
+        pressure: Option<f32>,
+    ) -> Option<Dirty> {
+        let p = pressure.unwrap_or(1.0).clamp(0.0, 1.0);
+        self.raw = Some((x, y));
+        let (x, y) = match self.rope.as_mut() {
+            Some(r) => r.pull((x, y)),
+            None => (x, y),
+        };
+        let changed = self.walk(pi, x, y, p);
         if let Some(b) = changed {
             self.dirty = Some(union(self.dirty, b));
         }
         changed
     }
 
+    /// The stroke's end: with the stabilizer on, the brush is drawn the
+    /// rest of the way to where the pointer was let go.
+    pub fn finish(&mut self, pi: &mut PixelImage) -> Option<Dirty> {
+        let raw = self.raw?;
+        self.rope.take()?;
+        let p = self.pressure;
+        let changed = self.walk(pi, raw.0, raw.1, p);
+        if let Some(b) = changed {
+            self.dirty = Some(union(self.dirty, b));
+        }
+        changed
+    }
+
+    /// Dabs from the last point to (x, y), the pressure going from the
+    /// last one to `p` along the way.
+    fn walk(&mut self, pi: &mut PixelImage, x: f32, y: f32, p: f32) -> Option<Dirty> {
+        use crate::pixel_brush::{pressure_scale, BrushTip};
+        let p0 = self.pressure;
+        let size = self.opts.size * pressure_scale(self.opts.pressure_size, p.min(p0));
+        let step = (size * self.opts.spacing.clamp(0.01, 5.0)).max(1.0);
+        let Some((lx, ly)) = self.last else {
+            self.pressure = p;
+            self.last = Some((x, y));
+            self.sprayed_at = Some(web_time::Instant::now());
+            return self.scattered_dab(pi, x, y);
+        };
+        let d = ((x - lx).powi(2) + (y - ly).powi(2)).sqrt();
+        if d < step {
+            // The airbrush keeps spraying while the pointer rests.
+            let resting = self.opts.tip == BrushTip::Airbrush
+                && self.tool != PixelTool::Smudge
+                && self
+                    .sprayed_at
+                    .is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(30));
+            if resting {
+                self.pressure = p;
+                self.sprayed_at = Some(web_time::Instant::now());
+                return self.scattered_dab(pi, lx, ly);
+            }
+            return None;
+        }
+        self.dir = ((x - lx) / d, (y - ly) / d);
+        let n = (d / step).floor() as usize;
+        let mut changed: Option<Dirty> = None;
+        for i in 1..=n {
+            let t = i as f32 * step / d;
+            let (px, py) = (lx + (x - lx) * t, ly + (y - ly) * t);
+            self.pressure = p0 + (p - p0) * t;
+            if let Some(b) = self.scattered_dab(pi, px, py) {
+                changed = Some(union(changed, b));
+            }
+        }
+        let t = n as f32 * step / d;
+        self.last = Some((lx + (x - lx) * t, ly + (y - ly) * t));
+        self.sprayed_at = Some(web_time::Instant::now());
+        changed
+    }
+
     fn dab(&mut self, pi: &mut PixelImage, cx: f32, cy: f32) -> Option<Dirty> {
+        use crate::pixel_brush::{pressure_scale, BrushTip};
         let (w, h) = pi.img.dimensions();
-        let r = (self.opts.size / 2.0).max(0.5);
+        let p = self.pressure;
+        let size = if self.tool == PixelTool::Smudge {
+            self.opts.size
+        } else {
+            self.opts.size * pressure_scale(self.opts.pressure_size, p)
+        }
+        .max(1.0);
+        let r = (size / 2.0).max(0.5);
         let x0 = (cx - r).floor().max(0.0) as u32;
         let y0 = (cy - r).floor().max(0.0) as u32;
         let x1 = ((cx + r).ceil().max(0.0) as u32).min(w);
@@ -1773,44 +2234,181 @@ impl Stroke {
             let (tx, ty) = (cx.floor().max(0.0) as u32, cy.floor().max(0.0) as u32);
             self.target = self.base.get_pixel_checked(tx, ty).copied();
         }
-        let flow = self.opts.flow.clamp(0.01, 1.0);
-        let opacity = self.opts.opacity.clamp(0.0, 1.0);
-        // The tip turned by its angle and flattened by its roundness.
-        let (sin, cos) = self.opts.angle.to_radians().sin_cos();
-        let round = self.opts.roundness.clamp(0.05, 1.0);
-        for y in y0..y1 {
-            for x in x0..x1 {
-                let (mut px, mut py) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
-                if let Some(s) = &self.surface {
-                    // The dab seen through the relief: bent along the folds.
-                    let (ox, oy) =
-                        s.offset(x as f32 + 0.5, y as f32 + 0.5, self.opts.surface_depth);
-                    px += ox;
-                    py += oy;
+        if self.tool == PixelTool::BackgroundEraser {
+            // The colour to erase, taken again under each dab's centre
+            // from the picture as the stroke found it.
+            let (tx, ty) = (cx.floor().max(0.0) as u32, cy.floor().max(0.0) as u32);
+            if let Some(c) = self.base.get_pixel_checked(tx, ty).copied() {
+                if c[3] > 0 {
+                    self.target = Some(c);
                 }
-                let d = if round < 1.0 {
-                    let u = px * cos + py * sin;
-                    let v = (py * cos - px * sin) / round;
-                    (u * u + v * v).sqrt()
-                } else {
-                    (px * px + py * py).sqrt()
-                };
-                let wgt = dab_weight(d, self.opts.size, self.opts.hardness) * pi.sel_at(x, y);
-                if wgt <= 0.0 {
-                    continue;
-                }
-                let i = (y * w + x) as usize;
-                let Some(c) = self.cover.get_mut(i) else {
-                    continue;
-                };
-                *c = (*c + (opacity - *c).max(0.0) * wgt * flow).min(opacity);
-                let cov = *c;
-                let base = *self.base.get_pixel(x, y);
-                let out = self.shade(&base, x, y, cov, local.as_ref());
-                pi.img.put_pixel(x, y, out);
             }
         }
+        if self.tool == PixelTool::MixerBrush {
+            // The paint on the brush: it takes in the colour under the
+            // dab and is topped up with the brush colour a little at
+            // each dab (#5813).
+            let (tx, ty) = (cx.floor().max(0.0) as u32, cy.floor().max(0.0) as u32);
+            // The picture as it was before the stroke, so the brush does
+            // not just pick up its own paint again.
+            let under = self.base.get_pixel_checked(tx, ty).copied();
+            let paint = self.opts.color.map(f32::from);
+            if self.carried.len() != 1 {
+                self.carried = vec![paint];
+            }
+            if let (Some(u), Some(load)) = (under, self.carried.first_mut()) {
+                if u[3] > 0 {
+                    let a = f32::from(u[3]) / 255.0 * MIXER_WET;
+                    for i in 0..3 {
+                        load[i] += (f32::from(u[i]) - load[i]) * a;
+                    }
+                }
+                for i in 0..4 {
+                    load[i] += (paint[i] - load[i]) * MIXER_LOAD;
+                }
+                self.target = Some(Rgba(load.map(|v| v.round().clamp(0.0, 255.0) as u8)));
+            }
+        }
+        let flow = (self.opts.flow * pressure_scale(self.opts.pressure_flow, p)).clamp(0.01, 1.0);
+        let opacity =
+            (self.opts.opacity * pressure_scale(self.opts.pressure_opacity, p)).clamp(0.0, 1.0);
+        // The tip turned by its angle and flattened by its roundness.
+        let (sin, cos) = self.dab_angle.to_radians().sin_cos();
+        let round = self.opts.roundness.clamp(0.05, 1.0);
+        let (tip, hardness, depth, dir) =
+            (self.opts.tip, self.opts.hardness, self.opts.surface_depth, self.dir);
+        let shade = Shade {
+            tool: self.tool,
+            opts: &self.opts,
+            base: &self.base,
+            original: self.original.as_deref(),
+            origin: self.origin,
+            orig_at: self.orig_at,
+            target: self.target,
+            surface: self.surface.as_deref(),
+            xform: self.xform,
+            sample: self.sample.as_deref(),
+            offset: self.offset,
+        };
+        let sel = pi.sel.as_ref();
+        let cover = &mut self.cover;
+        if cover.len() != (w as usize) * (h as usize) {
+            return None;
+        }
+        // Each row on its own: a big dab's rows go to several cores.
+        crate::pixel_brush::par_dab_rows(
+            &mut pi.img,
+            cover,
+            w as usize,
+            x0 as usize,
+            x1 as usize,
+            y0 as usize,
+            y1 as usize,
+            |yy, row, cov| {
+                let y = yy as u32;
+                for (i, c) in cov.iter_mut().enumerate() {
+                    let x = x0 + i as u32;
+                    let (mut px, mut py) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+                    if let Some(s) = shade.surface {
+                        // The dab seen through the relief: bent along the folds.
+                        let (ox, oy) = s.offset(x as f32 + 0.5, y as f32 + 0.5, depth);
+                        px += ox;
+                        py += oy;
+                    }
+                    let d = if round < 1.0 {
+                        let u = px * cos + py * sin;
+                        let v = (py * cos - px * sin) / round;
+                        (u * u + v * v).sqrt()
+                    } else {
+                        (px * px + py * py).sqrt()
+                    };
+                    let mut wgt = if tip == BrushTip::Airbrush {
+                        crate::pixel_brush::airbrush_weight(d / r)
+                    } else {
+                        dab_weight(d, size, hardness)
+                    };
+                    if wgt <= 0.0 {
+                        continue;
+                    }
+                    wgt *= match sel {
+                        None => 1.0,
+                        Some(m) => m.get_pixel_checked(x, y).map_or(0.0, |v| v[0] as f32 / 255.0),
+                    };
+                    if !matches!(tip, BrushTip::Round | BrushTip::Airbrush) && wgt > 0.0 {
+                        wgt *= crate::pixel_brush::tip_factor(
+                            tip,
+                            x as f32 + 0.5,
+                            y as f32 + 0.5,
+                            d / r,
+                            dir,
+                            p,
+                        );
+                    }
+                    if wgt <= 0.0 {
+                        continue;
+                    }
+                    *c = (*c + (opacity - *c).max(0.0) * wgt * flow).min(opacity);
+                    let base = *shade.base.get_pixel(x, y);
+                    let out = shade.shade(&base, x, y, *c, local.as_ref());
+                    row[i * 4..i * 4 + 4].copy_from_slice(&out.0);
+                }
+            },
+        );
         Some(b)
+    }
+
+    /// Smudge: the colours carried from the last dab mixed into the
+    /// picture under the brush, and picked up again from it.
+    fn smudge(&mut self, pi: &mut PixelImage, cx: f32, cy: f32, b: Dirty) {
+        let side = self.opts.size.ceil().max(1.0) as i64;
+        let n = (side * side) as usize;
+        let strength = (self.opts.opacity * 0.9).clamp(0.0, 0.95);
+        let first = self.carried.len() != n;
+        if first {
+            self.carried = vec![[0.0; 4]; n];
+        }
+        let half = side as f32 / 2.0;
+        for y in b[1]..b[3] {
+            for x in b[0]..b[2] {
+                let lx = (x as f32 + 0.5 - cx + half).floor() as i64;
+                let ly = (y as f32 + 0.5 - cy + half).floor() as i64;
+                if lx < 0 || ly < 0 || lx >= side || ly >= side {
+                    continue;
+                }
+                let k = (ly * side + lx) as usize;
+                let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
+                let wgt = dab_weight(d, self.opts.size, self.opts.hardness) * pi.sel_at(x, y);
+                let cur = *pi.img.get_pixel(x, y);
+                let curf = [cur[0] as f32, cur[1] as f32, cur[2] as f32, cur[3] as f32];
+                let Some(car) = self.carried.get_mut(k) else {
+                    continue;
+                };
+                if first {
+                    *car = curf;
+                    continue;
+                }
+                if wgt > 0.0 {
+                    let t = strength * wgt;
+                    let out = [0, 1, 2, 3].map(|i| curf[i] + (car[i] - curf[i]) * t);
+                    pi.img
+                        .put_pixel(x, y, Rgba(out.map(|v| v.round().clamp(0.0, 255.0) as u8)));
+                    *car = [0, 1, 2, 3].map(|i| car[i] * strength + out[i] * (1.0 - strength));
+                }
+            }
+        }
+    }
+}
+
+impl Shade<'_> {
+    /// Where the source of pixel (x, y) lies.
+    fn source_point(&self, x: u32, y: u32) -> (f32, f32) {
+        match &self.xform {
+            Some(t) => {
+                let (sx, sy) = t.source(x as f32 + 0.5, y as f32 + 0.5);
+                (sx - 0.5, sy - 0.5)
+            }
+            None => (x as f32 + self.offset.0, y as f32 + self.offset.1),
+        }
     }
 
     /// The pixel the tool makes of `base` at (x, y) with coverage `t`.
@@ -1829,6 +2427,13 @@ impl Stroke {
                     s.shade(self.opts.color, x, y, self.opts.surface_light),
                     t,
                 ),
+                None if self.opts.tip == crate::pixel_brush::BrushTip::Watercolor && base[3] > 0 => {
+                    // Wet paint takes in some of the colour under it.
+                    let k = crate::pixel_brush::WATER_MIX;
+                    let c = self.opts.color;
+                    let ch = |i: usize| (c[i] as f32 * (1.0 - k) + base[i] as f32 * k).round() as u8;
+                    over(base, [ch(0), ch(1), ch(2), c[3]], t)
+                }
                 None => over(base, self.opts.color, t),
             },
             PixelTool::Eraser => Rgba([
@@ -1837,6 +2442,19 @@ impl Stroke {
                 base[2],
                 (base[3] as f32 * (1.0 - t)).round() as u8,
             ]),
+            PixelTool::BackgroundEraser => match self.target {
+                Some(c) if color_near(base, &c, self.opts.tolerance) => Rgba([
+                    base[0],
+                    base[1],
+                    base[2],
+                    (base[3] as f32 * (1.0 - t)).round() as u8,
+                ]),
+                _ => *base,
+            },
+            PixelTool::MixerBrush => match self.target {
+                Some(c) => over(base, c.0, t),
+                None => over(base, self.opts.color, t),
+            },
             PixelTool::TransparencyBrush => {
                 let k = self.opts.transparency.clamp(0.0, 1.0);
                 Rgba([
@@ -1864,10 +2482,11 @@ impl Stroke {
                 let (Some(src), Some(lb)) = (self.source(x, y), local) else {
                     return *base;
                 };
-                let sx = (x as f32 + self.offset.0).round() as i64;
-                let sy = (y as f32 + self.offset.1).round() as i64;
+                let (fx, fy) = self.source_point(x, y);
+                let (sx, sy) = (fx.round() as i64, fy.round() as i64);
                 let here = lb.at(x as i64, y as i64);
-                let there = blur_at(&self.base, sx, sy, (self.opts.size * 0.25).max(1.0) as i64);
+                let from = self.sample.as_deref().unwrap_or(self.base);
+                let there = blur_at(from, sx, sy, (self.opts.size * 0.25).max(1.0) as i64);
                 let ch = |i: usize| {
                     (src[i] as f32 - there[i] + here[i])
                         .round()
@@ -1927,8 +2546,8 @@ impl Stroke {
             },
             PixelTool::RedEye => red_eye_px(base, t),
             PixelTool::Restore => {
-                let ox = x as i64 + self.origin.0;
-                let oy = y as i64 + self.origin.1;
+                let ox = x as i64 + self.origin.0 - self.orig_at.0;
+                let oy = y as i64 + self.origin.1 - self.orig_at.1;
                 let was = self
                     .original
                     .as_ref()
@@ -1967,54 +2586,18 @@ impl Stroke {
     }
 
     fn source(&self, x: u32, y: u32) -> Option<Rgba<u8>> {
-        let sx = (x as f32 + self.offset.0).round();
-        let sy = (y as f32 + self.offset.1).round();
-        if sx < 0.0 || sy < 0.0 {
-            return None;
+        let from = self.sample.as_deref().unwrap_or(self.base);
+        let (sx, sy) = self.source_point(x, y);
+        if self.xform.is_none_or(|t| t.angle % 360.0 == 0.0 && (t.scale - 1.0).abs() < 1e-4) {
+            let (sx, sy) = (sx.round(), sy.round());
+            if sx < 0.0 || sy < 0.0 {
+                return None;
+            }
+            return from.get_pixel_checked(sx as u32, sy as u32).copied();
         }
-        self.base.get_pixel_checked(sx as u32, sy as u32).copied()
+        sample_bilinear(from, sx, sy)
     }
 
-    /// Smudge: the colours carried from the last dab mixed into the
-    /// picture under the brush, and picked up again from it.
-    fn smudge(&mut self, pi: &mut PixelImage, cx: f32, cy: f32, b: Dirty) {
-        let side = self.opts.size.ceil().max(1.0) as i64;
-        let n = (side * side) as usize;
-        let strength = (self.opts.opacity * 0.9).clamp(0.0, 0.95);
-        let first = self.carried.len() != n;
-        if first {
-            self.carried = vec![[0.0; 4]; n];
-        }
-        let half = side as f32 / 2.0;
-        for y in b[1]..b[3] {
-            for x in b[0]..b[2] {
-                let lx = (x as f32 + 0.5 - cx + half).floor() as i64;
-                let ly = (y as f32 + 0.5 - cy + half).floor() as i64;
-                if lx < 0 || ly < 0 || lx >= side || ly >= side {
-                    continue;
-                }
-                let k = (ly * side + lx) as usize;
-                let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
-                let wgt = dab_weight(d, self.opts.size, self.opts.hardness) * pi.sel_at(x, y);
-                let cur = *pi.img.get_pixel(x, y);
-                let curf = [cur[0] as f32, cur[1] as f32, cur[2] as f32, cur[3] as f32];
-                let Some(car) = self.carried.get_mut(k) else {
-                    continue;
-                };
-                if first {
-                    *car = curf;
-                    continue;
-                }
-                if wgt > 0.0 {
-                    let t = strength * wgt;
-                    let out = [0, 1, 2, 3].map(|i| curf[i] + (car[i] - curf[i]) * t);
-                    pi.img
-                        .put_pixel(x, y, Rgba(out.map(|v| v.round().clamp(0.0, 255.0) as u8)));
-                    *car = [0, 1, 2, 3].map(|i| car[i] * strength + out[i] * (1.0 - strength));
-                }
-            }
-        }
-    }
 }
 
 /// A box blur of a picture over a region and a margin around it.
@@ -2277,56 +2860,7 @@ fn sel_outside(sel: &GrayImage, x: i64, y: i64) -> bool {
 // Undo steps
 // ---------------------------------------------------------------------
 
-/// The picture's undo and redo steps, kept within a memory budget.
-#[derive(Default)]
-pub struct History {
-    undo: Vec<PixelImage>,
-    redo: Vec<PixelImage>,
-}
-
-/// About this much memory for the steps.
-const HISTORY_BYTES: usize = 600 * 1024 * 1024;
-
-impl History {
-    /// Remember `state` before it is changed.
-    pub fn push(&mut self, state: &PixelImage) {
-        self.undo.push(state.clone());
-        self.redo.clear();
-        let per = state.bytes().max(1);
-        let most = (HISTORY_BYTES / per).clamp(3, 100);
-        while self.undo.len() > most {
-            self.undo.remove(0);
-        }
-    }
-
-    pub fn undo(&mut self, now: &mut PixelImage) -> bool {
-        match self.undo.pop() {
-            Some(prev) => {
-                self.redo.push(std::mem::replace(now, prev));
-                true
-            }
-            None => false,
-        }
-    }
-
-    pub fn redo(&mut self, now: &mut PixelImage) -> bool {
-        match self.redo.pop() {
-            Some(next) => {
-                self.undo.push(std::mem::replace(now, next));
-                true
-            }
-            None => false,
-        }
-    }
-
-    pub fn can_undo(&self) -> bool {
-        !self.undo.is_empty()
-    }
-
-    pub fn can_redo(&self) -> bool {
-        !self.redo.is_empty()
-    }
-}
+pub use crate::pixel_history::History;
 
 /// The outline of a selection for the screen: the pixel edges where the
 /// mask crosses half way, joined into straight runs, each (from, to) in

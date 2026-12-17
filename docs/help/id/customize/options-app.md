@@ -1,44 +1,42 @@
-# Opsi TraceDraw
+# Opsi CD Draw
 
 [[menu.tools > menu.tools.options > menu.tools.options_app]] (<kbd>Ctrl+J</kbd>)
 mengatur cara kerja program. Pilih halaman dari daftar di sebelah kiri.
 
 ## Umum {#general}
 
-![Halaman Umum pada opsi TraceDraw](../../img/customize-options-app-general.png)
+![Halaman Umum pada opsi CD Draw](../../img/customize-options-app-general.png)
 
 - [[options.on_startup]]: tampilkan Layar Sambutan, mulai dokumen baru, atau
   buka dokumen yang terakhir disunting.
 - [[options.show_new_document_dialog]] (aktif): menanyakan pengaturan gambar
   baru; lihat [Membuat gambar](../get-started/new-document.md).
 - [[options.show_splash]] (aktif).
-- [[options.hardware_acceleration]] (aktif): jendela digambar dengan kartu grafis yang dipilih di sebelahnya ([[options.gpu_automatic]] pada awalnya); nonaktif, dengan perender perangkat lunak komputer. Berlaku pada mulai berikutnya. Jika jendela tidak bisa terbuka dengan cara itu, TraceDraw mulai lagi dengan perender perangkat lunak, lalu dengan OpenGL, dan mengingat yang berhasil.
+- [[options.hardware_acceleration]] (aktif): jendela digambar dengan kartu grafis yang dipilih di sebelahnya ([[options.gpu_automatic]] pada awalnya); nonaktif, dengan perender perangkat lunak komputer. Berlaku pada mulai berikutnya. Jika jendela tidak bisa terbuka dengan cara itu, CD Draw mulai lagi dengan perender perangkat lunak, lalu dengan OpenGL, dan mengingat yang berhasil.
 - [[options.undo_levels]]: berapa langkah yang dapat Anda urungkan (awalnya
   150).
 
 ## Tampilan {#display}
 
-![Halaman Tampilan pada opsi TraceDraw](../../img/customize-options-app-display.png)
+![Halaman Tampilan pada opsi CD Draw](../../img/customize-options-app-display.png)
 
 - [[menu.view.proof_colors]]: tampilkan warna seperti saat dicetak.
 - [[options.show_tooltips]] (aktif), [[options.hide_bbox_curve_tools]], dan
   [[options.node_tracking]] (nonaktif: bila aktif, alat [[tool.pick]] dapat
   menyeret simpul kurva yang dipilih).
 - [[options.full_screen_preview]]: [[options.show_page_border]].
-- [[options.wheel_default_action]]: [[options.wheel_zoom]] (bawaan) atau
-  [[options.wheel_scroll]].
 - [[options.open_view]]: [[options.open_view_page]] (bawaan),
   [[options.open_view_objects]], [[options.open_view_width]],
   [[options.open_view_height]], [[options.open_view_actual]], [[options.open_view_percent]] atau
   [[options.open_view_saved]] (halaman, posisi, dan zoom yang disimpan
-  setiap kali berkas TraceDraw disimpan).
+  setiap kali berkas CD Draw disimpan).
 - [[options.ruler_calibration]]: tempelkan penggaris ke layar dan ubah
   [[options.screen_resolution]] sampai tandanya cocok, agar zum 100%
   menampilkan ukuran sebenarnya. [[options.reset]] mengembalikan nilai 96.
 
 ## Sunting {#edit}
 
-![Halaman Sunting pada opsi TraceDraw](../../img/customize-options-app-edit.png)
+![Halaman Sunting pada opsi CD Draw](../../img/customize-options-app-edit.png)
 
 - [[options.constrain_angle]]: kelipatan sudut <kbd>Ctrl</kbd> saat memutar
   dan menggambar (awalnya 15 derajat).
@@ -49,7 +47,7 @@ mengatur cara kerja program. Pilih halaman dari daftar di sebelah kiri.
 
 ## Simpul dan Gagang {#nodes-and-handles}
 
-![Halaman Simpul dan Gagang pada opsi TraceDraw](../../img/customize-options-app-nodes-and-handles.png)
+![Halaman Simpul dan Gagang pada opsi CD Draw](../../img/customize-options-app-nodes-and-handles.png)
 
 - [[options.node_size]]: kecil, sedang, atau besar.
 - [[options.node_shape]] untuk simpul [[options.node_cusp]],
@@ -62,7 +60,7 @@ mengatur cara kerja program. Pilih halaman dari daftar di sebelah kiri.
 
 ## Bingkai Potong {#clip-frame}
 
-![Halaman Bingkai Potong pada opsi TraceDraw](../../img/customize-options-app-clip-frame.png)
+![Halaman Bingkai Potong pada opsi CD Draw](../../img/customize-options-app-clip-frame.png)
 
 - [[options.auto_center]]: [[options.auto_center_outside]] (bawaan),
   [[options.auto_center_always]], atau [[options.auto_center_never]].
@@ -72,7 +70,7 @@ Lihat [Menempatkan objek di dalam bingkai](../objects/clip-frames.md).
 
 ## Penempelan {#snapping}
 
-![Halaman Penempelan pada opsi TraceDraw](../../img/customize-options-app-snapping.png)
+![Halaman Penempelan pada opsi CD Draw](../../img/customize-options-app-snapping.png)
 
 - [[options.snap_to_objects]], [[options.snap_to_page]],
   [[options.snap_to_guidelines]], [[options.snap_to_grid]], kisi garis dasar,
@@ -86,7 +84,7 @@ Lihat [Penempelan](../pages-layout/snapping.md).
 
 ## Simpan {#save}
 
-![Halaman Simpan pada opsi TraceDraw](../../img/customize-options-app-save.png)
+![Halaman Simpan pada opsi CD Draw](../../img/customize-options-app-save.png)
 
 - [[options.backup]]: [[options.backup_before_save]] (aktif) menyimpan berkas
   sebelumnya sebagai `backup_of_<name>`, [[options.backup_to]]
@@ -98,7 +96,7 @@ Lihat [Penempelan](../pages-layout/snapping.md).
 
 ## Teks {#text}
 
-![Halaman Teks pada opsi TraceDraw](../../img/customize-options-app-text.png)
+![Halaman Teks pada opsi CD Draw](../../img/customize-options-app-text.png)
 
 Halaman ini punya lima tab.
 

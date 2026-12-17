@@ -1,11 +1,10 @@
 //! File > Save As (and Save of a drawing without a file): the Save
 //! Drawing dialog. One window chooses the folder (path bar, Up, New folder,
 //! shortcuts and the folder's contents), the file name, the type
-//! (TraceDraw or `.cdr`), the version of either (the newest first), whether
+//! (CD Draw or `.cdr`), the version of either (the newest first), whether
 //! the CMYK profile goes along, and the document's title,
-//! subject and rating, and asks before replacing a file. In a browser,
-//! where every save is a download, it keeps the name, type, version and
-//! properties. See docs/behavior/files.md.
+//! subject and rating, and asks before replacing a file. See
+//! docs/behavior/files.md.
 
 use crate::ui::btn_icons::IconUi;
 use crate::app::App;
@@ -25,6 +24,8 @@ const ERROR: egui::Color32 = egui::Color32::from_rgb(0xC4, 0x2B, 0x1C);
 const WIDTH: f32 = 760.0;
 const LIST_H: f32 = 250.0;
 const PLACES_W: f32 = 150.0;
+/// What the list's date, type and size columns take beside the names.
+const NAME_REST_W: f32 = 330.0;
 /// The folders used lately shown down the left (#1391).
 const RECENT_DIRS: usize = 6;
 /// Letters typed in the list this many seconds apart start a new search.
@@ -43,7 +44,7 @@ pub struct SaveAsState {
     pub dir_text: String,
     /// The file name, with or without its extension.
     pub name: String,
-    /// `.cdr` rather than TraceDraw.
+    /// `.cdr` rather than CD Draw.
     pub cdr: bool,
     pub version: u16,
     /// The `.tdraw` format version.
@@ -108,6 +109,10 @@ pub struct SaveAsState {
     pub recent: Vec<PathBuf>,
     /// The column the list is sorted by, and whether downwards (#3858).
     pub sort: (ListSort, bool),
+    /// The file the system's save dialog chose, when Options asks for
+    /// the version and the options after it (#5237): the folder list is
+    /// left out, and that file is not asked about again.
+    pub system_chosen: Option<PathBuf>,
 }
 
 /// A column of the folder list it can be sorted by (#3858).
@@ -156,7 +161,9 @@ impl SaveAsState {
             .unwrap_or_else(|| {
                 let t = doc.title.trim();
                 if t.is_empty() {
-                    "Graphic1".to_string()
+                    // The new drawing's name in the interface's language
+                    // (#5519).
+                    crate::app::App::untitled_name()
                 } else {
                     t.to_string()
                 }
@@ -166,7 +173,15 @@ impl SaveAsState {
         let cdr = file.is_some_and(|f| crate::app::is_cdr_path(f))
             || app.cdr_version.is_some()
             || (file.is_none() && app.settings.formats.save_new_as_cdr);
-        let cdr_faces = crate::app::cdr_font_faces(doc);
+        // The font sizes need the system fonts: while they are still
+        // being read (minutes on some machines), the dialog opens at once
+        // without them rather than waiting (#4706).
+        let fonts_ready = tracedraw_text::fonts_loaded();
+        let cdr_faces = if fonts_ready {
+            crate::app::cdr_font_faces(doc)
+        } else {
+            Vec::new()
+        };
         let mut st = SaveAsState {
             dir_text: dir.display().to_string(),
             dir: dir.clone(),
@@ -194,11 +209,15 @@ impl SaveAsState {
             fonts_size: tracedraw_cdr::write::embedded_size(&cdr_faces),
             embed_fonts: app.cdr_embed_fonts,
             fonts_left_out: tracedraw_cdr::write::left_out(&cdr_faces),
-            tdraw_fonts_size: tracedraw_text::fonts()
-                .fonts_to_embed(doc)
-                .iter()
-                .map(|f| f.data.len() as u64)
-                .sum(),
+            tdraw_fonts_size: if fonts_ready {
+                tracedraw_text::fonts()
+                    .fonts_to_embed(doc)
+                    .iter()
+                    .map(|f| f.data.len() as u64)
+                    .sum()
+            } else {
+                0
+            },
             tdraw_embed_fonts: app.tdraw_embed_fonts,
             package: false,
             package_pdf: false,
@@ -221,7 +240,23 @@ impl SaveAsState {
             bookmarks: app.settings.folder_bookmarks.clone(),
             recent: Vec::new(),
             sort: (ListSort::Name, false),
+            system_chosen: None,
         };
+        // Options > File Formats > Remember the save options of each
+        // format (#5334): the choices of the last save of each format.
+        let f = &app.settings.formats;
+        if f.remember_save_options {
+            if let Some((profile, fonts)) = f.saved_cdr_options {
+                st.embed_profile = profile;
+                st.embed_fonts = fonts;
+            }
+            if let Some((fonts, version)) = f.saved_tdraw_options {
+                st.tdraw_embed_fonts = fonts;
+                if version <= TDRAW_FORMAT_VERSION {
+                    st.tdraw_version = version;
+                }
+            }
+        }
         if !files::WEB && !files::ANDROID {
             st.places = files::places();
             st.desktop_bookmarks = files::desktop_bookmarks();
@@ -551,14 +586,14 @@ pub fn tdraw_version_choices() -> Vec<u32> {
         .collect()
 }
 
-/// "v2 (TraceDraw 1.0)": the format version and the release that first
+/// "v2 (CD Draw 1.0)": the format version and the release that first
 /// wrote it; just "v0" while it is the only one.
 pub fn tdraw_version_label(version: u32) -> String {
     if TDRAW_FORMAT_VERSION == 0 {
         return format!("v{version}");
     }
     let release = TDRAW_RELEASES.get(version as usize).copied().unwrap_or("?");
-    format!("v{version} (TraceDraw {release})")
+    format!("v{version} (CD Draw {release})")
 }
 
 /// The `.cdr` versions offered, newest first: every version saved, 27
@@ -585,7 +620,7 @@ impl App {
     /// set; the system asks before replacing a file.
     fn system_save_as(&mut self) {
         let mut st = SaveAsState::new(self);
-        let tdraw = ("TraceDraw (*.tdraw)", TDRAW);
+        let tdraw = ("CD Draw (*.tdraw)", TDRAW);
         let cdr = ("CorelDRAW (*.cdr)", CDR);
         let (first, second) = if st.cdr { (cdr, tdraw) } else { (tdraw, cdr) };
         let mut d = files::Dialog::new()
@@ -614,9 +649,38 @@ impl App {
                 .unwrap_or_default();
             // The system dialog asked about replacing already.
             st.package = false;
+            if app.settings.system_save_options {
+                // The version and the options of the type chosen, in a
+                // short window (#5237).
+                st.system_chosen = Some(st.target());
+                app.dialog = crate::ui::dialogs::Dialog::SaveAs(st);
+                return;
+            }
             st.replace = Some(st.target());
             app.finish_save_as(&mut st);
         });
+    }
+
+    /// The type (and `.cdr` version) a drawing was saved as is where Save
+    /// As starts the next time for a drawing without a file (#4195: a
+    /// `.cdr` version chosen went back to the default each time).
+    fn remember_save_type(&mut self, st: &SaveAsState) {
+        if st.selected_only && st.has_selection {
+            return;
+        }
+        self.settings.formats.save_new_as_cdr = st.cdr;
+        if st.cdr {
+            self.settings.formats.cdr_version = st.version;
+        }
+        // Each format keeps the options it was saved with (#5334).
+        let f = &mut self.settings.formats;
+        if f.remember_save_options {
+            if st.cdr {
+                f.saved_cdr_options = Some((st.embed_profile, st.embed_fonts));
+            } else {
+                f.saved_tdraw_options = Some((st.tdraw_embed_fonts, st.tdraw_version));
+            }
+        }
     }
 
     /// The dialog's Save: check the name and the folder, ask before
@@ -654,6 +718,7 @@ impl App {
         // a later frame, with the name and type chosen here.
         if files::ANDROID {
             self.apply_save_as_properties(st);
+            self.remember_save_type(st);
             let cdr = st.cdr;
             let version = st.version;
             let (embed_profile, embed_fonts) = (st.embed_profile, st.embed_fonts);
@@ -689,11 +754,13 @@ impl App {
                 .opened_from
                 .as_deref()
                 .is_some_and(|f| files::same_path(&files::canonical(&path), f));
-        if files::exists(&path) && !own && st.replace.as_ref() != Some(&path) {
+        let chosen = st.system_chosen.as_ref() == Some(&path);
+        if files::exists(&path) && !own && !chosen && st.replace.as_ref() != Some(&path) {
             st.replace = Some(path);
             return false;
         }
         self.apply_save_as_properties(st);
+        self.remember_save_type(st);
         if !files::WEB {
             self.settings.last_dir = Some(st.dir.clone());
         }
@@ -806,6 +873,7 @@ impl App {
         cdr_version: Option<u16>,
         tdraw_version: u32,
     ) {
+        self.note_recorded_line(&crate::scripting::save_script_line(&path, true));
         let doc = selection_save_document(self.engine.document(), &self.selection);
         let result = match cdr_version {
             Some(version) => {
@@ -833,8 +901,7 @@ impl App {
                     std::borrow::Cow::Borrowed(&*carried)
                 };
                 files::write_with(&path, |w| {
-                    doc.write_tdraw_version(w, tdraw_version)
-                        .map_err(std::io::Error::other)
+                    crate::thumbnails::write_saved(&doc, w, tdraw_version)
                 })
                 .map_err(|e| e.to_string())
             }
@@ -904,9 +971,10 @@ pub fn dialog(app: &mut App, ctx: &Context, st: &mut SaveAsState, close: &mut bo
     }
     window(ctx, tr("dialog.save_drawing")).show(ctx, |ui| {
         ui.set_width(WIDTH);
+        ui.set_max_width(WIDTH);
         // No folders in a browser (a download) or on Android (the
         // system's picker chooses the place when Save is pressed).
-        if !files::WEB && !files::ANDROID {
+        if !files::WEB && !files::ANDROID && st.system_chosen.is_none() {
             folder_bar(ui, st);
             ui.add_space(4.0);
             // The shortcuts and the list keep a fixed height (a vertical
@@ -1177,6 +1245,9 @@ fn listing(
     let mut rename_done: Option<bool> = None;
     let mut bookmark: Option<PathBuf> = None;
     list_keys(ui, st, &mut open, &mut rename);
+    // The name column's share of the list: the rest is the date, type
+    // and size columns (#4404).
+    let name_w = (ui.available_width() - NAME_REST_W).max(140.0);
     ui.vertical(|ui| {
         egui::ScrollArea::vertical()
             .id_salt("save_as_list")
@@ -1250,11 +1321,20 @@ fn listing(
                             } else {
                                 let r = ui
                                     .horizontal(|ui| {
+                                        // A long name is cut with an ellipsis
+                                        // and shown whole in its tip: it
+                                        // widened the dialog past the screen,
+                                        // Save out of reach (#4404).
+                                        ui.set_max_width(name_w);
                                         ui.spacing_mut().item_spacing.x = 4.0;
                                         entry_icon(ui, e.is_dir);
                                         let shown = tracedraw_text::seen_order(&e.name)
                                             .unwrap_or_else(|| e.name.clone());
-                                        ui.selectable_label(selected, shown)
+                                        ui.add(
+                                            egui::Button::selectable(selected, shown.clone())
+                                                .truncate(),
+                                        )
+                                        .rich_tip(shown)
                                     })
                                     .inner;
                                 if selected && st.scroll_to {
@@ -1567,7 +1647,7 @@ fn fields(ui: &mut Ui, st: &mut SaveAsState) {
                 if cdr {
                     tr("file.cdr_files")
                 } else {
-                    "TraceDraw (*.tdraw)".to_string()
+                    "CD Draw (*.tdraw)".to_string()
                 }
             },
             260.0,
@@ -1860,6 +1940,38 @@ mod tests {
         }
     }
 
+    /// #4404: a folder with a very long name in the list does not widen
+    /// the dialog past the screen: the name is cut and Save stays in view.
+    #[test]
+    fn a_long_folder_name_keeps_the_dialog_on_screen() {
+        let dir = temp_dir("save-as-long-name");
+        let long = "a very long folder name that goes on ".repeat(6);
+        let _ = std::fs::create_dir_all(dir.join(long.trim()));
+        let mut app = drawing();
+        app.save_as_dialog();
+        state(&mut app).open_dir(dir.clone());
+        let ctx = crate::theme::ui_context();
+        let mut right = 0.0f32;
+        for _ in 0..3 {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1366.0, 740.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| crate::ui::dialogs::show(&mut app, ui.ctx()));
+            out.textures_delta.clear();
+            right = out
+                .shapes
+                .iter()
+                .map(|c| c.shape.visual_bounding_rect())
+                .filter(|r| r.is_finite())
+                .map(|r| r.right())
+                .fold(0.0, f32::max);
+        }
+        assert!(right <= 1366.0, "the dialog reaches x = {right}");
+        assert!(right < WIDTH + 400.0, "the dialog reaches x = {right}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// d#2122: a Hebrew file name shows its words from right to left, in
     /// the name field and in the folder's list; the name saved is the one
     /// typed, in its own order.
@@ -1977,7 +2089,7 @@ mod tests {
                 .map(|e| e.name.clone())
                 .collect::<Vec<_>>()
         };
-        assert_eq!(names(st), vec!["sub".to_string()], "TraceDraw files only");
+        assert_eq!(names(st), vec!["sub".to_string()], "CD Draw files only");
         st.set_cdr(true);
         assert_eq!(names(st), vec!["sub".to_string(), "old.cdr".into()]);
         assert!(st.name.ends_with(".cdr"));
@@ -2002,6 +2114,10 @@ mod tests {
         );
         assert_eq!(app.file.as_deref(), Some(path.as_path()));
         assert_eq!(app.settings.last_dir.as_deref(), Some(dir.as_path()));
+        // A new drawing's Save As starts at that type and version too
+        // (#4195).
+        assert!(app.settings.formats.save_new_as_cdr);
+        assert_eq!(app.settings.formats.cdr_version, 15);
         // The next Save As starts there, as .cdr, at the version the
         // drawing now has, as Save keeps it (#613).
         app.save_as_dialog();
@@ -2020,7 +2136,7 @@ mod tests {
         let mut st = st.clone();
         assert!(app.finish_save_as(&mut st));
         assert_eq!(version_of(&dir.join("old.cdr")), Some(15));
-        // TraceDraw files.
+        // CD Draw files.
         app.save_as_dialog();
         let st = state(&mut app);
         st.set_cdr(false);
@@ -2030,7 +2146,7 @@ mod tests {
         assert_eq!(tdraw_version_choices()[0], TDRAW_FORMAT_VERSION);
         // Only the packed format is offered (#2849): nothing to choose.
         assert_eq!(tdraw_version_choices(), vec![2]);
-        assert_eq!(tdraw_version_label(2), "v2 (TraceDraw 0.47)");
+        assert_eq!(tdraw_version_label(2), "v2 (CD Draw 0.47)");
         let mut st = st.clone();
         assert!(app.finish_save_as(&mut st));
         let packed = |p: &std::path::Path| {
@@ -2158,6 +2274,36 @@ mod tests {
         app.save_as_dialog();
         files::test_save::finish(&mut app);
         assert!(matches!(app.dialog, crate::ui::dialogs::Dialog::None));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// #5237 #4490: with Options asking for them, the system's save
+    /// dialog is followed by the Save Drawing window without its folder
+    /// list, on the version and options of the type chosen; Save writes
+    /// the file chosen there without asking about it again.
+    #[test]
+    fn the_system_save_dialog_can_ask_for_the_version_after() {
+        let dir = std::env::temp_dir().join(format!("td-system-save-opt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let target = dir.join("poster.cdr");
+        std::fs::write(&target, b"old").expect("old file");
+        let mut app = App::headless();
+        assert!(!app.settings.system_save_options);
+        app.settings.system_save_dialog = true;
+        app.settings.system_save_options = true;
+        let _ = files::test_save::asked();
+        files::test_save::answer(Some(target.clone()));
+        app.save_as_dialog();
+        files::test_save::finish(&mut app);
+        let crate::ui::dialogs::Dialog::SaveAs(mut st) = std::mem::replace(&mut app.dialog, crate::ui::dialogs::Dialog::None) else {
+            panic!("the version window opens");
+        };
+        assert!(st.cdr);
+        assert_eq!(st.system_chosen.as_deref(), Some(target.as_path()));
+        st.version = 16;
+        assert!(app.finish_save_as(&mut st), "no question about replacing");
+        assert_eq!(version_of(&target), Some(16));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2431,7 +2577,7 @@ mod tests {
     fn a_drawing_opened_from_a_cdr_file_keeps_its_version() {
         let dir = temp_dir("save-as-keep");
         let doc = drawing().engine.document().clone();
-        // A version TraceDraw saves in is kept: Save asks where (an opened
+        // A version CD Draw saves in is kept: Save asks where (an opened
         // .cdr is never overwritten without Save As) and offers it.
         let kept = dir.join("kept.cdr");
         std::fs::write(
@@ -2681,6 +2827,35 @@ mod tests {
         assert!(!state(&mut app).tdraw_embed_fonts);
         let _ = std::fs::remove_dir_all(&dir);
     }
+    /// Options > File Formats > Remember the save options of each format
+    /// (#5334): Save As starts at what the last save of each format
+    /// chose, kept in the settings; off, the remembered ones are ignored.
+    #[test]
+    fn save_as_remembers_each_formats_options_when_asked() {
+        let mut app = App::headless();
+        app.settings.formats.saved_cdr_options = Some((false, true));
+        app.settings.formats.saved_tdraw_options = Some((true, 1));
+        app.save_as_dialog();
+        let st = state(&mut app).clone();
+        assert!(st.embed_profile && !st.embed_fonts, "off: the usual choices");
+        assert!(!st.tdraw_embed_fonts);
+        app.dialog = Dialog::None;
+        app.settings.formats.remember_save_options = true;
+        app.save_as_dialog();
+        let mut st = state(&mut app).clone();
+        assert!(!st.embed_profile && st.embed_fonts, "the last .cdr save's");
+        assert!(st.tdraw_embed_fonts);
+        assert_eq!(st.tdraw_version, 1);
+        app.dialog = Dialog::None;
+        // A save keeps its format's options, the other format's stay.
+        st.cdr = true;
+        st.embed_profile = true;
+        st.embed_fonts = false;
+        app.remember_save_type(&st);
+        assert_eq!(app.settings.formats.saved_cdr_options, Some((true, false)));
+        assert_eq!(app.settings.formats.saved_tdraw_options, Some((true, 1)));
+    }
+
     /// Save As with Package ticked (#852): the drawing goes into a
     /// folder of its name, its linked picture into Pictures with the
     /// link pointing to the copy, and a report beside it; the drawing's
@@ -2791,7 +2966,7 @@ mod tests {
         ])
         .expect("a note");
         assert!(
-            note.contains("Raj 50 (its licence forbids embedding)"),
+            note.contains("Raj 50 (its license forbids embedding)"),
             "{note}"
         );
         assert!(

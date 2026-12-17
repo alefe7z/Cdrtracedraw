@@ -22,7 +22,6 @@ která ho vysvětluje.
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -56,6 +55,6 @@ která ho vysvětluje.
   panely sbalíte.
 - Tlačítko zavřít v záhlaví panelu ho odebere z karet; tlačítko sbalit sbalí
   oblast panelů.
-- Panely, které necháte otevřené, se vrátí při příštím spuštění TraceDraw.
+- Panely, které necháte otevřené, se vrátí při příštím spuštění CD Draw.
 - Zkratky panelů přepínají: stisk zkratky, když je její panel vpředu, panely
   skryje.

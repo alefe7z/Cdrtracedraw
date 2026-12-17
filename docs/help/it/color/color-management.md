@@ -73,7 +73,7 @@ destra della barra di stato, mostra il disegno come verrebbe stampato: i
 colori che gli inchiostri CMYK non possono stampare appaiono più spenti. Anche
 il pannello [[docker.color]] avvisa di tali colori.
 
-Senza profili caricati, TraceDraw converte i colori con un proprio modello di
+Senza profili caricati, CD Draw converte i colori con un proprio modello di
 inchiostri di quadricromia su carta patinata.
 
 [[menu.view > menu.view.separations]] mostra la pagina come la stampa un solo

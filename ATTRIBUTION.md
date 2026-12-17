@@ -18,6 +18,12 @@ libwebp (Copyright Google Inc., BSD 3-Clause licence, through the
 `libwebp-sys` crate) for lossy WebP export; the browser build uses the
 pure-Rust `vaam-image-webp` crate (MIT OR Apache-2.0) for it instead.
 
+The layer-drag review drawing (`docs/examples/layer-drag/layer-drag.tdraw`)
+and its generator (`scripts/samples/layer_drag.py`) are original synthetic
+rectangles and empty layers by TraceDraw contributors (@awd-studio),
+licensed MIT OR Apache-2.0. Regenerate from the repository root with
+`python3 scripts/samples/layer_drag.py`.
+
 | Asset | Path | Author and source | License |
 |---|---|---|---|
 | Selawik Regular and Bold (interface font) | `apps/tracedraw/assets/fonts/` | Copyright 2015 Microsoft Corporation, the open-source Selawik project | SIL Open Font License 1.1, see `Selawik-OFL.txt` next to the fonts |
@@ -27,10 +33,9 @@ pure-Rust `vaam-image-webp` crate (MIT OR Apache-2.0) for it instead.
 | Noto Sans Tamil (test font) | `crates/text/testdata/` | Copyright 2022 The Noto Project Authors (https://github.com/notofonts/tamil), from the Google Fonts collection | SIL Open Font License 1.1, see `NotoSansTamil-OFL.txt` next to the font |
 | Devanagari corpus PDF (test file) | `crates/io/testdata/devanagari-corpus.pdf` | Written by TraceDraw's contributors from `crates/text/testdata/devanagari-corpus.txt` with an office suite; it embeds a subset of FreeMono from GNU FreeFont | The document is ours; the embedded font subset is GNU GPL 3 with the FreeFont font exception, which leaves documents that embed it outside the GPL |
 | Quicksand (variable, test font) | `crates/text/testdata/` | Copyright 2011 The Quicksand Project Authors, from the google/fonts collection | SIL Open Font License 1.1, see `Quicksand-OFL.txt` next to the font |
-| Roboto Flex (variable, test font: a subset of five glyphs with all 13 axes) | `crates/text/testdata/RobotoFlex-subset.ttf` | Copyright 2011 The Roboto Flex Project Authors (https://github.com/googlefonts/roboto-flex) | SIL Open Font License 1.1, see `RobotoFlex-OFL.txt` next to the font |
-| Fonts of the browser build (bundled into the module and placed in the published page's font folder when it is built; not stored in this repository) | `web/fonts.txt`, `apps/tracedraw/build.rs` | Liberation, DejaVu, Noto, TeX Gyre and the google/fonts families listed in `web/FONTS.md` | Their own free licences (SIL Open Font License 1.1, Apache License 2.0, Ubuntu Font Licence 1.0, GUST Font License, Bitstream Vera), copied into the font folder's `licences/` |
-| Application icon (PNG sizes and `.ico`) | `assets/icon/` | Made for TraceDraw | MIT OR Apache-2.0 |
-| Microsoft Store tiles | `packaging/windows/msix/Assets/` | Made for TraceDraw from the application icon | MIT OR Apache-2.0 |
+| CD Draw logo and application icon (source `cd-draw-logo.svg`, PNG sizes and `.ico` rendered from it) | `assets/icon/` | Made for CD Draw by alefe7z | MIT OR Apache-2.0 |
+| Properties docker section icons (outline, fill, transparency) | `assets/icons/properties/*.svg`, drawn by `apps/tracedraw/src/ui/prop_icons.rs` | Supplied by the owner, alefe7z | MIT OR Apache-2.0 |
+| Microsoft Store tiles | `packaging/windows/msix/Assets/` | Rendered from the CD Draw logo | MIT OR Apache-2.0 |
 | Tool, toolbar and panel icons | painted in code, `apps/tracedraw/src/ui/icons.rs` | Made for TraceDraw | MIT OR Apache-2.0 |
 | Default colour palette (colour names and values) | `apps/tracedraw/src/palette.rs` | TraceDraw contributors; common process colour tints with descriptive names | MIT OR Apache-2.0 |
 | RGB default palette (`default_rgb`, the same names as RGB values: 10% greys and multiples of 51) | `apps/tracedraw/src/palette.rs` | TraceDraw contributors; plain RGB values read from a screenshot attached to issue #620 | MIT OR Apache-2.0 |
@@ -42,7 +47,10 @@ pure-Rust `vaam-image-webp` crate (MIT OR Apache-2.0) for it instead.
 | Hyphenation patterns | `crates/text/src/hyphen.rs` | Made for TraceDraw (a small Liang-style set) | MIT OR Apache-2.0 |
 | Interface translations | `apps/tracedraw/lang/*.toml` | Made for TraceDraw | MIT OR Apache-2.0 |
 | eframe 0.36.2 (patched copy of the crate, its OpenGL context fallback backported from 0.37.0, #616) | `vendor/eframe/` | Copyright Emil Ernerfeldt and the egui contributors, from crates.io; the change is listed in `vendor/README.md` | MIT OR Apache-2.0 |
+| egui 0.36.2 (patched copy of the crate: buttons framed only under the pointer keep their size, #6328) | `vendor/egui/` | Copyright Emil Ernerfeldt and the egui contributors, from crates.io; the change is listed in `vendor/README.md` | MIT OR Apache-2.0 |
 | winit 0.30.13 (patched copy of the crate, a pen's pressure on X11 and macOS, #850) | `vendor/winit/` | Copyright the winit contributors, from crates.io; the change is listed in `vendor/README.md` | Apache-2.0 |
+| Sprayer library screenshot | `docs/examples/sprayer-presets/library.png` | TraceDraw itself in a local test build; original synthetic motif geometry, no imported drawing assets | MIT OR Apache-2.0 |
+| Reusable sprayer demo | `docs/examples/sprayer-presets/sprayer-demo.tdraw` | TraceDraw contributors; original grouped rectangles, live fit and guide generated by `sprayer_presets::tests::sprayer_write_local_demo` | MIT OR Apache-2.0 |
 | Sample drawing | `sample.tdraw` | Made for TraceDraw | MIT OR Apache-2.0 |
 | Hidden group CDR27 parser fixtures and generator (#2850) | `crates/cdr/tests/fixtures/hidden-groups/` | Made for TraceDraw; original rectangles and generated chunk records, no private drawing data | MIT OR Apache-2.0 |
 | Layer visibility CDR27 parser fixtures and generator (#2862) | `crates/cdr/tests/fixtures/hidden-layers/` | Made for TraceDraw; original rectangles and generated chunk records, no source drawing data | MIT OR Apache-2.0 |

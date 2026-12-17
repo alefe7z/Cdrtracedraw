@@ -44,7 +44,7 @@ impl App {
     /// The pick distance (Options > Nodes and Handles) in page millimetres
     /// at the current zoom: how near a press must be to a control line.
     pub fn line_pick_tol(&self) -> f64 {
-        self.settings.nodes.pick_px() / f64::from(self.view.zoom.max(1e-6))
+        self.settings.nodes.pick_px() / f64::from(self.view.zoom().max(1e-6))
     }
 }
 

@@ -22,7 +22,6 @@ pagina elenca ogni pannello e la pagina che lo spiega.
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -56,6 +55,6 @@ pagina elenca ogni pannello e la pagina che lo spiega.
   sulla scheda in primo piano per ripiegare i pannelli.
 - Il pulsante di chiusura nella barra del titolo di un pannello lo toglie dalle
   schede; il pulsante di compressione ripiega l'area dei pannelli.
-- I pannelli lasciati aperti tornano al prossimo avvio di TraceDraw.
+- I pannelli lasciati aperti tornano al prossimo avvio di CD Draw.
 - Le scorciatoie dei pannelli si alternano: premerne una quando il suo pannello
   è in primo piano nasconde i pannelli.
