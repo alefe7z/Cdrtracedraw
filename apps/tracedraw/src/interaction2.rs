@@ -290,7 +290,25 @@ impl App {
             Tool::Extrude => self.extrude_input(response, p),
             Tool::Distort => self.distort_input(response, p),
             Tool::AreaFill => {
-                if response.clicked_by(PointerButton::Primary) {
+                // Use the original position of each press owned by the canvas.
+                // Moving before release must neither miss nor repeat a fill.
+                if !response.is_pointer_button_down_on()
+                    && !response.clicked_by(PointerButton::Primary)
+                    && !response.drag_stopped_by(PointerButton::Primary)
+                {
+                    return;
+                }
+                let presses = response.ctx.input(|i| {
+                    i.events.iter().filter_map(|event| match event {
+                        egui::Event::PointerButton {
+                            pos, button: PointerButton::Primary, pressed: true, ..
+                        } if response.interact_rect.contains(*pos) => Some(*pos),
+                        _ => None,
+                    }).collect::<Vec<_>>()
+                });
+                for pos in presses {
+                    let p = self.view.to_page(pos);
+                    response.ctx.request_repaint();
                     if self.area_fill_live && self.settings.live_fills_as_objects {
                         // A live fill as an object of its own (#5064).
                         self.live_area_at(p);
@@ -650,17 +668,17 @@ impl App {
     /// stops at its inner edge, and lines whose middles miss each other
     /// but whose widths overlap still close it (#3321).
     pub fn area_fill_at(&mut self, p: Point) {
-        let shapes: Vec<Shape> = self
+        let shapes: Vec<&Shape> = self
             .doc()
             .layers_for_page(self.page)
             .unwrap_or_default()
             .iter()
             .filter(|l| l.visible)
-            .flat_map(|l| l.shapes.clone())
+            .flat_map(|l| l.shapes.iter())
             .collect();
         let edges = self.area_fill_outline_edges;
         let (mut parts, mut bands) = (Vec::new(), Vec::new());
-        for s in &shapes {
+        for &s in &shapes {
             // A symbol instance's objects are walls as the symbol draws
             // them; the bare instance knows only a placeholder box (#5162).
             let drawn = self.with_symbols_drawn(s);
@@ -1292,7 +1310,7 @@ impl App {
     /// page's top-level `shapes` (the one being edited first), and the
     /// transformation taking the click's copy back to the original's side
     /// (#2998).
-    fn area_fill_symmetry(&self, shapes: &[Shape], p: Point) -> Option<(ShapeId, Affine)> {
+    fn area_fill_symmetry(&self, shapes: &[&Shape], p: Point) -> Option<(ShapeId, Affine)> {
         let sym_of = |s: &Shape| {
             s.effects.iter().find_map(|e| match e {
                 Effect::Symmetry {
@@ -1304,7 +1322,7 @@ impl App {
                 _ => None,
             })
         };
-        let mut order: Vec<&Shape> = shapes.iter().filter(|s| sym_of(s).is_some()).collect();
+        let mut order: Vec<&Shape> = shapes.iter().copied().filter(|s| sym_of(s).is_some()).collect();
         // The topmost first, the edited one before all.
         order.reverse();
         if let Some(edit) = self.symmetry_edit {
