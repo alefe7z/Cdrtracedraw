@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `d4ff030bc Update the agents' status file`
-- Commits on the branch: 3565
+- Last commit before this one: `31a50a6eb Document area fill timing and input tests`
+- Commits on the branch: 3566
 
 ## Last 20 commits
 
+- `31a50a6eb` 2026-12-17 08:03 Alefe Miranda Silveira: Document area fill timing and input tests
 - `12f462705` 2026-12-17 07:56 Alefe Miranda Silveira: Claim area fill responsiveness
 - `4e65a9f2c` 2026-12-17 07:44 Alefe Miranda Silveira: Document B-spline pointer tests and preview changes
 - `b70e1d84d` 2026-12-17 07:38 Alefe Miranda Silveira: Claim B-spline pointer responsiveness
@@ -20,21 +21,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `8091a6843` 2026-12-16 18:21 Claude: Merge remote-tracking branch 'origin/codex/reference-mirror' into claude/dazzling-gauss-f5ilgt
 - `7b31bed5b` 2026-12-16 18:21 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `de8b02648` 2026-12-16 15:20 Alefe Miranda Silveira: Confirm reference mirror publication and update handoff index
-- `54bf01df2` 2026-12-16 18:19 Claude: Merge remote-tracking branch 'origin/codex/vector-guides' into claude/dazzling-gauss-f5ilgt
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (5)
 - `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-17-bspline.md` (1)
-- `docs/agents/handoffs/2026-12-16-ui/size-light.png` (1)
-- `docs/agents/handoffs/2026-12-16-ui/size-high_contrast.png` (1)
-- `docs/agents/handoffs/2026-12-16-ui/size-dark.png` (1)
-- `docs/agents/handoffs/2026-12-16-ui/ref-light.png` (1)
-- `docs/agents/handoffs/2026-12-16-ui/ref-high_contrast.png` (1)
-- `docs/agents/handoffs/2026-12-16-ui/ref-dark.png` (1)
-- `docs/agents/handoffs/2026-12-16-ui/proposta.png` (1)
-- `docs/agents/handoffs/2026-12-16-ui.md` (1)
+- `docs/agents/handoffs/2026-12-17-area-fill.md` (1)
 - `docs/agents/handoffs/2026-12-16-ui-forms/toolbar-pt-BR-dark.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui-forms/recolor.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui-forms/objects.png` (1)
@@ -46,7 +39,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-17-area-fill.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
