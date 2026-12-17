@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `500c95412 Update the agents' status file`
-- Commits on the branch: 3561
+- Last commit before this one: `4e65a9f2c Document B-spline pointer tests and preview changes`
+- Commits on the branch: 3562
 
 ## Last 20 commits
 
+- `4e65a9f2c` 2026-12-17 07:44 Alefe Miranda Silveira: Document B-spline pointer tests and preview changes
 - `b70e1d84d` 2026-12-17 07:38 Alefe Miranda Silveira: Claim B-spline pointer responsiveness
 - `b427b8f37` 2026-12-16 23:42 Alefe Miranda Silveira: Record shared form geometry, test coverage and screenshots
 - `33e20ecd4` 2026-12-16 23:20 Alefe Miranda Silveira: Document UI alignment tests and theme comparisons
@@ -21,12 +22,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `54bf01df2` 2026-12-16 18:19 Claude: Merge remote-tracking branch 'origin/codex/vector-guides' into claude/dazzling-gauss-f5ilgt
 - `b4be62cec` 2026-12-16 18:00 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `bb6e9820b` 2026-12-16 18:00 Claude: Add the Silk Screen submenu to Studio and Modules
-- `e032522dd` 2026-12-16 14:45 Alefe Miranda Silveira: Record reference mirror implementation, test status and rendered example
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (5)
 - `docs/agents/handoffs/README.md` (3)
+- `docs/agents/handoffs/2026-12-17-bspline.md` (1)
 - `docs/agents/handoffs/2026-12-16-ui/size-light.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui/size-high_contrast.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui/size-dark.png` (1)
@@ -39,9 +40,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-16-ui-forms/recolor.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui-forms/objects.png` (1)
 - `docs/agents/handoffs/2026-12-16-ui-forms.md` (1)
-- `docs/agents/handoffs/2026-12-16-integracao-codex-guias-espelho.md` (1)
-- `apps/tracedraw/src/ui/reference_mirror.rs` (1)
-- `apps/tracedraw/src/ui/btn_icons.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -49,7 +47,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-17-bspline.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
