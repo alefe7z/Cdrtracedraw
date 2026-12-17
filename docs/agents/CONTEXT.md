@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | theme, shared controls, propbar, toolbar, transform, smart_size, reference_mirror | 2026-12-16 | UI alignment |
 
 ## Notes for other agents
 

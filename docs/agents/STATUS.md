@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `02b94b5c4 Fix the reference mirror's arrow glyphs and record the Codex integration`
-- Commits on the branch: 3077
+- Last commit before this one: `3a3c8b99d Request installers [exe]`
+- Commits on the branch: 3553
 
 ## Last 20 commits
 
+- `3a3c8b99d` 2026-12-16 20:50 Claude: Request installers [exe]
 - `02b94b5c4` 2026-12-16 18:49 Claude: Fix the reference mirror's arrow glyphs and record the Codex integration
 - `8091a6843` 2026-12-16 18:21 Claude: Merge remote-tracking branch 'origin/codex/reference-mirror' into claude/dazzling-gauss-f5ilgt
 - `7b31bed5b` 2026-12-16 18:21 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
@@ -21,7 +22,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `0dee66305` 2026-12-16 14:23 Alefe Miranda Silveira: Claim reference mirror workflow
 - `9cc6217de` 2026-12-16 14:03 Alefe Miranda Silveira: Document vector guide output, approved design and test evidence
 - `ea34a7376` 2026-12-16 14:03 Alefe Miranda Silveira: Add independent vector and guideline outputs to all eight object guide patterns
-- `67dd21e16` 2026-12-16 13:54 Alefe Miranda Silveira: Claim vector guide output
 
 ## Files changed in the last 10 commits
 
@@ -58,8 +58,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | theme, shared controls, propbar, toolbar, transform, smart_size, reference_mirror | 2026-12-16 | UI alignment |
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
