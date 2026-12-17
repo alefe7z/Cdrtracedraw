@@ -1526,6 +1526,7 @@ fn variable_outline(ui: &mut Ui, s: &mut Stroke, touched: &mut Vec<StrokeField>)
 // ----- fill -----------------------------------------------------------------------
 
 fn fill_section(app: &mut App, ui: &mut Ui) {
+    crate::ui::color_docker::proof_notice(app, ui);
     if app.selection.is_empty() {
         let mut fill = app.default_fill();
         if dk::fill_editor_mixed(ui, &mut fill, &FillMix::default(), &mut Vec::new(), None) {

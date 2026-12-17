@@ -555,6 +555,7 @@ fn dim() -> Color32 {
 
 /// The panel.
 pub fn color_hub(app: &mut App, ui: &mut Ui) {
+    crate::ui::color_docker::proof_notice(app, ui);
     take_sampled(app);
     // Pictures of the drawing dragged here, or picture files from
     // outside, are let go anywhere on the panel (the owner's request); a
@@ -815,7 +816,11 @@ fn wheel(app: &mut App, ui: &mut Ui, w: f32) {
         tex.id(),
         rect,
         Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-        Color32::WHITE,
+        if ryb {
+            Color32::WHITE
+        } else {
+            Color32::from_gray((app.color_hub.value.clamp(0.0, 1.0) * 255.0).round() as u8)
+        },
     );
     // Hue to the screen: RGB counterclockwise from red on the right; RYB
     // clockwise from red on the left.
