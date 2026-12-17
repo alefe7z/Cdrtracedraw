@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | Color precision | 2026-12-17 | wheel and picker |
 
 ## Notes for other agents
 
