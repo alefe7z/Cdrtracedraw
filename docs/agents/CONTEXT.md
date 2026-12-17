@@ -199,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-17 Claude: [codex area-fill, bspline-input, color-precision, free-rotation integrated](handoffs/2026-12-17-integracao-codex-quatro.md); full suite 5202 ok, core 821 ok.
 - 2026-12-17 Codex [Publicação das quatro branches](handoffs/2026-12-17-publicacao.md)
 - 2026-12-17 Codex [Precisão de cores](handoffs/2026-12-17-precisao-cores.md) · codex/color-precision · publicado dd1b838f7
 - 2026-12-17 Claude: [every function is a command](handoffs/2026-12-17-tudo-vira-comando.md): right-click menu rows (`ctl.` + right click at the pointer), options inside menus, controls named by their tip.
