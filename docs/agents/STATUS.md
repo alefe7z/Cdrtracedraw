@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `ed9f9122b Update the agents' status file`
-- Commits on the branch: 3579
+- Last commit before this one: `e79963410 Record verified publication of four CD Draw branches`
+- Commits on the branch: 3580
 
 ## Last 20 commits
 
+- `e79963410` 2026-12-17 10:27 Alefe Miranda Silveira: Record verified publication of four CD Draw branches
 - `a513146e7` 2026-12-17 10:26 Alefe Miranda Silveira: Claim publication of four CD Draw branches
 - `8d0b38888` 2026-12-17 10:23 Alefe Miranda Silveira: Report model-specific color previews and render checks
 - `5a12ddbab` 2026-12-17 10:13 Alefe Miranda Silveira: Claim color picker precision
@@ -19,15 +20,17 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `31a50a6eb` 2026-12-17 08:03 Alefe Miranda Silveira: Document area fill timing and input tests
 - `12f462705` 2026-12-17 07:56 Alefe Miranda Silveira: Claim area fill responsiveness
 - `4e65a9f2c` 2026-12-17 07:44 Alefe Miranda Silveira: Document B-spline pointer tests and preview changes
-- `b70e1d84d` 2026-12-17 07:38 Alefe Miranda Silveira: Claim B-spline pointer responsiveness
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (5)
 - `docs/agents/handoffs/README.md` (3)
+- `docs/agents/handoffs/2026-12-17-precisao-cores.md` (2)
 - `docs/agents/handoffs/2026-12-17-tudo-vira-comando.md` (1)
-- `docs/agents/handoffs/2026-12-17-precisao-cores.md` (1)
+- `docs/agents/handoffs/2026-12-17-publicacao.md` (1)
 - `docs/agents/handoffs/2026-12-17-giro-livre.md` (1)
+- `docs/agents/handoffs/2026-12-17-bspline.md` (1)
+- `docs/agents/handoffs/2026-12-17-area-fill.md` (1)
 - `apps/tracedraw/src/ui/tip_audit.rs` (1)
 - `apps/tracedraw/src/ui/mod.rs` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
@@ -42,11 +45,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    M  docs/agents/handoffs/2026-12-17-area-fill.md
-    M  docs/agents/handoffs/2026-12-17-bspline.md
-    M  docs/agents/handoffs/2026-12-17-giro-livre.md
-    M  docs/agents/handoffs/2026-12-17-precisao-cores.md
-    A  docs/agents/handoffs/2026-12-17-publicacao.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
