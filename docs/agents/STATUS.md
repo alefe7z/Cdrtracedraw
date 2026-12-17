@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `e942a103f Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 3573
+- Last commit before this one: `5a12ddbab Claim color picker precision`
+- Commits on the branch: 3574
 
 ## Last 20 commits
 
+- `5a12ddbab` 2026-12-17 10:13 Alefe Miranda Silveira: Claim color picker precision
 - `e942a103f` 2026-12-17 11:45 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `f55b1c1a9` 2026-12-17 11:45 Claude: Make every right-click row, option in a menu and tip-named control a command
 - `a06d16ddf` 2026-12-17 08:22 Alefe Miranda Silveira: Document free rotation controls and tests
@@ -19,7 +20,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `b70e1d84d` 2026-12-17 07:38 Alefe Miranda Silveira: Claim B-spline pointer responsiveness
 - `b427b8f37` 2026-12-16 23:42 Alefe Miranda Silveira: Record shared form geometry, test coverage and screenshots
 - `33e20ecd4` 2026-12-16 23:20 Alefe Miranda Silveira: Document UI alignment tests and theme comparisons
-- `e50bed09f` 2026-12-16 23:06 Alefe Miranda Silveira: Claim shared UI alignment and theme work
 
 ## Files changed in the last 10 commits
 
@@ -44,5 +44,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
