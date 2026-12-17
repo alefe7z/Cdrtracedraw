@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `6b0baf9d8 Update the agents' status file`
-- Commits on the branch: 3555
+- Last commit before this one: `33e20ecd4 Document UI alignment tests and theme comparisons`
+- Commits on the branch: 3556
 
 ## Last 20 commits
 
+- `33e20ecd4` 2026-12-16 23:20 Alefe Miranda Silveira: Document UI alignment tests and theme comparisons
 - `e50bed09f` 2026-12-16 23:06 Alefe Miranda Silveira: Claim shared UI alignment and theme work
 - `3a3c8b99d` 2026-12-16 20:50 Claude: Request installers [exe]
 - `02b94b5c4` 2026-12-16 18:49 Claude: Fix the reference mirror's arrow glyphs and record the Codex integration
@@ -25,8 +26,16 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (3)
-- `docs/agents/handoffs/README.md` (2)
+- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/handoffs/2026-12-16-ui/size-light.png` (1)
+- `docs/agents/handoffs/2026-12-16-ui/size-high_contrast.png` (1)
+- `docs/agents/handoffs/2026-12-16-ui/size-dark.png` (1)
+- `docs/agents/handoffs/2026-12-16-ui/ref-light.png` (1)
+- `docs/agents/handoffs/2026-12-16-ui/ref-high_contrast.png` (1)
+- `docs/agents/handoffs/2026-12-16-ui/ref-dark.png` (1)
+- `docs/agents/handoffs/2026-12-16-ui/proposta.png` (1)
+- `docs/agents/handoffs/2026-12-16-ui.md` (1)
 - `docs/agents/handoffs/2026-12-16-simetria.md` (1)
 - `docs/agents/handoffs/2026-12-16-integracao-codex-guias-espelho.md` (1)
 - `apps/tracedraw/src/ui/reference_mirror.rs` (1)
@@ -38,14 +47,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-16-ui.md
-    A  docs/agents/handoffs/2026-12-16-ui/proposta.png
-    A  docs/agents/handoffs/2026-12-16-ui/ref-dark.png
-    A  docs/agents/handoffs/2026-12-16-ui/ref-high_contrast.png
-    A  docs/agents/handoffs/2026-12-16-ui/ref-light.png
-    A  docs/agents/handoffs/2026-12-16-ui/size-dark.png
-    A  docs/agents/handoffs/2026-12-16-ui/size-high_contrast.png
-    A  docs/agents/handoffs/2026-12-16-ui/size-light.png
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
