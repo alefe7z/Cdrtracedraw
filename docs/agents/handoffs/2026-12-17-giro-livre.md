@@ -3,7 +3,7 @@
 ### 1. Metadados
 - **Status:** PARCIAL
 - **Objetivo da Tarefa:** Girar a seleção por uma posição arbitrária da peça mantendo o eixo escolhido.
-- **Escopo Afetado:** CD Draw, seleção Pick e FreeformPick. Base 6f1af8377, branch local codex/free-rotation, commit f27d7e76c. Apenas o relatório foi compartilhado.
+- **Escopo Afetado:** CD Draw, seleção Pick e FreeformPick. Base 6f1af8377, branch remota codex/free-rotation, commit f27d7e76c. Código publicado no GitHub.
 
 ### 2. Alterações Executadas (Diff Lógico)
 - **Alvo:** apps/tracedraw/src/interaction.rs, App::grab_turn_point. **Ação:** MODIFICADO. **Mudança:** nós, pontos médios e quadrantes → mantém prioridade desses encaixes e aceita borda ou interior atingido por over_selection, inclusive sem encaixe em objetos.
@@ -22,5 +22,5 @@
 
 ### 5. Riscos, Pendências e Próxima Ação
 - **Efeitos colaterais potenciais:** arrastar o corpo no modo de giro antes movia a seleção. Agora gira.
-- **Pendências/Bloqueios:** código local. Verificar o caso junto à margem.
+- **Pendências/Bloqueios:** Verificar o caso junto à margem.
 - **Próximo passo recomendado:** comparar a mesma pegada (46,19) com pivô (10,10) e destino (1,46), alternando apenas snap.page.

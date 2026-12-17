@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `a513146e7 Claim publication of four CD Draw branches`
-- Commits on the branch: 3578
+- Last commit before this one: `ed9f9122b Update the agents' status file`
+- Commits on the branch: 3579
 
 ## Last 20 commits
 
@@ -38,10 +38,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | Publish four branches | 2026-12-17 | handoffs |
+None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    M  docs/agents/handoffs/2026-12-17-area-fill.md
+    M  docs/agents/handoffs/2026-12-17-bspline.md
+    M  docs/agents/handoffs/2026-12-17-giro-livre.md
+    M  docs/agents/handoffs/2026-12-17-precisao-cores.md
+    A  docs/agents/handoffs/2026-12-17-publicacao.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
