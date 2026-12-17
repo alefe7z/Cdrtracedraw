@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | B-Spline interaction.rs app.rs pick_drag_tests.rs | 2026-12-17 | pointer responsiveness |
 
 ## Notes for other agents
 
@@ -200,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-17 Codex [B-Spline](handoffs/2026-12-17-bspline.md) · codex/bspline-input · local 0505170bc
 - 2026-12-16 Codex [Barras, painéis e diálogos](handoffs/2026-12-16-ui-forms.md) · codex/ui-consistency · código local 7055469e2
 - 2026-12-16 Codex [Padronização da interface](handoffs/2026-12-16-ui.md) · codex/ui-consistency · código local bd1b52b67
 - 2026-12-16 Claude: [codex/vector-guides and codex/reference-mirror integrated](handoffs/2026-12-16-integracao-codex-guias-espelho.md); fixed missing arrow glyphs and text-only button check in reference_mirror.rs.
