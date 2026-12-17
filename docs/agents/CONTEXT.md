@@ -199,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-16 Codex [Barras, painéis e diálogos](handoffs/2026-12-16-ui-forms.md) · codex/ui-consistency · código local 7055469e2
 - 2026-12-16 Codex [Padronização da interface](handoffs/2026-12-16-ui.md) · codex/ui-consistency · código local bd1b52b67
 - 2026-12-16 Claude: [codex/vector-guides and codex/reference-mirror integrated](handoffs/2026-12-16-integracao-codex-guias-espelho.md); fixed missing arrow glyphs and text-only button check in reference_mirror.rs.
 - 2026-12-16 Claude: [Silk Screen submenu](handoffs/2026-12-16-menu-silk-screen.md) under Studio and Modules (empty for now); menu search field no longer widens menus.

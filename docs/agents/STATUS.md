@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `33e20ecd4 Document UI alignment tests and theme comparisons`
-- Commits on the branch: 3556
+- Last commit before this one: `0ccee19cd Update the agents' status file`
+- Commits on the branch: 3557
 
 ## Last 20 commits
 
@@ -22,7 +22,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `e032522dd` 2026-12-16 14:45 Alefe Miranda Silveira: Record reference mirror implementation, test status and rendered example
 - `7c58bb4da` 2026-12-16 14:44 Alefe Miranda Silveira: Mirror selected details about a reusable external reference in Transformations
 - `0dee66305` 2026-12-16 14:23 Alefe Miranda Silveira: Claim reference mirror workflow
-- `9cc6217de` 2026-12-16 14:03 Alefe Miranda Silveira: Document vector guide output, approved design and test evidence
 
 ## Files changed in the last 10 commits
 
@@ -47,4 +46,10 @@ None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-16-ui-forms.md
+    A  docs/agents/handoffs/2026-12-16-ui-forms/objects.png
+    A  docs/agents/handoffs/2026-12-16-ui-forms/recolor.png
+    A  docs/agents/handoffs/2026-12-16-ui-forms/toolbar-pt-BR-dark.png
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
