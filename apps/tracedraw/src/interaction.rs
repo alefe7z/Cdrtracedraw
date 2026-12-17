@@ -1796,30 +1796,36 @@ impl App {
                 .is_some_and(|b| self.view.to_screen(b.center()).distance(screen) <= PIVOT_PX)
     }
 
-    /// Start moving the selection from `p` (page).
-    /// The selection's own point under `p` that a drag in rotate mode
-    /// turns the selection by: a node, a segment's midpoint or an
-    /// ellipse's quadrant (as the pointer marks it), away from the centre
-    /// of rotation (#933).
+    /// In rotate mode the whole painted selection is a rotation grip.
+    /// Keep precise landmarks and project near misses onto the contour
+    /// when edge snapping is enabled. A fill hit needs no snapping.
     pub(crate) fn grab_turn_point(&self, p: Point) -> Option<Point> {
         use crate::snap_points::SnapMode;
         if !self.rotate_mode || !matches!(self.tool, Tool::Pick | Tool::FreeformPick) {
             return None;
         }
-        let t = self.selection_hover_target(p)?;
-        if !matches!(
-            t.mode,
-            SnapMode::Node | SnapMode::Midpoint | SnapMode::Quadrant
-        ) {
+        let c = self.rotation_center()?;
+        let outside_pivot = |q| self.view.to_screen(c).distance(self.view.to_screen(q)) > PIVOT_PX;
+        if !outside_pivot(p) {
             return None;
         }
-        let c = self.rotation_center()?;
-        ((t.point - c).hypot() > self.snap_tolerance()).then_some(t.point)
+        let target = self.selection_hover_target(p);
+        if let Some(t) = &target {
+            if matches!(t.mode, SnapMode::Node | SnapMode::Midpoint | SnapMode::Quadrant)
+                && outside_pivot(t.point)
+            {
+                return Some(t.point);
+            }
+        }
+        if self.over_selection(p) != Some(true) {
+            return None;
+        }
+        Some(target
+            .filter(|t| t.mode == SnapMode::Edge && outside_pivot(t.point))
+            .map_or(p, |t| t.point))
     }
 
-    /// Rotate mode: a press on a node of the selection (see
-    /// [`App::grab_turn_point`]) starts turning it about the centre of
-    /// rotation, the node following the pointer round its circle.
+    /// The grabbed point follows the pointer around the fixed pivot.
     fn start_grab_turn(&mut self, p: Point) -> bool {
         let Some(g) = self.grab_turn_point(p) else {
             return false;
@@ -3216,7 +3222,7 @@ impl App {
                 }
                 return;
             }
-            // Rotate mode: a node of the selection (a midpoint, a quadrant)
+            // Rotate mode: a point on the selection
             // turns it about the centre of rotation, carried onto other
             // objects' points and edges (#933).
             if !mods.shift && self.start_grab_turn(p) {
