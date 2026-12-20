@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `916fa4c30 Record the integration of four Codex branches`
-- Commits on the branch: 3115
+- Last commit before this one: `fbdfa2f23 Request installers [exe]`
+- Commits on the branch: 3116
 
 ## Last 20 commits
 
+- `fbdfa2f23` 2026-12-20 00:00 Claude: Request installers [exe]
 - `916fa4c30` 2026-12-17 15:30 Claude: Record the integration of four Codex branches
 - `290b66790` 2026-12-17 15:03 Claude: Merge remote-tracking branch 'origin/codex/free-rotation' into claude/dazzling-gauss-f5ilgt
 - `22fc041e7` 2026-12-17 15:03 Claude: Merge remote-tracking branch 'origin/codex/color-precision' into claude/dazzling-gauss-f5ilgt
@@ -41,4 +42,9 @@ None.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/eyedropper.rs
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-20-conta-gotas-de-novo.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

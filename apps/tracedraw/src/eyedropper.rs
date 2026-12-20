@@ -2568,6 +2568,34 @@ mod tests {
         assert_eq!(app.eyedropper_color, Some(red), "the colour is kept");
     }
 
+    /// The eyedropper's key pressed again while it is in Apply mode (the
+    /// bucket) goes back to sampling at once, for a quick new colour.
+    #[test]
+    fn the_eyedropper_key_again_samples_a_new_colour() {
+        use crate::tools::Tool;
+        let mut app = App::headless();
+        let a = rect(&mut app, Rect::new(0.0, 0.0, 10.0, 10.0));
+        let red = Color::rgb8(200, 10, 10);
+        app.run(Command::SetFill {
+            shapes: vec![a],
+            fill: Fill::Solid(red),
+        });
+        app.select(Vec::new());
+        for tool in [Tool::ColorEyedropper, Tool::AttributesEyedropper] {
+            app.choose_tool(tool);
+            app.eyedropper_click(
+                Point::new(5.0, 5.0),
+                tool == Tool::AttributesEyedropper,
+                false,
+                false,
+            );
+            assert!(app.eyedropper_apply, "{tool:?}: the bucket, after picking");
+            app.choose_tool(tool);
+            assert_eq!(app.tool, tool);
+            assert!(!app.eyedropper_apply, "{tool:?}: sampling again");
+        }
+    }
+
     /// Ctrl+click in Apply mode samples again, with either eyedropper,
     /// and changes nothing on the drawing; the colour eyedropper's
     /// Ctrl+Shift+click reads the outline first (#1302).

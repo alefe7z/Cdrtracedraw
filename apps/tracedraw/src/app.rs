@@ -8441,7 +8441,10 @@ impl App {
         // starts out sampling, with the pipette: it stayed in Apply mode
         // with the colour taken last, so a new colour needed Ctrl+click
         // (#2701). The colour is kept for the Color docker's Use.
-        if self.tool != tool && matches!(tool, Tool::ColorEyedropper | Tool::AttributesEyedropper) {
+        // Chosen again while already active (its key pressed a second
+        // time, its button clicked again) it also goes back to sampling,
+        // so the next colour is one key and one click away.
+        if matches!(tool, Tool::ColorEyedropper | Tool::AttributesEyedropper) {
             self.eyedropper_apply = false;
         }
         self.set_tool(tool);
