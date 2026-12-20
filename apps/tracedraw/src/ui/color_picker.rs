@@ -801,6 +801,10 @@ pub fn precise_editor(ui: &mut Ui, id: Id, c: &mut Color, before: Color) -> bool
 /// another model than RGB takes the typed colour in its own model
 /// (#2606). True when the colour changed.
 pub fn hex_field(ui: &mut Ui, id: Id, c: &mut Color) -> bool {
+    hex_field_sized(ui, id, c, 70.0)
+}
+
+pub(crate) fn hex_field_sized(ui: &mut Ui, id: Id, c: &mut Color, width: f32) -> bool {
     let edit_id = id.with("hex");
     let buffer_id = edit_id.with("text");
     let focused = ui.memory(|m| m.has_focus(edit_id));
@@ -820,7 +824,7 @@ pub fn hex_field(ui: &mut Ui, id: Id, c: &mut Color) -> bool {
             ui.add(
                 egui::TextEdit::singleline(&mut text)
                     .id(edit_id)
-                    .desired_width(70.0)
+                    .desired_width(width)
                     .char_limit(9)
                     .font(egui::TextStyle::Monospace),
             )

@@ -1,18 +1,10 @@
-//! The Color docker (Shift+F11). Three buttons at the top show or hide
-//! its views: the color viewer (a saturation and brightness square beside
-//! a hue strip), the sliders of the chosen color model, and a palette's
-//! swatches. Above them the selected object's color sits beside the new
-//! one, with its hexadecimal code and the gamut warning; below them Fill
-//! and Outline apply the new color to the selection (to both at once
-//! while the lock is on) and a "..." button drops the other actions (No
-//! Fill, No Outline, Swap Colors, Add to Document Palette, Add to Custom
-//! Spot Colors, Add to Color Styles Palette). When the selection changes,
-//! the new color becomes the selected object's fill.
+//! Color docker. A live target, a manual mix, per-drawing recent colors
+//! and persistent favorites share the document's native color models.
 
-use crate::ui::btn_icons::IconUi;
 use crate::app::App;
 use crate::i18n::{tr, trf};
 use crate::theme::Tokens;
+use crate::ui::btn_icons::IconUi;
 use crate::ui::tips::RichTip;
 use egui::{Color32, Mesh, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, Vec2};
 use tracedraw_core::{Color, Command, Fill, ShapeId};
@@ -39,6 +31,10 @@ pub(crate) enum View {
 pub struct ColorDockerState {
     /// Color viewer, sliders and palette shown.
     pub shown: [bool; 3],
+    outline_target: bool,
+    previous: Option<Color>,
+    drawing: Option<u64>,
+    recent: std::collections::HashMap<u64, Vec<Color>>,
     /// The hue the viewer shows, kept while the color has none (greys).
     pub hue: f32,
     /// The palette the palette view shows (index into `App::palettes`).
@@ -81,6 +77,10 @@ impl Default for ColorDockerState {
             hue: 0.0,
             palette: 0,
             synced: None,
+            outline_target: false,
+            previous: None,
+            drawing: None,
+            recent: Default::default(),
             tint: 100.0,
             new_ink: String::new(),
             ink_rename: None,
@@ -89,8 +89,8 @@ impl Default for ColorDockerState {
             live: false,
             hex: false,
             wheel: false,
-            harmonies: false,
-            harmony_rule: crate::palette_gen::Rule::Complementary,
+            harmonies: true,
+            harmony_rule: crate::palette_gen::Rule::Analogous,
         }
     }
 }
@@ -106,7 +106,8 @@ fn selected_fill(app: &App) -> Option<Color> {
 /// A proof changes the canvas but never the source swatches.
 pub(crate) fn proof_notice(app: &mut App, ui: &mut Ui) {
     if app.proof_colors
-        && ui.checkbox(&mut app.proof_colors, tr("menu.view.proof_colors"))
+        && ui
+            .checkbox(&mut app.proof_colors, tr("menu.view.proof_colors"))
             .on_hover_text(tr("status.proof_turned_on"))
             .changed()
     {
@@ -118,7 +119,24 @@ pub(crate) fn proof_notice(app: &mut App, ui: &mut Ui) {
 /// Live editing follows the actual fill. In manual mode keep the mixed
 /// swatch across undo so it can be reused for the outline (#5182).
 fn follow_selection(app: &mut App) {
-    let fill = selected_fill(app);
+    let drawing = drawing_id(app);
+    if app.color_docker.drawing != Some(drawing) {
+        app.color_docker.drawing = Some(drawing);
+        app.color_docker.synced = None;
+    }
+    let fill = if app.color_docker.outline_target {
+        selected_outline(app)
+    } else {
+        selected_fill(app)
+    };
+    if app
+        .color_docker
+        .synced
+        .as_ref()
+        .is_none_or(|(ids, _)| *ids != app.selection)
+    {
+        app.color_docker.previous = fill;
+    }
     let same = app.color_docker.synced.as_ref().is_some_and(|(sel, f)| {
         sel.as_slice() == app.selection.as_slice()
             && (*f == fill
@@ -340,7 +358,7 @@ fn shown_point(picked: Option<(f32, f32, Color)>, color: Color) -> (f32, f32) {
 /// The color viewer: drag in the square for saturation and brightness,
 /// in the strip for the hue. Some((h, s, b)) when changed.
 pub(crate) fn viewer(ui: &mut Ui, hue: f32, color: Color) -> Option<(f32, f32, f32)> {
-    let side = (ui.available_width() - 34.0).clamp(80.0, 220.0);
+    let side = (ui.available_width() - 30.0).clamp(80.0, 320.0);
     let mut out = None;
     ui.horizontal(|ui| {
         let (square, sq) = ui.allocate_exact_size(Vec2::splat(side), Sense::click_and_drag());
@@ -446,9 +464,17 @@ fn triangle_sb(t: [Pos2; 3], p: Pos2) -> (f32, f32) {
     let wk = 1.0 - wh - ww;
     let (wh, ww, wk) = (wh.max(0.0), ww.max(0.0), wk.max(0.0));
     let sum = wh + ww + wk;
-    let (wh, ww) = if sum > 1e-6 { (wh / sum, ww / sum) } else { (0.0, 0.0) };
+    let (wh, ww) = if sum > 1e-6 {
+        (wh / sum, ww / sum)
+    } else {
+        (0.0, 0.0)
+    };
     let bright = (wh + ww).clamp(0.0, 1.0);
-    let sat = if bright > 1e-6 { (wh / bright).clamp(0.0, 1.0) } else { 0.0 };
+    let sat = if bright > 1e-6 {
+        (wh / bright).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     (sat, bright)
 }
 
@@ -565,14 +591,20 @@ pub(crate) fn wheel_viewer(ui: &mut Ui, hue: f32, color: Color) -> Option<(f32, 
 fn harmonies_row(app: &mut App, ui: &mut Ui, c: Color) -> Option<Color> {
     use crate::palette_gen::Rule;
     let mut out = None;
-    let colors = crate::palette_gen::generate(c, app.color_docker.harmony_rule, 5);
+    let mut colors = crate::palette_gen::generate(c, app.color_docker.harmony_rule, 5);
+    if app.color_docker.harmony_rule == Rule::Analogous && colors.len() == 5 {
+        // The generator returns 0, -30, +30, -60, +60. Arrange by hue.
+        colors.swap(0, 3);
+        colors.swap(2, 3);
+    }
     let model = crate::ui::color_picker::edit_model(c);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
+        ui.label(tr("docker.color_harmonies"));
         let rule = app.color_docker.harmony_rule;
         crate::ui::keynav::ComboBox::from_id_salt("col_harmony_rule")
             .selected_text(tr(rule.key()))
-            .width(110.0)
+            .width((ui.available_width() - 30.0).max(55.0))
             .show_ui(ui, |ui| {
                 for r in Rule::ALL {
                     if ui.selectable_label(r == rule, tr(r.key())).clicked() {
@@ -582,14 +614,6 @@ fn harmonies_row(app: &mut App, ui: &mut Ui, c: Color) -> Option<Color> {
             })
             .response
             .rich_tip(tr("docker.color_harmonies_desc"));
-        for (i, hc) in colors.iter().enumerate() {
-            let (r, resp) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
-            swatch(ui.painter(), r, Some(*hc), false);
-            let resp = resp.rich_tip_with(|| hc.to_hex());
-            if resp.clicked() && i > 0 {
-                out = Some(hc.convert_to(model));
-            }
-        }
         if ui
             .small_button("+")
             .rich_tip(tr("docker.harmonies_to_palette"))
@@ -597,6 +621,17 @@ fn harmonies_row(app: &mut App, ui: &mut Ui, c: Color) -> Option<Color> {
         {
             for hc in &colors {
                 app.add_to_document_palette(*hc);
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let w = ((ui.available_width() - 16.0) / 5.0).max(12.0);
+        for hc in colors.iter().take(5) {
+            let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 28.0), Sense::click());
+            swatch(ui.painter(), r, Some(*hc), false);
+            if resp.rich_tip_with(|| hc.to_hex()).clicked() {
+                out = Some(hc.convert_to(model));
             }
         }
     });
@@ -756,7 +791,7 @@ fn slider(
     ui.horizontal(|ui| {
         ui.add_sized([14.0, 18.0], egui::Label::new(label));
         let mut x = *value * scale;
-        let width = (ui.available_width() - 64.0).clamp(60.0, 220.0);
+        let width = (ui.available_width() - 70.0).clamp(60.0, 320.0);
         // The rail goes under the slider: its shape is set once the
         // slider says where it is.
         let rail = ui.painter().add(Shape::Noop);
@@ -767,7 +802,7 @@ fn slider(
                 ui.visuals_mut().widgets.inactive.bg_fill = Color32::TRANSPARENT;
                 ui.add(
                     egui::Slider::new(&mut x, range.clone())
-                        .show_value(true)
+                        .show_value(false)
                         .max_decimals(1),
                 )
             })
@@ -788,7 +823,27 @@ fn slider(
             Vec2::new(width, RAIL_HEIGHT),
         );
         ui.painter().set(rail, gradient_rail(r, &colors));
-        let changed = resp.changed();
+        let fine_id = resp.id.with("fine_channel");
+        if resp.dragged() && ui.input(|i| i.modifiers.shift) {
+            let delta = resp.drag_delta().x / width * (*range.end() - *range.start()) * 0.1;
+            x = ui
+                .data(|d| d.get_temp::<f32>(fine_id))
+                .unwrap_or(*value * scale)
+                + delta;
+            x = x.clamp(*range.start(), *range.end());
+            ui.data_mut(|d| d.insert_temp(fine_id, x));
+        } else {
+            ui.data_mut(|d| d.remove::<f32>(fine_id));
+        }
+        let field = ui.add(
+            crate::ui::field::NumField::new(&mut x)
+                .range(range)
+                .width(60.0)
+                .step(1.0)
+                .fine_step(0.1)
+                .max_decimals(1),
+        );
+        let changed = field.changed() || resp.changed();
         if changed {
             *value = x / scale;
         }
@@ -1070,6 +1125,8 @@ fn selected_outline(app: &App) -> Option<Color> {
 /// defaults.
 pub(crate) fn reset(app: &mut App) {
     let d = ColorDockerState::default();
+    app.color_docker.outline_target = false;
+    app.color_docker.synced = None;
     app.color_docker.shown = d.shown;
     app.color_docker.tint = d.tint;
     app.color_docker.lock = d.lock;
@@ -1143,15 +1200,36 @@ fn options_menu(app: &mut App, ui: &mut Ui) {
 fn top_row(app: &mut App, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        for (i, view, key) in [
-            (0, View::Viewer, "docker.color_viewers"),
-            (1, View::Sliders, "docker.color_sliders"),
-            (2, View::Palette, "docker.color_palettes"),
-        ] {
-            let on = app.color_docker.shown[i];
-            if view_button(ui, view, &tr(key), on).clicked() {
-                app.color_docker.shown[i] = !on;
-            }
+        let shown = app.color_docker.shown;
+        if view_button(
+            ui,
+            View::Viewer,
+            &tr("docker.color_viewers"),
+            shown[0] && !app.color_docker.wheel,
+        )
+        .clicked()
+        {
+            app.color_docker.wheel = false;
+            app.color_docker.shown[0] = true;
+        }
+        let (rect, wheel) = ui.allocate_exact_size(Vec2::new(28.0, 26.0), Sense::click());
+        if shown[0] && app.color_docker.wheel || wheel.hovered() {
+            ui.painter().rect_filled(rect, 2.0, Tokens::tool_active());
+        }
+        for i in 0..36 {
+            let a = i as f32 * std::f32::consts::TAU / 36.0;
+            let v = Vec2::new(a.cos(), -a.sin());
+            ui.painter().line_segment(
+                [rect.center() + v * 4.5, rect.center() + v * 9.0],
+                Stroke::new(1.9, viewer_look(i as f32 * 10.0, 1.0, 1.0, "HSB")),
+            );
+        }
+        if wheel.rich_tip(tr("docker.color_wheel")).clicked() {
+            app.color_docker.wheel = true;
+            app.color_docker.shown[0] = true;
+        }
+        if view_button(ui, View::Sliders, &tr("docker.color_sliders"), shown[1]).clicked() {
+            app.color_docker.shown[1] = !shown[1];
         }
         ui.add_space(6.0);
         let gear = 28.0;
@@ -1191,20 +1269,9 @@ fn top_row(app: &mut App, ui: &mut Ui) {
             .response
             .rich_tip(tr("docker.model"));
         ui.add_space(4.0);
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(gear, 26.0), Sense::click());
-        if resp.hovered() {
-            ui.painter().rect_filled(rect, 2.0, Tokens::tool_hover());
+        if eyedropper_button(app, ui).clicked() {
+            app.docker_eyedropper();
         }
-        crate::ui::icons::draw_action(
-            ui.painter(),
-            Rect::from_center_size(rect.center(), Vec2::splat(16.0)),
-            crate::ui::icons::Action::Options,
-            Tokens::icon(),
-        );
-        let resp = resp.rich_tip(crate::ui::tips::keyed("docker.panel_options"));
-        egui::Popup::menu(&resp)
-            .id(egui::Id::new("col_options_menu"))
-            .show(|ui| options_menu(app, ui));
     });
 }
 
@@ -1214,8 +1281,20 @@ fn top_row(app: &mut App, ui: &mut Ui) {
 fn hex_row(ui: &mut Ui, c: &mut Color) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
-        ui.label(tr("docker.hex"));
-        changed = crate::ui::color_picker::hex_field(ui, egui::Id::new("col_docker_hex"), c);
+        let width =
+            (ui.available_width() - if c.in_cmyk_gamut(6.0) { 78.0 } else { 108.0 }).max(70.0);
+        changed =
+            crate::ui::color_picker::hex_field_sized(ui, egui::Id::new("col_docker_hex"), c, width);
+        let (r, copy) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click());
+        crate::ui::icons::draw_action(
+            ui.painter(),
+            r.shrink(3.0),
+            crate::ui::icons::Action::Copy,
+            Tokens::icon(),
+        );
+        if copy.rich_tip(tr("menu.edit.copy")).clicked() {
+            ui.ctx().copy_text(c.to_hex().to_uppercase());
+        }
         if !c.in_cmyk_gamut(6.0) {
             gamut_warning(ui).rich_tip(tr("docker.gamut_warning"));
         }
@@ -1223,17 +1302,332 @@ fn hex_row(ui: &mut Ui, c: &mut Color) -> bool {
     changed
 }
 
+pub(crate) fn opacity_control(ui: &mut Ui, value: &mut f64, color: Color, mixed: bool) -> Response {
+    ui.horizontal(|ui| {
+        ui.label(tr("toolbar.opacity"));
+        let width = (ui.available_width() - 70.0).max(40.0);
+        let (bounds, mut drag) =
+            ui.allocate_exact_size(Vec2::new(width, 22.0), Sense::click_and_drag());
+        let r = Rect::from_center_size(bounds.center(), Vec2::new(width - 8.0, 12.0));
+        if let Some(pos) = drag
+            .interact_pointer_pos()
+            .filter(|_| drag.clicked() || drag.dragged())
+        {
+            *value = (100.0 * f64::from((pos.x - r.left()) / r.width()))
+                .clamp(0.0, 100.0)
+                .round();
+            drag.mark_changed();
+        }
+        crate::ui::slider::wheel_on_hover(ui, &mut drag, value, 0.0..=100.0, 1.0);
+        let field = ui.add(
+            crate::ui::field::NumField::new(value)
+                .range(0.0..=100.0)
+                .width(60.0)
+                .suffix(" %")
+                .step(1.0)
+                .fine_step(0.1)
+                .mixed(mixed),
+        );
+        let p = ui.painter();
+        for i in 0..(r.width() / 6.0).ceil() as usize {
+            for j in 0..2 {
+                let tile = Rect::from_min_size(
+                    r.min + Vec2::new(i as f32 * 6.0, j as f32 * 6.0),
+                    Vec2::splat(6.0),
+                );
+                p.rect_filled(
+                    tile.intersect(r),
+                    0.0,
+                    Color32::from_gray(if (i + j) % 2 == 0 { 150 } else { 225 }),
+                );
+            }
+        }
+        let [red, green, blue] = color.to_rgb8();
+        p.add(gradient_rail(
+            r,
+            &[Color32::TRANSPARENT, Color32::from_rgb(red, green, blue)],
+        ));
+        let center = Pos2::new(r.left() + r.width() * (*value as f32 / 100.0), r.center().y);
+        p.rect_stroke(
+            Rect::from_center_size(center, Vec2::new(8.0, 18.0)),
+            2.0,
+            Stroke::new(1.5, Tokens::icon()),
+            egui::StrokeKind::Inside,
+        );
+        drag.union(field)
+    })
+    .inner
+}
+
+fn drawing_id(app: &App) -> u64 {
+    app.docs.get(app.active_doc).map_or(0, |d| d.drawing)
+}
+
+pub(crate) fn record_recent(app: &mut App, color: Color) {
+    let id = drawing_id(app);
+    let history = &mut app.color_docker.recent;
+    if !history.contains_key(&id) {
+        history.retain(|key, _| app.docs.iter().any(|d| d.drawing == *key));
+    }
+    let row = history.entry(id).or_default();
+    row.retain(|c| *c != color);
+    row.insert(0, color);
+    row.truncate(8);
+}
+
+fn targets(app: &mut App, ui: &mut Ui) {
+    use crate::tools::Tool;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 3.0;
+        let width = (ui.available_width() - 3.0) / 2.0;
+        for (outline, label, tool, actual) in [
+            (
+                false,
+                "docker.fill",
+                Tool::InteractiveFill,
+                selected_fill(app),
+            ),
+            (
+                true,
+                "docker.outline",
+                Tool::OutlinePen,
+                selected_outline(app),
+            ),
+        ] {
+            let active = app.color_docker.outline_target == outline;
+            let (r, resp) = ui.allocate_exact_size(Vec2::new(width, 28.0), Sense::click());
+            let bg = if active {
+                Tokens::tool_active()
+            } else if resp.hovered() {
+                Tokens::tool_hover()
+            } else {
+                ui.visuals().widgets.inactive.bg_fill
+            };
+            let p = ui.painter();
+            p.rect_filled(r, 3.0, bg);
+            p.rect_stroke(
+                r,
+                3.0,
+                Stroke::new(
+                    1.0,
+                    if active {
+                        ui.visuals().selection.stroke.color
+                    } else {
+                        Tokens::control_border()
+                    },
+                ),
+                egui::StrokeKind::Inside,
+            );
+            let icon = |x| Rect::from_center_size(Pos2::new(x, r.center().y), Vec2::splat(14.0));
+            let text = tr(label);
+            let size = if width < 128.0 { 10.5 } else { 12.0 };
+            let font = egui::FontId::proportional(size);
+            let compact = p
+                .layout_no_wrap(text.clone(), font.clone(), Tokens::icon())
+                .size()
+                .x
+                > width - 48.0;
+            if !compact {
+                crate::ui::icons::draw(p, icon(r.left() + 14.0), tool, Tokens::icon());
+            }
+            let text_box = Rect::from_min_max(r.min, r.max - Vec2::new(23.0, 0.0));
+            p.with_clip_rect(p.clip_rect().intersect(text_box)).text(
+                if compact {
+                    text_box.center()
+                } else {
+                    r.center()
+                },
+                egui::Align2::CENTER_CENTER,
+                &text,
+                font,
+                ui.visuals().text_color(),
+            );
+            swatch(
+                p,
+                icon(r.right() - 13.0),
+                if active {
+                    Some(app.mixer_color)
+                } else {
+                    actual
+                },
+                false,
+            );
+            if resp.on_hover_text(text).clicked() && !active {
+                app.color_docker.outline_target = outline;
+                app.color_docker.synced = None;
+                follow_selection(app);
+            }
+        }
+    });
+}
+
+fn comparison(ui: &mut Ui, previous: Option<Color>, current: Color) -> Option<Color> {
+    let mut restore = false;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let width = (ui.available_width() - 36.0) / 2.0;
+        for (i, (key, color)) in [
+            ("helpsite.previous", previous),
+            ("docker.current_mix", Some(current)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if i == 1 {
+                let (box_rect, hit) = ui.allocate_exact_size(Vec2::new(28.0, 48.0), Sense::click());
+                let mid = box_rect.center() + Vec2::new(0.0, 8.0);
+                let pen = Stroke::new(
+                    1.5,
+                    if hit.hovered() {
+                        ui.visuals().selection.stroke.color
+                    } else {
+                        Tokens::icon()
+                    },
+                );
+                for sign in [-1.0, 1.0] {
+                    let tip = mid + Vec2::new(8.0, -3.0) * sign;
+                    ui.painter()
+                        .line_segment([tip - Vec2::new(16.0 * sign, 0.0), tip], pen);
+                    for dy in [-4.0, 4.0] {
+                        ui.painter()
+                            .line_segment([tip, tip + Vec2::new(-4.0 * sign, dy)], pen);
+                    }
+                }
+                restore |= hit.on_hover_text(tr("dialog.swap")).clicked();
+            }
+            let (r, resp) = ui.allocate_exact_size(Vec2::new(width, 48.0), Sense::click());
+            ui.painter().text(
+                r.min,
+                egui::Align2::LEFT_TOP,
+                tr(key),
+                egui::FontId::proportional(12.0),
+                ui.visuals().text_color(),
+            );
+            swatch(
+                ui.painter(),
+                Rect::from_min_max(r.min + Vec2::new(1.0, 19.0), r.max - Vec2::splat(1.0)),
+                color,
+                false,
+            );
+            let resp =
+                resp.on_hover_text(color.map_or_else(|| tr("docker.fill_none"), |c| c.to_hex()));
+            restore |= (i == 0 && resp.clicked()) || resp.double_clicked();
+        }
+    });
+    previous.filter(|_| restore)
+}
+
+fn history_row(app: &mut App, ui: &mut Ui, c: Color) -> Option<Color> {
+    let mut picked = None;
+    ui.horizontal(|ui| {
+        ui.label(tr("pixel.color.recent"));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let fav = &mut app.settings.color_favorites;
+            let saved = fav.contains(&c);
+            if ui
+                .selectable_label(saved, if saved { "★" } else { "☆" })
+                .on_hover_text(tr("font_manager.favorites"))
+                .clicked()
+            {
+                fav.retain(|v| *v != c);
+                if !saved {
+                    fav.insert(0, c);
+                }
+            }
+            ui.menu_button("+", |ui| {
+                ui.label(tr("font_manager.favorites"));
+                for col in fav.iter() {
+                    ui.horizontal(|ui| {
+                        let (rect, hit) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+                        swatch(ui.painter(), rect, Some(*col), false);
+                        if ui.button(col.to_hex()).clicked() || hit.clicked() {
+                            picked = Some(*col);
+                            ui.close();
+                        }
+                    });
+                }
+            });
+        });
+    });
+    let mut row = app
+        .color_docker
+        .recent
+        .get(&drawing_id(app))
+        .cloned()
+        .unwrap_or_default();
+    for col in app.doc().palette.iter().rev().take(16) {
+        if row.len() >= 8 {
+            break;
+        }
+        if !row.contains(col) {
+            row.push(*col);
+        }
+    }
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 5.0;
+        let side = ((ui.available_width() - 35.0) / 8.0).clamp(12.0, 36.0);
+        for i in 0..8 {
+            let (rect, hit) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
+            if let Some(col) = row.get(i) {
+                swatch(ui.painter(), rect, Some(*col), false);
+                if hit.on_hover_text(col.to_hex()).clicked() {
+                    picked = Some(*col);
+                }
+            } else {
+                ui.painter().rect_stroke(
+                    rect,
+                    2.0,
+                    Stroke::new(1.0, Tokens::control_border()),
+                    egui::StrokeKind::Inside,
+                );
+            }
+        }
+    });
+    picked
+}
+
 /// Draw the docker.
 pub fn color(app: &mut App, ui: &mut Ui) {
-    proof_notice(app, ui);
-    if ui.checkbox(&mut app.color_docker.live, tr("docker.apply_while_choosing"))
-        .rich_tip(tr("docker.apply_while_choosing_desc"))
-        .changed() && app.color_docker.live
-    {
-        app.color_docker.synced = None;
-    }
     follow_selection(app);
+    targets(app, ui);
+    proof_notice(app, ui);
+    ui.horizontal(|ui| {
+        if ui
+            .checkbox(
+                &mut app.color_docker.live,
+                tr("docker.apply_while_choosing"),
+            )
+            .rich_tip(tr("docker.apply_while_choosing_desc"))
+            .changed()
+            && app.color_docker.live
+        {
+            app.color_docker.synced = None;
+            follow_selection(app);
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let (rect, resp) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
+            crate::ui::icons::draw_action(
+                ui.painter(),
+                rect.shrink(4.0),
+                crate::ui::icons::Action::Options,
+                Tokens::icon(),
+            );
+            egui::Popup::menu(&resp.rich_tip(crate::ui::tips::keyed("docker.panel_options")))
+                .id(egui::Id::new("col_options_menu"))
+                .show(|ui| options_menu(app, ui));
+            if app.color_docker.live {
+                let c = app.mixer_color;
+                let has = !app.selection.is_empty();
+                ui.menu_button(MORE_ACTIONS, |ui| more_actions(app, ui, c, has));
+            }
+        });
+    });
     top_row(app, ui);
+    // Keep the manual action menu above variable-height content so that
+    // adding inks or changing model does not move the open menu.
+    if !app.color_docker.live {
+        actions(app, ui, app.mixer_color);
+    }
     ui.add_space(4.0);
     let mut c = app.mixer_color;
     let mut changed = false;
@@ -1255,7 +1649,11 @@ pub fn color(app: &mut App, ui: &mut Ui) {
         }
         ui.add_space(6.0);
     }
-    // HEX shows the code alone, in the row under (#2606).
+    // Keep the comparison visible when HEX hides the component sliders.
+    if let Some(old) = comparison(ui, app.color_docker.previous, c) {
+        c = old;
+        changed = true;
+    }
     if app.color_docker.shown[1] && !hex_view(app) {
         let mut m = c;
         if sliders(ui, &mut m) {
@@ -1264,6 +1662,14 @@ pub fn color(app: &mut App, ui: &mut Ui) {
         }
         ui.add_space(2.0);
     }
+    changed |= hex_row(ui, &mut c);
+    crate::ui::dockers::object_opacity_row(app, ui, "color_v2");
+    ui.separator();
+    if let Some(recent) = history_row(app, ui, c) {
+        c = recent;
+        changed = true;
+    }
+    ui.separator();
     if app.color_docker.harmonies {
         if let Some(hc) = harmonies_row(app, ui, c) {
             c = hc;
@@ -1271,7 +1677,6 @@ pub fn color(app: &mut App, ui: &mut Ui) {
         }
         ui.add_space(4.0);
     }
-    changed |= hex_row(ui, &mut c);
     ui.add_space(4.0);
     let mut swatch = None;
     if app.color_docker.shown[2] {
@@ -1288,11 +1693,16 @@ pub fn color(app: &mut App, ui: &mut Ui) {
     if app.live_fill.is_some() && !ui.input(|i| i.pointer.any_down()) {
         app.end_live_fill();
     }
-    actions(app, ui, c);
-    ui.add_space(6.0);
+    if app.live_stroke.is_some() && !ui.input(|i| i.pointer.any_down()) {
+        app.end_live_stroke();
+    }
+    ui.separator();
     // One Tint control: under the palette's swatches when they show.
     let tint_shown = app.color_docker.shown[2] && !app.palettes.is_empty();
-    spot_inks(app, ui, c, !tint_shown);
+    if !tint_shown && !app.doc().inks.is_empty() {
+        tint_row(app, ui);
+    }
+    ui.collapsing(tr("docker.spot_inks"), |ui| spot_inks(app, ui, c, false));
 }
 
 /// `c` picked in the panel becomes the new colour, and the colour of the
@@ -1302,12 +1712,18 @@ pub fn color(app: &mut App, ui: &mut Ui) {
 /// the outline; with Apply while choosing on, any other pick goes to its
 /// fill, a drag making one undo step. Returns the new colour.
 fn take_pick(app: &mut App, c: Color, swatch: Option<bool>) -> Color {
+    if app.live_fill.is_none() && app.live_stroke.is_none() && app.mixer_color != c {
+        app.color_docker.previous = Some(app.mixer_color);
+    }
     set_color(app, c);
     let has = !app.selection.is_empty();
     match swatch {
         Some(_) if has && app.color_docker.lock => app.apply_fill_and_outline(c),
         Some(true) if has => app.apply_outline_color(Some(c)),
         Some(false) if has => app.apply_fill(Fill::Solid(c)),
+        None if has && app.color_docker.live && app.color_docker.outline_target => {
+            app.apply_outline_color_live(app.mixer_color)
+        }
         None if has && app.color_docker.live => app.apply_fill_live(Fill::Solid(app.mixer_color)),
         _ => {}
     }
@@ -1339,7 +1755,7 @@ fn small_action(ui: &mut Ui, enabled: bool, text: &str) -> Response {
     )
 }
 
-/// The bottom strip: the lock, the fill-over-outline swatch, the
+/// The manual strip: the lock, the fill-over-outline swatch, the
 /// eyedropper and the button that drops the other actions (No Fill, No
 /// Outline, Swap Colors, and adding the new colour `c` to the document
 /// palette, the spot inks or the colour styles); under the swatch, Fill
@@ -1379,9 +1795,7 @@ fn actions(app: &mut App, ui: &mut Ui, c: Color) {
                 ),
             )
         });
-        if eyedropper_button(app, ui).clicked() {
-            app.docker_eyedropper();
-        }
+        ui.add_space(36.0);
         ui.menu_button(MORE_ACTIONS, |ui| more_actions(app, ui, c, has))
             .response
             .rich_tip(crate::ui::tips::keyed("docker.more_actions"));
@@ -1426,7 +1840,13 @@ fn actions(app: &mut App, ui: &mut Ui, c: Color) {
     });
     if let Some(ec) = app.eyedropper_color {
         if ui
-            .add(crate::ui::btn_icons::Ib::with_text("docker.use_sampled", trf("docker.use_sampled", &[("c", &ec.to_hex())])).small())
+            .add(
+                crate::ui::btn_icons::Ib::with_text(
+                    "docker.use_sampled",
+                    trf("docker.use_sampled", &[("c", &ec.to_hex())]),
+                )
+                .small(),
+            )
             .rich_tip(crate::ui::tips::keyed("docker.use_sampled_tip"))
             .clicked()
         {
@@ -1445,7 +1865,10 @@ fn more_actions(app: &mut App, ui: &mut Ui, c: Color, has: bool) {
         ui.close();
     }
     if ui
-        .add_enabled(has, crate::ui::btn_icons::Ib::new("docker.no_outline_action"))
+        .add_enabled(
+            has,
+            crate::ui::btn_icons::Ib::new("docker.no_outline_action"),
+        )
         .clicked()
     {
         app.apply_outline_color(None);
@@ -1461,7 +1884,10 @@ fn more_actions(app: &mut App, ui: &mut Ui, c: Color, has: bool) {
     // Two objects exchange their fills; each outline takes its own
     // object's fill colour (#3770).
     if ui
-        .add_enabled(app.selection.len() == 2, crate::ui::btn_icons::Ib::new("docker.swap_fills"))
+        .add_enabled(
+            app.selection.len() == 2,
+            crate::ui::btn_icons::Ib::new("docker.swap_fills"),
+        )
         .rich_tip(crate::ui::tips::keyed("docker.swap_fills"))
         .clicked()
     {
@@ -1469,7 +1895,10 @@ fn more_actions(app: &mut App, ui: &mut Ui, c: Color, has: bool) {
         ui.close();
     }
     if ui
-        .add_enabled(has, crate::ui::btn_icons::Ib::new("docker.outline_from_fill"))
+        .add_enabled(
+            has,
+            crate::ui::btn_icons::Ib::new("docker.outline_from_fill"),
+        )
         .rich_tip(crate::ui::tips::keyed("docker.outline_from_fill"))
         .clicked()
     {
@@ -1543,10 +1972,10 @@ const REMOVE_INK: char = '\u{00D7}';
 
 /// The drawing's spot inks: each applies as fill or outline at the tint;
 /// a new one takes the new color's process values and the name typed.
-/// `with_tint`: the Tint control shows here (not when the palette view
-/// already shows it).
 fn spot_inks(app: &mut App, ui: &mut Ui, current: Color, with_tint: bool) {
-    crate::ui::chrome::section(ui, &tr("docker.spot_inks"));
+    if with_tint && !app.doc().inks.is_empty() {
+        tint_row(app, ui);
+    }
     let has = !app.selection.is_empty();
     let tint = app.color_docker.tint.clamp(0.0, 100.0) / 100.0;
     let inks = app.doc().inks.clone();
@@ -1607,9 +2036,7 @@ fn spot_inks(app: &mut App, ui: &mut Ui, current: Color, with_tint: bool) {
             }
         });
     }
-    if with_tint && !inks.is_empty() {
-        tint_row(app, ui);
-    }
+
     ui.horizontal(|ui| {
         ui.add(
             egui::TextEdit::singleline(&mut app.color_docker.new_ink)
@@ -2016,11 +2443,13 @@ pub(crate) mod tests {
     #[test]
     fn viewer_matches_stored_fill_in_all_models() {
         let mut app = App::headless();
-        let id = app.new_shape(ShapeKind::Rect {
-            rect: tracedraw_core::Rect::new(0.0, 0.0, 10.0, 10.0),
-            radius: 0.0,
-            corners: None,
-        }).expect("rectangle");
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: tracedraw_core::Rect::new(0.0, 0.0, 10.0, 10.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("rectangle");
         app.select(vec![id]);
         app.color_docker.live = true;
         let render = |app: &App| {
@@ -2039,7 +2468,10 @@ pub(crate) mod tests {
             let colors = square_colors(209.0, model, 4);
             for (i, j) in [(4, 0), (2, 1), (1, 3)] {
                 let c = crate::ui::color_picker::from_viewer(
-                    209.0, i as f32 / 4.0, 1.0 - j as f32 / 4.0, model,
+                    209.0,
+                    i as f32 / 4.0,
+                    1.0 - j as f32 / 4.0,
+                    model,
                 );
                 take_pick(&mut app, c, None);
                 app.end_live_fill();
@@ -2437,7 +2869,9 @@ pub(crate) mod tests {
         let blue = Color::rgb8(0, 0, 255);
         take_pick(&mut app, blue, Some(true));
         assert_eq!(
-            app.doc().find_shape(id).and_then(|s| s.stroke.as_ref().map(|k| k.color)),
+            app.doc()
+                .find_shape(id)
+                .and_then(|s| s.stroke.as_ref().map(|k| k.color)),
             Some(blue)
         );
         // The viewer: nothing with Apply while choosing turned off.
@@ -2475,6 +2909,70 @@ pub(crate) mod tests {
         assert!(!app.color_docker.lock);
         assert_eq!(MODELS[app.color_model], "CMYK");
         assert_eq!(app.mixer_color.model_name(), "CMYK");
+    }
+
+    #[test]
+    fn dock_opacity_drag_changes_value_and_reports_edit() {
+        let ctx = crate::theme::ui_context();
+        let mut value = 100.0;
+        let mut changed = false;
+        let mut pos = Pos2::ZERO;
+        for frame in 0..4 {
+            let mut input = egui::RawInput::default();
+            if frame >= 2 {
+                input.events = vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed: frame == 2,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ];
+            }
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    ui.set_width(320.0);
+                    let response = opacity_control(ui, &mut value, Color::BLACK, false);
+                    pos = response.rect.center() - Vec2::new(34.0, 0.0);
+                    changed |= response.changed();
+                });
+            });
+            out.textures_delta.clear();
+        }
+        assert!(changed && (value - 50.0).abs() < 6.0, "{value}");
+    }
+
+    #[test]
+    fn live_target_keeps_fill_and_stroke_independent() {
+        let mut app = App::headless();
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: tracedraw_core::Rect::new(0., 0., 10., 10.),
+                radius: 0.,
+                corners: None,
+            })
+            .expect("rect");
+        app.select(vec![id]);
+        let a = Color::rgb8(38, 165, 154);
+        let b = Color::rgb8(205, 50, 20);
+        app.apply_fill(Fill::Solid(a));
+        app.color_docker.live = true;
+        app.color_docker.outline_target = true;
+        app.color_model = 0;
+        take_pick(&mut app, b, None);
+        app.end_live_stroke();
+        assert_eq!(selected_fill(&app), Some(a));
+        assert_eq!(selected_outline(&app), Some(b));
+        record_recent(&mut app, a);
+        record_recent(&mut app, a);
+        let row = app
+            .color_docker
+            .recent
+            .get(&drawing_id(&app))
+            .expect("recent");
+        assert_eq!(row.first(), Some(&a));
+        assert_eq!(row.iter().filter(|c| **c == a).count(), 1);
     }
 
     #[test]
@@ -2618,7 +3116,7 @@ pub(crate) mod tests {
     #[test]
     fn the_wheel_and_harmonies_are_kept_and_reset() {
         let mut app = App::headless();
-        assert!(!app.color_docker.wheel && !app.color_docker.harmonies);
+        assert!(!app.color_docker.wheel && app.color_docker.harmonies);
         app.color_docker.wheel = true;
         app.color_docker.harmonies = true;
         app.color_docker.harmony_rule = crate::palette_gen::Rule::Triadic;
@@ -2626,13 +3124,15 @@ pub(crate) mod tests {
         let mut other = App::headless();
         other.apply_panel_prefs(&prefs);
         assert!(other.color_docker.wheel && other.color_docker.harmonies);
-        assert_eq!(other.color_docker.harmony_rule, crate::palette_gen::Rule::Triadic);
+        assert_eq!(
+            other.color_docker.harmony_rule,
+            crate::palette_gen::Rule::Triadic
+        );
         reset(&mut other);
-        assert!(!other.color_docker.wheel && !other.color_docker.harmonies);
+        assert!(!other.color_docker.wheel && other.color_docker.harmonies);
         // The docker draws with both on.
         let ctx = crate::theme::ui_context();
         let mut out = ctx.run_ui(Default::default(), |ui| color(&mut app, ui));
         out.textures_delta.clear();
     }
-
 }

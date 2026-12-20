@@ -3,9 +3,9 @@
 Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
-- Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `2d909da5c Claim color docker implementation`
-- Commits on the branch: 3597
+- Branch: `codex/color-dock-v2`
+- Last commit before this one: `33ab314e1 Update the agents' status file`
+- Commits on the branch: 3598
 
 ## Last 20 commits
 
@@ -42,4 +42,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/settings.rs
+    M  apps/tracedraw/src/ui/color_docker.rs
+    M  apps/tracedraw/src/ui/color_picker.rs
+    M  apps/tracedraw/src/ui/dockers.rs
     ?? docs/agents/STATUS.md.tmp
