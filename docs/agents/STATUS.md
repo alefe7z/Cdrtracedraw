@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `d99a20a71 Document color docker visual concept`
-- Commits on the branch: 3593
+- Last commit before this one: `45d42fa6a Update the agents' status file`
+- Commits on the branch: 3594
 
 ## Last 20 commits
 
@@ -27,16 +27,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (4)
-- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (3)
 - `docs/agents/handoffs/2026-12-20-dock-cor-conceito.md` (1)
 - `docs/agents/handoffs/2026-12-20-conta-gotas-de-novo.md` (1)
-- `docs/agents/handoffs/2026-12-17-publicacao.md` (1)
-- `docs/agents/handoffs/2026-12-17-precisao-cores.md` (1)
 - `docs/agents/handoffs/2026-12-17-integracao-codex-quatro.md` (1)
-- `docs/agents/handoffs/2026-12-17-giro-livre.md` (1)
-- `docs/agents/handoffs/2026-12-17-bspline.md` (1)
-- `docs/agents/handoffs/2026-12-17-area-fill.md` (1)
 - `apps/tracedraw/src/eyedropper.rs` (1)
 - `apps/tracedraw/src/app.rs` (1)
 
@@ -46,4 +41,5 @@ None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/handoffs/2026-12-20-dock-cor-conceito.md
     ?? docs/agents/STATUS.md.tmp
