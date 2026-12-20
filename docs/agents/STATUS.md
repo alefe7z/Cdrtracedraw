@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `9d543fe10 Eyedropper chosen again goes back to sampling`
-- Commits on the branch: 3592
+- Last commit before this one: `d99a20a71 Document color docker visual concept`
+- Commits on the branch: 3593
 
 ## Last 20 commits
 
+- `d99a20a71` 2026-12-20 08:56 Alefe Miranda Silveira: Document color docker visual concept
 - `9d543fe10` 2026-12-20 11:35 Claude: Eyedropper chosen again goes back to sampling
 - `fbdfa2f23` 2026-12-20 00:00 Claude: Request installers [exe]
 - `916fa4c30` 2026-12-17 15:30 Claude: Record the integration of four Codex branches
@@ -23,12 +24,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `5a12ddbab` 2026-12-17 10:13 Alefe Miranda Silveira: Claim color picker precision
 - `e942a103f` 2026-12-17 11:45 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `f55b1c1a9` 2026-12-17 11:45 Claude: Make every right-click row, option in a menu and tip-named control a command
-- `a06d16ddf` 2026-12-17 08:22 Alefe Miranda Silveira: Document free rotation controls and tests
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (3)
-- `docs/agents/CONTEXT.md` (3)
+- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/2026-12-20-dock-cor-conceito.md` (1)
 - `docs/agents/handoffs/2026-12-20-conta-gotas-de-novo.md` (1)
 - `docs/agents/handoffs/2026-12-17-publicacao.md` (1)
 - `docs/agents/handoffs/2026-12-17-precisao-cores.md` (1)
@@ -45,7 +46,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-20-dock-cor-conceito.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
