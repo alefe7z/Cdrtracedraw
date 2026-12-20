@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-20 · [Dock Cor — conceito visual](2026-12-20-dock-cor-conceito.md)
 - 2026-12-20 · [Conta-gotas: o atalho de novo volta a pegar cor](2026-12-20-conta-gotas-de-novo.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-17 · [Integração de quatro branches do Codex](2026-12-17-integracao-codex-quatro.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-17 · [Publicação das quatro branches](2026-12-17-publicacao.md)

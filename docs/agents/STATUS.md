@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `fbdfa2f23 Request installers [exe]`
-- Commits on the branch: 3116
+- Last commit before this one: `9d543fe10 Eyedropper chosen again goes back to sampling`
+- Commits on the branch: 3592
 
 ## Last 20 commits
 
+- `9d543fe10` 2026-12-20 11:35 Claude: Eyedropper chosen again goes back to sampling
 - `fbdfa2f23` 2026-12-20 00:00 Claude: Request installers [exe]
 - `916fa4c30` 2026-12-17 15:30 Claude: Record the integration of four Codex branches
 - `290b66790` 2026-12-17 15:03 Claude: Merge remote-tracking branch 'origin/codex/free-rotation' into claude/dazzling-gauss-f5ilgt
@@ -23,18 +24,20 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `e942a103f` 2026-12-17 11:45 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `f55b1c1a9` 2026-12-17 11:45 Claude: Make every right-click row, option in a menu and tip-named control a command
 - `a06d16ddf` 2026-12-17 08:22 Alefe Miranda Silveira: Document free rotation controls and tests
-- `f27d7e76c` 2026-12-17 08:21 Alefe Miranda Silveira: Rotate from any hit on the selected artwork in rotate mode
 
 ## Files changed in the last 10 commits
 
+- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/CONTEXT.md` (3)
-- `docs/agents/handoffs/README.md` (2)
+- `docs/agents/handoffs/2026-12-20-conta-gotas-de-novo.md` (1)
 - `docs/agents/handoffs/2026-12-17-publicacao.md` (1)
 - `docs/agents/handoffs/2026-12-17-precisao-cores.md` (1)
 - `docs/agents/handoffs/2026-12-17-integracao-codex-quatro.md` (1)
 - `docs/agents/handoffs/2026-12-17-giro-livre.md` (1)
 - `docs/agents/handoffs/2026-12-17-bspline.md` (1)
 - `docs/agents/handoffs/2026-12-17-area-fill.md` (1)
+- `apps/tracedraw/src/eyedropper.rs` (1)
+- `apps/tracedraw/src/app.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -42,9 +45,7 @@ None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/app.rs
-    M  apps/tracedraw/src/eyedropper.rs
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-20-conta-gotas-de-novo.md
+    A  docs/agents/handoffs/2026-12-20-dock-cor-conceito.md
     M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

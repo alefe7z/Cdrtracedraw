@@ -199,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-20 Codex [Dock Cor — conceito visual](handoffs/2026-12-20-dock-cor-conceito.md) · somente proposta
 - 2026-12-20 Claude: [eyedropper key pressed again goes back to sampling](handoffs/2026-12-20-conta-gotas-de-novo.md); full suite 5203 ok.
 - 2026-12-17 Claude: [codex area-fill, bspline-input, color-precision, free-rotation integrated](handoffs/2026-12-17-integracao-codex-quatro.md); full suite 5202 ok, core 821 ok.
 - 2026-12-17 Codex [Publicação das quatro branches](handoffs/2026-12-17-publicacao.md)
