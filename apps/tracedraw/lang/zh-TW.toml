@@ -15250,3 +15250,4 @@ welcome.ws_essential_desc = "最少內容：無標準列、面板與尺規，選
 command_search.place_controls = "列、面板和對話方塊" # mt
 menu.search_hint = "搜尋此選單" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "目前" # mt

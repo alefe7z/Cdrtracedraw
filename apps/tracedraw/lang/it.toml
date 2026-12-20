@@ -15261,3 +15261,4 @@ welcome.ws_essential_desc = "Il minimo: senza barra standard, pannelli né righe
 command_search.place_controls = "Barre, pannelli e finestre di dialogo" # mt
 menu.search_hint = "Cerca in questo menu" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "Attuale" # mt

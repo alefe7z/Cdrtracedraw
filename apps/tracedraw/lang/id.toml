@@ -15250,3 +15250,4 @@ welcome.ws_essential_desc = "Paling sedikit: tanpa bilah standar, panel, atau pe
 command_search.place_controls = "Bilah, panel, dan dialog" # mt
 menu.search_hint = "Cari di menu ini" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "Saat ini" # mt

@@ -15250,3 +15250,4 @@ welcome.ws_essential_desc = "Najmniej: bez paska standardowego, paneli i linijek
 command_search.place_controls = "Paski, panele i okna dialogowe" # mt
 menu.search_hint = "Szukaj w tym menu" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "Bieżący" # mt

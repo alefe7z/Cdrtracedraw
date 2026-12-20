@@ -15250,3 +15250,4 @@ welcome.ws_essential_desc = "En az şey: standart çubuk, paneller ve cetveller 
 command_search.place_controls = "Çubuklar, paneller ve iletişim kutuları" # mt
 menu.search_hint = "Bu menüde ara" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "Geçerli" # mt

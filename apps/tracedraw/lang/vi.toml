@@ -15342,3 +15342,4 @@ welcome.ws_essential_desc = "Ít nhất: không thanh chuẩn, bảng hay thư�
 command_search.place_controls = "Thanh, bảng và hộp thoại" # mt
 menu.search_hint = "Tìm trong menu này" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "Hiện tại" # mt

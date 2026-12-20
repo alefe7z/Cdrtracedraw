@@ -15250,3 +15250,4 @@ welcome.ws_essential_desc = "सबसे कम: मानक बार, पै
 command_search.place_controls = "बार, पैनल और संवाद" # mt
 menu.search_hint = "इस मेनू में खोजें" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "वर्तमान" # mt

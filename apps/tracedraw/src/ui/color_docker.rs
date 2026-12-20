@@ -843,6 +843,7 @@ fn slider(
                 .fine_step(0.1)
                 .max_decimals(1),
         );
+        let field = field.rich_tip(crate::ui::tips::pair(name, "color.channel_desc"));
         let changed = field.changed() || resp.changed();
         if changed {
             *value = x / scale;
@@ -1328,6 +1329,10 @@ pub(crate) fn opacity_control(ui: &mut Ui, value: &mut f64, color: Color, mixed:
                 .fine_step(0.1)
                 .mixed(mixed),
         );
+        let field = field.rich_tip(crate::ui::tips::pair(
+            "docker.object_opacity",
+            "docker.object_opacity_desc",
+        ));
         let p = ui.painter();
         for i in 0..(r.width() / 6.0).ceil() as usize {
             for j in 0..2 {
@@ -1534,7 +1539,7 @@ fn history_row(app: &mut App, ui: &mut Ui, c: Color) -> Option<Color> {
                     fav.insert(0, c);
                 }
             }
-            ui.menu_button("+", |ui| {
+            let favs = ui.menu_button("+", |ui| {
                 ui.label(tr("font_manager.favorites"));
                 for col in fav.iter() {
                     ui.horizontal(|ui| {
@@ -1547,6 +1552,7 @@ fn history_row(app: &mut App, ui: &mut Ui, c: Color) -> Option<Color> {
                     });
                 }
             });
+            favs.response.rich_tip(tr("font_manager.favorites"));
         });
     });
     let mut row = app
@@ -1570,10 +1576,11 @@ fn history_row(app: &mut App, ui: &mut Ui, c: Color) -> Option<Color> {
             let (rect, hit) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
             if let Some(col) = row.get(i) {
                 swatch(ui.painter(), rect, Some(*col), false);
-                if hit.on_hover_text(col.to_hex()).clicked() {
+                if hit.rich_tip_with(|| col.to_hex()).clicked() {
                     picked = Some(*col);
                 }
             } else {
+                hit.rich_tip(tr("pixel.color.recent"));
                 ui.painter().rect_stroke(
                     rect,
                     2.0,
@@ -1702,7 +1709,9 @@ pub fn color(app: &mut App, ui: &mut Ui) {
     if !tint_shown && !app.doc().inks.is_empty() {
         tint_row(app, ui);
     }
-    ui.collapsing(tr("docker.spot_inks"), |ui| spot_inks(app, ui, c, false));
+    ui.collapsing(tr("docker.spot_inks"), |ui| spot_inks(app, ui, c, false))
+        .header_response
+        .rich_tip(tr("docker.spot_inks"));
 }
 
 /// `c` picked in the panel becomes the new colour, and the colour of the

@@ -15250,3 +15250,4 @@ welcome.ws_essential_desc = "Jen to nejnutnější: bez standardního panelu, pa
 command_search.place_controls = "Panely, ukotvené panely a dialogy" # mt
 menu.search_hint = "Hledat v této nabídce" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "Aktuální" # mt

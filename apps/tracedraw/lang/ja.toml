@@ -15250,3 +15250,4 @@ welcome.ws_essential_desc = "最小限: 標準バー、パネル、定規なし�
 command_search.place_controls = "バー、パネル、ダイアログ" # mt
 menu.search_hint = "このメニューを検索" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "現在" # mt

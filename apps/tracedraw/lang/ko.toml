@@ -15347,3 +15347,4 @@ welcome.ws_essential_desc = "최소 구성: 표준 막대, 패널, 눈금자 없
 command_search.place_controls = "막대, 패널 및 대화 상자" # mt
 menu.search_hint = "이 메뉴에서 검색" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "현재" # mt

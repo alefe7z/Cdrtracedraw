@@ -15249,3 +15249,4 @@ welcome.ws_essential_desc = "最少内容：无标准栏、面板和标尺，菜
 command_search.place_controls = "栏、面板和对话框" # mt
 menu.search_hint = "搜索此菜单" # mt
 menu.studio.silk_screen = "Silk Screen" # mt
+docker.current_mix = "当前" # mt
