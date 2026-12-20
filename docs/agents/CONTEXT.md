@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | Color docker UI | 2026-12-20 | v2 |
 
 ## Notes for other agents
 

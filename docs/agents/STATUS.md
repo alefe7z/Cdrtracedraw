@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `7a49f690b Record second color docker concept`
-- Commits on the branch: 3595
+- Last commit before this one: `746e7cfbf Update the agents' status file`
+- Commits on the branch: 3596
 
 ## Last 20 commits
 
@@ -23,7 +23,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `8d0b38888` 2026-12-17 10:23 Alefe Miranda Silveira: Report model-specific color previews and render checks
 - `dd1b838f7` 2026-12-17 10:23 Alefe Miranda Silveira: Match picker previews to stored color models and expose proof and live state
 - `5a12ddbab` 2026-12-17 10:13 Alefe Miranda Silveira: Claim color picker precision
-- `e942a103f` 2026-12-17 11:45 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 
 ## Files changed in the last 10 commits
 
@@ -37,8 +36,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | Color docker UI | 2026-12-20 | v2 |
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
