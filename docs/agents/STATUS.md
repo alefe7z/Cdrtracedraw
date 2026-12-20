@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `04326b999 Update the agents' status file`
-- Commits on the branch: 3602
+- Last commit before this one: `e4ce02df1 Confirm published Color docker V2 and three regression checks`
+- Commits on the branch: 3603
 
 ## Last 20 commits
 
+- `e4ce02df1` 2026-12-20 09:22 Alefe Miranda Silveira: Confirm published Color docker V2 and three regression checks
 - `70b6253c9` 2026-12-20 09:22 Alefe Miranda Silveira: Claim color docker publication
 - `01b99112d` 2026-12-20 09:21 Alefe Miranda Silveira: Document Color docker v2 with rendered panel screenshot
 - `2d909da5c` 2026-12-20 08:59 Alefe Miranda Silveira: Claim color docker implementation
@@ -27,9 +28,9 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - `docs/agents/CONTEXT.md` (4)
 - `docs/agents/handoffs/README.md` (2)
-- `docs/agents/handoffs/2026-12-20-dock-cor-conceito.md` (2)
+- `docs/agents/handoffs/2026-12-20-dock-cor-v2.md` (2)
 - `docs/agents/handoffs/2026-12-20-dock-cor-v2.png` (1)
-- `docs/agents/handoffs/2026-12-20-dock-cor-v2.md` (1)
+- `docs/agents/handoffs/2026-12-20-dock-cor-conceito.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -37,7 +38,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    M  docs/agents/handoffs/2026-12-20-dock-cor-v2.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
