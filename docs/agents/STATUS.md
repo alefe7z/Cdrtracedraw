@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `977bacee8 Update the agents' status file`
-- Commits on the branch: 3600
+- Last commit before this one: `70b6253c9 Claim color docker publication`
+- Commits on the branch: 3601
 
 ## Last 20 commits
 
+- `70b6253c9` 2026-12-20 09:22 Alefe Miranda Silveira: Claim color docker publication
 - `01b99112d` 2026-12-20 09:21 Alefe Miranda Silveira: Document Color docker v2 with rendered panel screenshot
 - `2d909da5c` 2026-12-20 08:59 Alefe Miranda Silveira: Claim color docker implementation
 - `7a49f690b` 2026-12-20 08:58 Alefe Miranda Silveira: Record second color docker concept
@@ -25,7 +26,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/CONTEXT.md` (5)
 - `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-20-dock-cor-conceito.md` (2)
 - `docs/agents/handoffs/2026-12-20-dock-cor-v2.png` (1)
@@ -42,5 +43,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
