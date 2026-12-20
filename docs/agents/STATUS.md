@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `45d42fa6a Update the agents' status file`
-- Commits on the branch: 3594
+- Last commit before this one: `7a49f690b Record second color docker concept`
+- Commits on the branch: 3595
 
 ## Last 20 commits
 
+- `7a49f690b` 2026-12-20 08:58 Alefe Miranda Silveira: Record second color docker concept
 - `d99a20a71` 2026-12-20 08:56 Alefe Miranda Silveira: Document color docker visual concept
 - `9d543fe10` 2026-12-20 11:35 Claude: Eyedropper chosen again goes back to sampling
 - `fbdfa2f23` 2026-12-20 00:00 Claude: Request installers [exe]
@@ -23,13 +24,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `dd1b838f7` 2026-12-17 10:23 Alefe Miranda Silveira: Match picker previews to stored color models and expose proof and live state
 - `5a12ddbab` 2026-12-17 10:13 Alefe Miranda Silveira: Claim color picker precision
 - `e942a103f` 2026-12-17 11:45 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
-- `f55b1c1a9` 2026-12-17 11:45 Claude: Make every right-click row, option in a menu and tip-named control a command
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/handoffs/README.md` (3)
 - `docs/agents/CONTEXT.md` (3)
-- `docs/agents/handoffs/2026-12-20-dock-cor-conceito.md` (1)
+- `docs/agents/handoffs/2026-12-20-dock-cor-conceito.md` (2)
 - `docs/agents/handoffs/2026-12-20-conta-gotas-de-novo.md` (1)
 - `docs/agents/handoffs/2026-12-17-integracao-codex-quatro.md` (1)
 - `apps/tracedraw/src/eyedropper.rs` (1)
@@ -41,5 +41,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/handoffs/2026-12-20-dock-cor-conceito.md
     ?? docs/agents/STATUS.md.tmp
