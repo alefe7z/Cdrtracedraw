@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `33ab314e1 Update the agents' status file`
-- Commits on the branch: 3598
+- Last commit before this one: `01b99112d Document Color docker v2 with rendered panel screenshot`
+- Commits on the branch: 3599
 
 ## Last 20 commits
 
+- `01b99112d` 2026-12-20 09:21 Alefe Miranda Silveira: Document Color docker v2 with rendered panel screenshot
 - `2d909da5c` 2026-12-20 08:59 Alefe Miranda Silveira: Claim color docker implementation
 - `7a49f690b` 2026-12-20 08:58 Alefe Miranda Silveira: Record second color docker concept
 - `d99a20a71` 2026-12-20 08:56 Alefe Miranda Silveira: Document color docker visual concept
@@ -22,13 +23,14 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `e79963410` 2026-12-17 10:27 Alefe Miranda Silveira: Record verified publication of four CD Draw branches
 - `a513146e7` 2026-12-17 10:26 Alefe Miranda Silveira: Claim publication of four CD Draw branches
 - `8d0b38888` 2026-12-17 10:23 Alefe Miranda Silveira: Report model-specific color previews and render checks
-- `dd1b838f7` 2026-12-17 10:23 Alefe Miranda Silveira: Match picker previews to stored color models and expose proof and live state
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (4)
-- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (5)
+- `docs/agents/handoffs/README.md` (4)
 - `docs/agents/handoffs/2026-12-20-dock-cor-conceito.md` (2)
+- `docs/agents/handoffs/2026-12-20-dock-cor-v2.png` (1)
+- `docs/agents/handoffs/2026-12-20-dock-cor-v2.md` (1)
 - `docs/agents/handoffs/2026-12-20-conta-gotas-de-novo.md` (1)
 - `docs/agents/handoffs/2026-12-17-integracao-codex-quatro.md` (1)
 - `apps/tracedraw/src/eyedropper.rs` (1)
@@ -40,8 +42,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-20-dock-cor-v2.md
-    A  docs/agents/handoffs/2026-12-20-dock-cor-v2.png
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
