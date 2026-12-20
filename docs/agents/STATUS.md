@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `290b66790 Merge remote-tracking branch 'origin/codex/free-rotation' into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 3114
+- Last commit before this one: `916fa4c30 Record the integration of four Codex branches`
+- Commits on the branch: 3115
 
 ## Last 20 commits
 
+- `916fa4c30` 2026-12-17 15:30 Claude: Record the integration of four Codex branches
 - `290b66790` 2026-12-17 15:03 Claude: Merge remote-tracking branch 'origin/codex/free-rotation' into claude/dazzling-gauss-f5ilgt
 - `22fc041e7` 2026-12-17 15:03 Claude: Merge remote-tracking branch 'origin/codex/color-precision' into claude/dazzling-gauss-f5ilgt
 - `e5f97a0a7` 2026-12-17 15:03 Claude: Merge remote-tracking branch 'origin/codex/bspline-input' into claude/dazzling-gauss-f5ilgt
@@ -22,14 +23,14 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `f55b1c1a9` 2026-12-17 11:45 Claude: Make every right-click row, option in a menu and tip-named control a command
 - `a06d16ddf` 2026-12-17 08:22 Alefe Miranda Silveira: Document free rotation controls and tests
 - `f27d7e76c` 2026-12-17 08:21 Alefe Miranda Silveira: Rotate from any hit on the selected artwork in rotate mode
-- `f9e70a23e` 2026-12-17 08:11 Alefe Miranda Silveira: Claim free rotation input
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (3)
 - `docs/agents/handoffs/README.md` (2)
-- `docs/agents/handoffs/2026-12-17-precisao-cores.md` (2)
 - `docs/agents/handoffs/2026-12-17-publicacao.md` (1)
+- `docs/agents/handoffs/2026-12-17-precisao-cores.md` (1)
+- `docs/agents/handoffs/2026-12-17-integracao-codex-quatro.md` (1)
 - `docs/agents/handoffs/2026-12-17-giro-livre.md` (1)
 - `docs/agents/handoffs/2026-12-17-bspline.md` (1)
 - `docs/agents/handoffs/2026-12-17-area-fill.md` (1)
@@ -40,7 +41,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-17-integracao-codex-quatro.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
