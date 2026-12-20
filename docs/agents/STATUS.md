@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `2d909da5c Claim color docker implementation`
-- Commits on the branch: 3597
+- Last commit before this one: `33ab314e1 Update the agents' status file`
+- Commits on the branch: 3598
 
 ## Last 20 commits
 
@@ -36,10 +36,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | Color docker UI | 2026-12-20 | v2 |
+None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-20-dock-cor-v2.md
+    A  docs/agents/handoffs/2026-12-20-dock-cor-v2.png
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
