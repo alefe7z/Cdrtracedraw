@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `70b6253c9 Claim color docker publication`
-- Commits on the branch: 3601
+- Last commit before this one: `04326b999 Update the agents' status file`
+- Commits on the branch: 3602
 
 ## Last 20 commits
 
@@ -22,25 +22,22 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `e5f97a0a7` 2026-12-17 15:03 Claude: Merge remote-tracking branch 'origin/codex/bspline-input' into claude/dazzling-gauss-f5ilgt
 - `586156fad` 2026-12-17 15:03 Claude: Merge remote-tracking branch 'origin/codex/area-fill' into claude/dazzling-gauss-f5ilgt
 - `e79963410` 2026-12-17 10:27 Alefe Miranda Silveira: Record verified publication of four CD Draw branches
-- `a513146e7` 2026-12-17 10:26 Alefe Miranda Silveira: Claim publication of four CD Draw branches
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (2)
 - `docs/agents/handoffs/2026-12-20-dock-cor-conceito.md` (2)
 - `docs/agents/handoffs/2026-12-20-dock-cor-v2.png` (1)
 - `docs/agents/handoffs/2026-12-20-dock-cor-v2.md` (1)
-- `docs/agents/handoffs/2026-12-20-conta-gotas-de-novo.md` (1)
-- `apps/tracedraw/src/eyedropper.rs` (1)
-- `apps/tracedraw/src/app.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Codex | Publish color dock v2 | 2026-12-20 | handoff |
+None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    M  docs/agents/handoffs/2026-12-20-dock-cor-v2.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
