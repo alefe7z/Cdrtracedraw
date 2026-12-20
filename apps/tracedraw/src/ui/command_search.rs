@@ -392,6 +392,9 @@ pub fn ranked(entries: &[Found], query: &str) -> Vec<usize> {
         .filter_map(|(i, f)| score(f, &q).map(|s| (s, i)))
         .collect();
     let kind = |i: usize| match entries[i].category {
+        // A page of the Options dialog comes with the settings, after a
+        // tool of the same name ("Ellipse").
+        Category::Command if entries[i].key.starts_with(crate::ui::options::PAGE_COMMAND) => 3,
         Category::Command => 0,
         Category::Tool => 1,
         Category::Panel => 2,

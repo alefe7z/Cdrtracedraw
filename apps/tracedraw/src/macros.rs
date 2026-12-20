@@ -744,6 +744,10 @@ pub fn project_menu_key(project: &str) -> String {
 /// A macro command's name ("Module.Macro") and project, for
 /// Options > Customization.
 pub fn command_name(key: &str) -> Option<(String, String)> {
+    // A page of the Options dialog (owner, 2026-12-20).
+    if let Some(name) = crate::ui::options::page_command_name(key) {
+        return Some((name, String::new()));
+    }
     // A plugin's command is named the same way (#3519).
     if let Some(named) = crate::plugins::command_name(key) {
         return Some(named);

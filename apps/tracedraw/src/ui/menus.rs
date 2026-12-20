@@ -1687,6 +1687,9 @@ pub fn commands(app: &mut App, ctx: &egui::Context) -> Vec<invoke::Entry> {
         walk_invisibly(app, ctx, false, false);
         invoke::finish().0
     };
+    // Each page of the Options dialog is a command too (owner, 2026-12-20).
+    let mut entries = entries;
+    entries.extend(crate::ui::options::page_commands());
     MENU_KEYS.with(|k| *k.borrow_mut() = Some(entries.iter().map(|e| e.key.clone()).collect()));
     entries
 }
@@ -1732,6 +1735,9 @@ pub fn command_on(app: &mut App, ctx: &egui::Context, key: &str) -> Option<bool>
 /// Run the menu command `key` as its item would when clicked; false when
 /// the menus shown now have no enabled item with that key.
 pub fn run_command(app: &mut App, ctx: &egui::Context, key: &str) -> bool {
+    if key.starts_with(crate::ui::options::PAGE_COMMAND) {
+        return crate::ui::options::run_page_command(app, key);
+    }
     let _guard = invoke::Guard;
     invoke::start_trigger(key);
     walk_invisibly(app, ctx, true, true);

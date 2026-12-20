@@ -169,7 +169,90 @@ impl OptionsSet {
 }
 
 
+/// The start of the command key of each page of the Options dialog: a
+/// shortcut, a bar button or the command search opens the dialog right
+/// on that page (owner, 2026-12-20).
+pub const PAGE_COMMAND: &str = "menu.options_page.";
+
+impl OptionsSet {
+    /// The Tools > Options row of the category (its i18n key).
+    pub fn menu_key(self) -> &'static str {
+        match self {
+            OptionsSet::App => "menu.tools.options_app",
+            OptionsSet::Customization => "menu.tools.options_customization",
+            OptionsSet::Tools => "menu.tools.options_tools",
+            OptionsSet::Global => "menu.tools.options_global",
+            OptionsSet::Workspaces => "menu.tools.options_workspaces",
+            OptionsSet::Document => "menu.layout.document_options",
+        }
+    }
+}
+
+/// Every page of the dialog, category by category.
+pub fn all_pages() -> impl Iterator<Item = OptionsPage> {
+    OptionsSet::ALL
+        .into_iter()
+        .flat_map(|s| s.pages().iter().copied().filter(move |p| p.set() == s))
+}
+
+/// The page a command key of [`PAGE_COMMAND`] opens.
+pub fn page_of_command(key: &str) -> Option<OptionsPage> {
+    key.strip_prefix(PAGE_COMMAND)?;
+    all_pages().find(|p| p.command_key() == key)
+}
+
+/// The name of a page's command: the page's name in the list.
+pub fn page_command_name(key: &str) -> Option<String> {
+    page_of_command(key).map(|p| tr(p.key()).trim_end_matches("...").to_string())
+}
+
+/// The commands of the pages, as the menu walk lists its commands: under
+/// Tools > Options and the page's category.
+pub fn page_commands() -> Vec<crate::ui::menus::invoke::Entry> {
+    all_pages()
+        .map(|p| crate::ui::menus::invoke::Entry {
+            key: p.command_key(),
+            shortcut: String::new(),
+            path: vec![
+                "menu.tools".to_string(),
+                "menu.tools.options".to_string(),
+                p.set().menu_key().to_string(),
+            ],
+        })
+        .collect()
+}
+
+/// Open the dialog on the page of `key`; false when the key names no
+/// page or the page needs a drawing and none is open.
+pub fn run_page_command(app: &mut App, key: &str) -> bool {
+    let Some(page) = page_of_command(key) else {
+        return false;
+    };
+    if page.set() == OptionsSet::Document && !app.has_document() {
+        return false;
+    }
+    app.open_options_page(page);
+    true
+}
+
 impl OptionsPage {
+    /// The page's command key: [`PAGE_COMMAND`] and the page's name in
+    /// snake case (`menu.options_page.commands`).
+    pub fn command_key(self) -> String {
+        let mut out = String::from(PAGE_COMMAND);
+        for (i, c) in format!("{self:?}").chars().enumerate() {
+            if c.is_ascii_uppercase() {
+                if i > 0 {
+                    out.push('_');
+                }
+                out.push(c.to_ascii_lowercase());
+            } else {
+                out.push(c);
+            }
+        }
+        out
+    }
+
     pub fn set(self) -> OptionsSet {
         OptionsSet::ALL
             .into_iter()
@@ -4405,6 +4488,69 @@ mod tests {
             app.shortcut_editor.selected.as_deref(),
             Some("menu.file.open")
         );
+    }
+
+    /// Every page of the dialog is a command of its own, listed under
+    /// Tools > Options and its category, with its page's name (owner,
+    /// 2026-12-20).
+    #[test]
+    fn every_options_page_is_a_command() {
+        let app = app_with_commands();
+        let pages: Vec<OptionsPage> = all_pages().collect();
+        assert!(pages.len() >= 40, "{}", pages.len());
+        let mut keys = std::collections::HashSet::new();
+        for p in &pages {
+            let key = p.command_key();
+            assert!(keys.insert(key.clone()), "{key} twice");
+            assert_eq!(page_of_command(&key), Some(*p));
+            let row = command_items(&app, None, "")
+                .into_iter()
+                .find(|c| c.id == key)
+                .unwrap_or_else(|| panic!("{key} not in the command list"));
+            assert_eq!(row.name, tr(p.key()).trim_end_matches("...").to_string());
+            assert!(row.place.contains(&tr(p.set().menu_key()).trim_end_matches("...").to_string()), "{}", row.place);
+        }
+        assert_eq!(
+            OptionsPage::Commands.command_key(),
+            "menu.options_page.commands"
+        );
+        assert_eq!(page_of_command("menu.options_page.nothing"), None);
+    }
+
+    /// A shortcut of the user's on a page's command opens the dialog
+    /// straight on that page; a Document page waits for a drawing.
+    #[test]
+    fn a_shortcut_opens_the_options_on_its_page() {
+        use crate::ui::dialogs::Dialog;
+        use egui::{Key, Modifiers};
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        app.show_welcome = false;
+        app.settings.shortcuts.push((
+            OptionsPage::Commands.command_key(),
+            "Ctrl+Alt+K".to_string(),
+        ));
+        crate::ui::menus::invoke::set_bindings(&app.settings.shortcuts);
+        frame(&ctx, &mut app, vec![]);
+        assert!(!matches!(app.dialog, Dialog::Options));
+        frame(
+            &ctx,
+            &mut app,
+            vec![key(Key::K, Modifiers::COMMAND | Modifiers::ALT)],
+        );
+        frame(&ctx, &mut app, vec![]);
+        assert!(matches!(app.dialog, Dialog::Options));
+        assert_eq!(app.options_page, OptionsPage::Commands);
+        // Another page, from the command search or a bar button.
+        app.dialog = Dialog::None;
+        assert!(run_page_command(&mut app, &OptionsPage::Rectangle.command_key()));
+        assert_eq!(app.options_page, OptionsPage::Rectangle);
+        let mut empty = App::headless();
+        for _ in 0..8 {
+            empty.close_document();
+        }
+        assert!(!empty.has_document());
+        assert!(!run_page_command(&mut empty, &OptionsPage::Grid.command_key()));
     }
 
     #[test]
