@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | Publish color dock v2 | 2026-12-20 | handoff |
 
 ## Notes for other agents
 
