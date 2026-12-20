@@ -994,3 +994,60 @@ fn reference_mirror_shot() {
         }
     }
 }
+
+#[test]
+#[ignore = "manual color docker screenshot"]
+fn dock_color_v2_shot() {
+    use tracedraw_core::{Color, Fill, ShapeKind};
+    let mut app = App::headless();
+    crate::i18n::set_language("pt-BR");
+    let id = app
+        .new_shape(ShapeKind::Rect {
+            rect: tracedraw_core::Rect::new(0., 0., 10., 10.),
+            radius: 0.,
+            corners: None,
+        })
+        .expect("rect");
+    app.select(vec![id]);
+    app.settings.language = "pt-BR".into();
+    app.settings.theme = "dark".into();
+    app.color_docker.live = true;
+    app.color_docker.harmonies = true;
+    app.color_docker.harmony_rule = crate::palette_gen::Rule::Analogous;
+    for rgb in [
+        [220, 190, 160],
+        [132, 110, 210],
+        [70, 80, 190],
+        [0, 120, 220],
+        [70, 134, 160],
+        [110, 230, 200],
+        [0, 97, 86],
+        [38, 165, 154],
+    ] {
+        app.apply_fill(Fill::Solid(Color::rgb8(rgb[0], rgb[1], rgb[2])));
+    }
+    let mut shooter = Shooter::new();
+    for frame in 0..4 {
+        if frame == 0 {
+            app.apply_fill(Fill::Solid(Color::rgb8(0, 97, 86)));
+        } else if frame == 1 {
+            app.apply_fill(Fill::Solid(Color::rgb8(38, 165, 154)));
+        }
+        let shot = shooter.frame_sized(&mut app, [340, 850], |app, ctx| {
+            egui::Area::new(egui::Id::new("color screenshot"))
+                .fixed_pos(egui::Pos2::ZERO)
+                .show(ctx, |ui| {
+                    egui::Frame::central_panel(ui.style()).show(ui, |ui| {
+                        ui.set_width(324.0);
+                        ui.set_min_height(834.0);
+                        ui.label("Cor");
+                        ui.separator();
+                        crate::ui::color_docker::color(app, ui);
+                    });
+                });
+        });
+        if let Some(file) = std::env::var_os("COLOR_DOCK_SHOT") {
+            shot.save(std::path::Path::new(&file), (0, 0, 340, 850));
+        }
+    }
+}

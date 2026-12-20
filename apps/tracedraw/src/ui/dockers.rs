@@ -1846,7 +1846,7 @@ fn fill_look_row(app: &App, ui: &mut Ui, look: &mut FillLook) -> bool {
 /// another kind of transparency (a fountain, a pattern, a texture), or
 /// kinds that differ across the selection, it is shown off: the
 /// Transparency section changes those. `salt` keeps the two apart.
-fn object_opacity_row(app: &mut App, ui: &mut Ui, salt: &str) {
+pub(crate) fn object_opacity_row(app: &mut App, ui: &mut Ui, salt: &str) {
     use crate::mixed::TransparencyField as F;
     let (mut set, current, mixed, has_selection) = crate::ui::toolbar::transparency_state(app);
     let plain = matches!(current, Some(0) | Some(1));
@@ -1862,6 +1862,13 @@ fn object_opacity_row(app: &mut App, ui: &mut Ui, salt: &str) {
     let resp = ui
         .push_id(("object_opacity", salt), |ui| {
             crate::ui::tips::tip_over(ui, tip, |ui| {
+                if salt == "color_v2" {
+                    return ui.add_enabled_ui(has_selection && plain, |ui| {
+                        crate::ui::color_docker::opacity_control(
+                            ui, &mut opacity, app.mixer_color, amount_mixed,
+                        )
+                    }).inner;
+                }
                 ui.add_enabled(
                     has_selection && plain,
                     crate::ui::Slider::new(&mut opacity, 0.0..=100.0)

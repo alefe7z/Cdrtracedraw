@@ -464,6 +464,8 @@ pub struct Settings {
     /// first (at most `color_hub::HISTORY`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub color_hub_history: Vec<tracedraw_core::Color>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub color_favorites: Vec<tracedraw_core::Color>,
     /// The program Edit Bitmap opens pictures in (a path; empty for the
     /// system's program for PNG files, #593).
     #[serde(default)]
@@ -3391,8 +3393,8 @@ impl Default for PanelPrefs {
             color_lock: false,
             color_live: false,
             color_wheel: false,
-            color_harmonies: false,
-            color_harmony: crate::palette_gen::Rule::Complementary,
+            color_harmonies: true,
+            color_harmony: crate::palette_gen::Rule::Analogous,
             align_to: "active".into(),
             align_use_outline: false,
             distribute_to: "selection".into(),
@@ -3718,6 +3720,7 @@ impl Default for Settings {
             command_icons: Vec::new(),
             color_hub_palettes: Vec::new(),
             color_hub_history: Vec::new(),
+            color_favorites: Vec::new(),
             bitmap_editor: String::new(),
             shelf_folder: String::new(),
             spreadsheet_editor: String::new(),

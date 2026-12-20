@@ -15238,3 +15238,4 @@ welcome.ws_essential_desc = "The fewest things: no standard bar, panels or ruler
 command_search.place_controls = "Bars, panels and dialogs"
 menu.search_hint = "Search this menu"
 menu.studio.silk_screen = "Silk Screen"
+docker.current_mix = "Current"

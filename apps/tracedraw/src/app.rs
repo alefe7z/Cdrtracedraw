@@ -10625,6 +10625,9 @@ impl App {
 
     /// The document palette collects the colours applied to objects; the addition joins the step that applied it.
     pub fn remember_color(&mut self, c: Color) {
+        if !self.palette_hold {
+            crate::ui::color_docker::record_recent(self, c);
+        }
         // A colour of the palette applied again: its swatch is the last
         // used (#1125).
         if let Some(i) = self.doc().palette.iter().position(|x| *x == c) {
