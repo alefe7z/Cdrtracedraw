@@ -10984,6 +10984,16 @@ impl App {
         }
     }
 
+    /// Turn the selection by `degrees` about the centre of its bounds:
+    /// positive to the left (counter-clockwise), negative to the right.
+    /// Object > Transformations > Rotate (owner, 2026-12-21).
+    pub fn rotate_selection_by(&mut self, degrees: f64) {
+        let Some(b) = self.selection_bounds() else {
+            return;
+        };
+        self.transform_selection(Affine::rotate_about(degrees.to_radians(), b.center()));
+    }
+
     pub fn mirror(&mut self, horizontal: bool) {
         let Some(b) = self.selection_bounds() else {
             return;

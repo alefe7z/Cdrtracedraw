@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-21 · [Giros rápidos: 90° e frações](2026-12-21-giros-rapidos.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-20 · [Integração do painel Cor v2 do Codex](2026-12-20-integracao-dock-cor-v2.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-20 · [Cada página da janela Opções vira comando](2026-12-20-paginas-de-opcoes-viram-comando.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-20 · [Dock Cor v2 com captura](2026-12-20-dock-cor-v2.md) · codex/color-dock-v2 · publicado c7c3195f4

@@ -892,7 +892,9 @@ fn menu_pic(key: &str) -> Option<crate::ui::propbar::Pic> {
         "menu.object.shaping" => Pic::Weld,
         "menu.object.transformations" => Pic::Position,
         "menu.object.tf_position" => Pic::Position,
-        "menu.object.tf_rotate" | "menu.object.rotate_by_lines" => Pic::Rotate,
+        "menu.object.tf_rotate" | "menu.object.rotate_by_lines" | "menu.object.rotate_steps" => {
+            Pic::Rotate
+        }
         "menu.object.tf_scale" => Pic::ScaleMirror,
         "menu.object.tf_size" | "menu.object.object_size" => Pic::SizeBox,
         "menu.object.tf_skew" => Pic::SkewBox,
@@ -1680,6 +1682,34 @@ fn walk_invisibly(app: &mut App, ctx: &egui::Context, shown_only: bool, until_fi
 
 /// Every command of the menu bar: its key, its built-in shortcut and the
 /// menus it sits in, in menu order.
+/// Object > Transformations > Rotate: (key, degrees), positive to the
+/// left (counter-clockwise), in groups split by a line.
+pub(crate) const ROTATE_STEPS: &[&[(&str, f64)]] = &[
+    &[
+        ("menu.object.rotate_left_90", 90.0),
+        ("menu.object.rotate_right_90", -90.0),
+        ("menu.object.rotate_180", 180.0),
+    ],
+    &[
+        ("menu.object.rotate_left_45", 45.0),
+        ("menu.object.rotate_right_45", -45.0),
+        ("menu.object.rotate_left_30", 30.0),
+        ("menu.object.rotate_right_30", -30.0),
+        ("menu.object.rotate_left_22_5", 22.5),
+        ("menu.object.rotate_right_22_5", -22.5),
+        ("menu.object.rotate_left_15", 15.0),
+        ("menu.object.rotate_right_15", -15.0),
+        ("menu.object.rotate_left_10", 10.0),
+        ("menu.object.rotate_right_10", -10.0),
+    ],
+    &[
+        ("menu.object.rotate_left_5", 5.0),
+        ("menu.object.rotate_right_5", -5.0),
+        ("menu.object.rotate_left_1", 1.0),
+        ("menu.object.rotate_right_1", -1.0),
+    ],
+];
+
 pub fn commands(app: &mut App, ctx: &egui::Context) -> Vec<invoke::Entry> {
     let entries = {
         let _guard = invoke::Guard;
@@ -2599,6 +2629,81 @@ mod tests {
         });
         assert!(ran);
         assert!((coeffs(&app)[0] - c0[0]).abs() < 1e-9);
+    }
+
+    /// Object > Transformations > Rotate: every step is a command, listed
+    /// with its menus, run by a shortcut of the user's, and turns the
+    /// selection the way it says (left is counter-clockwise).
+    #[test]
+    fn the_rotate_steps_are_commands_that_turn_the_selection() {
+        use egui::{Key, Modifiers};
+        let ctx = crate::theme::ui_context();
+        let mut app = mixed_app();
+        app.show_welcome = false;
+        let first = app.doc().pages[0].layers[0].shapes[0].id;
+        let coeffs = |app: &App| {
+            app.doc().pages[0].layers[0]
+                .shapes
+                .iter()
+                .find(|s| s.id == first)
+                .map(|s| s.transform.as_coeffs())
+                .unwrap_or_default()
+        };
+        let mut entries = Vec::new();
+        run_frame(&ctx, |ui| entries = commands(&mut app, ui.ctx()));
+        let mut n = 0;
+        for &(key, degrees) in ROTATE_STEPS.iter().flat_map(|g| g.iter()) {
+            n += 1;
+            let e = entries
+                .iter()
+                .find(|e| e.key == key)
+                .unwrap_or_else(|| panic!("{key} is not a command"));
+            assert_eq!(
+                e.path,
+                vec![
+                    "menu.object".to_string(),
+                    "menu.object.transformations".to_string(),
+                    "menu.object.rotate_steps".to_string()
+                ]
+            );
+            assert_ne!(tr(key), key, "{key} has a name");
+            // Each step turns the selection by its angle about its centre.
+            app.select(vec![first]);
+            let b0 = app.selection_bounds().expect("bounds");
+            let c0 = coeffs(&app);
+            let mut ran = false;
+            run_frame(&ctx, |ui| ran = run_command(&mut app, ui.ctx(), key));
+            assert!(ran, "{key}");
+            let c1 = coeffs(&app);
+            let r = tracedraw_core::Affine::rotate(f64::to_radians(degrees)).as_coeffs();
+            // The new linear part is the turn times the old one.
+            let want = [
+                r[0] * c0[0] + r[2] * c0[1],
+                r[1] * c0[0] + r[3] * c0[1],
+                r[0] * c0[2] + r[2] * c0[3],
+                r[1] * c0[2] + r[3] * c0[3],
+            ];
+            for i in 0..4 {
+                assert!((c1[i] - want[i]).abs() < 1e-9, "{key}: {c0:?} {c1:?}");
+            }
+            let b1 = app.selection_bounds().expect("bounds");
+            assert!((b1.center() - b0.center()).hypot() < 1e-6, "{key} keeps the centre");
+        }
+        assert_eq!(n, 17);
+        // Left is counter-clockwise: (1, 0) goes to (0, 1).
+        let r = tracedraw_core::Affine::rotate(f64::to_radians(90.0))
+            * tracedraw_core::Point::new(1.0, 0.0);
+        assert!(r.x.abs() < 1e-9 && (r.y - 1.0).abs() < 1e-9);
+        // A shortcut of the user's runs a step.
+        app.select(vec![first]);
+        let c0 = coeffs(&app);
+        app.settings
+            .shortcuts
+            .push(("menu.object.rotate_right_90".into(), "Alt+Shift+R".into()));
+        root_frame(&ctx, &mut app, vec![key(Key::R, Modifiers::ALT | Modifiers::SHIFT)]);
+        root_frame(&ctx, &mut app, vec![]);
+        let c1 = coeffs(&app);
+        assert_ne!(c1, c0, "{}", app.status);
     }
 
     /// A plugin's commands are commands like the menus' own: listed for
@@ -4516,6 +4621,20 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
         if item(ui, "menu.object.mirror_v", "", has) {
             app.mirror(false);
         }
+        // Turns by fixed steps, each a command of its own that can take a
+        // shortcut (owner, 2026-12-21).
+        sub(ui, "menu.object.rotate_steps", |ui| {
+            for (i, group) in ROTATE_STEPS.iter().enumerate() {
+                if i > 0 {
+                    sep(ui);
+                }
+                for &(key, degrees) in *group {
+                    if item(ui, key, "", has) {
+                        app.rotate_selection_by(degrees);
+                    }
+                }
+            }
+        });
         // A base line on the selection turned to a target line's angle
         // (#2870).
         if item(ui, "menu.object.rotate_by_lines", "", has) {
