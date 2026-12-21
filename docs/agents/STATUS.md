@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `476162d9a Update the agents' status file`
-- Commits on the branch: 3617
+- Last commit before this one: `1bf3a8983 Document split docker commands and verification`
+- Commits on the branch: 3618
 
 ## Last 20 commits
 
+- `1bf3a8983` 2026-12-21 10:40 Alefe Miranda Silveira: Document split docker commands and verification
 - `ee592034b` 2026-12-21 10:18 Alefe Miranda Silveira: Claim object split docker
 - `ac0490299` 2026-12-21 10:15 Alefe Miranda Silveira: Specify multiple cuts and mechanical constraints for split docker concept
 - `19c3ca5ca` 2026-12-21 10:12 Alefe Miranda Silveira: Document split object docker concept with visual reference
@@ -25,8 +26,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/CONTEXT.md` (6)
+- `docs/agents/handoffs/README.md` (5)
 - `docs/agents/handoffs/2026-12-21-partir-objetos.md` (2)
 - `apps/tracedraw/lang/zh-TW.toml` (2)
 - `apps/tracedraw/lang/zh-CN.toml` (2)
@@ -53,8 +54,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/giros-rapidos-menu.png` (1)
 - `docs/agents/handoffs/giros-rapidos-antes-depois.png` (1)
 - `docs/agents/handoffs/2026-12-21-partir-objetos.png` (1)
+- `docs/agents/handoffs/2026-12-21-partir-implementacao.md` (1)
 - `docs/agents/handoffs/2026-12-21-giros-rapidos.md` (1)
-- `docs/agents/handoffs/2026-12-20-integracao-dock-cor-v2.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -62,7 +63,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-21-partir-implementacao.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
