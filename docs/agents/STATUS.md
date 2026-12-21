@@ -4,13 +4,15 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `893070da2 Record publication of the split objects branch`
-- Commits on the branch: 3620
+- Last commit before this one: `c7624e1fb Merge branch 'codex/split-objects' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt`
+- Commits on the branch: 3148
 
 ## Last 20 commits
 
+- `c7624e1fb` 2026-12-21 13:59 Claude: Merge branch 'codex/split-objects' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `893070da2` 2026-12-21 10:50 Alefe Miranda Silveira: Record publication of the split objects branch
 - `1bf3a8983` 2026-12-21 10:40 Alefe Miranda Silveira: Document split docker commands and verification
+- `481abd13a` 2026-12-21 10:36 Alefe Miranda Silveira: Add vector split docker, live preview and configurable commands
 - `ee592034b` 2026-12-21 10:18 Alefe Miranda Silveira: Claim object split docker
 - `ac0490299` 2026-12-21 10:15 Alefe Miranda Silveira: Specify multiple cuts and mechanical constraints for split docker concept
 - `19c3ca5ca` 2026-12-21 10:12 Alefe Miranda Silveira: Document split object docker concept with visual reference
@@ -21,39 +23,23 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `b3c4d556b` 2026-12-20 12:28 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
 - `f3d261905` 2026-12-20 12:28 Claude: Every Options page is a command that can take a shortcut
 - `e4ce02df1` 2026-12-20 09:22 Alefe Miranda Silveira: Confirm published Color docker V2 and three regression checks
-- `70b6253c9` 2026-12-20 09:22 Alefe Miranda Silveira: Claim color docker publication
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (6)
-- `docs/agents/handoffs/README.md` (5)
-- `docs/agents/handoffs/2026-12-21-partir-objetos.md` (2)
+- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-21-partir-implementacao.md` (2)
-- `docs/agents/handoffs/giros-rapidos-menu.png` (1)
-- `docs/agents/handoffs/giros-rapidos-antes-depois.png` (1)
-- `docs/agents/handoffs/2026-12-21-partir-objetos.png` (1)
-- `docs/agents/handoffs/2026-12-21-giros-rapidos.md` (1)
+- `docs/agents/handoffs/2026-12-21-partir-objetos.md` (1)
+- `apps/tracedraw/src/ui/split.rs` (1)
+- `apps/tracedraw/src/ui/mod.rs` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
+- `apps/tracedraw/src/ui/dockers2.rs` (1)
+- `apps/tracedraw/src/ui/dockers.rs` (1)
+- `apps/tracedraw/src/settings.rs` (1)
+- `apps/tracedraw/src/help.rs` (1)
+- `apps/tracedraw/src/cut_tools.rs` (1)
 - `apps/tracedraw/src/app.rs` (1)
-- `apps/tracedraw/lang/zh-TW.toml` (1)
-- `apps/tracedraw/lang/zh-CN.toml` (1)
-- `apps/tracedraw/lang/vi.toml` (1)
-- `apps/tracedraw/lang/uk.toml` (1)
-- `apps/tracedraw/lang/tr.toml` (1)
-- `apps/tracedraw/lang/ru.toml` (1)
 - `apps/tracedraw/lang/pt-BR.toml` (1)
-- `apps/tracedraw/lang/pl.toml` (1)
-- `apps/tracedraw/lang/nl.toml` (1)
-- `apps/tracedraw/lang/lo.toml` (1)
-- `apps/tracedraw/lang/ko.toml` (1)
-- `apps/tracedraw/lang/ja.toml` (1)
-- `apps/tracedraw/lang/it.toml` (1)
-- `apps/tracedraw/lang/id.toml` (1)
-- `apps/tracedraw/lang/hu.toml` (1)
-- `apps/tracedraw/lang/hi.toml` (1)
-- `apps/tracedraw/lang/fr.toml` (1)
-- `apps/tracedraw/lang/es.toml` (1)
-- `apps/tracedraw/lang/eo.toml` (1)
 - `apps/tracedraw/lang/en.toml` (1)
 
 ## Open claims (from CONTEXT.md)
@@ -62,4 +48,34 @@ None.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/hu.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/settings.rs
+    M  apps/tracedraw/src/ui/docker_catalog.rs
+    M  apps/tracedraw/src/ui/split.rs
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-21-integracao-partir-objetos.md
+    M  docs/agents/handoffs/README.md
+    A  docs/agents/handoffs/partir-objetos-tela.png
     ?? docs/agents/STATUS.md.tmp

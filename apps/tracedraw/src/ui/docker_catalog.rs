@@ -27,7 +27,7 @@ const GROUPS: &[&[Entry]] = &[
         P(Export),
         P(QuickExport),
     ],
-    &[P(Transformations), P(Coordinates)],
+    &[P(Transformations), P(Coordinates), P(SplitObjects)],
     &[P(LiveGuides), P(Guidelines), P(Grid)],
     &[P(AlignDistribute), P(FitPath), P(StepAndRepeat)],
     &[P(Shaping), P(Corners), P(JoinCurves)],

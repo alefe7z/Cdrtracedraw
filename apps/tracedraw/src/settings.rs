@@ -1848,8 +1848,10 @@ pub struct Settings {
     /// The settings saved in a bitmap effect's dialog, by effect (#1129).
     #[serde(default)]
     pub fx_presets: Vec<crate::ui::effect_dialog::FxPreset>,
+    /// Object > Split Objects' saved settings. Boxed: the settings are
+    /// built on the stack and are close to its limit in tests.
     #[serde(default)]
-    pub split_preset: Option<crate::ui::split::Spec>,
+    pub split_preset: Option<Box<crate::ui::split::Spec>>,
     /// Options > Edit > Effect dialogs open with the last settings
     /// (#6104): a bitmap effect's dialog opens with the settings it was
     /// last given with OK, kept below by effect. Off at first: each

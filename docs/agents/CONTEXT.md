@@ -106,6 +106,8 @@ done.
 
 Requests or warnings for whoever holds a claim, or for the next one.
 
+- Stack (Claude, 2026-12-21): `App` and `Settings` are built on the stack and sit at the test thread's limit. New large state goes in a `Box` (see `App::split`, `Settings::split_preset`), or `App::headless()` overflows and aborts the whole suite.
+
 - Interface (Claude, 2026-10-28): the dark palette in `theme.rs` now
   follows the reference (`docs/behavior/toolbars.md`); theme tests do not
   pin those colours, so check a screenshot after changing them. Check box
@@ -199,6 +201,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-21 Claude: [codex/split-objects integrated; App::split and split_preset boxed (stack overflow in tests), tips, catalog, 22 languages](handoffs/2026-12-21-integracao-partir-objetos.md); full suite 5214 ok.
 - 2026-12-21 Codex [Partir objetos](handoffs/2026-12-21-partir-implementacao.md) · codex/split-objects · publicado 481abd13a
 - 2026-12-21 Codex [Partir objetos — simulação e conceito V2](handoffs/2026-12-21-partir-objetos.md)
 - 2026-12-21 Claude: [Object > Transformations > Quick Rotations, 17 rotate steps as commands](handoffs/2026-12-21-giros-rapidos.md); full suite 5208 ok.

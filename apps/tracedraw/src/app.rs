@@ -2215,7 +2215,9 @@ pub struct App {
     pub gray_gain_key: f32,
     /// The Transformations docker's page and fields.
     pub transform: crate::ui::transform_docker::TransformForm,
-    pub split: crate::ui::split::State,
+    /// Object > Split Objects. Boxed: `App` is built on the stack and is
+    /// close to its limit in tests.
+    pub split: Box<crate::ui::split::State>,
     pub reference_mirror: crate::ui::reference_mirror::Mirror,
     /// Selected nodes: (shape, element index).
     pub node_selection: Vec<(ShapeId, usize)>,

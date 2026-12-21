@@ -4,6 +4,7 @@ use crate::{
     i18n::tr,
     tools::Tool,
 };
+use crate::ui::tips::RichTip as _;
 use egui::{Color32, Ui};
 use tracedraw_core::{
     geometry::{Affine, BezPath, Point, Shape as _, Vec2},
@@ -660,14 +661,14 @@ pub fn action(app: &mut App, key: &str) {
             _ => s.live = !s.live,
         },
         _ => match i {
-            0 => app.settings.split_preset = Some(s.clone()),
+            0 => app.settings.split_preset = Some(Box::new(s.clone())),
             1 | 4 => {
                 let saved = if i == 1 {
-                    &app.settings.split_preset
+                    app.settings.split_preset.as_deref().cloned()
                 } else {
-                    &st.last.as_ref().map(|x| x.0.clone())
+                    st.last.as_ref().map(|x| x.0.clone())
                 };
-                if let Some(saved) = saved {
+                if let Some(saved) = &saved {
                     if saved.mode > 5
                         || saved.dist > 6
                         || !(2..=64).contains(&saved.n)
@@ -733,9 +734,9 @@ fn buttons(app: &mut App, ui: &mut Ui, g: usize) {
                 _ => false,
             };
             let clicked = if g == 6 || (g == 8 && matches!(i, 2 | 5)) {
-                ui.checkbox(&mut selected, tr(key)).clicked()
+                ui.checkbox(&mut selected, tr(key)).rich_tip(tr(key)).clicked()
             } else {
-                ui.selectable_label(selected, tr(key)).clicked()
+                ui.selectable_label(selected, tr(key)).rich_tip(tr(key)).clicked()
             };
             if clicked {
                 action(app, key)
@@ -747,7 +748,9 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
     use super::field::NumField;
     egui::ScrollArea::vertical().show(ui, |ui| {
         buttons(app, ui, 0);
-        ui.collapsing(tr("menu.split.quick"), |ui| buttons(app, ui, 1));
+        ui.collapsing(tr("menu.split.quick"), |ui| buttons(app, ui, 1))
+            .header_response
+            .rich_tip(tr("menu.split.quick"));
         ui.separator();
         if app.split.spec.mode == 1 {
             ui.label(tr("menu.split.distribution"));
@@ -760,7 +763,9 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
             ui.label(tr("menu.split.last"));
         }
         if app.split.spec.mode < 3 {
-            ui.collapsing(tr("menu.split.origin"), |ui| buttons(app, ui, 4));
+            ui.collapsing(tr("menu.split.origin"), |ui| buttons(app, ui, 4))
+                .header_response
+                .rich_tip(tr("menu.split.origin"));
         }
         let span = width(app);
         let focus = app.split.focus.take();
@@ -776,7 +781,8 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
                                 .suffix($unit)
                                 .width(98.)
                                 .focus(focus == Some($i)),
-                        );
+                        )
+                        .rich_tip(tr(GROUPS[3].1[$i]));
                         ui.end_row();
                     }
                 };
@@ -816,6 +822,7 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
                                 .focus(focus == Some(8))
                                 .suffix(" mm"),
                         )
+                        .rich_tip(tr("menu.split.position"))
                         .changed()
                     {
                         s.positions.insert(idx, x);
@@ -831,7 +838,8 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
                         .range(0.0..=10000.0)
                         .focus(focus == Some(9))
                         .suffix(" mm"),
-                );
+                )
+                .rich_tip(tr("menu.split.clearance"));
             });
         }
         let r = ui.add(
@@ -839,6 +847,7 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
                 .hint_text("6x · 3x4 · 25% · 20+40+60 · 360/12")
                 .desired_width(ui.available_width()),
         );
+        let r = r.rich_tip(tr("menu.split.expression"));
         if focus == Some(7) {
             r.request_focus();
         }
@@ -913,6 +922,7 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
                     .selected(true)
                     .min_size(egui::vec2(ui.available_width(), 28.)),
             )
+            .rich_tip(tr("menu.split.apply"))
             .clicked()
         {
             apply(app)
@@ -924,7 +934,7 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
                 "menu.split.save",
                 "menu.split.load",
             ] {
-                if ui.button(tr(key)).clicked() {
+                if ui.button(tr(key)).rich_tip(tr(key)).clicked() {
                     action(app, key)
                 }
             }
