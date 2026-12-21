@@ -2631,6 +2631,33 @@ mod tests {
         assert!((coeffs(&app)[0] - c0[0]).abs() < 1e-9);
     }
 
+    #[test]
+    fn split_objects_commands_are_bindable() {
+        let ctx = crate::theme::ui_context();
+        let mut app = mixed_app();
+        app.show_welcome = false;
+        let mut entries = Vec::new();
+        run_frame(&ctx, |ui| entries = commands(&mut app, ui.ctx()));
+        for key in crate::ui::split::GROUPS.iter().flat_map(|g| g.1.iter().copied())
+            .chain(["menu.split.open"])
+        {
+            assert!(entries.iter().any(|e| e.key == key), "{key}");
+            assert_ne!(tr(key), key);
+        }
+        crate::shortcuts::set_mac_keys_for_test(false);
+        let id = app.doc().pages[0].layers[0].shapes[0].id;
+        app.select(vec![id]);
+        app.settings.shortcuts.push(("menu.split.vertical".into(), "Alt+Shift+K".into()));
+        root_frame(&ctx, &mut app, vec![key(egui::Key::K, egui::Modifiers::ALT | egui::Modifiers::SHIFT)]);
+        assert_eq!(app.selection.len(), 2, "{}", app.status);
+        run_frame(&ctx, |ui| {
+            assert!(run_command(&mut app, ui.ctx(), "menu.split.open"));
+            assert!(app.docker_shown(DockerTab::SplitObjects));
+            assert!(run_command(&mut app, ui.ctx(), "menu.split.grid"));
+            crate::ui::split::panel(&mut app, ui);
+        });
+    }
+
     /// Object > Transformations > Rotate: every step is a command, listed
     /// with its menus, run by a shortcut of the user's, and turns the
     /// selection the way it says (left is counter-clockwise).
@@ -4907,6 +4934,21 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
         }
     });
     sep(ui);
+    sub(ui, "menu.object.split", |ui| {
+        if item(ui, "menu.split.open", "", true) {
+            app.open_docker(DockerTab::SplitObjects);
+        }
+        sep(ui);
+        for group in super::split::GROUPS {
+            sub(ui, group.0, |ui| {
+                for &key in group.1 {
+                    if item(ui, key, "", true) {
+                        super::split::action(app, key);
+                    }
+                }
+            });
+        }
+    });
     sub(ui, "menu.object.shaping", |ui| {
         use crate::ops::Shaping;
         for (key, op, need_two) in [

@@ -2215,6 +2215,7 @@ pub struct App {
     pub gray_gain_key: f32,
     /// The Transformations docker's page and fields.
     pub transform: crate::ui::transform_docker::TransformForm,
+    pub split: crate::ui::split::State,
     pub reference_mirror: crate::ui::reference_mirror::Mirror,
     /// Selected nodes: (shape, element index).
     pub node_selection: Vec<(ShapeId, usize)>,
@@ -3564,6 +3565,7 @@ pub enum DockerTab {
     /// (external_panel.rs): kept out of [`DockerTab::ALL`] and the menus,
     /// opened only by that program.
     External,
+    SplitObjects,
 }
 
 impl DockerTab {
@@ -3584,7 +3586,7 @@ impl DockerTab {
         DockerTab::PixelHistory,
     ];
 
-    pub const ALL: [DockerTab; 62] = [
+    pub const ALL: [DockerTab; 63] = [
         DockerTab::Properties,
         DockerTab::Objects,
         DockerTab::Hints,
@@ -3607,6 +3609,7 @@ impl DockerTab {
         DockerTab::Scripts,
         DockerTab::Palettes,
         DockerTab::PaletteGenerator,
+        DockerTab::SplitObjects,
         DockerTab::ColorHub,
         DockerTab::Lens,
         DockerTab::Blend,
@@ -3667,7 +3670,7 @@ impl DockerTab {
             DockerTab::QuickExport,
             DockerTab::PrintMerge,
         ],
-        &[DockerTab::Transformations, DockerTab::Coordinates],
+        &[DockerTab::Transformations, DockerTab::Coordinates, DockerTab::SplitObjects],
         &[DockerTab::LiveGuides, DockerTab::Guidelines, DockerTab::Grid],
         &[
             DockerTab::AlignDistribute,
@@ -3773,6 +3776,7 @@ impl DockerTab {
             DockerTab::ShapeGenerator => "docker.shape_generator",
             DockerTab::PathPattern => "docker.path_pattern",
             DockerTab::PaletteGenerator => "docker.palette_generator",
+            DockerTab::SplitObjects => "docker.split_objects",
             DockerTab::ColorHub => "docker.color_hub",
             DockerTab::MathShapes => "docker.math_shapes",
             DockerTab::SymbolScatter => "docker.symbol_scatter",
@@ -4522,6 +4526,7 @@ impl App {
             color_profile_key: None,
             gray_gain_key: 0.0,
             transform: Default::default(),
+            split: Default::default(),
             reference_mirror: Default::default(),
             node_selection: Vec::new(),
             segment_spot: None,

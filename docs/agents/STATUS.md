@@ -3,9 +3,9 @@
 Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
-- Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `ee592034b Claim object split docker`
-- Commits on the branch: 3616
+- Branch: `codex/split-objects`
+- Last commit before this one: `476162d9a Update the agents' status file`
+- Commits on the branch: 3617
 
 ## Last 20 commits
 
@@ -22,7 +22,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `70b6253c9` 2026-12-20 09:22 Alefe Miranda Silveira: Claim color docker publication
 - `01b99112d` 2026-12-20 09:21 Alefe Miranda Silveira: Document Color docker v2 with rendered panel screenshot
 - `c7c3195f4` 2026-12-20 09:20 Alefe Miranda Silveira: Redesign the Color docker around a live fill or outline target
-- `2d909da5c` 2026-12-20 08:59 Alefe Miranda Silveira: Claim color docker implementation
 
 ## Files changed in the last 10 commits
 
@@ -65,4 +64,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/cut_tools.rs
+    M  apps/tracedraw/src/help.rs
+    M  apps/tracedraw/src/settings.rs
+    M  apps/tracedraw/src/ui/dockers.rs
+    M  apps/tracedraw/src/ui/dockers2.rs
+    M  apps/tracedraw/src/ui/menus.rs
+    M  apps/tracedraw/src/ui/mod.rs
+    A  apps/tracedraw/src/ui/split.rs
     ?? docs/agents/STATUS.md.tmp

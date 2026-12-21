@@ -200,7 +200,7 @@ pub const GRID_CUT_MAX: u32 = 100;
 
 /// A piece of `src` with area `area` (page space): its fill, outline and
 /// opacity.
-fn cut_piece(id: ShapeId, area: BezPath, src: &Shape) -> Shape {
+pub(crate) fn cut_piece(id: ShapeId, area: BezPath, src: &Shape) -> Shape {
     let mut s = Shape::new(
         id,
         ShapeKind::Path {
@@ -218,7 +218,7 @@ fn cut_piece(id: ShapeId, area: BezPath, src: &Shape) -> Shape {
 
 /// Whether `s` is an object a cut can split: a rectangle, ellipse,
 /// polygon or curve that is closed or filled.
-fn cuttable(s: &Shape) -> bool {
+pub(crate) fn cuttable(s: &Shape) -> bool {
     match &s.kind {
         ShapeKind::Rect { .. } | ShapeKind::Ellipse { .. } | ShapeKind::Polygon { .. } => true,
         ShapeKind::Path { closed, .. } => *closed || s.fill != Fill::None,
@@ -228,7 +228,7 @@ fn cuttable(s: &Shape) -> bool {
 
 /// The commands that put `made` (in that order, bottom first) where the
 /// object `old` is, at `index` on `layer`, and take `old` out.
-fn replace_with(
+pub(crate) fn replace_with(
     cmds: &mut Vec<Command>,
     layer: LayerId,
     index: usize,
@@ -343,7 +343,7 @@ impl App {
 
     /// The selected objects Cut into Grid works on: unlocked ones placed
     /// straight on a layer.
-    fn grid_cut_targets(&self) -> Vec<(Shape, LayerId, usize)> {
+    pub(crate) fn grid_cut_targets(&self) -> Vec<(Shape, LayerId, usize)> {
         let doc = self.doc();
         self.selection
             .iter()

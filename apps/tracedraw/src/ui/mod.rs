@@ -178,6 +178,7 @@ pub mod tips;
 pub mod toolbar;
 pub mod toolbox;
 pub mod reference_mirror;
+pub mod split;
 pub mod transform_docker;
 pub mod transform_each;
 pub mod transparency_docker;
@@ -1588,6 +1589,7 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
     }
     if two_fingers.is_none()
         && !rulers::ruler_drag(app, ui)
+        && !split::input(app, &response)
         && !reference_mirror::input(app, &response)
         && !app.comments_pointer(&response)
         && !app.perspective_pointer(&response)
@@ -1606,6 +1608,7 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
 
     canvas::draw_canvas(app, &painter, canvas_rect);
     canvas::draw_guides(app, &painter, canvas_rect);
+    split::paint(app, &painter);
     reference_mirror::paint(app, &painter);
     reference_mirror::overlay(app, ui, canvas_rect);
     rulers::draw_origin_drag(app, &painter, canvas_rect);

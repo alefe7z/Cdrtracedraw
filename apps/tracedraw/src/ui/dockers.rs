@@ -1234,6 +1234,12 @@ pub(crate) fn tab_icon(tab: DockerTab) -> Option<TabIcon> {
                 ));
             }
         }),
+        DockerTab::SplitObjects => Some(|p, r| {
+            for x in [r.left(), r.center().x + 1.0] {
+                let rect = egui::Rect::from_min_size(egui::pos2(x, r.top()), egui::vec2(r.width() / 2.0 - 1.0, r.height()));
+                p.rect_stroke(rect, 0.0, (1.0, Tokens::icon()), egui::StrokeKind::Inside);
+            }
+        }),
         // A colour wheel with a triad on it: the Colour hub.
         DockerTab::ColorHub => Some(|p, r| {
             let c = r.center();
