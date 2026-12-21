@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-21 · [Partir objetos](2026-12-21-partir-implementacao.md) · codex/split-objects · local 481abd13a
 - 2026-12-21 · [Partir objetos — simulação e conceito V2](2026-12-21-partir-objetos.md)
 - 2026-12-21 · [Giros rápidos: 90° e frações](2026-12-21-giros-rapidos.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-20 · [Integração do painel Cor v2 do Codex](2026-12-20-integracao-dock-cor-v2.md) · `claude/dazzling-gauss-f5ilgt`

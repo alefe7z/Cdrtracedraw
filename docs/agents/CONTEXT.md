@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Codex | Split docker | 2026-12-21 | commands and geometry |
 
 ## Notes for other agents
 
@@ -200,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-21 Codex [Partir objetos](handoffs/2026-12-21-partir-implementacao.md) · codex/split-objects · local 481abd13a
 - 2026-12-21 Codex [Partir objetos — simulação e conceito V2](handoffs/2026-12-21-partir-objetos.md)
 - 2026-12-21 Claude: [Object > Transformations > Quick Rotations, 17 rotate steps as commands](handoffs/2026-12-21-giros-rapidos.md); full suite 5208 ok.
 - 2026-12-20 Claude: [codex/color-dock-v2 integrated, tips added to its new controls](handoffs/2026-12-20-integracao-dock-cor-v2.md); suite 5206 ok + tip audit fixed (56 ok).
