@@ -1848,6 +1848,8 @@ pub struct Settings {
     /// The settings saved in a bitmap effect's dialog, by effect (#1129).
     #[serde(default)]
     pub fx_presets: Vec<crate::ui::effect_dialog::FxPreset>,
+    #[serde(default)]
+    pub split_preset: Option<crate::ui::split::Spec>,
     /// Options > Edit > Effect dialogs open with the last settings
     /// (#6104): a bitmap effect's dialog opens with the settings it was
     /// last given with OK, kept below by effect. Off at first: each
@@ -4038,6 +4040,7 @@ impl Default for Settings {
             sprayer_presets: Vec::new(),
             outline_presets: Vec::new(),
             fx_presets: Vec::new(),
+            split_preset: None,
             fx_remember_last: false,
             fx_last: std::collections::BTreeMap::new(),
             fx_settings_only: false,
