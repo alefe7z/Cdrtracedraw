@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Codex | Split docker | 2026-12-21 | commands and geometry |
 
 ## Notes for other agents
 

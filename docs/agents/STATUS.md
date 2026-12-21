@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `ac0490299 Specify multiple cuts and mechanical constraints for split docker concept`
-- Commits on the branch: 3614
+- Last commit before this one: `df1c68170 Update the agents' status file`
+- Commits on the branch: 3615
 
 ## Last 20 commits
 
@@ -22,7 +22,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `01b99112d` 2026-12-20 09:21 Alefe Miranda Silveira: Document Color docker v2 with rendered panel screenshot
 - `c7c3195f4` 2026-12-20 09:20 Alefe Miranda Silveira: Redesign the Color docker around a live fill or outline target
 - `2d909da5c` 2026-12-20 08:59 Alefe Miranda Silveira: Claim color docker implementation
-- `7a49f690b` 2026-12-20 08:58 Alefe Miranda Silveira: Record second color docker concept
 
 ## Files changed in the last 10 commits
 
@@ -59,8 +58,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Codex | Split docker | 2026-12-21 | commands and geometry |
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
