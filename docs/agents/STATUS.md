@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `1bf3a8983 Document split docker commands and verification`
-- Commits on the branch: 3618
+- Last commit before this one: `bca761a6e Update the agents' status file`
+- Commits on the branch: 3619
 
 ## Last 20 commits
 
@@ -22,40 +22,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `e4ce02df1` 2026-12-20 09:22 Alefe Miranda Silveira: Confirm published Color docker V2 and three regression checks
 - `70b6253c9` 2026-12-20 09:22 Alefe Miranda Silveira: Claim color docker publication
 - `01b99112d` 2026-12-20 09:21 Alefe Miranda Silveira: Document Color docker v2 with rendered panel screenshot
-- `c7c3195f4` 2026-12-20 09:20 Alefe Miranda Silveira: Redesign the Color docker around a live fill or outline target
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (6)
-- `docs/agents/handoffs/README.md` (5)
+- `docs/agents/CONTEXT.md` (5)
+- `docs/agents/handoffs/README.md` (4)
 - `docs/agents/handoffs/2026-12-21-partir-objetos.md` (2)
-- `apps/tracedraw/lang/zh-TW.toml` (2)
-- `apps/tracedraw/lang/zh-CN.toml` (2)
-- `apps/tracedraw/lang/vi.toml` (2)
-- `apps/tracedraw/lang/uk.toml` (2)
-- `apps/tracedraw/lang/tr.toml` (2)
-- `apps/tracedraw/lang/ru.toml` (2)
-- `apps/tracedraw/lang/pl.toml` (2)
-- `apps/tracedraw/lang/nl.toml` (2)
-- `apps/tracedraw/lang/lo.toml` (2)
-- `apps/tracedraw/lang/ko.toml` (2)
-- `apps/tracedraw/lang/ja.toml` (2)
-- `apps/tracedraw/lang/it.toml` (2)
-- `apps/tracedraw/lang/id.toml` (2)
-- `apps/tracedraw/lang/hu.toml` (2)
-- `apps/tracedraw/lang/hi.toml` (2)
-- `apps/tracedraw/lang/fr.toml` (2)
-- `apps/tracedraw/lang/es.toml` (2)
-- `apps/tracedraw/lang/eo.toml` (2)
-- `apps/tracedraw/lang/de.toml` (2)
-- `apps/tracedraw/lang/cs.toml` (2)
-- `apps/tracedraw/lang/bn.toml` (2)
-- `apps/tracedraw/lang/ar.toml` (2)
 - `docs/agents/handoffs/giros-rapidos-menu.png` (1)
 - `docs/agents/handoffs/giros-rapidos-antes-depois.png` (1)
 - `docs/agents/handoffs/2026-12-21-partir-objetos.png` (1)
 - `docs/agents/handoffs/2026-12-21-partir-implementacao.md` (1)
 - `docs/agents/handoffs/2026-12-21-giros-rapidos.md` (1)
+- `apps/tracedraw/src/ui/menus.rs` (1)
+- `apps/tracedraw/src/app.rs` (1)
+- `apps/tracedraw/lang/zh-TW.toml` (1)
+- `apps/tracedraw/lang/zh-CN.toml` (1)
+- `apps/tracedraw/lang/vi.toml` (1)
+- `apps/tracedraw/lang/uk.toml` (1)
+- `apps/tracedraw/lang/tr.toml` (1)
+- `apps/tracedraw/lang/ru.toml` (1)
+- `apps/tracedraw/lang/pt-BR.toml` (1)
+- `apps/tracedraw/lang/pl.toml` (1)
+- `apps/tracedraw/lang/nl.toml` (1)
+- `apps/tracedraw/lang/lo.toml` (1)
+- `apps/tracedraw/lang/ko.toml` (1)
+- `apps/tracedraw/lang/ja.toml` (1)
+- `apps/tracedraw/lang/it.toml` (1)
+- `apps/tracedraw/lang/id.toml` (1)
+- `apps/tracedraw/lang/hu.toml` (1)
+- `apps/tracedraw/lang/hi.toml` (1)
+- `apps/tracedraw/lang/fr.toml` (1)
+- `apps/tracedraw/lang/es.toml` (1)
+- `apps/tracedraw/lang/eo.toml` (1)
+- `apps/tracedraw/lang/en.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -63,4 +62,7 @@ None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    M  docs/agents/handoffs/2026-12-21-partir-implementacao.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

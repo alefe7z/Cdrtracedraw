@@ -3,7 +3,7 @@
 ### 1. Metadados
 - **Status:** PARCIAL
 - **Objetivo da Tarefa:** implementar Partir objetos com abertura e operações configuráveis por atalho.
-- **Escopo Afetado:** aplicação Rust/egui em `apps/tracedraw`, branch local `codex/split-objects`, base `476162d9a`, commit `481abd13a`. Apenas este relatório e seus índices foram destinados à branch compartilhada.
+- **Escopo Afetado:** aplicação Rust/egui em `apps/tracedraw`, branch publicada [codex/split-objects](https://github.com/alefe7z/Cdrtracedraw/tree/codex/split-objects), base `476162d9a`, commit `481abd13a`. Apenas este relatório e seus índices foram destinados à branch compartilhada.
 
 ### 2. Alterações Executadas (Diff Lógico)
 - **Alvo:** `apps/tracedraw/src/ui/split.rs`. **Ação:** CRIADO. **Mudança:** conceito V2 → `Spec`, `State`, `strips`, `divide`, `refresh`, `apply`, `panel`, `input`, `paint` e `action`. Corte ao meio, paralelo, grade, radial, livre por dois pontos e por curva selecionada por último. Deslocamento, ângulo, compensação, separação, seleção de partes, área, perímetro e repetição.
@@ -30,7 +30,7 @@
 
 ### 5. Riscos, Pendências e Próxima Ação
 - **Efeitos colaterais potenciais:** o cálculo de área usa busca numérica antes da compensação. Interseções usam a tolerância do motor vetorial. Resultados são curvas independentes. Em seleções múltiplas a prévia numérica de uma parte usa o primeiro alvo.
-- **Pendências/Bloqueios:** sem vínculo paramétrico após aplicar. O modo livre usa dois cliques. A prévia usa contornos e letras, com uma alça ativa por vez. A configuração salva é única. O código está local.
+- **Pendências/Bloqueios:** sem vínculo paramétrico após aplicar. O modo livre usa dois cliques. A prévia usa contornos e letras, com uma alça ativa por vez. A configuração salva é única. Código publicado em branch separada.
 - **Próximo passo recomendado:** abrir Objeto > Partir objetos > Abrir painel Partir objetos. Em Personalização > Comandos > Teclas de atalho, atribuir teclas à abertura e ao corte vertical. Conferir uma placa de 240 mm em Paralelo com quatro partes, cotas 60/120/180 mm, trava e folga de furos. Repetir com contornos complexos e desfazer.
 
 #### Comandos disponíveis por grupo
@@ -45,3 +45,28 @@
 - `menu.split.options` → `menu.split.snap`, `menu.split.keep`, `menu.split.live`
 - `menu.split.execute` → `menu.split.save`, `menu.split.load`, `menu.split.reset`, `menu.split.apply`, `menu.split.repeat`
 - `menu.split.lines` → `menu.split.previous_line`, `menu.split.next_line`, `menu.split.lock_line`, `menu.split.position`, `menu.split.clear_lines`, `menu.split.protect`, `menu.split.clearance`
+
+## RELATÓRIO DE HANDOFF
+
+### 1. Metadados
+- **Status:** CONCLUÍDO para publicação.
+- **Objetivo da Tarefa:** publicar a implementação de Partir objetos e atualizar o relatório.
+- **Escopo Afetado:** alefe7z/Cdrtracedraw, branches `codex/split-objects` e `claude/dazzling-gauss-f5ilgt`.
+
+### 2. Alterações Executadas (Diff Lógico)
+- **Alvo:** `refs/heads/codex/split-objects`. **Ação:** CRIADO. **Mudança:** commit local → [481abd13a no GitHub](https://github.com/alefe7z/Cdrtracedraw/commit/481abd13a5db22f321b3de2f46aadcdb2b47d27a).
+- **Alvo:** `docs/agents/handoffs/2026-12-21-partir-implementacao.md`, `docs/agents/handoffs/README.md` e `docs/agents/CONTEXT.md`. **Ação:** MODIFICADO. **Mudança:** local → publicado.
+
+### 3. Decisões Técnicas e Invariantes (Não Quebrar)
+- **Por que esta abordagem:** manter o commit testado intacto e disponível para revisão.
+- **Alternativas descartadas:** integração direta na branch principal, fora do pedido.
+- **Invariantes/Restrições:** manter as chaves de comando listadas acima.
+
+### 4. Verificação e Evidências
+- **Validado:** `git diff HEAD^ HEAD --check`, `git push -u origin codex/split-objects` e `git ls-remote origin refs/heads/codex/split-objects` confirmaram a publicação do commit 481abd13a5db22f321b3de2f46aadcdb2b47d27a.
+- **Não validado:** testes anteriores não repetidos nesta publicação.
+
+### 5. Riscos, Pendências e Próxima Ação
+- **Efeitos colaterais potenciais:** N/A.
+- **Pendências/Bloqueios:** validação visual e suíte completa permanecem pendentes.
+- **Próximo passo recomendado:** testar a branch publicada antes de integrar.
