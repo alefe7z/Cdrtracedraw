@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `19c3ca5ca Document split object docker concept with visual reference`
-- Commits on the branch: 3612
+- Last commit before this one: `1b844cfed Update the agents' status file`
+- Commits on the branch: 3613
 
 ## Last 20 commits
 
@@ -22,7 +22,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `c7c3195f4` 2026-12-20 09:20 Alefe Miranda Silveira: Redesign the Color docker around a live fill or outline target
 - `2d909da5c` 2026-12-20 08:59 Alefe Miranda Silveira: Claim color docker implementation
 - `7a49f690b` 2026-12-20 08:58 Alefe Miranda Silveira: Record second color docker concept
-- `d99a20a71` 2026-12-20 08:56 Alefe Miranda Silveira: Document color docker visual concept
 
 ## Files changed in the last 10 commits
 
@@ -63,4 +62,7 @@ None.
 
 ## Uncommitted when generated
 
+    M  docs/agents/CONTEXT.md
+    M  docs/agents/handoffs/2026-12-21-partir-objetos.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
