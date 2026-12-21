@@ -199,6 +199,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-21 Codex [Partir objetos — simulação](handoffs/2026-12-21-partir-objetos.md)
 - 2026-12-21 Claude: [Object > Transformations > Quick Rotations, 17 rotate steps as commands](handoffs/2026-12-21-giros-rapidos.md); full suite 5208 ok.
 - 2026-12-20 Claude: [codex/color-dock-v2 integrated, tips added to its new controls](handoffs/2026-12-20-integracao-dock-cor-v2.md); suite 5206 ok + tip audit fixed (56 ok).
 - 2026-12-20 Claude: [every Options page is a command (`menu.options_page.*`)](handoffs/2026-12-20-paginas-de-opcoes-viram-comando.md); suite 5204 ok + 1 fixed, area tests 112 ok.
