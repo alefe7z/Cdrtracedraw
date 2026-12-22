@@ -787,7 +787,15 @@ impl App {
         outline: bool,
         decode: &mut dyn FnMut(&tracedraw_core::SharedBytes) -> Option<Picture>,
     ) -> Option<Color> {
-        self.sample_color_from(None, p, outline, decode)
+        // Whatever the object read gives nothing for (inside an unfilled
+        // one, a fill of no single colour, an empty spot of a picture),
+        // the colour the drawing shows there is taken: the eyedropper
+        // always takes a colour on the page.
+        self.sample_color_from(None, p, outline, decode).or_else(|| {
+            (!outline && self.page_rect().contains(p))
+                .then(|| self.shown_color_at(p))
+                .flatten()
+        })
     }
 
     /// The colour at `p` of the topmost picture there, whatever objects
@@ -1010,7 +1018,15 @@ impl App {
                 // or the paper may still show; its colour is read as
                 // shown (#4051).
                 None => {
-                    let c = self.shown_color_at(p).filter(|c| *c != Color::WHITE)?;
+                    // The page's paper reads as its white, as any colour
+                    // shown: the eyedropper takes every colour it is
+                    // pointed at (a hole in an object shows the paper).
+                    // Off the page, on the desktop, only what an object
+                    // casts there (a shadow, a glow) is read.
+                    let c = self.shown_color_at(p)?;
+                    if c == Color::WHITE && !self.page_rect().contains(p) {
+                        return None;
+                    }
                     // A drop shadow reads in its colour's model (#4438),
                     // a blur's or a glow's edge in its object's (#5849).
                     let model = self.shadow_model_at(p).or_else(|| self.effect_model_at(p));
@@ -2212,7 +2228,7 @@ mod tests {
     /// #3499: with Treat All Objects as Filled, a click inside an
     /// unfilled rectangle with a green outline read the green as its
     /// fill. Inside, nothing of it shows: nothing is read from it (the
-    /// colour shown there is taken from the window); on its outline the
+    /// colour the drawing shows there is taken); on its outline the
     /// green is read, and Shift reads the outline anywhere.
     #[test]
     fn an_unfilled_object_gives_its_outline_colour_on_the_outline_only() {
@@ -2233,8 +2249,10 @@ mod tests {
         });
         let inside = Point::new(20.0, 20.0);
         assert_eq!(app.hit_test_to_read(inside), Some(a), "picked inside");
-        assert_eq!(app.sample_color_at(inside, false), None);
-        assert!(app.eyedropper_wants_screen(inside, false, false));
+        // Inside, what shows there is read from the drawing (the paper's
+        // white), with no read-back of the window to wait for.
+        assert_eq!(app.sample_color_at(inside, false), Some(Color::WHITE));
+        assert!(!app.eyedropper_wants_screen(inside, false, false));
         assert_eq!(
             app.sample_color_at(Point::new(0.0, 20.0), false),
             Some(green)
@@ -2594,6 +2612,31 @@ mod tests {
             assert_eq!(app.tool, tool);
             assert!(!app.eyedropper_apply, "{tool:?}: sampling again");
         }
+    }
+
+    /// The eyedropper takes every colour on the page: the paper's white
+    /// beside an object (or through a hole in it), so a white can be
+    /// picked up as any other; off the page nothing is read.
+    #[test]
+    fn the_eyedropper_takes_any_colour_on_the_page() {
+        let mut app = App::headless();
+        let a = rect(&mut app, Rect::new(0.0, 0.0, 10.0, 10.0));
+        let red = Color::rgb8(180, 11, 0);
+        app.run(Command::SetFill {
+            shapes: vec![a],
+            fill: Fill::Solid(red),
+        });
+        app.select(Vec::new());
+        app.choose_tool(crate::tools::Tool::ColorEyedropper);
+        app.eyedropper_click(Point::new(5.0, 5.0), false, false, false);
+        assert_eq!(app.eyedropper_color, Some(red));
+        // The key again, then the paper: white is taken.
+        app.choose_tool(crate::tools::Tool::ColorEyedropper);
+        app.eyedropper_click(Point::new(60.0, 60.0), false, false, false);
+        assert_eq!(app.eyedropper_color, Some(Color::WHITE));
+        assert!(app.eyedropper_apply);
+        // Off the page nothing is read.
+        assert_eq!(app.sample_color_at(Point::new(-40.0, -40.0), false), None);
     }
 
     /// Ctrl+click in Apply mode samples again, with either eyedropper,
@@ -3331,9 +3374,12 @@ mod tests {
         app.apply_fill(Fill::Solid(Color::rgb8(0, 255, 0)));
         let r = app.hover_reading(Point::new(31.0, 25.0), false, false);
         assert_eq!(r.map(|r| r.color), Some(Color::rgb8(0, 255, 0)), "edited");
-        // Off every object: nothing to sample, but a picker gets white.
+        // Off every object, on the page: the paper's white, as shown.
+        let r = app.hover_reading(Point::new(150.0, 200.0), false, false);
+        assert_eq!(r.map(|r| r.color), Some(Color::WHITE));
+        // Off the page, on the desktop: nothing.
         assert!(app
-            .hover_reading(Point::new(150.0, 200.0), false, false)
+            .hover_reading(Point::new(-50.0, -50.0), false, false)
             .is_none());
         let r = app.hover_reading(Point::new(150.0, 200.0), false, true);
         assert_eq!(r.map(|r| r.color), Some(Color::WHITE));

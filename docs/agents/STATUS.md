@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `134414835 Fit Split Objects in: boxed state, tips, panel catalog, translations`
-- Commits on the branch: 3149
+- Last commit before this one: `6c2f5a653 Request installers [exe]`
+- Commits on the branch: 3150
 
 ## Last 20 commits
 
+- `6c2f5a653` 2026-12-22 12:30 Claude: Request installers [exe]
 - `134414835` 2026-12-21 15:23 Claude: Fit Split Objects in: boxed state, tips, panel catalog, translations
 - `c7624e1fb` 2026-12-21 13:59 Claude: Merge branch 'codex/split-objects' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `893070da2` 2026-12-21 10:50 Alefe Miranda Silveira: Record publication of the split objects branch
@@ -63,4 +64,10 @@ None.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/src/eyedropper.rs
+    M  apps/tracedraw/src/pick_drag_tests.rs
+    M  apps/tracedraw/src/ui/color_panel.rs
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-22-painel-preenchimento-e-conta-gotas.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

@@ -33,6 +33,9 @@ struct State {
     hue: f32,
     /// The code and the values shown under the chevron.
     more: bool,
+    /// The colour shown last frame: one that changed from outside (an
+    /// other object chosen, the eyedropper, an undo) moves the hue to it.
+    shown: Option<Color>,
 }
 
 /// The colours the palette view offers this frame (the first palette).
@@ -82,7 +85,9 @@ pub fn panel(ui: &mut Ui, id: Id, c: &mut Color, allow_none: bool) -> Out {
         view: 0,
         hue: crate::ui::color_picker::viewer_point(*c).0,
         more: false,
+        shown: None,
     });
+    follow_outside_change(&mut st, *c);
     let mut out = Out::default();
     let width = ui.available_width().max(200.0);
     ui.spacing_mut().item_spacing.y = 8.0;
@@ -221,8 +226,22 @@ pub fn panel(ui: &mut Ui, id: Id, c: &mut Color, allow_none: bool) -> Out {
         );
     }
 
+    st.shown = Some(*c);
     ui.data_mut(|d| d.insert_temp(state_id, st));
     out
+}
+
+/// When `c` is not the colour the editor showed last frame it came from
+/// outside, so the square and the hue strip go to its hue. A colour with
+/// no hue (a grey) keeps the one shown.
+fn follow_outside_change(st: &mut State, c: Color) {
+    if st.shown == Some(c) {
+        return;
+    }
+    let (h, s, _) = crate::ui::color_picker::viewer_point(c);
+    if s > 1e-3 {
+        st.hue = h;
+    }
 }
 
 /// The model list across `width`: the docker's models, then the
@@ -814,6 +833,7 @@ mod tests {
                         view,
                         hue: 0.0,
                         more: view == 1,
+                        shown: None,
                     },
                 )
             });
@@ -823,5 +843,35 @@ mod tests {
             });
             out.textures_delta.clear();
         }
+    }
+
+    /// The object chosen changes the colour from outside: the square and
+    /// the hue strip show its hue, not the one of the colour before.
+    #[test]
+    fn the_viewer_follows_a_colour_changed_from_outside() {
+        let ctx = crate::theme::ui_context();
+        let id = Id::new("follow");
+        let state = || {
+            ctx.data(|d| d.get_temp::<State>(id.with("color_panel")))
+                .unwrap()
+        };
+        let mut c = Color::rgb8(20, 160, 240);
+        let mut frame = |c: &mut Color| {
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                panel(ui, id, c, true);
+            });
+            out.textures_delta.clear();
+        };
+        frame(&mut c);
+        assert!((state().hue - 200.0).abs() < 5.0, "{}", state().hue);
+        // An other object, red, is chosen.
+        c = Color::rgb8(180, 11, 0);
+        frame(&mut c);
+        assert!(state().hue < 10.0, "{}", state().hue);
+        // A grey has no hue: the red one stays.
+        let h = state().hue;
+        c = Color::rgb8(128, 128, 128);
+        frame(&mut c);
+        assert_eq!(state().hue, h);
     }
 }

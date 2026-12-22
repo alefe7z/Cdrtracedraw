@@ -21118,7 +21118,7 @@ fn readout_texts(ctx: &egui::Context, app: &mut App, events: Vec<Event>) -> Vec<
 
 /// The Colour Eyedropper shows the colour under the pointer beside it
 /// while it hovers in Select mode: the palette name and the values and
-/// hex; nothing off the objects, nor in Apply mode. A colour picker's
+/// hex; the paper's white off the objects, nothing in Apply mode. A colour picker's
 /// eyedropper shows it too, white over the empty page (#990).
 #[test]
 fn the_colour_eyedropper_reads_out_the_colour_under_the_pointer() {
@@ -21139,10 +21139,10 @@ fn the_colour_eyedropper_reads_out_the_colour_under_the_pointer() {
     assert!(texts.contains(&name), "{texts:?}");
     assert!(texts.contains(&hex), "{texts:?}");
     assert!(texts.iter().any(|t| t.starts_with("C:")), "{texts:?}");
-    // Off the objects: nothing to read.
+    // Off the objects, on the page: the paper's white, as any colour.
     let off = app.view.to_screen(Point::new(150.0, 200.0));
     let texts = readout_texts(&ctx, &mut app, vec![Event::PointerMoved(off)]);
-    assert!(texts.is_empty(), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "#FFFFFF"), "{texts:?}");
     // A sample taken: Apply mode shows no readout.
     readout_texts(&ctx, &mut app, vec![Event::PointerMoved(over)]);
     readout_texts(
