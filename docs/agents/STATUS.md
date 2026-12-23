@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `fca794805 Claim: merge upstream v0.63.0`
-- Commits on the branch: 3630
+- Last commit before this one: `fb8870add Document animation and rig interface concepts`
+- Commits on the branch: 3631
 
 ## Last 20 commits
 
+- `fb8870add` 2026-12-23 07:15 Alefe Miranda Silveira: Document animation and rig interface concepts
 - `fca794805` 2026-12-23 09:39 Claude: Claim: merge upstream v0.63.0
 - `02e7f3d09` 2026-12-23 09:27 Claude: Handoff: remove fill and outline colour commands
 - `9393129a1` 2026-12-23 09:13 Claude: Object > Remove Fill Color and Remove Outline Color as commands
@@ -23,11 +24,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `ee592034b` 2026-12-21 10:18 Alefe Miranda Silveira: Claim object split docker
 - `ac0490299` 2026-12-21 10:15 Alefe Miranda Silveira: Specify multiple cuts and mechanical constraints for split docker concept
 - `19c3ca5ca` 2026-12-21 10:12 Alefe Miranda Silveira: Document split object docker concept with visual reference
-- `63390f31b` 2026-12-21 12:48 Claude: Quick Rotations: 90 degrees left and right, 180 and fractions as commands
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (6)
+- `docs/agents/CONTEXT.md` (5)
 - `docs/agents/handoffs/README.md` (4)
 - `apps/tracedraw/lang/zh-TW.toml` (2)
 - `apps/tracedraw/lang/zh-CN.toml` (2)
@@ -53,10 +53,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/ar.toml` (2)
 - `docs/agents/handoffs/partir-objetos-tela.png` (1)
 - `docs/agents/handoffs/2026-12-23-remover-cor-preenchimento-contorno.md` (1)
+- `docs/agents/handoffs/2026-12-23-animacao.md` (1)
+- `docs/agents/handoffs/2026-12-23-animacao-tempo.png` (1)
+- `docs/agents/handoffs/2026-12-23-animacao-rig.png` (1)
 - `docs/agents/handoffs/2026-12-22-painel-preenchimento-e-conta-gotas.md` (1)
-- `docs/agents/handoffs/2026-12-21-partir-implementacao.md` (1)
-- `docs/agents/handoffs/2026-12-21-integracao-partir-objetos.md` (1)
-- `apps/tracedraw/src/ui/split.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -66,8 +66,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    A  docs/agents/handoffs/2026-12-23-animacao-rig.png
-    A  docs/agents/handoffs/2026-12-23-animacao-tempo.png
-    A  docs/agents/handoffs/2026-12-23-animacao.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
