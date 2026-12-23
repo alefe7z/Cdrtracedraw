@@ -15580,3 +15580,6 @@ options.extract_frees_frame = "Lấy nội dung ra trả lại hình thường"
 options.extract_frees_frame_tip = "Đối tượng > Cắt vào khung > Lấy nội dung ra: nội dung được lấy ra và khung trở lại thành đối tượng thường đã tạo ra nó. Khi tắt, khung vẫn là khung trống sẵn cho nội dung mới."
 dialog.embed_profile = "Nhúng hồ sơ màu"
 dialog.embed_profile_desc = "Tệp mang hồ sơ màu của các màu trong nó, để chương trình khác hiển thị và in đúng ý: hồ sơ RGB đã chọn trong Quản lý màu, nếu không thì sRGB (PDF CMYK: hồ sơ CMYK). Khi tắt, tệp không mang hồ sơ nào, như trước."
+menu.edit.repeat_size = "Lặp lại kích thước" # mt
+menu.edit.repeat_size_desc = "Đặt cho các đối tượng đã chọn kích thước của đối tượng vừa chỉnh sửa gần nhất (di chuyển, lật, đổi cỡ, vẽ...). Mỗi đối tượng giữ nguyên tâm. Lặp lại (Ctrl+R) lặp lại thay đổi đó." # mt
+status.repeat_size_none = "Lặp lại kích thước: trước tiên hãy chỉnh sửa một đối tượng khác (di chuyển, lật, đổi cỡ hoặc vẽ)." # mt

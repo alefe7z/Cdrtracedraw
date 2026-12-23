@@ -15578,3 +15578,6 @@ options.extract_frees_frame = "Eltiri enhavon redonas la simplan formon"
 options.extract_frees_frame_tip = "Objekto > Tondi en kadron > Eltiri enhavon: la enhavo eliras kaj la kadro reiĝas la simpla objekto, el kiu ĝi estis farita. Malŝaltite, la kadro restas malplena tondkadro por nova enhavo."
 dialog.embed_profile = "Enmeti kolorprofilon"
 dialog.embed_profile_desc = "La dosiero portas la kolorprofilon de siaj koloroj, por ke aliaj programoj montru kaj presu ilin kiel celite: la RGB-profilon elektitan en Kolormastrumado, alie sRGB (CMYK-PDF: la CMYK-profilon). Malŝaltite, la dosiero portas neniun, kiel antaŭe."
+menu.edit.repeat_size = "Ripeti grandon" # mt
+menu.edit.repeat_size_desc = "Donas al la elektitaj objektoj la grandon de la laste ŝanĝita objekto (movita, spegulita, regrandigita, desegnita...). Ĉiu konservas sian centron. Ripeti (Ctrl+R) ripetas la ŝanĝon." # mt
+status.repeat_size_none = "Ripeti grandon: unue ŝanĝu alian objekton (movu, spegulu, regrandigu aŭ desegnu ĝin)." # mt

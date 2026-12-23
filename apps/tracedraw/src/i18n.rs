@@ -499,6 +499,7 @@ pub(crate) fn history_label(label: &str) -> String {
         "Document Palette" => "palette.section_document",
         "Drop Shadow" => "tool.drop_shadow",
         "Duplicate" => "menu.edit.duplicate",
+        "Repeat Size" => "menu.edit.repeat_size",
         "Duplicate Page" => "dialog.duplicate_page",
         "Edit Effect" => "docker.edit_effect",
         "Edit Symbol" => "menu.object.symbol_edit",

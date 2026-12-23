@@ -15488,3 +15488,6 @@ options.extract_frees_frame = "Ekstrak Isi mengembalikan bentuk biasa"
 options.extract_frees_frame_tip = "Objek > Klip ke Bingkai > Ekstrak Isi: isi keluar dan bingkai kembali menjadi objek biasa asalnya. Mati, bingkai tetap bingkai kosong yang siap diisi."
 dialog.embed_profile = "Sematkan profil warna"
 dialog.embed_profile_desc = "Berkas membawa profil warna dari warna-warnanya, agar program lain menampilkan dan mencetaknya sesuai maksud: profil RGB yang dipilih di Manajemen Warna, jika tidak sRGB (PDF CMYK: profil CMYK). Mati, berkas tidak membawa profil, seperti sebelumnya."
+menu.edit.repeat_size = "Ulangi Ukuran" # mt
+menu.edit.repeat_size_desc = "Memberi objek terpilih ukuran objek terakhir yang dikerjakan (dipindah, dicerminkan, diubah ukurannya, digambar...). Masing-masing tetap pada pusatnya. Ulangi (Ctrl+R) mengulang perubahannya." # mt
+status.repeat_size_none = "Ulangi Ukuran: kerjakan objek lain dahulu (pindahkan, cerminkan, ubah ukuran, atau gambar)." # mt

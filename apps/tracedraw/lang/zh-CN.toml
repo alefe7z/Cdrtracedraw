@@ -15487,3 +15487,6 @@ options.extract_frees_frame = "提取内容后恢复为普通形状"
 options.extract_frees_frame_tip = "对象 > 裁剪到框架 > 提取内容：内容取出，框架恢复为制作它的普通对象。关闭时，框架仍是裁剪框架，空着等待新内容。"
 dialog.embed_profile = "嵌入颜色配置文件"
 dialog.embed_profile_desc = "文件带上其颜色所用的颜色配置文件，使其他程序按原意显示和打印：颜色管理中选择的 RGB 配置文件，否则为 sRGB（CMYK PDF 为 CMYK 配置文件）。关闭时文件不带配置文件，与以前相同。"
+menu.edit.repeat_size = "重复大小" # mt
+menu.edit.repeat_size_desc = "将上次操作的对象（移动、镜像、调整大小、绘制等）的大小应用到所选对象，各对象的中心保持不变。“重复”(Ctrl+R) 重复的是更改本身。" # mt
+status.repeat_size_none = "重复大小：请先操作另一个对象（移动、镜像、调整大小或绘制）。" # mt

@@ -15499,3 +15499,6 @@ options.extract_frees_frame = "Extraire le contenu rend la forme simple"
 options.extract_frees_frame_tip = "Objet > Découper dans un cadre > Extraire le contenu : le contenu sort et le cadre redevient l'objet simple dont il est issu. Désactivé, le cadre reste un cadre, vide et prêt pour un nouveau contenu."
 dialog.embed_profile = "Incorporer le profil couleur"
 dialog.embed_profile_desc = "Le fichier porte le profil couleur de ses couleurs, pour que d'autres programmes les affichent et les impriment comme prévu : le profil RVB choisi dans la Gestion des couleurs, sinon sRGB (un PDF CMJN : le profil CMJN). Désactivé, le fichier n'en porte aucun, comme avant."
+menu.edit.repeat_size = "Répéter la taille" # mt
+menu.edit.repeat_size_desc = "Donne aux objets sélectionnés la taille du dernier objet modifié (déplacé, reflété, redimensionné, dessiné...). Chacun garde son centre. Répéter (Ctrl+R) répète la modification." # mt
+status.repeat_size_none = "Répéter la taille : modifiez d'abord un autre objet (déplacer, refléter, redimensionner ou dessiner)." # mt

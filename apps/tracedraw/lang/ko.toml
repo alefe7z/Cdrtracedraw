@@ -15585,3 +15585,6 @@ options.extract_frees_frame = "내용 추출 시 일반 도형으로 되돌리�
 options.extract_frees_frame_tip = "개체 > 프레임에 자르기 > 내용 추출: 내용이 빠져나오고 프레임은 원래의 일반 개체로 돌아갑니다. 끄면 프레임은 새 내용을 위한 빈 클립 프레임으로 남습니다."
 dialog.embed_profile = "색상 프로필 포함"
 dialog.embed_profile_desc = "파일에 색상이 속한 색상 프로필을 담아 다른 프로그램이 의도대로 표시하고 인쇄하게 합니다. 색상 관리에서 고른 RGB 프로필, 없으면 sRGB(CMYK PDF는 CMYK 프로필). 끄면 이전처럼 프로필을 담지 않습니다."
+menu.edit.repeat_size = "크기 반복" # mt
+menu.edit.repeat_size_desc = "마지막으로 작업한 개체(이동, 반사, 크기 조정, 그리기 등)의 크기를 선택한 개체에 적용합니다. 각 개체의 중심은 유지됩니다. 반복(Ctrl+R)은 변경 자체를 반복합니다." # mt
+status.repeat_size_none = "크기 반복: 먼저 다른 개체를 작업하세요(이동, 반사, 크기 조정 또는 그리기)." # mt

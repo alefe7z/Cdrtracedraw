@@ -33,6 +33,7 @@ pub const HIDDEN_MENU_ROWS: &[&str] = &[
     "menu.edit.select_all_guidelines",
     "menu.edit.select_all_nodes",
     "menu.edit.repeat_on_similar",
+    "menu.edit.repeat_size",
     "menu.edit.step_and_repeat",
     // View
     "menu.view.mask_outside_page",

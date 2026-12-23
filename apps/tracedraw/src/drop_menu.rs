@@ -551,20 +551,13 @@ impl App {
             return;
         };
         let b = self.own_visual_bounds(&t);
-        let ratio = |to: f64, from: f64| {
-            if to > 1e-9 && from > 1e-9 {
-                to / from
-            } else {
-                1.0
-            }
-        };
-        let sx = if width { ratio(src.width(), b.width()) } else { 1.0 };
-        let sy = if height { ratio(src.height(), b.height()) } else { 1.0 };
-        if (sx - 1.0).abs() < 1e-12 && (sy - 1.0).abs() < 1e-12 {
+        let Some(transform) = size_transform(
+            b,
+            if width { src.width() } else { b.width() },
+            if height { src.height() } else { b.height() },
+        ) else {
             return;
-        }
-        let c = b.center().to_vec2();
-        let transform = Affine::translate(c) * Affine::scale_non_uniform(sx, sy) * Affine::translate(-c);
+        };
         let cmds = [Command::TransformShapes {
             shapes: vec![target],
             transform,
@@ -572,6 +565,82 @@ impl App {
         if let Err(error) = self.engine.run_batch("Copy Size", &cmds) {
             self.status = error.to_string();
         }
+    }
+
+    /// Edit > Repeat Size (owner, 2026-12-23): each selected object is
+    /// stretched about its own centre to the size, as drawn, of the last
+    /// other object worked on, one undo step. Mirrored and mirrored back,
+    /// moved or coloured, an object counts as worked on: its size now is
+    /// taken, not how much it grew (that is Repeat, Ctrl+R).
+    pub fn repeat_size(&mut self) {
+        let targets: Vec<ShapeId> = self
+            .selected_shapes()
+            .iter()
+            .filter(|s| !s.locked)
+            .map(|s| s.id)
+            .collect();
+        if targets.is_empty() {
+            return;
+        }
+        let Some(src) = self.last_worked_on_box() else {
+            self.status = crate::i18n::tr("status.repeat_size_none");
+            return;
+        };
+        let selection = self.selection.clone();
+        let mark = self.engine.begin_group();
+        for id in targets {
+            let Some(shape) = self.doc().shape_on_page(id) else {
+                continue;
+            };
+            let b = self.own_visual_bounds(&shape);
+            if let Some(t) = size_transform(b, src.width(), src.height()) {
+                self.selection = vec![id];
+                self.transform_selection(t);
+            }
+        }
+        self.engine.end_group(mark, "Repeat Size");
+        self.selection = selection;
+    }
+
+    /// The box of the objects the newest undo step in effect was done to,
+    /// leaving out the selected ones; older steps are looked at while a
+    /// step has no others.
+    fn last_worked_on_box(&self) -> Option<tracedraw_core::Rect> {
+        let doc = self.doc();
+        let box_of = |ids: Vec<ShapeId>| {
+            ids.into_iter()
+                .filter(|id| !self.selection.contains(id))
+                .filter_map(|id| doc.shape_on_page(id))
+                .map(|s| self.own_visual_bounds(&s))
+                .filter(|b| b.is_finite() && (b.width() > 1e-9 || b.height() > 1e-9))
+                .reduce(|a, b| a.union(b))
+        };
+        let tops: Vec<ShapeId> = self
+            .selection
+            .iter()
+            .filter_map(|id| doc.top_level_of(*id))
+            .collect();
+        let mut after = doc;
+        for (step, before) in self.engine.steps_newest_first() {
+            // The exact objects (a member of a group too) when the step
+            // is one Repeat knows, else those it made or changed.
+            let ids = match self.repeatables.iter().rev().find(|(i, _)| *i == step) {
+                Some((_, entry)) => entry.after.clone(),
+                None => after
+                    .pages
+                    .iter()
+                    .flat_map(|p| &p.layers)
+                    .flat_map(|l| &l.shapes)
+                    .filter(|s| !tops.contains(&s.id) && before.find_shape(s.id) != Some(&**s))
+                    .map(|s| s.id)
+                    .collect(),
+            };
+            if let Some(b) = box_of(ids) {
+                return Some(b);
+            }
+            after = before;
+        }
+        None
     }
 
     /// Copy Fill Here, Copy Outline Here or Copy All Properties: object
@@ -767,9 +836,93 @@ pub fn drop_menu_ui(app: &mut App, ui: &mut Ui) {
     }
 }
 
+/// The stretch of box `b` about its centre to `width` by `height`; a side
+/// with no length stays. `None` when nothing changes.
+fn size_transform(b: tracedraw_core::Rect, width: f64, height: f64) -> Option<Affine> {
+    let ratio = |to: f64, from: f64| {
+        if to > 1e-9 && from > 1e-9 {
+            to / from
+        } else {
+            1.0
+        }
+    };
+    let (sx, sy) = (ratio(width, b.width()), ratio(height, b.height()));
+    if (sx - 1.0).abs() < 1e-12 && (sy - 1.0).abs() < 1e-12 {
+        return None;
+    }
+    let c = b.center().to_vec2();
+    Some(Affine::translate(c) * Affine::scale_non_uniform(sx, sy) * Affine::translate(-c))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Edit > Repeat Size: the object clicked next takes the size of the
+    /// one just mirrored and mirrored back, about its own centre, in one
+    /// undo step; Repeat still repeats the change itself.
+    #[test]
+    fn repeat_size_gives_the_size_of_the_last_object_worked_on() {
+        let mut app = App::headless();
+        let (a, b) = two_boxes(&mut app);
+        let size = |app: &App, id| {
+            let r = app.own_visual_bounds(app.doc().find_shape(id).unwrap());
+            (r.width(), r.height(), r.center())
+        };
+        let same = |x: (f64, f64, Point), y: (f64, f64, Point)| {
+            (x.0 - y.0).abs() < 1e-6 && (x.1 - y.1).abs() < 1e-6
+        };
+        app.select(vec![a]);
+        app.transform_selection(Affine::scale_non_uniform(1.7, 0.6));
+        app.mirror(true);
+        app.mirror(true);
+        app.select(vec![b]);
+        let before = size(&app, b);
+        assert!(!same(before, size(&app, a)));
+        let steps = app.engine.undo_len();
+        app.repeat_size();
+        let after = size(&app, b);
+        assert!(same(after, size(&app, a)), "{after:?}");
+        assert!((after.2 - before.2).hypot() < 1e-6, "about its centre");
+        assert_eq!(app.selection, vec![b]);
+        assert_eq!(app.engine.undo_len(), steps + 1);
+        app.undo();
+        assert!(same(size(&app, b), before));
+        // Moved into place first: still the other object's size.
+        app.select(vec![b]);
+        app.transform_selection(Affine::translate((30.0, 5.0)));
+        app.repeat_size();
+        assert!(same(size(&app, b), size(&app, a)));
+        // A third object just drawn, several at once, each on its own.
+        let c = app
+            .new_shape(ShapeKind::Ellipse {
+                rect: Rect::new(5.0, 5.0, 12.0, 45.0),
+                arc: None,
+            })
+            .expect("ellipse");
+        app.select(vec![a, b]);
+        let centres = (size(&app, a).2, size(&app, b).2);
+        app.repeat_size();
+        for (id, centre) in [(a, centres.0), (b, centres.1)] {
+            let now = size(&app, id);
+            assert!(same(now, size(&app, c)), "{now:?}");
+            assert!((now.2 - centre).hypot() < 1e-6);
+        }
+        assert_eq!(app.selection, vec![a, b]);
+    }
+
+    /// With nothing else worked on, Repeat Size changes nothing and says
+    /// so.
+    #[test]
+    fn repeat_size_with_no_other_object_changes_nothing() {
+        let mut app = App::headless();
+        let (a, b) = two_boxes(&mut app);
+        app.select(vec![a, b]);
+        let revision = app.engine.revision();
+        app.repeat_size();
+        assert_eq!(app.engine.revision(), revision);
+        assert!(!app.status.is_empty());
+    }
     use tracedraw_core::{Color, Fill, Rect, ShapeKind, Stroke};
 
     /// Copy Size, Width and Height Here stretch the object under the drop

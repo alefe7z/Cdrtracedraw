@@ -1259,6 +1259,8 @@ pub(crate) mod access {
     thread_local! {
         /// The letters taken in each menu body being drawn, innermost last.
         static TAKEN: RefCell<Vec<Vec<char>>> = const { RefCell::new(Vec::new()) };
+        /// The row being drawn takes no letter.
+        static NONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
     /// The letters of one menu body, for as long as it is drawn.
@@ -1304,9 +1306,21 @@ pub(crate) mod access {
         });
     }
 
+    /// Draw a row without an access key: one added among older rows, so
+    /// the letters of the others stay as they were (Alt+E, N is Clone).
+    pub fn without<R>(row: impl FnOnce() -> R) -> R {
+        let before = NONE.with(|n| n.replace(true));
+        let out = row();
+        NONE.with(|n| n.set(before));
+        out
+    }
+
     /// The access key of a row of the menu body being drawn (none outside
     /// a body).
     pub fn pick(label: &str) -> Option<(usize, char)> {
+        if NONE.with(std::cell::Cell::get) {
+            return None;
+        }
         TAKEN.with(|t| {
             let mut t = t.borrow_mut();
             let taken = t.last_mut()?;
@@ -1397,6 +1411,13 @@ pub(crate) mod access {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn a_row_without_a_key_leaves_the_letters_to_the_others() {
+            let _keys = Scope::new();
+            assert_eq!(without(|| pick("Repeat Size")), None);
+            assert_eq!(pick("Repeat"), Some((0, 'r')));
+        }
 
         #[test]
         fn access_keys_prefer_free_word_starts() {
@@ -3756,6 +3777,12 @@ fn edit_menu(app: &mut App, ui: &mut Ui) {
     ) {
         app.repeat_last();
     }
+    // The size of the last object worked on, for the selected ones
+    // (owner, 2026-12-23); no shortcut of its own.
+    let can = has && !app.editing_text() && app.engine.undo_len() > 0;
+    if access::without(|| item_described(ui, "menu.edit.repeat_size", "", can)) {
+        app.repeat_size();
+    }
     sub(ui, "menu.edit.repeat_on_similar", |ui| {
         let can = app.last_repeatable().is_some();
         for how in crate::select_similar::Similar::ALL {
@@ -3795,7 +3822,7 @@ fn edit_menu(app: &mut App, ui: &mut Ui) {
         app.copy_visible_area();
     }
     // The objects without their effects (#6628); no shortcut of its own.
-    if item_described(ui, "menu.edit.copy_without_effects", "", has && !app.editing_text()) {
+    if access::without(|| item_described(ui, "menu.edit.copy_without_effects", "", has && !app.editing_text())) {
         app.copy_without_effects();
     }
     if item(ui, "menu.edit.paste", "Ctrl+V", true) {
@@ -5191,10 +5218,10 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
     // The fill or the outline taken off, each a command that runs with
     // every panel closed and can take a shortcut (owner, 2026-12-23).
     let paintable = has || app.text_selection_active();
-    if item(ui, "menu.object.remove_fill_color", "", paintable) {
+    if access::without(|| item(ui, "menu.object.remove_fill_color", "", paintable)) {
         app.apply_fill(tracedraw_core::Fill::None);
     }
-    if item(ui, "menu.object.remove_outline_color", "", paintable) {
+    if access::without(|| item(ui, "menu.object.remove_outline_color", "", paintable)) {
         app.apply_outline_color(None);
     }
     if item(ui, "menu.object.join_curves", "", true) {

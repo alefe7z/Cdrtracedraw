@@ -15664,3 +15664,6 @@ options.extract_frees_frame = "A tartalom kivétele visszaadja az egyszerű alak
 options.extract_frees_frame_tip = "Objektum > Keretbe vágás > Tartalom kivétele: a tartalom kikerül, a keret pedig visszaváltozik az egyszerű objektummá, amelyből készült. Kikapcsolva a keret üres keret marad új tartalomnak."
 dialog.embed_profile = "Színprofil beágyazása"
 dialog.embed_profile_desc = "A fájl magával viszi a színei színprofilját, hogy más programok a szándék szerint mutassák és nyomtassák: a Színkezelésben választott RGB-profilt, különben sRGB-t (CMYK PDF esetén a CMYK-profilt). Kikapcsolva a fájl nem tartalmaz profilt, mint eddig."
+menu.edit.repeat_size = "Méret ismétlése" # mt
+menu.edit.repeat_size_desc = "A kijelölt objektumok az utoljára módosított (áthelyezett, tükrözött, átméretezett, rajzolt...) objektum méretét kapják. Mindegyik megtartja a középpontját. Az Ismétlés (Ctrl+R) a módosítást ismétli." # mt
+status.repeat_size_none = "Méret ismétlése: előbb módosítson egy másik objektumot (áthelyezés, tükrözés, átméretezés vagy rajzolás)." # mt

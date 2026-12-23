@@ -15488,3 +15488,6 @@ options.extract_frees_frame = "Inhalt extrahieren gibt die einfache Form zurück
 options.extract_frees_frame_tip = "Objekt > In Rahmen beschneiden > Inhalt extrahieren: Der Inhalt kommt heraus und der Rahmen wird wieder das einfache Objekt, aus dem er gemacht wurde. Aus bleibt der Rahmen ein leerer Rahmen für neuen Inhalt."
 dialog.embed_profile = "Farbprofil einbetten"
 dialog.embed_profile_desc = "Die Datei trägt das Farbprofil ihrer Farben, damit andere Programme sie wie gemeint anzeigen und drucken: das im Farbmanagement gewählte RGB-Profil, sonst sRGB (bei einem CMYK-PDF das CMYK-Profil). Aus trägt die Datei keines, wie bisher."
+menu.edit.repeat_size = "Größe wiederholen" # mt
+menu.edit.repeat_size_desc = "Gibt den ausgewählten Objekten die Größe des zuletzt bearbeiteten Objekts (verschoben, gespiegelt, skaliert, gezeichnet...). Jedes behält seine Mitte. Wiederholen (Strg+R) wiederholt die Änderung." # mt
+status.repeat_size_none = "Größe wiederholen: zuerst ein anderes Objekt bearbeiten (verschieben, spiegeln, skalieren oder zeichnen)." # mt

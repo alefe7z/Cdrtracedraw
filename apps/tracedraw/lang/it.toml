@@ -15499,3 +15499,6 @@ options.extract_frees_frame = "Estrai contenuto restituisce la forma normale"
 options.extract_frees_frame_tip = "Oggetto > Ritaglia nella cornice > Estrai contenuto: il contenuto esce e la cornice torna l'oggetto normale da cui era nata. Disattivato, la cornice resta tale, vuota e pronta per nuovo contenuto."
 dialog.embed_profile = "Incorpora profilo colore"
 dialog.embed_profile_desc = "Il file porta il profilo colore dei suoi colori, così altri programmi li mostrano e stampano come previsto: il profilo RGB scelto in Gestione colore, altrimenti sRGB (un PDF CMYK: il profilo CMYK). Disattivato, il file non ne porta nessuno, come prima."
+menu.edit.repeat_size = "Ripeti dimensioni" # mt
+menu.edit.repeat_size_desc = "Dà agli oggetti selezionati le dimensioni dell'ultimo oggetto modificato (spostato, specchiato, ridimensionato, disegnato...). Ognuno mantiene il suo centro. Ripeti (Ctrl+R) ripete la modifica." # mt
+status.repeat_size_none = "Ripeti dimensioni: modificare prima un altro oggetto (spostarlo, specchiarlo, ridimensionarlo o disegnarlo)." # mt

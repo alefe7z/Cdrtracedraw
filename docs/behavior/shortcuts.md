@@ -50,6 +50,16 @@ original (#1909,
 
 A Recolor (Tools > Recolor) repeats too, with the same values.
 
+### Repeat Size
+
+Edit > Repeat Size (CD Draw, no shortcut at first) stretches each
+selected object about its own centre to the size, as drawn, of the last
+other object worked on: the newest undo step in effect that made or
+changed an object that is not selected now (moved, mirrored and mirrored
+back, resized, coloured, drawn...). Repeat does the change again; this
+gives the same size. One undo step; the row takes no access letter
+(`drop_menu::tests::repeat_size_gives_the_size_of_the_last_object_worked_on`).
+
 ### Repeat on Similar
 
 Edit > Repeat on Similar does what Edit > Repeat would repeat again to

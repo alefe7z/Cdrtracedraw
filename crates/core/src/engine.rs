@@ -901,6 +901,12 @@ impl Engine {
             .map(|e| e.id)
     }
 
+    /// The steps in effect, newest first: each one's id and the drawing as
+    /// it was before it.
+    pub fn steps_newest_first(&self) -> impl Iterator<Item = (u64, &Document)> {
+        self.undo.iter().rev().map(|e| (e.id, &*e.other))
+    }
+
     /// Labels of the undo stack (oldest first) and the redo stack.
     pub fn history_labels(&self) -> (Vec<&'static str>, Vec<&'static str>) {
         (
