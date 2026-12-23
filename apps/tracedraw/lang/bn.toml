@@ -15341,3 +15341,5 @@ menu.split.protect = "ছিদ্র রক্ষা করুন" # mt
 menu.split.clearance = "ছিদ্রের ফাঁক" # mt
 menu.split.conflict = "নির্বাচন, মাপ ও ছিদ্রের ফাঁক দেখুন।" # mt
 menu.split.open = "অবজেক্ট ভাগ করুন প্যানেল খুলুন" # mt
+menu.object.remove_fill_color = "পূরণের রঙ সরান" # mt
+menu.object.remove_outline_color = "আউটলাইনের রঙ সরান" # mt

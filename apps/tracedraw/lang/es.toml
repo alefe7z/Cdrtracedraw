@@ -15340,3 +15340,5 @@ menu.split.protect = "Proteger agujeros" # mt
 menu.split.clearance = "Holgura de agujeros" # mt
 menu.split.conflict = "Revise la selección, las medidas y la holgura de los agujeros." # mt
 menu.split.open = "Abrir el panel Dividir objetos" # mt
+menu.object.remove_fill_color = "Quitar color de relleno" # mt
+menu.object.remove_outline_color = "Quitar color de contorno" # mt

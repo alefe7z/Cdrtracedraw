@@ -15437,3 +15437,5 @@ menu.split.protect = "ປ້ອງກັນຮູ" # mt
 menu.split.clearance = "ຊ່ອງຫ່າງຂອງຮູ" # mt
 menu.split.conflict = "ກວດການເລືອກ, ຂະໜາດ ແລະຊ່ອງຫ່າງຂອງຮູ." # mt
 menu.split.open = "ເປີດແຜງແບ່ງວັດຖຸ" # mt
+menu.object.remove_fill_color = "ລຶບສີຕື່ມ" # mt
+menu.object.remove_outline_color = "ລຶບສີເສັ້ນຂອບ" # mt

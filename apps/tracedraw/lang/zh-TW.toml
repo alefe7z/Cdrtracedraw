@@ -15341,3 +15341,5 @@ menu.split.protect = "保護孔" # mt
 menu.split.clearance = "孔間隙" # mt
 menu.split.conflict = "請檢查選取、尺寸和孔間隙。" # mt
 menu.split.open = "開啟「分割物件」面板" # mt
+menu.object.remove_fill_color = "移除填色顏色" # mt
+menu.object.remove_outline_color = "移除外框顏色" # mt

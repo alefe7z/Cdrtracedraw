@@ -15431,3 +15431,5 @@ menu.split.protect = "Protekti truojn" # mt
 menu.split.clearance = "Trua spaco" # mt
 menu.split.conflict = "Kontrolu elekton, mezurojn kaj truan spacon." # mt
 menu.split.open = "Malfermi la panelon Dividi objektojn" # mt
+menu.object.remove_fill_color = "Forigi la plenigkoloron" # mt
+menu.object.remove_outline_color = "Forigi la konturkoloron" # mt

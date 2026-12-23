@@ -15438,3 +15438,5 @@ menu.split.protect = "구멍 보호" # mt
 menu.split.clearance = "구멍 여유" # mt
 menu.split.conflict = "선택, 치수, 구멍 여유를 확인하세요." # mt
 menu.split.open = "개체 분할 패널 열기" # mt
+menu.object.remove_fill_color = "채우기 색 제거" # mt
+menu.object.remove_outline_color = "윤곽선 색 제거" # mt

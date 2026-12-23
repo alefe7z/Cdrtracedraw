@@ -15352,3 +15352,5 @@ menu.split.protect = "Proteggi fori" # mt
 menu.split.clearance = "Tolleranza dei fori" # mt
 menu.split.conflict = "Controlla selezione, misure e tolleranza dei fori." # mt
 menu.split.open = "Apri il pannello Dividi oggetti" # mt
+menu.object.remove_fill_color = "Rimuovi colore di riempimento" # mt
+menu.object.remove_outline_color = "Rimuovi colore del contorno" # mt

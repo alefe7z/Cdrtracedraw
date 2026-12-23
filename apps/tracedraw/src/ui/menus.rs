@@ -2733,6 +2733,67 @@ mod tests {
         assert_ne!(c1, c0, "{}", app.status);
     }
 
+    /// Object > Remove Fill Color and Remove Outline Color: commands that
+    /// take a shortcut, run with every panel closed, touch only their own
+    /// side of every object selected, and undo in one step.
+    #[test]
+    fn the_fill_and_the_outline_come_off_by_a_shortcut() {
+        use egui::{Key, Modifiers};
+        use tracedraw_core::{Color, Fill};
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        app.show_welcome = false;
+        app.show_dockers = false;
+        let ids: Vec<_> = [10.0, 70.0]
+            .into_iter()
+            .map(|x| {
+                app.new_shape(ShapeKind::Rect {
+                    rect: Rect::new(x, 10.0, x + 40.0, 40.0),
+                    radius: 0.0,
+                    corners: None,
+                })
+                .expect("rect")
+            })
+            .collect();
+        app.select(ids.clone());
+        app.apply_fill(Fill::Solid(Color::rgb8(180, 11, 0)));
+        app.apply_outline_color(Some(Color::rgb8(0, 0, 200)));
+        let state = |app: &App| -> Vec<(bool, bool)> {
+            ids.iter()
+                .map(|id| {
+                    let s = app.doc().find_shape(*id).expect("shape");
+                    (!matches!(s.fill, Fill::None), s.stroke.is_some())
+                })
+                .collect()
+        };
+        assert_eq!(state(&app), [(true, true); 2]);
+        let mut entries = Vec::new();
+        run_frame(&ctx, |ui| entries = commands(&mut app, ui.ctx()));
+        for (k, combo) in [
+            ("menu.object.remove_fill_color", "Alt+Shift+F"),
+            ("menu.object.remove_outline_color", "Alt+Shift+O"),
+        ] {
+            assert!(entries.iter().any(|e| e.key == k), "{k} is not a command");
+            app.settings.shortcuts.push((k.into(), combo.into()));
+        }
+        let press = |app: &mut App, k: Key| {
+            root_frame(&ctx, app, vec![key(k, Modifiers::ALT | Modifiers::SHIFT)]);
+            root_frame(&ctx, app, vec![]);
+        };
+        press(&mut app, Key::F);
+        assert_eq!(state(&app), [(false, true); 2], "{}", app.status);
+        app.undo();
+        assert_eq!(state(&app), [(true, true); 2]);
+        app.select(ids.clone());
+        press(&mut app, Key::O);
+        assert_eq!(state(&app), [(true, false); 2], "{}", app.status);
+        // Nothing selected: nothing changes, and no question is asked.
+        app.select(Vec::new());
+        press(&mut app, Key::F);
+        assert_eq!(state(&app), [(true, false); 2]);
+        assert!(matches!(app.dialog, Dialog::None));
+    }
+
     /// A plugin's commands are commands like the menus' own: listed for
     /// Options > Customization under their names, and run by a shortcut
     /// of the user's (#3519).
@@ -5116,6 +5177,15 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
     }
     if item(ui, "menu.object.outline_pen", "", true) {
         app.open_outline_pen();
+    }
+    // The fill or the outline taken off, each a command that runs with
+    // every panel closed and can take a shortcut (owner, 2026-12-23).
+    let paintable = has || app.text_selection_active();
+    if item(ui, "menu.object.remove_fill_color", "", paintable) {
+        app.apply_fill(tracedraw_core::Fill::None);
+    }
+    if item(ui, "menu.object.remove_outline_color", "", paintable) {
+        app.apply_outline_color(None);
     }
     if item(ui, "menu.object.join_curves", "", true) {
         app.show_dockers = true;

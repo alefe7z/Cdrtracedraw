@@ -15433,3 +15433,5 @@ menu.split.protect = "Bảo vệ lỗ" # mt
 menu.split.clearance = "Khe hở lỗ" # mt
 menu.split.conflict = "Hãy kiểm tra vùng chọn, kích thước và khe hở lỗ." # mt
 menu.split.open = "Mở bảng Chia đối tượng" # mt
+menu.object.remove_fill_color = "Xóa màu tô" # mt
+menu.object.remove_outline_color = "Xóa màu đường viền" # mt

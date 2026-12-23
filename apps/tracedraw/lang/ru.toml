@@ -15341,3 +15341,5 @@ menu.split.protect = "Защитить отверстия" # mt
 menu.split.clearance = "Зазор отверстий" # mt
 menu.split.conflict = "Проверьте выделение, размеры и зазор отверстий." # mt
 menu.split.open = "Открыть панель «Разделить объекты»" # mt
+menu.object.remove_fill_color = "Удалить цвет заливки" # mt
+menu.object.remove_outline_color = "Удалить цвет абриса" # mt

@@ -15341,3 +15341,5 @@ menu.split.protect = "Chránit otvory" # mt
 menu.split.clearance = "Vůle otvorů" # mt
 menu.split.conflict = "Zkontrolujte výběr, rozměry a vůli otvorů." # mt
 menu.split.open = "Otevřít panel Rozdělit objekty" # mt
+menu.object.remove_fill_color = "Odebrat barvu výplně" # mt
+menu.object.remove_outline_color = "Odebrat barvu obrysu" # mt

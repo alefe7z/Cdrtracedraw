@@ -15517,3 +15517,5 @@ menu.split.protect = "Lyukak védelme" # mt
 menu.split.clearance = "Lyukhézag" # mt
 menu.split.conflict = "Ellenőrizze a kijelölést, a méreteket és a lyukhézagot." # mt
 menu.split.open = "Az Objektumok felosztása panel megnyitása" # mt
+menu.object.remove_fill_color = "Kitöltőszín eltávolítása" # mt
+menu.object.remove_outline_color = "Körvonalszín eltávolítása" # mt

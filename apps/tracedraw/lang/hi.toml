@@ -15341,3 +15341,5 @@ menu.split.protect = "छेद सुरक्षित रखें" # mt
 menu.split.clearance = "छेद की निकासी" # mt
 menu.split.conflict = "चयन, माप और छेद की निकासी जाँचें।" # mt
 menu.split.open = "ऑब्जेक्ट बाँटें पैनल खोलें" # mt
+menu.object.remove_fill_color = "भराव का रंग हटाएँ" # mt
+menu.object.remove_outline_color = "आउटलाइन का रंग हटाएँ" # mt

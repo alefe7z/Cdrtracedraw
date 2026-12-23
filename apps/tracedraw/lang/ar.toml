@@ -15341,3 +15341,5 @@ menu.split.protect = "حماية الثقوب" # mt
 menu.split.clearance = "خلوص الثقوب" # mt
 menu.split.conflict = "تحقق من التحديد والقياسات وخلوص الثقوب." # mt
 menu.split.open = "فتح لوحة تقسيم الكائنات" # mt
+menu.object.remove_fill_color = "إزالة لون التعبئة" # mt
+menu.object.remove_outline_color = "إزالة لون المحيط" # mt

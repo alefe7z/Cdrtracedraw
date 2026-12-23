@@ -15352,3 +15352,5 @@ menu.split.protect = "Protéger les trous" # mt
 menu.split.clearance = "Jeu des trous" # mt
 menu.split.conflict = "Vérifiez la sélection, les cotes et le jeu des trous." # mt
 menu.split.open = "Ouvrir le panneau Diviser des objets" # mt
+menu.object.remove_fill_color = "Supprimer la couleur de remplissage" # mt
+menu.object.remove_outline_color = "Supprimer la couleur de contour" # mt
