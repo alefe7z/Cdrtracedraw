@@ -79,13 +79,26 @@ One window, 760 px wide, the same on every system:
   and the arrow keys move. A name that is empty, holds `/` or `\` or is
   taken leaves the entry as it was and says so.
 - **File name**: the drawing's file name, else its title, else
-  "Graphic1", with the type's extension; a name typed with either
-  extension, or none, gets the chosen type's. Hebrew and Arabic names read
+  "Graphic1", with the type's extension; a name typed with any of the
+  types' extensions, or none, gets the chosen type's (an extension the
+  chosen export format also takes, "jpeg" for JPEG, stays as typed).
+  Hebrew and Arabic names read
   right to left in the field while editing, and the file name keeps the typed
   character order (#6139).
 - **Save as type**: CD Draw (`*.tdraw`, the native JSON format, which
-  keeps everything) or CDR files (`*.cdr`). It starts at `.cdr` for a
-  drawing that came from or was saved to a `.cdr` file.
+  keeps everything), CDR files (`*.cdr`), or any of the export formats
+  (SVG, PDF, PNG and the rest of the Export list, in its order). It
+  starts at `.cdr` for a drawing that came from or was saved to a `.cdr`
+  file. An export format is written by the export pipeline with the
+  choices that format was last exported with (or the ones Options >
+  Global > File Formats sets), and the drawing keeps its own file and
+  its unsaved state: the exported file does not become the drawing's.
+  The Version, Embed and Package rows belong to the drawing's own
+  formats and are not offered for an export format; Selected only goes
+  along, as in Export. The system's save dialog offers the same types
+  and writes an export format at once, without the version window
+  (`ui::save_as::SaveType`,
+  `ui::save_as::tests::save_as_offers_and_writes_the_export_formats`).
 - **Version**: for CD Draw files the `.tdraw` format version, shown
   as "v0" with nothing to choose while it is the only one
   (`docs/tdraw-format.md`); for `.cdr` 27 down to 14, each with its

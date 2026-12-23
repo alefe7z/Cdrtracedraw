@@ -102,6 +102,7 @@ done.
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
 | Claude | Inkscape functions, stage 2: turning and mirroring the view of the page (`view.rs`, canvas drawing and pointer, rulers, View menu) | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
+| Muse | Save As offers all 20 export formats as types: `ui/save_as.rs` (SaveType, write path reusing `export.rs`), docs (`docs/behavior/files.md`, `docs/help/en/file-formats/supported-formats.md`) | 2026-12-23 | claude/save-as-export-formats |
 
 ## Notes for other agents
 
