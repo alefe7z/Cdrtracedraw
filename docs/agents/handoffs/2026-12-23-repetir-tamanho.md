@@ -2,7 +2,7 @@
 
 ## 1. Metadados
 
-- **Status:** EM VERIFICAÇÃO (bateria completa rodando)
+- **Status:** CONCLUÍDO
 - **Objetivo:** um comando que dá ao objeto selecionado o tamanho do último objeto em que se mexeu, mesmo que ele só tenha sido espelhado e desespelhado (pedido do dono em 2026-12-23).
 - **Escopo:** menu Editar, `drop_menu.rs`, textos em 24 idiomas.
 - **Branch:** `claude/dazzling-gauss-f5ilgt`
@@ -26,7 +26,7 @@
 ## 4. Verificação e Evidências
 
 - Testes novos (`repeat_size_*`, `a_row_without_a_key_leaves_the_letters_to_the_others`), `ui::keynav` (17) e `i18n` (21): ok. `tracedraw-core --lib`: 832 ok.
-- `cargo test -p tracedraw --lib` (bateria completa): em andamento.
+- `cargo test -p tracedraw --lib` (bateria completa): 5324 ok, 0 falhas, 90 ignorados.
 - Na tela (Xvfb, pt-BR, atalho Alt+Shift+R): objeto de 92,014 x 92,014 mm espelhado duas vezes; outro de 40,895 x 20,448 mm selecionado; o comando deixou o segundo com 92,014 x 92,014 mm, com o mesmo X e Y do centro.
 
 ## 5. Riscos, Pendências e Próxima Ação

@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Claude | Edit > Repeat Size: `drop_menu.rs`, `ui/menus.rs` (edit_menu), `lang/*.toml` | 2026-12-23 | new command, Repeat stays as it is |
 
 ## Notes for other agents
 
@@ -202,6 +201,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-23 Claude: [Edit > Repeat Size: the selected objects take the size of the last object worked on](handoffs/2026-12-23-repetir-tamanho.md); full suite 5324 ok.
 - 2026-12-23 Claude: [upstream v0.61.1, v0.62.0, v0.63.0 and later commits merged (bb52b0e0d); CD Draw's side kept, new options off, treat_all_filled stays off](handoffs/2026-12-23-fusao-upstream-0630.md); full suite 5321 ok.
 - 2026-12-23 Claude: [Object > Remove Fill Color and Remove Outline Color, commands that take a shortcut](handoffs/2026-12-23-remover-cor-preenchimento-contorno.md); full suite 5217 ok.
 - 2026-12-22 Claude: [Fill panel square/hue follows the selected object's colour; eyedropper reads any colour on the page (paper white, inside unfilled objects)](handoffs/2026-12-22-painel-preenchimento-e-conta-gotas.md); full suite 5216 ok.
