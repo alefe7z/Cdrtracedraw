@@ -402,6 +402,7 @@ mod upscale;
 #[cfg(not(target_arch = "wasm32"))]
 mod upscale_net;
 mod variable_outline;
+mod object_brush;
 mod symbol_brush;
 mod symbol_scatter;
 mod vector_mosaic;

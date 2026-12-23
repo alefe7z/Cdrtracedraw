@@ -30990,6 +30990,7 @@ fn every_shaping_brush_is_sized_by_shift_drag_and_the_wheel() {
         Tool::AttractRepel,
         Tool::Smudge,
         Tool::Roughen,
+        Tool::ObjectBrush,
     ] {
         let (ctx, mut app, _) = setup();
         app.set_tool(tool);

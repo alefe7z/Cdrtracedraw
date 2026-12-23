@@ -3,11 +3,14 @@
 
 #![allow(clippy::field_reassign_with_default)]
 pub mod ai;
+pub mod cgm;
 pub mod cmyk_bitmap;
 pub mod dxf;
 pub mod emf;
 pub mod eps;
 pub mod eps_import;
+pub mod fig;
+pub mod flat;
 pub mod ggr;
 pub mod html;
 mod on_white;
@@ -28,10 +31,12 @@ pub mod psd;
     any(target_os = "linux", target_os = "macos", windows)
 ))]
 pub mod scratch_stream;
+pub mod slim_svg;
 pub mod svg;
 pub mod svg_import;
 mod svg_text;
 pub mod text_import;
+pub mod xcf;
 pub mod xlsx;
 
 use std::path::Path;

@@ -181,6 +181,14 @@ pub fn draw_on(painter: &Painter, r: Rect, tool: Tool, color: Color32, bg: Color
             );
             pen.fill_pts(&smear, acc, true);
         }
+        Tool::ObjectBrush => {
+            // A brush over three objects, one of them painted.
+            pen.stroke("M20 4l-6.5 6.5", 3.0, ink);
+            pen.fill("M13.5 10.5c-1.5-.5-3 .5-3.4 2s0 2.8 1.4 2.6 2.8-2 3-3.4z", ink, true);
+            pen.circle(5.5, 9.0, 2.4, pen.wash(), LINE, ink);
+            pen.circle(8.0, 18.5, 2.6, acc, LINE, ink);
+            pen.circle(17.5, 18.0, 2.4, pen.wash(), LINE, ink);
+        }
         Tool::Roughen => {
             // A body in ink, its top edge sawn into a zigzag.
             pen.body("M4 9v10a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19V9");

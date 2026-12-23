@@ -77,3 +77,13 @@ filled, with no white gaps between them.
 - **Petals**: points pulled into the shape with round lobes between them,
   like the edge of a petal or a doily.
 - **Crumple**: soft waves in and out at random; the outline stays smooth.
+
+## Object brush {#object-brush}
+
+The [[tool.object_brush]] tool changes whole objects as the nib passes over
+them: only the selected ones, or every object it touches when nothing is
+selected. The property bar's list says what it does: paint, lighten, darken,
+strengthen or dull the colors, vary them, or move, gather, scatter, grow, turn,
+fade, blur, copy and remove the objects. **Strength** sets how much one pass
+does; at 100% Paint gives the exact color at once. Hold <kbd>Alt</kbd> for the
+opposite. A whole stroke is one undo step. Spot colors are left as they are.

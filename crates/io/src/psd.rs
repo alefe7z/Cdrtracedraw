@@ -1021,12 +1021,14 @@ fn put_pascal(out: &mut Vec<u8>, name: &str, pad: usize) {
     }
 }
 
-/// Render one page and write it as a Photoshop file: one raster layer per
-/// visible document layer (master layers included) over a white
-/// background, plus the flattened composite, RGB 8-bit, uncompressed, at
-/// `dpi` (clamped so neither side exceeds 30000 px). `None` when the
-/// page does not exist or cannot be rendered.
-pub fn page_to_psd(doc: &Document, page_index: usize, dpi: f64) -> Option<Vec<u8>> {
+/// The page's size in pixels, the resolution that gave it and the pixels
+/// of each visible layer, bottom first.
+#[allow(clippy::type_complexity)]
+pub(crate) fn page_layers(
+    doc: &Document,
+    page_index: usize,
+    dpi: f64,
+) -> Option<(u32, u32, f64, Vec<(String, Vec<[u8; 4]>)>)> {
     let page = doc.pages.get(page_index)?;
     let page_id = page.id;
     let max_dpi = (MAX_WRITE_PX / page.size.width.max(page.size.height) * 25.4).max(1.0);
@@ -1070,6 +1072,35 @@ pub fn page_to_psd(doc: &Document, page_index: usize, dpi: f64) -> Option<Vec<u8
         let px = tracedraw_render::render_page(&one, page_id, &opts())?;
         layers.push((name.clone(), unpremultiply(&px)));
     }
+    Some((w, h, dpi, layers))
+}
+
+/// Render one page and write it as a Photoshop file: one raster layer per
+/// visible document layer (master layers included) over a white
+/// background, plus the flattened composite, RGB 8-bit, uncompressed, at
+/// `dpi` (clamped so neither side exceeds 30000 px). `None` when the
+/// page does not exist or cannot be rendered.
+pub fn page_to_psd(doc: &Document, page_index: usize, dpi: f64) -> Option<Vec<u8>> {
+    let (w, h, dpi, layers) = page_layers(doc, page_index, dpi)?;
+    let page = doc.pages.get(page_index)?;
+    let page_id = page.id;
+    let (_, _, view) =
+        tracedraw_render::ViewTransform::whole_page(page.size.width, page.size.height, dpi / 25.4);
+    let opts = || tracedraw_render::RenderOptions {
+        width: w,
+        height: h,
+        view,
+        preview: None,
+        wireframe: false,
+        simulate_overprints: false,
+        complex_effects: true,
+        anti_alias: true,
+        draft: false,
+        focus: None,
+        paper: false,
+        smooth_bitmaps: true,
+    };
+
     let composite = tracedraw_render::render_page_image_with(doc, page_id, dpi, &opts())?;
     let comp = unpremultiply(&composite);
     let n = (w as usize) * (h as usize);

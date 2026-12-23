@@ -49,6 +49,7 @@ pub fn steps(tool: Tool) -> &'static [Option<Pic>] {
         Tool::AttractRepel => &[p!(attract), p!(repel), None],
         Tool::Smudge => &[p!(smudge_drag), None],
         Tool::Roughen => &[p!(roughen_drag), None],
+        Tool::ObjectBrush => &[p!(object_brush_drag), None, None],
         Tool::VariableOutline => &[p!(var_one), p!(var_more), None, None],
         Tool::Crop => &[p!(crop_area), p!(crop_adjust), p!(crop_done)],
         Tool::Knife => &[p!(knife_cut), p!(knife_apart), None],
@@ -1052,6 +1053,17 @@ fn smudge_drag(k: &K) {
     k.nib((156.0, 66.0), 12.0);
     k.drag_path(&[(112.0, 52.0), (136.0, 62.0), (156.0, 66.0)]);
     k.tool_cursor((156.0, 66.0), Tool::Smudge);
+}
+
+fn object_brush_drag(k: &K) {
+    for i in 0..6u8 {
+        let x = 30.0 + 26.0 * f32::from(i);
+        let color = if i < 3 { ORANGE } else { BLUE };
+        k.shape(&ellipse_pts(x, 52.0, 9.0, 9.0), Paint::Solid(color));
+    }
+    k.nib((88.0, 52.0), 18.0);
+    k.drag_path(&[(26.0, 52.0), (60.0, 48.0), (88.0, 52.0)]);
+    k.tool_cursor((88.0, 52.0), Tool::ObjectBrush);
 }
 
 fn roughen_drag(k: &K) {

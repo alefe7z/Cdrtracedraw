@@ -41,6 +41,8 @@ pub struct BrushSettings {
     pub roughen_frequency: u32,
     /// Roughen: the edge it makes.
     pub roughen_edge: tracedraw_core::effects::RoughEdge,
+    /// The Object Brush.
+    pub object: crate::object_brush::ObjectBrush,
 }
 
 impl Default for BrushSettings {
@@ -56,6 +58,7 @@ impl Default for BrushSettings {
             smudge_tip: tracedraw_core::effects::SmudgeTip::Round,
             roughen_frequency: 5,
             roughen_edge: tracedraw_core::effects::RoughEdge::Jagged,
+            object: Default::default(),
         }
     }
 }
@@ -70,6 +73,10 @@ impl BrushSettings {
             attract_speed: self.attract_speed.clamp(1, 100),
             smudge_pressure: self.smudge_pressure.clamp(1, 100),
             roughen_frequency: self.roughen_frequency.clamp(1, 10),
+            object: crate::object_brush::ObjectBrush {
+                strength: self.object.strength.clamp(1, 100),
+                ..self.object
+            },
             ..self
         }
     }
@@ -244,10 +251,73 @@ pub fn brush_bar(app: &mut App, ui: &mut Ui) {
             }
             edge_combo(ui, &mut b.roughen_edge);
         }
+        Tool::ObjectBrush => {
+            object_bar(ui, &mut b.object);
+            crate::ui::propbar::sep(ui);
+            dim(ui, tr("toolbar.object_brush_hint"));
+            return;
+        }
         _ => {}
     }
     crate::ui::propbar::sep(ui);
     dim(ui, tr("toolbar.drag_over_selected"));
+}
+
+/// The Object Brush's bar: what it does, how strongly, and for the
+/// colours which parts take them.
+fn object_bar(ui: &mut Ui, b: &mut crate::object_brush::ObjectBrush) {
+    use crate::object_brush::Work;
+    use tracedraw_core::color_convert::ColorParts;
+    dim(ui, tr("toolbar.object_brush_work"));
+    crate::ui::keynav::ComboBox::from_id_salt("object_brush_work")
+        .selected_text(tr(b.work.key()))
+        .width(130.0)
+        .height(420.0)
+        .show_ui(ui, |ui| {
+            for w in Work::ALL {
+                ui.selectable_value(&mut b.work, w, tr(w.key()))
+                    .rich_tip(crate::ui::tips::keyed(w.key()));
+            }
+        })
+        .response
+        .rich_tip(crate::ui::tips::keyed("toolbar.object_brush_work"));
+    percent(
+        ui,
+        "toolbar.object_brush_strength",
+        "toolbar.object_brush_strength_tip",
+        &mut b.strength,
+    );
+    if !b.work.is_color() {
+        return;
+    }
+    let parts = [
+        (ColorParts::All, "toolbar.object_brush_both"),
+        (ColorParts::Fill, "toolbar.object_brush_fills"),
+        (ColorParts::Outline, "toolbar.object_brush_outlines"),
+    ];
+    let shown = parts.iter().find(|(p, _)| *p == b.parts).map_or(parts[0].1, |p| p.1);
+    dim(ui, tr("toolbar.object_brush_parts"));
+    crate::ui::keynav::ComboBox::from_id_salt("object_brush_parts")
+        .selected_text(tr(shown))
+        .width(130.0)
+        .show_ui(ui, |ui| {
+            for (p, key) in parts {
+                ui.selectable_value(&mut b.parts, p, tr(key))
+                    .rich_tip(crate::ui::tips::keyed(key));
+            }
+        })
+        .response
+        .rich_tip(crate::ui::tips::keyed("toolbar.object_brush_parts"));
+    if b.work == Work::Paint {
+        let mut c = b.color.to_rgb8();
+        if ui
+            .color_edit_button_srgb(&mut c)
+            .rich_tip(crate::ui::tips::keyed("toolbar.object_brush_color"))
+            .changed()
+        {
+            b.color = tracedraw_core::Color::rgb8(c[0], c[1], c[2]);
+        }
+    }
 }
 
 /// The Roughen edges with their names' keys, in the bar's order.
@@ -321,6 +391,7 @@ mod tests {
             Tool::AttractRepel,
             Tool::Smudge,
             Tool::Roughen,
+            Tool::ObjectBrush,
         ] {
             app.tool = t;
             let input = egui::RawInput {

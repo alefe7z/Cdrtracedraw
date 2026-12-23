@@ -1860,7 +1860,7 @@ mod tests {
         let mut app = App::headless();
         let mut pv = PrintPreview::new(PrintState::default());
         pv.tool = PvTool::Zoom;
-        app.print_preview = Some(pv);
+        app.print_preview = Some(Box::new(pv));
         let pos = egui::pos2(500.0, 400.0);
         preview_frame(&ctx, &mut app, vec![egui::Event::PointerMoved(pos)]);
         for pressed in [true, false] {
@@ -1884,7 +1884,7 @@ mod tests {
         use egui::{Key, Modifiers};
         let ctx = crate::theme::ui_context();
         let mut app = App::headless();
-        app.print_preview = Some(PrintPreview::new(PrintState::default()));
+        app.print_preview = Some(Box::new(PrintPreview::new(PrintState::default())));
         preview_frame(&ctx, &mut app, vec![key_event(Key::U, Modifiers::CTRL)]);
         assert!(app.print_preview.as_ref().unwrap().fullscreen);
         preview_frame(&ctx, &mut app, vec![key_event(Key::C, Modifiers::ALT)]);
@@ -1897,7 +1897,7 @@ mod tests {
         for (key, tab) in [(Key::E, 0), (Key::L, 3), (Key::S, 2), (Key::M, 4)] {
             let ctx = crate::theme::ui_context();
             let mut app = App::headless();
-            app.print_preview = Some(PrintPreview::new(PrintState::default()));
+            app.print_preview = Some(Box::new(PrintPreview::new(PrintState::default())));
             preview_frame(&ctx, &mut app, vec![key_event(key, Modifiers::CTRL)]);
             assert_eq!(
                 app.print_preview
@@ -2034,7 +2034,7 @@ mod tests {
                 });
                 pv.tool = tool;
                 pv.fullscreen = tool == PvTool::Zoom && seps;
-                app.print_preview = Some(pv);
+                app.print_preview = Some(Box::new(pv));
                 let input = egui::RawInput {
                     screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 800.0))),
                     ..Default::default()

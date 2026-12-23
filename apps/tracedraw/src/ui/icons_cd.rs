@@ -536,6 +536,15 @@ pub fn draw(painter: &Painter, r: Rect, tool: Tool, color: Color32) {
             ic.open(&[(5.0, 11.0), (4.0, 13.0), (2.0, 14.0)], s);
             ic.open(&[(6.5, 12.0), (6.0, 14.5)], thin);
         }
+        Tool::ObjectBrush => {
+            // A brush over three objects, one of them painted.
+            ic.painter
+                .line_segment([ic.at(13.5, 2.5), ic.at(9.0, 7.0)], Stroke::new(2.2, color));
+            ic.fill(&[(9.0, 5.5), (10.5, 7.0), (7.5, 10.0), (6.0, 8.5)], color);
+            ic.circle_s(3.5, 5.0, 1.9, thin);
+            ic.circle_f(5.0, 13.0, 2.0, color);
+            ic.circle_s(12.5, 12.5, 1.9, thin);
+        }
         Tool::Roughen => {
             // A rectangle whose top edge has been roughened into a zigzag.
             let mut pts = vec![(2.0, 13.5), (2.0, 7.0)];

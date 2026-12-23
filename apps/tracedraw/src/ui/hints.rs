@@ -324,6 +324,7 @@ impl Topic {
                 Tool::AttractRepel,
                 Tool::Smudge,
                 Tool::Roughen,
+                Tool::ObjectBrush,
                 Tool::Crop,
                 Tool::Knife,
                 Tool::SegmentDelete,

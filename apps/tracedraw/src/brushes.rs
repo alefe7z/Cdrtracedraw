@@ -73,6 +73,8 @@ pub struct StrokeBase {
     /// goes on from there, so a stroke at a given pressure draws out as
     /// far, and the pointed tip as sharp, however many moves it came in.
     pub smudge_nib: Option<Point>,
+    /// Object Brush: the objects in reach.
+    pub object: Option<Box<crate::object_brush::Stroke>>,
 }
 
 /// How far the few curves Smudge leaves may lie from the outline its
@@ -526,7 +528,10 @@ impl App {
     /// [`App::begin_brush_resize`]); Shift pressed later in a stroke swaps
     /// Attract and Repel and Twirl's turn.
     pub fn brush_input(&mut self, response: &Response, p: Point, mods: Modifiers) {
-        let held = matches!(self.tool, Tool::Twirl | Tool::AttractRepel);
+        let held = matches!(
+            self.tool,
+            Tool::Twirl | Tool::AttractRepel | Tool::ObjectBrush
+        );
         // Whether Shift was held when the button went down: the drag
         // starts a few points later.
         let shift_id = egui::Id::new("brush_press_shift");
@@ -591,6 +596,10 @@ impl App {
             && response.ctx.input(|i| i.pointer.primary_pressed());
         if response.drag_started_by(PointerButton::Primary) || pressed {
             if !matches!(self.drag, Drag::Node { .. }) {
+                if self.tool == Tool::ObjectBrush {
+                    self.object_brush_begin(p, mods.alt);
+                    return;
+                }
                 self.brush_begin(p);
             }
         }
@@ -616,6 +625,10 @@ impl App {
             } else {
                 0.0
             };
+            if self.tool == Tool::ObjectBrush {
+                self.object_brush_step(p, mods.alt || mods.shift, dt);
+                return;
+            }
             self.brush_step(p, mods.alt || mods.shift, dt);
         }
     }

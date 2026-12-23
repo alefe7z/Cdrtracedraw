@@ -188,6 +188,10 @@ pub struct ExportState {
     pub dxf_curves: usize,
     /// WMF: dashed outlines written as solid lines (#3819).
     pub wmf_solid_dashes: bool,
+    /// SVG: written as small as it goes (`slim_svg`).
+    pub svg_slim: bool,
+    /// HTML: pages that draw themselves on canvases with JavaScript.
+    pub html_canvas: bool,
 }
 
 impl Default for ExportState {
@@ -248,6 +252,8 @@ impl Default for ExportState {
             dxf_units: 0,
             dxf_curves: 0,
             wmf_solid_dashes: false,
+            svg_slim: false,
+            html_canvas: false,
         }
     }
 }
@@ -600,7 +606,7 @@ pub const SVG_TEXT_KEYS: [&str; 3] = [
     "dialog.svg_text_fonts",
 ];
 
-pub const EXPORT_FORMATS: [(&str, &str); 20] = [
+pub const EXPORT_FORMATS: [(&str, &str); 25] = [
     ("SVG", "svg"),
     ("PDF", "pdf"),
     ("PNG", "png"),
@@ -621,6 +627,11 @@ pub const EXPORT_FORMATS: [(&str, &str); 20] = [
     ("PRN", "prn"),
     ("JPEG XL", "jxl"),
     ("ICO", "ico"),
+    ("SVGZ", "svgz"),
+    ("XAML", "xaml"),
+    ("FXG", "fxg"),
+    ("Synfig", "sif"),
+    ("XCF", "xcf"),
 ];
 
 /// The kinds of AI file the export writes, as translation keys: the
@@ -656,6 +667,11 @@ pub fn export_patterns(ext: &str) -> &'static str {
         "psd" => "*.psd",
         "ps" => "*.ps",
         "prn" => "*.prn",
+        "svgz" => "*.svgz",
+        "xaml" => "*.xaml",
+        "fxg" => "*.fxg",
+        "sif" => "*.sif",
+        "xcf" => "*.xcf",
         _ => "*.*",
     }
 }
@@ -5599,6 +5615,8 @@ fn export_preview_key(app: &App, st: &ExportState) -> u64 {
     st.spreads.hash(&mut h);
     st.text_as_curves.hash(&mut h);
     st.svg_text.hash(&mut h);
+    st.svg_slim.hash(&mut h);
+    st.html_canvas.hash(&mut h);
     st.ai_version.hash(&mut h);
     st.quality.hash(&mut h);
     st.dpi.to_bits().hash(&mut h);
@@ -6316,7 +6334,9 @@ fn export_dialog(app: &mut App, ctx: &Context, st: &mut ExportState, close: &mut
                 });
                 let scripted = st.script.is_some();
                 let (_, ext) = EXPORT_FORMATS[st.format.min(EXPORT_FORMATS.len() - 1)];
-                let raster = !scripted && ((2..=7).contains(&st.format) || st.format == 15);
+                let raster = !scripted && ((2..=7).contains(&st.format)
+                    || st.format == 15
+                    || EXPORT_FORMATS.get(st.format).is_some_and(|f| f.1 == "xcf"));
                 if !scripted && ext == "ico" {
                     ui.horizontal(|ui| {
                         let label = ui.label(tr("docker.size"));
@@ -6554,6 +6574,12 @@ fn export_dialog(app: &mut App, ctx: &Context, st: &mut ExportState, close: &mut
                                 "dialog.svg_text_desc",
                             ));
                     });
+                    ui.checkbox(&mut st.svg_slim, tr("dialog.svg_slim"))
+                        .rich_tip(crate::ui::tips::keyed("dialog.svg_slim"));
+                }
+                if !scripted && EXPORT_FORMATS[st.format.min(EXPORT_FORMATS.len() - 1)].1 == "html" {
+                    ui.checkbox(&mut st.html_canvas, tr("dialog.html_canvas"))
+                        .rich_tip(crate::ui::tips::keyed("dialog.html_canvas"));
                 }
                 if !scripted && st.format == 1 {
                     ui.checkbox(&mut st.text_as_curves, tr("publish.text_as_curves"))

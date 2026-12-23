@@ -471,6 +471,22 @@ fn read_document(
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_default();
         Ok((tracedraw_io::plt::to_document(imported, &title), None))
+    } else if lower.ends_with(".cgm") || lower.ends_with(".fig") {
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let ids = &mut tracedraw_core::id::IdSource::default();
+        let imported = if lower.ends_with(".fig") {
+            tracedraw_io::fig::parse(&bytes, ids)?
+        } else {
+            tracedraw_io::cgm::parse(&bytes, ids)?
+        };
+        for w in &imported.warnings {
+            eprintln!("warning: {w}");
+        }
+        let title = std::path::Path::new(path)
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
+        Ok((tracedraw_io::plt::to_document(imported, &title), None))
     } else if lower.ends_with(".txt") || lower.ends_with(".rtf") || lower.ends_with(".docx") {
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
         let imported = if lower.ends_with(".rtf") {

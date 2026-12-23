@@ -178,7 +178,7 @@ impl App {
     pub fn tools3_input(&mut self, response: &Response, p: Point, mods: Modifiers) {
         match self.tool {
             Tool::FreeTransform => self.free_transform_input(response, p, mods),
-            Tool::AttractRepel | Tool::Smudge | Tool::Roughen => {
+            Tool::AttractRepel | Tool::Smudge | Tool::Roughen | Tool::ObjectBrush => {
                 self.brush_input(response, p, mods)
             }
             Tool::VariableOutline => self.variable_outline_input(response, p, mods),

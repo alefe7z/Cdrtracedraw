@@ -898,6 +898,9 @@ pub struct ExportPreset {
     pub dxf_units: usize,
     /// WMF: dashes as solid lines (#3819).
     pub wmf_solid_dashes: bool,
+    /// SVG written small, HTML drawn on canvases.
+    pub svg_slim: bool,
+    pub html_canvas: bool,
     /// Bitmaps: anti-aliasing (#3807); presets saved before have none
     /// and keep it on.
     pub anti_alias: bool,
@@ -953,6 +956,8 @@ impl ExportPreset {
             svg_text: st.svg_text,
             dxf_units: st.dxf_units,
             wmf_solid_dashes: st.wmf_solid_dashes,
+            svg_slim: st.svg_slim,
+            html_canvas: st.html_canvas,
             anti_alias: st.anti_alias,
         }
     }
@@ -1004,6 +1009,8 @@ impl ExportPreset {
             st.dxf_units = self.dxf_units;
         }
         st.wmf_solid_dashes = self.wmf_solid_dashes;
+        st.svg_slim = self.svg_slim;
+        st.html_canvas = self.html_canvas;
         st.anti_alias = self.anti_alias;
         self.apply_plt(st);
         self.apply_size(st);

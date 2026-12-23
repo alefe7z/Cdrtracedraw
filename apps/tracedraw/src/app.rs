@@ -1477,10 +1477,24 @@ pub struct Pivots {
     pub several: std::collections::HashMap<Vec<ShapeId>, (f64, f64)>,
 }
 
+/// Reads an HPGL, CGM or Xfig file, by what it holds.
+fn parse_line_drawing(
+    bytes: &[u8],
+    ids: &mut tracedraw_core::id::IdSource,
+) -> Result<tracedraw_io::plt::Imported, String> {
+    if tracedraw_io::fig::is_fig(bytes) {
+        tracedraw_io::fig::parse(bytes, ids)
+    } else if tracedraw_io::cgm::is_cgm(bytes) || bytes.starts_with(b"BEGMF") {
+        tracedraw_io::cgm::parse(bytes, ids)
+    } else {
+        tracedraw_io::plt::parse(bytes, ids)
+    }
+}
+
 /// The extensions File > Open reads.
 pub const OPEN_EXTENSIONS: &[&str] = &[
     "cdr", "cdt", "cdrt", "csl", "cmx", "tdraw", "svg", "svgz", "pdf", "ai", "eps", "ps", "prn",
-    "dxf", "psd", "psb", "emf", "wmf", "plt", "hpgl", "hgl", "txt", "rtf", "docx", "xlsx", "csv",
+    "dxf", "psd", "psb", "emf", "wmf", "plt", "hpgl", "hgl", "cgm", "fig", "txt", "rtf", "docx", "xlsx", "csv",
     "tsv", "pmd", "pm6", "p65",
 ];
 
@@ -1493,7 +1507,7 @@ pub const PICTURE_EXTENSIONS: &[&str] = &[
 /// filters).
 pub const IMPORT_EXTENSIONS: &[&str] = &[
     "cdr", "cdt", "cdrt", "csl", "cmx", "tdraw", "svg", "svgz", "pdf", "ai", "eps", "ps", "prn",
-    "dxf", "psd", "psb", "emf", "wmf", "plt", "hpgl", "hgl", "txt", "rtf", "docx", "xlsx", "csv",
+    "dxf", "psd", "psb", "emf", "wmf", "plt", "hpgl", "hgl", "cgm", "fig", "txt", "rtf", "docx", "xlsx", "csv",
     "tsv", "pmd", "pm6", "p65", "png", "jpg", "jpeg", "bmp", "gif", "webp", "tif", "tiff", "jxl",
 ];
 
@@ -2455,9 +2469,9 @@ pub struct App {
     pub fullscreen_preview: bool,
     pub preview_session: Option<crate::ui::preview::PreviewSession>,
     /// File > Print Preview, while it is open.
-    pub print_preview: Option<crate::ui::print_preview::PrintPreview>,
+    pub print_preview: Option<Box<crate::ui::print_preview::PrintPreview>>,
     /// The Print dialog's own preview, while it shows (#4837).
-    pub print_inline: Option<crate::ui::print_preview::InlinePreview>,
+    pub print_inline: Option<Box<crate::ui::print_preview::InlinePreview>>,
     /// The poster's tiles shown on the page, set in the Print dialog:
     /// the tiling and the print scale (#4562).
     pub print_tiles: Option<(crate::imposition::Tiling, f64)>,
@@ -2499,7 +2513,7 @@ pub struct App {
     /// it is read now.
     pub(crate) open_noticed: Option<PathBuf>,
     /// What that read gave, for the open it finishes.
-    pub opened_read: Option<(PathBuf, crate::opening::OpenRead)>,
+    pub opened_read: Option<Box<(PathBuf, crate::opening::OpenRead)>>,
     /// The next `.cdr` file opened is read even where it is damaged: the
     /// user asked to open it anyway (#4332).
     pub open_damaged_anyway: bool,
@@ -2612,7 +2626,7 @@ pub struct App {
     /// A setting Help > Search Commands found, framed on its page.
     pub options_highlight: Option<crate::ui::options::SettingHighlight>,
     /// What an open options dialog may change, for its Cancel button.
-    pub options_snapshot: Option<crate::ui::options::OptionsSnapshot>,
+    pub options_snapshot: Option<Box<crate::ui::options::OptionsSnapshot>>,
     /// Options > Customization > Commands: the commands listed and the one
     /// waiting for its keys.
     pub shortcut_editor: crate::ui::options::ShortcutEditor,
@@ -11443,6 +11457,8 @@ impl App {
             .add_filter(crate::i18n::tr("file.all_supported"), &all)
             .add_filter(crate::i18n::tr("file.images"), PICTURE_EXTENSIONS)
             .add_filter("HPGL plotter (*.plt, *.hpgl)", &["plt", "hpgl", "hgl"])
+            .add_filter("CGM (*.cgm)", &["cgm"])
+            .add_filter("Xfig (*.fig)", &["fig"])
             .add_filter("Text (*.txt, *.rtf, *.docx)", &["txt", "rtf", "docx"])
             .add_filter(
                 crate::i18n::tr("file.spreadsheets"),
@@ -11629,7 +11645,7 @@ impl App {
             return;
         }
         // A drawing read already off the interface's thread (#2849).
-        let opened_read: Option<crate::opening::OpenRead> = match self.opened_read.take() {
+        let opened_read: Option<crate::opening::OpenRead> = match self.opened_read.take().map(|b| *b) {
             Some((p, read))
                 if p == path && matches!(ext.as_str(), "tdraw" | "cdr" | "cmx" | "pdf" | "ai") =>
             {
@@ -11861,11 +11877,13 @@ impl App {
                     };
                     (doc, msg)
                 })
-        } else if matches!(ext.as_str(), "plt" | "hpgl" | "hgl") {
+        } else if matches!(ext.as_str(), "plt" | "hpgl" | "hgl" | "cgm" | "fig") {
+            let kind = ext.to_ascii_uppercase();
+            let is_plotter = !matches!(ext.as_str(), "cgm" | "fig");
             crate::files::read(&path)
                 .map_err(|e| e.to_string())
                 .and_then(|bytes| {
-                    tracedraw_io::plt::parse(&bytes, &mut tracedraw_core::id::IdSource::default())
+                    parse_line_drawing(&bytes, &mut tracedraw_core::id::IdSource::default())
                 })
                 .map(|imported| {
                     let title = path
@@ -11883,7 +11901,7 @@ impl App {
                         doc.pages[0].layers[0].shapes.push(shape);
                     }
                     doc.set_ids(ids);
-                    (doc, format!("HPGL: {n} stroke(s)"))
+                    (doc, format!("{}: {n} stroke(s)", if is_plotter { "HPGL".into() } else { kind }))
                 })
         } else if crate::spreadsheet_import::is_spreadsheet(&ext) {
             crate::spreadsheet_import::read_sheet(&path).map(|(rows, source)| {
@@ -12284,6 +12302,8 @@ impl App {
                         | "plt"
                         | "hpgl"
                         | "hgl"
+                        | "cgm"
+                        | "fig"
                         | "txt"
                         | "rtf"
                         | "docx"
@@ -13438,7 +13458,7 @@ impl App {
             return true;
         };
         if let Some(job) = self.opening.take() {
-            self.opened_read = Some((job.path.clone(), read));
+            self.opened_read = Some(Box::new((job.path.clone(), read)));
             self.open_path_with_password(job.path, &job.password);
             self.opened_read = None;
         }
@@ -13569,7 +13589,7 @@ impl App {
             st.looking_for_printers = true;
             self.fetch_printers(crate::printers::system_printers);
         }
-        self.print_preview = Some(crate::ui::print_preview::PrintPreview::new(st));
+        self.print_preview = Some(Box::new(crate::ui::print_preview::PrintPreview::new(st)));
     }
 
     pub fn import(&mut self) {
@@ -13594,6 +13614,8 @@ impl App {
         dialog
             .set_title(crate::files::Dialog::command_title("menu.file.import"))
             .add_filter("HPGL plotter (*.plt, *.hpgl)", &["plt", "hpgl", "hgl"])
+            .add_filter("CGM (*.cgm)", &["cgm"])
+            .add_filter("Xfig (*.fig)", &["fig"])
             .add_filter("Text (*.txt, *.rtf, *.docx)", &["txt", "rtf", "docx"])
             .add_filter(
                 crate::i18n::tr("file.spreadsheets"),
@@ -13713,7 +13735,7 @@ impl App {
             self.import_metafile(&path);
             return;
         }
-        if matches!(ext.as_str(), "plt" | "hpgl" | "hgl") {
+        if matches!(ext.as_str(), "plt" | "hpgl" | "hgl" | "cgm" | "fig") {
             self.import_plt(&path);
             return;
         }
@@ -13993,7 +14015,9 @@ impl App {
                 tracedraw_io::dxf::parse(&text, &mut IdSource::default())?.shapes
             }
             "emf" | "wmf" => tracedraw_io::emf::parse(&bytes()?, &mut IdSource::default())?.shapes,
-            "plt" | "hpgl" | "hgl" => tracedraw_io::plt::parse(&bytes()?, &mut IdSource::default())?.shapes,
+            "plt" | "hpgl" | "hgl" | "cgm" | "fig" => {
+                parse_line_drawing(&bytes()?, &mut IdSource::default())?.shapes
+            }
             "eps" | "ps" => tracedraw_io::eps_import::parse(&bytes()?, &mut IdSource::default())?.shapes,
             "psd" | "psb" => tracedraw_io::psd::parse(&bytes()?, &mut IdSource::default())?.shapes,
             "cdr" | "cmx" => first_page(Self::open_cdr(path)?.0),
@@ -14165,7 +14189,7 @@ impl App {
         let parsed = crate::files::read(path)
             .map_err(|e| e.to_string())
             .and_then(|bytes| {
-                tracedraw_io::plt::parse(&bytes, &mut tracedraw_core::id::IdSource::default())
+                parse_line_drawing(&bytes, &mut tracedraw_core::id::IdSource::default())
             });
         match parsed {
             Ok(imported) => {
@@ -17545,7 +17569,7 @@ mod tests {
         assert!(!app.settings_changed());
         // Options open: autosave waits; after the dialog closes the first
         // look sees the change and writes it.
-        app.options_snapshot = Some(crate::ui::options::OptionsSnapshot::take(&app));
+        app.options_snapshot = Some(Box::new(crate::ui::options::OptionsSnapshot::take(&app)));
         app.polygon_points = 9;
         app.autosave_settings(None);
         assert!(app.settings_written.is_none() && !app.settings_pending);
@@ -18538,10 +18562,10 @@ mod tests {
             bitmap_scale: Some(0.5),
             ..Default::default()
         };
-        app.opened_read = Some((
+        app.opened_read = Some(Box::new((
             path.clone(),
             Ok(crate::opening::OpenedFile::Cdr(doc, Box::new(report))),
-        ));
+        )));
         app.open_path_with_password(path.clone(), "");
         app.save_to(path.clone());
         assert!(
@@ -18565,7 +18589,7 @@ mod tests {
             free: 5_000_000_000,
         });
         let pages = app.doc().pages.len();
-        app.opened_read = Some((path.clone(), Err(reason.clone())));
+        app.opened_read = Some(Box::new((path.clone(), Err(reason.clone()))));
         app.open_path(path);
         assert!(matches!(&app.dialog, crate::ui::dialogs::Dialog::OpenDrawingError(text)
             if text.contains("large.cdr") && text.contains(&reason)));
@@ -18586,7 +18610,7 @@ mod tests {
         drop(f);
         let mut app = App::headless();
         app.save_on_worker = true;
-        app.opened_read = Some((path.clone(), Err("unreadable".into())));
+        app.opened_read = Some(Box::new((path.clone(), Err("unreadable".into()))));
         app.open_path_with_password(path.clone(), "");
         assert!(app.open_notice.is_none(), "read again after its notice");
         assert!(app.opening.is_none());

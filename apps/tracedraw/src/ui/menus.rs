@@ -5374,6 +5374,18 @@ fn effects_menu(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
+        sub(ui, "menu.object_brush.menu", |ui| {
+            access::without(|| {
+                for w in crate::object_brush::Work::ALL {
+                    let on = app.tool == crate::tools::Tool::ObjectBrush
+                        && app.brush.object.work == w;
+                    if check(ui, w.key(), "", on) {
+                        app.brush.object.work = w;
+                        app.set_tool(crate::tools::Tool::ObjectBrush);
+                    }
+                }
+            });
+        });
         sub(ui, "menu.effects.quick_colors", |ui| {
             access::without(|| {
                 for how in crate::path_fx::QuickColor::ALL {

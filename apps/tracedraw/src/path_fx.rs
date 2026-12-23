@@ -1691,7 +1691,7 @@ impl QuickColor {
     }
 }
 
-fn to_hsl([r, g, b]: [f64; 3]) -> [f64; 3] {
+pub(crate) fn to_hsl([r, g, b]: [f64; 3]) -> [f64; 3] {
     let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
     let (l, d) = ((hi + lo) / 2.0, hi - lo);
     if d < 1e-9 {
@@ -1707,7 +1707,7 @@ fn to_hsl([r, g, b]: [f64; 3]) -> [f64; 3] {
     [h / 6.0, d / (1.0 - (2.0 * l - 1.0).abs()).max(1e-9), l]
 }
 
-fn from_hsl([h, s, l]: [f64; 3]) -> [f64; 3] {
+pub(crate) fn from_hsl([h, s, l]: [f64; 3]) -> [f64; 3] {
     let a = s * l.min(1.0 - l);
     let f = |n: f64| {
         let k = (n + h * 12.0).rem_euclid(12.0);

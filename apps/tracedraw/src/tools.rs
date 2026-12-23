@@ -17,6 +17,7 @@ pub enum Tool {
     AttractRepel,
     Smudge,
     Roughen,
+    ObjectBrush,
     VariableOutline,
     Join,
     // Crop group
@@ -118,6 +119,7 @@ pub const GROUPS: &[ToolGroup] = &[
             Tool::AttractRepel,
             Tool::Smudge,
             Tool::Roughen,
+            Tool::ObjectBrush,
         ],
         hidden: false,
     },
@@ -235,7 +237,7 @@ pub const GROUPS: &[ToolGroup] = &[
 ];
 
 impl Tool {
-    pub const ALL: [Tool; 71] = [
+    pub const ALL: [Tool; 72] = [
         Tool::Pick,
         Tool::FreeformPick,
         Tool::FreeTransform,
@@ -246,6 +248,7 @@ impl Tool {
         Tool::AttractRepel,
         Tool::Smudge,
         Tool::Roughen,
+        Tool::ObjectBrush,
         Tool::VariableOutline,
         Tool::Join,
         Tool::Crop,
@@ -322,6 +325,7 @@ impl Tool {
             Tool::AttractRepel => "attract_repel",
             Tool::Smudge => "smudge",
             Tool::Roughen => "roughen",
+            Tool::ObjectBrush => "object_brush",
             Tool::VariableOutline => "variable_outline",
             Tool::Join => "join",
             Tool::Crop => "crop",
@@ -523,6 +527,7 @@ impl Tool {
                 | Tool::AttractRepel
                 | Tool::Smudge
                 | Tool::Roughen
+                | Tool::ObjectBrush
         )
     }
 

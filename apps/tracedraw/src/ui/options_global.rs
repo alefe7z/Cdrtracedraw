@@ -122,7 +122,7 @@ pub fn file_formats_page(app: &mut App, ui: &mut Ui) {
             "opt.formats_vector",
             &[
                 "cdr", "cdt", "cdrt", "cmx", "svg", "svgz", "pdf", "ai", "eps", "ps", "prn", "dxf",
-                "emf", "wmf", "plt", "hpgl", "hgl",
+                "emf", "wmf", "plt", "hpgl", "hgl", "cgm", "fig",
             ],
         ),
         ("opt.formats_text", &["txt", "rtf", "docx"]),

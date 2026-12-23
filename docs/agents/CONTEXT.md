@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Claude | Inkscape functions, stages 3 to 6: Object Brush (`object_brush.rs`), formats (`crates/io` flat, xcf, cgm, fig, slim_svg), web slices, SVG fonts, live path effects, turned view | 2026-12-23 | Large `App` fields are boxed now; the test stack has about 290 KB to spare |
 
 ## Notes for other agents
 

@@ -587,7 +587,8 @@ pub fn for_tool_with_ctrl(
         | Tool::Twirl
         | Tool::AttractRepel
         | Tool::Smudge
-        | Tool::Roughen => ToolCursor::Nib {
+        | Tool::Roughen
+        | Tool::ObjectBrush => ToolCursor::Nib {
             radius: nib_px(app.brush_radius, app.view.zoom()),
             square: false,
         },

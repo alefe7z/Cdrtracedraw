@@ -358,6 +358,7 @@ pub fn tool_topic(t: Tool) -> &'static str {
         Tool::AttractRepel => "lines-shapes/distortion-tools#attract-repel",
         Tool::Smudge => "lines-shapes/distortion-tools#smudge",
         Tool::Roughen => "lines-shapes/distortion-tools#roughen",
+        Tool::ObjectBrush => "lines-shapes/distortion-tools#object-brush",
         Tool::VariableOutline => "lines-shapes/outlines#variable-outline",
         Tool::Crop => "lines-shapes/cut-and-erase#crop",
         Tool::Knife => "lines-shapes/cut-and-erase#knife",

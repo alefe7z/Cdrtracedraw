@@ -2851,6 +2851,7 @@ impl App {
             | Tool::AttractRepel
             | Tool::Smudge
             | Tool::Roughen
+            | Tool::ObjectBrush
             | Tool::VariableOutline
             | Tool::Join
             | Tool::SegmentDelete

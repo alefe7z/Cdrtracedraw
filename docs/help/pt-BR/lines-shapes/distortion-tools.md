@@ -74,3 +74,14 @@ frestas brancas entre elas.
   elas, como a borda de uma pétala ou de uma toalhinha de renda.
 - **Amassada**: ondas suaves para dentro e para fora ao acaso; o contorno
   continua liso.
+
+## Pincel de objetos {#object-brush}
+
+A ferramenta [[tool.object_brush]] muda objetos inteiros quando a ponta passa
+sobre eles: só os selecionados, ou todos os que ela tocar quando nada está
+selecionado. A lista da barra de propriedades diz o que ela faz: pintar,
+clarear, escurecer, avivar ou apagar as cores, variá-las, ou mover, juntar,
+espalhar, aumentar, girar, deixar transparente, desfocar, copiar e remover os
+objetos. **Força** define quanto uma passada faz; em 100%, Pintar dá a cor exata
+de uma vez. Segure <kbd>Alt</kbd> para o contrário. O traço inteiro é um único
+Desfazer. As cores especiais ficam como estão.

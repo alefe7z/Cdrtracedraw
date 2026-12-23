@@ -745,9 +745,21 @@ fn document_file_with(
         }
         // Every exported page; a print file is the same PostScript.
         "ps" | "prn" => tracedraw_io::eps::document_to_ps(doc).into_bytes(),
+        "html" if st.html_canvas => {
+            tracedraw_io::flat::document_to_canvas_html(doc)?.into_bytes()
+        }
         "html" => tracedraw_io::html::document_to_html(doc).into_bytes(),
         other => return Err(format!("{other}: not a format of several pages")),
     })
+}
+
+/// `bytes` packed as a `.gz` file, which is what an `.svgz` is.
+fn gzip(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    use std::io::Write as _;
+    let mut w = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+    w.write_all(bytes)
+        .and_then(|()| w.finish())
+        .map_err(|e| e.to_string())
 }
 
 /// The file of page `k` of `doc` in a format that holds one page; `icc`
@@ -762,7 +774,20 @@ fn page_file(
     let output = tracedraw_io::for_output(doc);
     let doc = output.as_ref();
     Ok(match ext {
-        "svg" => tracedraw_io::svg::page_to_svg_with(doc, k, &st.svg_options()).into_bytes(),
+        "svg" | "svgz" => {
+            let svg = tracedraw_io::svg::page_to_svg_with(doc, k, &st.svg_options());
+            if ext == "svgz" {
+                gzip(tracedraw_io::slim_svg::slim(&svg).as_bytes())?
+            } else if st.svg_slim {
+                tracedraw_io::slim_svg::slim(&svg).into_bytes()
+            } else {
+                svg.into_bytes()
+            }
+        }
+        "xaml" => tracedraw_io::flat::page_to_xaml(doc, k)?.into_bytes(),
+        "fxg" => tracedraw_io::flat::page_to_fxg(doc, k)?.into_bytes(),
+        "sif" => tracedraw_io::flat::page_to_sif(doc, k)?.into_bytes(),
+        "xcf" => tracedraw_io::xcf::page_to_xcf(doc, k, st.render_dpi()).ok_or("render failed")?,
         "eps" => tracedraw_io::eps::page_to_eps(doc, k).into_bytes(),
         // The classic AI file: one artboard, so one page per file (#1728).
         "ai" if st.classic_ai() => tracedraw_io::ai::page_to_ai8(doc, k).into_bytes(),

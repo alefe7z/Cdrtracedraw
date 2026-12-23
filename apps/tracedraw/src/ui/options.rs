@@ -516,7 +516,7 @@ const LIST_ROW: f32 = 25.0;
 /// OK and Cancel at the bottom right. Cancel puts back what it changed.
 pub fn options_dialog(app: &mut App, ctx: &Context, close: &mut bool) {
     if app.options_snapshot.is_none() {
-        app.options_snapshot = Some(OptionsSnapshot::take(app));
+        app.options_snapshot = Some(Box::new(OptionsSnapshot::take(app)));
     }
     let set = app.options_page.set();
     let mut ok = false;
