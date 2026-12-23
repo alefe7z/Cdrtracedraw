@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-23 · [Braço IK/FK e articulação móvel](2026-12-23-arm.md) · codex/animation-rig
 - 2026-12-23 · [Curvas, articulação e intercâmbio de animações](2026-12-23-motion-interchange.md) · codex/animation-rig
 - 2026-12-23 · [Física e vídeo](2026-12-23-fisica-video.md)
 - 2026-12-23 · [Interface de animação](2026-12-23-animacao-ui.md)
