@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/animation-rig`
-- Last commit before this one: `bbabe3962 Update the agents' status file`
-- Commits on the branch: 3638
+- Last commit before this one: `eea34d865 Bake 2D rigid body simulations and export MP4 and WebM through FFmpeg`
+- Commits on the branch: 3639
 
 ## Last 20 commits
 
+- `eea34d865` 2026-12-23 09:14 Alefe Miranda Silveira: Bake 2D rigid body simulations and export MP4 and WebM through FFmpeg
 - `d89ca11eb` 2026-12-23 08:42 Alefe Miranda Silveira: Record animation workspace screenshots and verification
 - `8b09094a5` 2026-12-23 08:42 Alefe Miranda Silveira: Dock the animation timeline, inspector and interactive easing graph
 - `272fca8e0` 2026-12-23 07:58 Alefe Miranda Silveira: Document animation research, captures and test results
@@ -23,18 +24,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `134414835` 2026-12-21 15:23 Claude: Fit Split Objects in: boxed state, tips, panel catalog, translations
 - `c7624e1fb` 2026-12-21 13:59 Claude: Merge branch 'codex/split-objects' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `893070da2` 2026-12-21 10:50 Alefe Miranda Silveira: Record publication of the split objects branch
-- `1bf3a8983` 2026-12-21 10:40 Alefe Miranda Silveira: Document split docker commands and verification
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (4)
-- `docs/agents/CONTEXT.md` (2)
-- `apps/tracedraw/src/ui/motion.rs` (2)
+- `docs/agents/handoffs/README.md` (3)
+- `apps/tracedraw/src/ui/motion.rs` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `apps/tracedraw/src/help_shots.rs` (2)
-- `apps/tracedraw/lang/pt-BR.toml` (2)
-- `apps/tracedraw/lang/en.toml` (2)
-- `docs/agents/handoffs/2026-12-23-remover-cor-preenchimento-contorno.md` (1)
 - `docs/agents/handoffs/2026-12-23-motor.md` (1)
 - `docs/agents/handoffs/2026-12-23-motor-motor.png` (1)
 - `docs/agents/handoffs/2026-12-23-motor-menu.png` (1)
@@ -46,9 +44,14 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-23-animacao-ui-gear.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-tempo.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-rig.png` (1)
+- `docs/agents/CONTEXT.md` (1)
 - `crates/core/src/document.rs` (1)
+- `apps/tracedraw/src/ui/motion/video.rs` (1)
+- `apps/tracedraw/src/ui/motion/physics.rs` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/app.rs` (1)
+- `apps/tracedraw/Cargo.toml` (1)
+- `Cargo.lock` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -58,11 +61,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  Cargo.lock
-    M  apps/tracedraw/Cargo.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/ui/motion.rs
-    A  apps/tracedraw/src/ui/motion/physics.rs
-    A  apps/tracedraw/src/ui/motion/video.rs
+    A  docs/agents/handoffs/2026-12-23-fisica-video.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
