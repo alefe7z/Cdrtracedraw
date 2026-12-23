@@ -923,12 +923,26 @@ fn shown(v: f64, unit: u8) -> String {
             format!("{:04}-{:02}-{:02}", 100 * (n - 49) + i + l, j + 2 - 12 * l, day)
         }
         33 => format!("{}%", plain(v * 100.0)),
+        // Spans of time are kept in days.
+        43 => format!("{} ew.", plain(v / 7.0)),
+        44 => format!("{} ed.", plain(v)),
+        45 => format!("{} eh.", plain(v * 24.0)),
+        46 => format!("{} em.", plain(v * 1440.0)),
+        47 => format!("{} es.", plain(v * 86_400.0)),
         50 => format!("{} pt", plain(v * 72.0)),
+        51 => format!("{} p", plain(v * 6.0)),
+        // Didots of 0.375 mm, twelve to a cicero.
+        53 => format!("{} d", plain(v * 25.4 / 0.375)),
+        54 => format!("{} c", plain(v * 25.4 / 4.5)),
         65 => format!("{} in", plain(v)),
         66 => format!("{} ft", plain(v / 12.0)),
+        68 => format!("{} mi", plain(v / 63_360.0)),
         69 => format!("{} cm", plain(v * 2.54)),
         70 => format!("{} mm", plain(v * 25.4)),
         71 => format!("{} m", plain(v * 0.0254)),
+        72 => format!("{} km", plain(v * 0.000_025_4)),
+        75 => format!("{} yd", plain(v / 36.0)),
+        76 => format!("{} nm.", plain(v * 0.0254 / 1852.0)),
         81 => format!("{}°", plain(v.to_degrees())),
         _ => plain(v),
     }
@@ -1048,6 +1062,9 @@ mod tests {
         assert_eq!(shown(45_000.0, 40), "2023-03-15");
         assert_eq!(shown(1.0, 70), "25.4 mm");
         assert_eq!(shown(0.5, 33), "50%");
+        assert_eq!(shown(39_370.078_740_157_48, 72), "1 km");
+        assert_eq!(shown(63_360.0, 68), "1 mi");
+        assert_eq!(shown(1.0 / 24.0, 45), "1 eh.");
     }
 
     #[test]

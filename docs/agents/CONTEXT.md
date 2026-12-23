@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Claude | Inkscape functions, stage 7: perspective box tool, Spiro, pixel art trace, stitches, own fractal, triangle by measures, vary values, WPG and Visio import, ODG/POV-Ray/PSTricks export, colour blindness view, SVG code editor | 2026-12-23 | New files mostly; touches `path_fx.rs`, `ui/menus.rs`, `EXPORT_FORMATS`, `Tool` |
 
 ## Notes for other agents
 
@@ -202,6 +201,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-23 Claude: [Inkscape functions, stage 7: perspective box, Spiro, stitches, pixel art, vary values, object code, triangle, colour blindness, Visio, WPG, ODG, POV-Ray, PSTricks](handoffs/2026-12-23-inkscape-etapa-7.md); full suite 5381 ok. Beside a group member use `PlaceBeside`, not `OrderRelative`.
 - 2026-12-23 Claude: [Inkscape functions, stages 3 to 6: Object Brush, live path effects, more formats, web slices, fonts from objects, turned view](handoffs/2026-12-23-inkscape-etapas-3-a-6.md); full suite 5363 ok. Drops from panels onto the page go through `App::page_at`.
 - 2026-12-23 Claude: [Inkscape functions, stage 2: Ready Effects gallery, 90 editable looks](handoffs/2026-12-23-efeitos-prontos.md); full suite 5351 ok. New `App` fields must be boxed (test stack).
 - 2026-12-23 Claude: [functions of Inkscape 1.4.4, stage 1: path effects, quick colours, arrangements, technical shapes, single-line text, braille, previous and next zoom](handoffs/2026-12-23-funcoes-do-inkscape.md); full suite 5348 ok.

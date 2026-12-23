@@ -918,10 +918,7 @@ impl Draw<'_> {
             _ => 1.2 * largest,
         };
         let whole: String = spans.iter().map(|s| s.text.as_str()).collect();
-        let rows: f64 = whole
-            .split('\n')
-            .map(|l| ((l.chars().count() as f64 * largest * 0.5) / wide).ceil().max(1.0))
-            .sum();
+        let rows = lines(&whole, wide / (largest * 0.5));
         let tall = rows * spacing;
         let top = match s.num(Of::Text, "VerticalAlign", 1.0) as i64 {
             0 => y1,
@@ -935,7 +932,10 @@ impl Draw<'_> {
             space_after: pa("SpAfter").unwrap_or(0.0).clamp(0.0, 100.0) * 25.4,
             ..Default::default()
         };
-        let tall = tall.max(top - y0).max(largest) + 0.2 * largest;
+        // Room below for letters wider than thought: a frame hides what
+        // does not fit.
+        let most = (lines(&whole, wide / (largest * 0.65)) + 1.0) * spacing;
+        let tall = most.max(top - y0).max(largest) + 0.2 * largest;
         let mut o = self.new(ShapeKind::Text {
             spans,
             origin: Point::new(b.0, top - tall),
@@ -1555,6 +1555,28 @@ pub fn parse(b: &[u8], ids: &mut IdSource) -> Result<Imported, String> {
     Ok(all)
 }
 
+/// How many lines the text breaks into at its spaces, `wide` letters to
+/// a line.
+fn lines(text: &str, wide: f64) -> f64 {
+    text.split('\n')
+        .map(|line| {
+            let (mut rows, mut at) = (1.0, 0.0);
+            for word in line.split(' ') {
+                let n = word.chars().count() as f64;
+                if at > 0.0 && at + n > wide {
+                    rows += 1.0;
+                    at = 0.0;
+                }
+                if n > wide {
+                    rows += (n / wide).ceil() - 1.0;
+                }
+                at += n + 1.0;
+            }
+            rows
+        })
+        .sum()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1648,5 +1670,13 @@ mod tests {
             assert!(!is_visio(b));
             assert!(parse(b, &mut IdSource::default()).is_err());
         }
+    }
+
+    #[test]
+    fn words_go_to_the_next_line_whole() {
+        assert_eq!(lines("one two three", 7.0), 2.0);
+        assert_eq!(lines("one\ntwo", 7.0), 2.0);
+        assert_eq!(lines("abcdefghij", 5.0), 2.0);
+        assert_eq!(lines("", 5.0), 1.0);
     }
 }
