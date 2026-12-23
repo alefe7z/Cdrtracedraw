@@ -2,7 +2,7 @@
 
 ## 1. Metadados
 
-- **Status:** EM VERIFICAÇÃO (bateria completa rodando)
+- **Status:** CONCLUÍDO (etapa 1)
 - **Objetivo:** acrescentar ao CD Draw o que o Inkscape 1.4.4 tem e ele não tinha, sem mudar nada do que já existe (pedido do dono em 2026-12-23).
 - **Referência:** código da etiqueta `INKSCAPE_1_4_4` (`dcaf3e7d9`) e das extensões, do GitLab do projeto; usado para listar funções e tirar as fontes. Não está no repositório.
 - **Branch:** `claude/dazzling-gauss-f5ilgt`
@@ -27,7 +27,8 @@
 - Testes ligados (`path_fx`, `single_line`, `shape_gen`, `i18n`, `tip_audit`, `keynav`, `dialogs`, `ui::menus`): 235 ok, 0 falhas.
 - Na tela (Xvfb, pt-BR): fractalizar e régua com prévia e resultado, texto de traço único, menu Efeitos, os 6 geradores no painel, Zoom anterior e próximo, Braille, remover sobreposições, distribuir em círculo e numerar nós.
 - Raio automático de Distribuir em círculo corrigido (os cantos encostavam) depois de visto na tela; teste novo; `path_fx` 14 ok.
-- `cargo test -p tracedraw --lib` (bateria completa): em andamento.
+- `cargo test -p tracedraw --lib` (bateria completa, código final): 5348 ok, 0 falhas, 90 ignorados.
+- `scripts/linux/offline_check.sh`: desenha, continua aberto, nenhum socket de rede (rodado antes de Zoom anterior e próximo).
 
 ## 5. Riscos, Pendências e Próxima Ação
 

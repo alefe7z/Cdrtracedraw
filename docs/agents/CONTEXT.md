@@ -101,7 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Claude | Functions Inkscape has and CD Draw lacks, written anew: Shape Generator kinds (`shape_gen_tech.rs`), path, arrange, colour and text commands (`path_fx.rs`), menus, 24 lang files | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
+| Claude | Inkscape functions, stage 2: turning and mirroring the view of the page (`view.rs`, canvas drawing and pointer, rulers, View menu) | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
 
 ## Notes for other agents
 
@@ -202,6 +202,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-23 Claude: [functions of Inkscape 1.4.4, stage 1: path effects, quick colours, arrangements, technical shapes, single-line text, braille, previous and next zoom](handoffs/2026-12-23-funcoes-do-inkscape.md); full suite 5348 ok.
 - 2026-12-23 Claude: [Edit > Repeat Size: the selected objects take the size of the last object worked on](handoffs/2026-12-23-repetir-tamanho.md); full suite 5324 ok.
 - 2026-12-23 Claude: [upstream v0.61.1, v0.62.0, v0.63.0 and later commits merged (bb52b0e0d); CD Draw's side kept, new options off, treat_all_filled stays off](handoffs/2026-12-23-fusao-upstream-0630.md); full suite 5321 ok.
 - 2026-12-23 Claude: [Object > Remove Fill Color and Remove Outline Color, commands that take a shortcut](handoffs/2026-12-23-remover-cor-preenchimento-contorno.md); full suite 5217 ok.

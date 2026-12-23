@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `2bdfdc0ef Path effects, quick colours, arrangements, technical shapes and single-line text`
-- Commits on the branch: 3324
+- Last commit before this one: `57fe23147 Previous Zoom and Next Zoom; an icon for the path effects' Another button`
+- Commits on the branch: 3325
 
 ## Last 20 commits
 
+- `57fe23147` 2026-12-23 12:59 Claude: Previous Zoom and Next Zoom; an icon for the path effects' Another button
 - `2bdfdc0ef` 2026-12-23 12:38 Claude: Path effects, quick colours, arrangements, technical shapes and single-line text
 - `d1a7ec57b` 2026-12-23 11:55 Claude: Handoff: Repeat Size verified, claim closed
 - `a837fb0a4` 2026-12-23 11:34 Claude: Edit > Repeat Size: the size of the last object worked on
@@ -27,81 +28,48 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `a303202a2` 2026-12-22 20:08 TraceDraw Maintainers: Corner scaling mirrors along the diagonal; one Backspace per press
 - `ff4586631` 2026-12-22 19:23 TraceDraw Maintainers: CHANGELOG: .cdr paragraph lines keep their alignment (#5740)
 - `d001f9802` 2026-12-22 19:23 HrshD1eux: CDR export: keep paragraph alignment on lines written without frames
-- `437a637dc` 2026-12-22 19:18 TraceDraw Maintainers: Justified line breaks, paragraph to artistic lines, PDF lattice shading
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (3)
+- `apps/tracedraw/src/ui/menus.rs` (3)
+- `apps/tracedraw/lang/zh-TW.toml` (3)
+- `apps/tracedraw/lang/zh-CN.toml` (3)
+- `apps/tracedraw/lang/vi.toml` (3)
+- `apps/tracedraw/lang/uk.toml` (3)
+- `apps/tracedraw/lang/tr.toml` (3)
+- `apps/tracedraw/lang/ru.toml` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/pl.toml` (3)
+- `apps/tracedraw/lang/nl.toml` (3)
+- `apps/tracedraw/lang/lo.toml` (3)
+- `apps/tracedraw/lang/ko.toml` (3)
+- `apps/tracedraw/lang/ja.toml` (3)
+- `apps/tracedraw/lang/it.toml` (3)
+- `apps/tracedraw/lang/id.toml` (3)
+- `apps/tracedraw/lang/hu.toml` (3)
+- `apps/tracedraw/lang/hi.toml` (3)
+- `apps/tracedraw/lang/fr.toml` (3)
+- `apps/tracedraw/lang/es.toml` (3)
+- `apps/tracedraw/lang/eo.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
+- `apps/tracedraw/lang/de.toml` (3)
+- `apps/tracedraw/lang/cs.toml` (3)
+- `apps/tracedraw/lang/bn.toml` (3)
+- `apps/tracedraw/lang/ar.toml` (3)
+- `docs/features.md` (2)
 - `docs/agents/handoffs/2026-12-23-repetir-tamanho.md` (2)
-- `apps/tracedraw/src/ui/menus.rs` (2)
-- `apps/tracedraw/src/i18n.rs` (2)
-- `apps/tracedraw/lang/zh-TW.toml` (2)
-- `apps/tracedraw/lang/zh-CN.toml` (2)
-- `apps/tracedraw/lang/vi.toml` (2)
-- `apps/tracedraw/lang/uk.toml` (2)
-- `apps/tracedraw/lang/tr.toml` (2)
-- `apps/tracedraw/lang/ru.toml` (2)
-- `apps/tracedraw/lang/pt-BR.toml` (2)
-- `apps/tracedraw/lang/pl.toml` (2)
-- `apps/tracedraw/lang/nl.toml` (2)
-- `apps/tracedraw/lang/lo.toml` (2)
-- `apps/tracedraw/lang/ko.toml` (2)
-- `apps/tracedraw/lang/ja.toml` (2)
-- `apps/tracedraw/lang/it.toml` (2)
-- `apps/tracedraw/lang/id.toml` (2)
-- `apps/tracedraw/lang/hu.toml` (2)
-- `apps/tracedraw/lang/hi.toml` (2)
-- `apps/tracedraw/lang/fr.toml` (2)
-- `apps/tracedraw/lang/es.toml` (2)
-- `apps/tracedraw/lang/eo.toml` (2)
-- `apps/tracedraw/lang/en.toml` (2)
-- `apps/tracedraw/lang/de.toml` (2)
-- `apps/tracedraw/lang/cs.toml` (2)
-- `apps/tracedraw/lang/bn.toml` (2)
-- `apps/tracedraw/lang/ar.toml` (2)
-- `docs/features.md` (1)
+- `docs/agents/handoffs/2026-12-23-funcoes-do-inkscape.md` (2)
 
 ## Open claims (from CONTEXT.md)
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Claude | Functions Inkscape has and CD Draw lacks, written anew: Shape Generator kinds (`shape_gen_tech.rs`), path, arrange, colour and text commands (`path_fx.rs`), menus, 24 lang files | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
+| Claude | Inkscape functions, stage 2: turning and mirroring the view of the page (`view.rs`, canvas drawing and pointer, rulers, View menu) | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/ar.toml
-    M  apps/tracedraw/lang/bn.toml
-    M  apps/tracedraw/lang/cs.toml
-    M  apps/tracedraw/lang/de.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/eo.toml
-    M  apps/tracedraw/lang/es.toml
-    M  apps/tracedraw/lang/fr.toml
-    M  apps/tracedraw/lang/hi.toml
-    M  apps/tracedraw/lang/hu.toml
-    M  apps/tracedraw/lang/id.toml
-    M  apps/tracedraw/lang/it.toml
-    M  apps/tracedraw/lang/ja.toml
-    M  apps/tracedraw/lang/ko.toml
-    M  apps/tracedraw/lang/lo.toml
-    M  apps/tracedraw/lang/nl.toml
-    M  apps/tracedraw/lang/pl.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/lang/ru.toml
-    M  apps/tracedraw/lang/tr.toml
-    M  apps/tracedraw/lang/uk.toml
-    M  apps/tracedraw/lang/vi.toml
-    M  apps/tracedraw/lang/zh-CN.toml
-    M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/app.rs
-    M  apps/tracedraw/src/interaction.rs
-    M  apps/tracedraw/src/lib.rs
-    M  apps/tracedraw/src/path_fx.rs
-    M  apps/tracedraw/src/ui/btn_icons.rs
-    M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/path_fx_dialog.rs
-    A  apps/tracedraw/src/zoom_trail.rs
+    M  docs/agents/CONTEXT.md
     M  docs/agents/handoffs/2026-12-23-funcoes-do-inkscape.md
-    M  docs/features.md
     ?? docs/agents/STATUS.md.tmp
