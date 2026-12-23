@@ -26,3 +26,26 @@
 - **Efeitos colaterais potenciais:** ações compartilhadas em outras barras herdam o desenho. O alinhamento pode deslocar a origem até meio pixel por eixo.
 - **Pendências/Bloqueios:** validação integrada, espaço local limitado para a compilação completa.
 - **Próximo passo recomendado:** validar a barra em 100%, 125%, 150% e 200%, temas claro e escuro e estados desativados antes da integração.
+
+## RELATÓRIO DE HANDOFF — captura integrada
+### 1. Metadados
+- **Status:** CONCLUÍDO
+- **Objetivo da Tarefa:** Mostrar a barra real sem seleção.
+- **Escopo Afetado:** codex/toolbar-svg, base 524a20090.
+### 2. Alterações Executadas (Diff Lógico)
+- **Alvo:** docs/agents/handoffs/barra-svg-pt-BR.png. **Ação:** CRIADO. **Mudança:** captura de 1400 × 180 px em português.
+- **Alvo:** docs/agents/handoffs/2026-12-23-toolbar-svg.md. **Ação:** MODIFICADO. **Mudança:** evidência integrada adicionada à amostra isolada.
+
+![Barras renderizadas no CD Draw](barra-svg-pt-BR.png)
+
+### 3. Decisões Técnicas e Invariantes (Não Quebrar)
+- **Por que esta abordagem:** usar a interface real via ui::root em Linux. No teste reference_catalog_shot_toolbar em apps/tracedraw/src/help_shots.rs, inserir temporariamente app.select(vec![]) e definir app.show_zoom_toolbar = false antes do laço de captura. Alterações revertidas após o teste.
+- **Alternativas descartadas:** montagem manual.
+- **Invariantes/Restrições:** preservar o cenário original de texto selecionado no código publicado.
+### 4. Verificação e Evidências
+- **Validado:** REFERENCE_SHOTS=/workspace/work/currentbar cargo --config 'profile.dev.package."*".opt-level=0' test --locked -j2 -p tracedraw --lib -- --include-ignored --test-threads=1 reference_catalog_shot_toolbar reference_icons. Seis passaram, zero falhas, 5432 filtrados. git diff --exit-code apps/tracedraw/src/help_shots.rs retornou 0.
+- **Não validado:** Windows e demais testes.
+### 5. Riscos, Pendências e Próxima Ação
+- **Efeitos colaterais potenciais:** N/A.
+- **Pendências/Bloqueios:** N/A para a captura.
+- **Próximo passo recomendado:** conferir escalas de DPI no Windows antes da integração.

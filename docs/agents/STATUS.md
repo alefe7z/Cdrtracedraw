@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/toolbar-svg`
-- Last commit before this one: `172e95848 Document SVG toolbar rendering and include icon specimens`
-- Commits on the branch: 3802
+- Last commit before this one: `524a20090 Update the agents' status file`
+- Commits on the branch: 3803
 
 ## Last 20 commits
 
@@ -27,7 +27,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `6d41eea71` 2026-12-22 21:43 TraceDraw Maintainers: Edit a clip frame's contents while editing a symbol
 - `8be8a71b2` 2026-12-22 21:26 TraceDraw Maintainers: .cdr save: test a transparent curve inside a clip frame
 - `88da22b92` 2026-12-22 20:56 TraceDraw Maintainers: Wireframe: the Shape tool picks a segment only on its thin line
-- `a303202a2` 2026-12-22 20:08 TraceDraw Maintainers: Corner scaling mirrors along the diagonal; one Backspace per press
 
 ## Files changed in the last 10 commits
 
@@ -70,4 +69,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  docs/agents/handoffs/2026-12-23-toolbar-svg.md
+    A  docs/agents/handoffs/barra-svg-pt-BR.png
     ?? docs/agents/STATUS.md.tmp
