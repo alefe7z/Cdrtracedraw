@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/animation-rig`
-- Last commit before this one: `8b09094a5 Dock the animation timeline, inspector and interactive easing graph`
-- Commits on the branch: 3636
+- Last commit before this one: `d89ca11eb Record animation workspace screenshots and verification`
+- Commits on the branch: 3637
 
 ## Last 20 commits
 
+- `d89ca11eb` 2026-12-23 08:42 Alefe Miranda Silveira: Record animation workspace screenshots and verification
 - `8b09094a5` 2026-12-23 08:42 Alefe Miranda Silveira: Dock the animation timeline, inspector and interactive easing graph
 - `272fca8e0` 2026-12-23 07:58 Alefe Miranda Silveira: Document animation research, captures and test results
 - `589dea1eb` 2026-12-23 07:58 Alefe Miranda Silveira: Add per-page animation tracks, kinematic links and GIF export
@@ -27,10 +28,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (3)
-- `docs/agents/CONTEXT.md` (3)
+- `docs/agents/handoffs/README.md` (4)
 - `apps/tracedraw/lang/pt-BR.toml` (3)
 - `apps/tracedraw/lang/en.toml` (3)
+- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/motion.rs` (2)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `apps/tracedraw/src/ui/menus.rs` (2)
@@ -41,6 +42,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-23-motor-menu.png` (1)
 - `docs/agents/handoffs/2026-12-23-motor-gear.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao.md` (1)
+- `docs/agents/handoffs/2026-12-23-animacao-ui.md` (1)
+- `docs/agents/handoffs/2026-12-23-animacao-ui-motor.png` (1)
+- `docs/agents/handoffs/2026-12-23-animacao-ui-menu.png` (1)
+- `docs/agents/handoffs/2026-12-23-animacao-ui-gear.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-tempo.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-rig.png` (1)
 - `crates/core/src/document.rs` (1)
@@ -53,10 +58,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/ru.toml` (1)
 - `apps/tracedraw/lang/pl.toml` (1)
 - `apps/tracedraw/lang/nl.toml` (1)
-- `apps/tracedraw/lang/lo.toml` (1)
-- `apps/tracedraw/lang/ko.toml` (1)
-- `apps/tracedraw/lang/ja.toml` (1)
-- `apps/tracedraw/lang/it.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -66,9 +67,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    A  docs/agents/handoffs/2026-12-23-animacao-ui-gear.png
-    A  docs/agents/handoffs/2026-12-23-animacao-ui-menu.png
-    A  docs/agents/handoffs/2026-12-23-animacao-ui-motor.png
-    A  docs/agents/handoffs/2026-12-23-animacao-ui.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
