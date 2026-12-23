@@ -1,4 +1,7 @@
 //! Immutable frame evaluation. Transforms are relative to the original page.
+mod physics;
+#[cfg(not(target_os = "android"))]
+mod video;
 use crate::{app::App, i18n::tr};
 use egui::Ui;
 use serde::{Deserialize, Serialize};
@@ -71,6 +74,8 @@ impl Track {
 }
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 struct Clip {
+    #[serde(default)]
+    world: physics::World,
     fps: u32,
     end: u32,
     repeat: bool,
@@ -79,6 +84,7 @@ struct Clip {
 impl Default for Clip {
     fn default() -> Self {
         Self {
+            world: Default::default(),
             fps: 30,
             end: 90,
             repeat: true,
@@ -252,12 +258,12 @@ fn encode(doc: &Document, page: PageId, c: &Clip, file: std::fs::File) -> Result
     }
     Ok(())
 }
-fn export(app: &mut App, c: &Clip) {
+fn export(app: &mut App, c: &Clip, format: &'static str) {
     #[cfg(not(target_os = "android"))]
     if app.motion.job.is_none() {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("GIF", &["gif"])
-            .set_file_name("animation.gif")
+            .add_filter(format.to_uppercase(), &[format])
+            .set_file_name(format!("animation.{format}"))
             .save_file()
         else {
             return;
@@ -274,7 +280,11 @@ fn export(app: &mut App, c: &Clip) {
                     .create_new(true)
                     .open(&path)
                     .map_err(|e| e.to_string())?;
-                let result = encode(&doc, page, &clip, file);
+                let result = if format == "gif" {
+                    encode(&doc, page, &clip, file)
+                } else {
+                    video::encode(&doc, page, &clip, file, format)
+                };
                 if result.is_err() {
                     let _ = std::fs::remove_file(path);
                 }
@@ -335,9 +345,24 @@ pub(crate) fn command(app: &mut App, key: &str) {
             app.motion.frame = 0;
             return;
         }
-        "menu.anim.export" => {
+        "menu.anim.physics" => {
+            app.motion.tab = 3;
+            app.motion.side = true;
+            app.motion.preview = false;
+            app.motion.playing = false;
+            return;
+        }
+        "menu.anim.export" | "menu.anim.mp4" | "menu.anim.webm" => {
             if !cfg!(test) {
-                export(app, &c);
+                export(
+                    app,
+                    &c,
+                    match key {
+                        "menu.anim.mp4" => "mp4",
+                        "menu.anim.webm" => "webm",
+                        _ => "gif",
+                    },
+                );
             }
             return;
         }
@@ -445,9 +470,14 @@ pub fn menu(app: &mut App, ui: &mut Ui) {
         "menu.anim.path",
         "menu.anim.unlink",
         "menu.anim.clear",
+        "menu.anim.physics",
         "menu.anim.export",
+        "menu.anim.mp4",
+        "menu.anim.webm",
     ] {
-        if cfg!(target_os = "android") && key == "menu.anim.export" {
+        if cfg!(target_os = "android")
+            && matches!(key, "menu.anim.export" | "menu.anim.mp4" | "menu.anim.webm")
+        {
             continue;
         }
         if matches!(
@@ -873,7 +903,10 @@ fn inspector(app: &mut App, ui: &mut Ui, c: &mut Clip) {
     });
     ui.separator();
     ui.horizontal_wrapped(|ui| {
-        for (i, key) in ["anim.keys", "anim.curves", "anim.rig"].iter().enumerate() {
+        for (i, key) in ["anim.keys", "anim.curves", "anim.rig", "anim.physics"]
+            .iter()
+            .enumerate()
+        {
             if ui.selectable_label(app.motion.tab == i, tr(key)).clicked() {
                 app.motion.tab = i
             }
@@ -887,6 +920,10 @@ fn inspector(app: &mut App, ui: &mut Ui, c: &mut Clip) {
     let Ok((_, shape)) = app.doc().shape(id) else {
         return;
     };
+    if app.motion.tab == 3 {
+        physics::panel(app, ui, c, id);
+        return;
+    }
     let center = shape.bounds().center();
     let name = shape.name.clone().unwrap_or_else(|| format!("#{}", id.0));
     ui.horizontal(|ui| {
@@ -1034,7 +1071,7 @@ fn inspector(app: &mut App, ui: &mut Ui, c: &mut Clip) {
                 )
                 .clicked()
         {
-            export(app, c);
+            export(app, c, "gif");
         }
     });
 }

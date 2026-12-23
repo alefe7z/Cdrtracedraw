@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/animation-rig`
-- Last commit before this one: `d89ca11eb Record animation workspace screenshots and verification`
-- Commits on the branch: 3637
+- Last commit before this one: `bbabe3962 Update the agents' status file`
+- Commits on the branch: 3638
 
 ## Last 20 commits
 
@@ -24,18 +24,16 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `c7624e1fb` 2026-12-21 13:59 Claude: Merge branch 'codex/split-objects' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `893070da2` 2026-12-21 10:50 Alefe Miranda Silveira: Record publication of the split objects branch
 - `1bf3a8983` 2026-12-21 10:40 Alefe Miranda Silveira: Document split docker commands and verification
-- `481abd13a` 2026-12-21 10:36 Alefe Miranda Silveira: Add vector split docker, live preview and configurable commands
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/handoffs/README.md` (4)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
 - `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/motion.rs` (2)
 - `apps/tracedraw/src/ui/mod.rs` (2)
-- `apps/tracedraw/src/ui/menus.rs` (2)
 - `apps/tracedraw/src/help_shots.rs` (2)
+- `apps/tracedraw/lang/pt-BR.toml` (2)
+- `apps/tracedraw/lang/en.toml` (2)
 - `docs/agents/handoffs/2026-12-23-remover-cor-preenchimento-contorno.md` (1)
 - `docs/agents/handoffs/2026-12-23-motor.md` (1)
 - `docs/agents/handoffs/2026-12-23-motor-motor.png` (1)
@@ -49,15 +47,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-23-animacao-tempo.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-rig.png` (1)
 - `crates/core/src/document.rs` (1)
+- `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/app.rs` (1)
-- `apps/tracedraw/lang/zh-TW.toml` (1)
-- `apps/tracedraw/lang/zh-CN.toml` (1)
-- `apps/tracedraw/lang/vi.toml` (1)
-- `apps/tracedraw/lang/uk.toml` (1)
-- `apps/tracedraw/lang/tr.toml` (1)
-- `apps/tracedraw/lang/ru.toml` (1)
-- `apps/tracedraw/lang/pl.toml` (1)
-- `apps/tracedraw/lang/nl.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -67,4 +58,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  Cargo.lock
+    M  apps/tracedraw/Cargo.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/ui/motion.rs
+    A  apps/tracedraw/src/ui/motion/physics.rs
+    A  apps/tracedraw/src/ui/motion/video.rs
     ?? docs/agents/STATUS.md.tmp
