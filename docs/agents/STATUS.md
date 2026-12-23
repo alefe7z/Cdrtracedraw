@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `a837fb0a4 Edit > Repeat Size: the size of the last object worked on`
-- Commits on the branch: 3322
+- Last commit before this one: `d1a7ec57b Handoff: Repeat Size verified, claim closed`
+- Commits on the branch: 3323
 
 ## Last 20 commits
 
+- `d1a7ec57b` 2026-12-23 11:55 Claude: Handoff: Repeat Size verified, claim closed
 - `a837fb0a4` 2026-12-23 11:34 Claude: Edit > Repeat Size: the size of the last object worked on
 - `abaabc8f0` 2026-12-23 11:02 Claude: Claim: Edit > Repeat Size
 - `950e911e1` 2026-12-23 10:37 Claude: Merge the animation interface concepts from the branch
@@ -27,12 +28,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `d001f9802` 2026-12-22 19:23 HrshD1eux: CDR export: keep paragraph alignment on lines written without frames
 - `437a637dc` 2026-12-22 19:18 TraceDraw Maintainers: Justified line breaks, paragraph to artistic lines, PDF lattice shading
 - `a5f857997` 2026-12-22 14:14 Claude: Fill panel follows the object's colour; eyedropper takes any colour on the page
-- `6c2f5a653` 2026-12-22 12:30 Claude: Request installers [exe]
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (4)
 - `docs/agents/handoffs/README.md` (3)
+- `docs/agents/handoffs/2026-12-23-repetir-tamanho.md` (2)
 - `apps/tracedraw/src/ui/menus.rs` (2)
 - `apps/tracedraw/lang/zh-TW.toml` (2)
 - `apps/tracedraw/lang/zh-CN.toml` (2)
@@ -59,15 +60,68 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/bn.toml` (2)
 - `apps/tracedraw/lang/ar.toml` (2)
 - `docs/behavior/shortcuts.md` (1)
-- `docs/agents/handoffs/2026-12-23-repetir-tamanho.md` (1)
 - `docs/agents/handoffs/2026-12-23-remover-cor-preenchimento-contorno.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Claude | Functions Inkscape has and CD Draw lacks, written anew: Shape Generator kinds (`shape_gen_tech.rs`), path, arrange, colour and text commands (`path_fx.rs`), menus, 24 lang files | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
 
 ## Uncommitted when generated
 
+    M  ATTRIBUTION.md
+    M  CLEANROOM.md
+    A  apps/tracedraw/assets/fonts/single-line/EMSAllure.svg
+    A  apps/tracedraw/assets/fonts/single-line/EMSNixish.svg
+    A  apps/tracedraw/assets/fonts/single-line/EMSOsmotron.svg
+    A  apps/tracedraw/assets/fonts/single-line/EMSReadability.svg
+    A  apps/tracedraw/assets/fonts/single-line/EMSTech.svg
+    A  apps/tracedraw/assets/fonts/single-line/HersheySans1.svg
+    A  apps/tracedraw/assets/fonts/single-line/HersheyScript1.svg
+    A  apps/tracedraw/assets/fonts/single-line/OFL.txt
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/hu.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/dialog_preview.rs
+    M  apps/tracedraw/src/help.rs
+    M  apps/tracedraw/src/i18n.rs
+    M  apps/tracedraw/src/lib.rs
+    A  apps/tracedraw/src/path_fx.rs
+    M  apps/tracedraw/src/shape_gen.rs
+    A  apps/tracedraw/src/shape_gen_tech.rs
+    A  apps/tracedraw/src/single_line.rs
+    M  apps/tracedraw/src/ui/dialogs.rs
+    M  apps/tracedraw/src/ui/menus.rs
+    M  apps/tracedraw/src/ui/mod.rs
+    A  apps/tracedraw/src/ui/path_fx_dialog.rs
+    M  apps/tracedraw/src/ui/shape_gen_docker.rs
     M  docs/agents/CONTEXT.md
-    M  docs/agents/handoffs/2026-12-23-repetir-tamanho.md
+    A  docs/agents/handoffs/2026-12-23-funcoes-do-inkscape.md
+    M  docs/agents/handoffs/README.md
+    A  docs/behavior/path-effects.md
+    M  docs/behavior/shape-generator.md
+    M  docs/features.md
     ?? docs/agents/STATUS.md.tmp

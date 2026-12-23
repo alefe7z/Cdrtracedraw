@@ -181,6 +181,7 @@ pub mod toolbox;
 pub mod reference_mirror;
 pub mod split;
 pub mod transform_docker;
+pub mod path_fx_dialog;
 pub mod transform_each;
 pub mod transparency_docker;
 pub mod shape_gen_docker;

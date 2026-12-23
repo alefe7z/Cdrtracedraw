@@ -1868,6 +1868,8 @@ pub enum Dialog {
     Formula(crate::ui::formula_dialog::FormulaState),
     /// Object > Transformations > Transform Each.
     TransformEach(crate::ui::transform_each::TransformEach),
+    /// A path effect's settings (`path_fx`).
+    PathFx(crate::path_fx::PathFx),
     /// Object > Insert > Light Flare.
     Flare(crate::ui::flare::Flare),
     /// Object > Insert > Calendar (#4662).
@@ -4077,6 +4079,7 @@ pub fn show(app: &mut App, ctx: &Context) {
         }
         Dialog::Barcode(st) => crate::ui::barcode_wizard::dialog(app, ctx, st, &mut close),
         Dialog::Formula(st) => crate::ui::formula_dialog::dialog(app, ctx, st, &mut close),
+        Dialog::PathFx(st) => crate::ui::path_fx_dialog::dialog(app, ctx, st, &mut close),
         Dialog::TransformEach(st) => crate::ui::transform_each::dialog(app, ctx, st, &mut close),
         Dialog::Flare(st) => crate::ui::flare::dialog(app, ctx, st, &mut close),
         Dialog::Calendar(st) => crate::ui::calendar::dialog(app, ctx, st, &mut close),
@@ -11466,6 +11469,7 @@ pub(crate) mod tests {
             Dialog::Barcode(BarcodeState::default()),
             Dialog::Formula(Default::default()),
             Dialog::TransformEach(Default::default()),
+            Dialog::PathFx(crate::path_fx::PathFx::new(crate::path_fx::Op::Ruler)),
             Dialog::Flare(Default::default()),
             Dialog::Calendar(Default::default()),
             Dialog::Impact(Default::default()),

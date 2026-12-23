@@ -331,3 +331,20 @@ the settings) and `ui/shape_gen_docker.rs`. Issues #3412 and #3413.
   nodes moved by up to 0.45 x wander % of a cell (edge nodes stay on the
   edge). The mesh moves with the drawing onto the page. Deform and split
   do not apply to it.
+
+## Technical shapes (`shape_gen_tech.rs`)
+
+- Gears: module m, z teeth, pressure angle a. Pitch radius r = m z / 2,
+  base r cos a, tip r + m, root r - 1.25 m. A flank at radius q lies
+  pi / 2z + inv(a) - inv(acos(base / q)) from the tooth's middle
+  (inv x = tan x - x); below the base circle it is radial, and a tooth
+  that would end in a point is cut there. The ring cuts the mating
+  gear's space from a disc; the rack has straight flanks at a.
+- Polyhedra: corners on a sphere, faces found as the planes with every
+  other corner behind them, drawn from the front; shade by the face's
+  angle to a fixed light.
+- Folding box: a tuck box, tab | front | side | back | side; cuts as
+  lines, folds in the second colour.
+- Ruled grids: minor lines first and in the second colour; a logarithmic
+  axis has one decade in each main division.
+- Book cover: spine = sheets x thickness, two pages to a sheet.

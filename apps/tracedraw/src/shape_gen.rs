@@ -70,10 +70,16 @@ pub enum GenKind {
     Quadtree,
     ReactionDiffusion,
     Interlace,
+    Gear,
+    Polyhedron,
+    WireSphere,
+    FoldingBox,
+    RuledGrid,
+    BookCover,
 }
 
 impl GenKind {
-    pub const ALL: [GenKind; 29] = [
+    pub const ALL: [GenKind; 35] = [
         GenKind::DotGrid,
         GenKind::Truchet,
         GenKind::Tessellation,
@@ -103,6 +109,12 @@ impl GenKind {
         GenKind::Quadtree,
         GenKind::ReactionDiffusion,
         GenKind::Interlace,
+        GenKind::Gear,
+        GenKind::Polyhedron,
+        GenKind::WireSphere,
+        GenKind::FoldingBox,
+        GenKind::RuledGrid,
+        GenKind::BookCover,
     ];
     pub fn key(self) -> &'static str {
         match self {
@@ -135,6 +147,12 @@ impl GenKind {
             GenKind::Quadtree => "shapegen.kind_quadtree",
             GenKind::ReactionDiffusion => "shapegen.kind_reaction_diffusion",
             GenKind::Interlace => "shapegen.kind_interlace",
+            GenKind::Gear => "shapegen.kind_gear",
+            GenKind::Polyhedron => "shapegen.kind_polyhedron",
+            GenKind::WireSphere => "shapegen.kind_wire_sphere",
+            GenKind::FoldingBox => "shapegen.kind_folding_box",
+            GenKind::RuledGrid => "shapegen.kind_ruled_grid",
+            GenKind::BookCover => "shapegen.kind_book_cover",
         }
     }
     /// Whether the generator works from the panel's picked selection (an
@@ -163,7 +181,10 @@ impl GenKind {
     /// Whether the generator draws inside the Width x Height box (the
     /// cone template takes its size from its own measures).
     pub fn uses_box(self) -> bool {
-        !matches!(self, GenKind::ConeTemplate)
+        !matches!(
+            self,
+            GenKind::ConeTemplate | GenKind::Gear | GenKind::FoldingBox | GenKind::BookCover
+        )
     }
 }
 
@@ -696,6 +717,9 @@ pub struct ShapeGenSettings {
     pub knot_width: f64,
     /// Space left on each side of the strand on top, mm.
     pub knot_gap: f64,
+
+    /// Technical shapes (`shape_gen_tech`).
+    pub tech: Box<crate::shape_gen_tech::TechSettings>,
 }
 
 impl Default for ShapeGenSettings {
@@ -907,6 +931,7 @@ impl Default for ShapeGenSettings {
             knot_ribbon: true,
             knot_width: 2.0,
             knot_gap: 0.5,
+            tech: Default::default(),
         }
     }
 }
@@ -1223,6 +1248,7 @@ impl ShapeGenSettings {
         s.knot_breaks = clampf(s.knot_breaks, 0.0, 100.0, d.knot_breaks);
         s.knot_width = clampf(s.knot_width, 0.0, s.knot_size * 0.6, d.knot_width.min(s.knot_size * 0.6));
         s.knot_gap = clampf(s.knot_gap, 0.0, 100.0, d.knot_gap);
+        s.tech.sanitize();
         s.split_shape = s
             .split_shape
             .take()
@@ -1265,6 +1291,12 @@ pub fn generate(settings: &ShapeGenSettings) -> Generated {
         GenKind::Quadtree => crate::shape_gen_pack::quadtree(&s, &mut out),
         GenKind::ReactionDiffusion => crate::shape_gen_rd::reaction_diffusion(&s, &mut out),
         GenKind::Interlace => crate::shape_gen_knots::interlace(&s, &mut out),
+        GenKind::Gear => crate::shape_gen_tech::gear(&s, &mut out),
+        GenKind::Polyhedron => crate::shape_gen_tech::polyhedron(&s, &mut out),
+        GenKind::WireSphere => crate::shape_gen_tech::wire_sphere(&s, &mut out),
+        GenKind::FoldingBox => crate::shape_gen_tech::folding_box(&s, &mut out),
+        GenKind::RuledGrid => crate::shape_gen_tech::ruled_grid(&s, &mut out),
+        GenKind::BookCover => crate::shape_gen_tech::book_cover(&s, &mut out),
     }
     crate::shape_gen_warp::post(&s, &mut out);
     out

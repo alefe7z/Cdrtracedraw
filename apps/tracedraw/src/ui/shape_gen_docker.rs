@@ -881,6 +881,110 @@ fn seed_row(ui: &mut Ui, s: &mut ShapeGenSettings) {
     });
 }
 
+/// The rows of the technical shapes (`shape_gen_tech`).
+fn tech_rows(ui: &mut Ui, units: crate::app::Units, precision: usize, s: &mut ShapeGenSettings) {
+    use crate::shape_gen_tech::{GearType, GridType, Solid, SolidLook};
+    let second = {
+        let t = &mut *s.tech;
+        let mm = |ui: &mut Ui, v: &mut f64, lo: f64, hi: f64, key: &'static str| {
+            row(ui, &tr(key), |ui| length(ui, units, precision, v, lo, hi, key));
+        };
+        let num = |ui: &mut Ui, v: &mut u32, lo: u32, hi: u32, key: &'static str| {
+            row(ui, &tr(key), |ui| count(ui, v, lo..=hi, key));
+        };
+        let deg = |ui: &mut Ui, v: &mut f64, lo: f64, hi: f64, key: &'static str| {
+            row(ui, &tr(key), |ui| slider(ui, v, lo..=hi, 1, "\u{b0}", key));
+        };
+        let tick = |ui: &mut Ui, v: &mut bool, key: &'static str| {
+            indented(ui, |ui| {
+                ui.checkbox(v, tr(key)).rich_tip(crate::ui::tips::keyed(key));
+            });
+        };
+        match s.kind {
+            GenKind::Gear => {
+                row(ui, &tr("shapegen.gear_type"), |ui| {
+                    combo(ui, "shapegen_gear", &mut t.gear, GearType::ALL, GearType::key, "shapegen.gear_type")
+                });
+                num(ui, &mut t.teeth, 4, 400, "shapegen.gear_teeth");
+                mm(ui, &mut t.module, 0.1, 100.0, "shapegen.gear_module");
+                deg(ui, &mut t.pressure, 10.0, 35.0, "shapegen.gear_pressure");
+                if t.gear == GearType::Spur {
+                    mm(ui, &mut t.hole, 0.0, 5000.0, "shapegen.gear_hole");
+                } else {
+                    mm(ui, &mut t.rim, 0.1, 1000.0, "shapegen.gear_rim");
+                }
+                false
+            }
+            GenKind::Polyhedron => {
+                row(ui, &tr("shapegen.poly_solid"), |ui| {
+                    combo(ui, "shapegen_solid", &mut t.solid, Solid::ALL, Solid::key, "shapegen.poly_solid")
+                });
+                row(ui, &tr("shapegen.poly_look"), |ui| {
+                    combo(ui, "shapegen_look", &mut t.look, SolidLook::ALL, SolidLook::key, "shapegen.poly_look")
+                });
+                for (v, key) in t.turn.iter_mut().zip([
+                    "shapegen.turn_x",
+                    "shapegen.turn_y",
+                    "shapegen.turn_z",
+                ]) {
+                    deg(ui, v, -180.0, 180.0, key);
+                }
+                false
+            }
+            GenKind::WireSphere => {
+                num(ui, &mut t.meridians, 2, 180, "shapegen.meridians");
+                num(ui, &mut t.parallels, 2, 90, "shapegen.parallels");
+                deg(ui, &mut t.tilt, -90.0, 90.0, "shapegen.sphere_tilt");
+                tick(ui, &mut t.hide_back, "shapegen.hide_back");
+                false
+            }
+            GenKind::FoldingBox => {
+                for (v, key) in t.box_size.iter_mut().zip([
+                    "shapegen.box_width",
+                    "shapegen.box_depth",
+                    "shapegen.box_height",
+                ]) {
+                    mm(ui, v, 1.0, 3000.0, key);
+                }
+                mm(ui, &mut t.box_tab, 0.0, 3000.0, "shapegen.box_tab");
+                true
+            }
+            GenKind::RuledGrid => {
+                row(ui, &tr("shapegen.grid_type"), |ui| {
+                    combo(ui, "shapegen_grid", &mut t.grid, GridType::ALL, GridType::key, "shapegen.grid_type")
+                });
+                num(ui, &mut t.major[0], 1, 200, "shapegen.grid_across");
+                if t.grid != GridType::Isometric {
+                    num(ui, &mut t.major[1], 1, 200, "shapegen.grid_up");
+                }
+                num(ui, &mut t.minor, 1, 20, "shapegen.grid_minor");
+                if t.grid != GridType::Isometric {
+                    tick(ui, &mut t.log[0], "shapegen.grid_log_x");
+                }
+                if t.grid == GridType::Cartesian {
+                    tick(ui, &mut t.log[1], "shapegen.grid_log_y");
+                }
+                true
+            }
+            _ => {
+                mm(ui, &mut t.page[0], 10.0, 3000.0, "shapegen.page_width");
+                mm(ui, &mut t.page[1], 10.0, 3000.0, "shapegen.page_height");
+                num(ui, &mut t.pages, 2, 20_000, "shapegen.page_count");
+                mm(ui, &mut t.sheet, 0.01, 5.0, "shapegen.sheet");
+                mm(ui, &mut t.bleed, 0.0, 50.0, "shapegen.cover_bleed");
+                mm(ui, &mut t.flap, 0.0, 1000.0, "shapegen.cover_flap");
+                true
+            }
+        }
+    };
+    if second {
+        row(ui, &tr("shapegen.second_color"), |ui| {
+            ui.color_edit_button_srgb(&mut s.split_color)
+                .rich_tip(crate::ui::tips::keyed("shapegen.second_color"));
+        });
+    }
+}
+
 /// The picked selection: what it is, Use Selection and Clear.
 fn source_row(app: &mut App, ui: &mut Ui) {
     let s = &app.shape_gen;
@@ -2544,6 +2648,12 @@ pub fn shape_generator(app: &mut App, ui: &mut Ui) {
                 });
                 seed_row(ui, s);
             }
+            GenKind::Gear
+            | GenKind::Polyhedron
+            | GenKind::WireSphere
+            | GenKind::FoldingBox
+            | GenKind::RuledGrid
+            | GenKind::BookCover => tech_rows(ui, units, precision, s),
             GenKind::Interlace => {
                 row(ui, &tr("shapegen.knot_type"), |ui| {
                     combo(

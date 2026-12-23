@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Claude | Functions Inkscape has and CD Draw lacks, written anew: Shape Generator kinds (`shape_gen_tech.rs`), path, arrange, colour and text commands (`path_fx.rs`), menus, 24 lang files | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
 
 ## Notes for other agents
 

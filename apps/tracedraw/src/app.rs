@@ -1983,6 +1983,8 @@ pub struct App {
     pub join_pending: Option<crate::join_tool::JoinEnd>,
     /// The formula settings used last, for the next new formula (#2183).
     pub last_formula: Option<crate::formula::FormulaSpec>,
+    /// Each path effect's settings used last.
+    pub last_path_fx: Vec<crate::path_fx::PathFx>,
     /// The Transform Each settings used last.
     pub last_transform_each: crate::ui::transform_each::TransformEach,
     /// The Light Flare settings used last.
@@ -4448,6 +4450,7 @@ impl App {
             dimension_points: Vec::new(),
             join_pending: None,
             last_formula: None,
+            last_path_fx: Vec::new(),
             last_transform_each: Default::default(),
             last_flare: Default::default(),
             last_calendar: Default::default(),

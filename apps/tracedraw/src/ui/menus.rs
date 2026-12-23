@@ -4923,6 +4923,24 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
                 align_y: 1,
             };
         }
+        // Overlaps parted, a circle, random places, a new stacking order;
+        // the objects trading places; crowds spread. No access letters,
+        // so the older rows keep theirs.
+        access::without(|| {
+            for op in crate::path_fx::Op::ARRANGE {
+                if item(ui, op.key(), "", app.selection.len() >= op.least()) {
+                    app.open_path_fx(op);
+                }
+            }
+            for how in crate::path_fx::Trade::ALL {
+                if item(ui, how.key(), "", app.selection.len() >= 2) {
+                    app.trade_places(how);
+                }
+            }
+            if item(ui, "menu.object.spread_out", "", app.selection.len() >= 2) {
+                app.spread_out();
+            }
+        });
         // The smaller of two objects copied all over the inside of the
         // larger, the copies counted (#3834).
         if item(ui, "menu.object.fill_with_copies", "", app.selection.len() == 2) {
@@ -5314,6 +5332,27 @@ fn effects_menu(app: &mut App, ui: &mut Ui) {
     ) {
         app.apply_effects_to_all_pages();
     }
+    // Effects on outlines and colours, each a command of its own.
+    access::without(|| {
+        sub(ui, "menu.effects.path_effects", |ui| {
+            access::without(|| {
+                for op in crate::path_fx::Op::PATHS {
+                    if item_described(ui, op.key(), "", has) {
+                        app.open_path_fx(op);
+                    }
+                }
+            });
+        });
+        sub(ui, "menu.effects.quick_colors", |ui| {
+            access::without(|| {
+                for how in crate::path_fx::QuickColor::ALL {
+                    if item(ui, how.key(), "", has) {
+                        app.quick_color(how, crate::path_fx::fresh_seed());
+                    }
+                }
+            });
+        });
+    });
     // Shapes joined live into one outline with rounded necks.
     let can_merge = app.selection.len() >= 2
         || app
@@ -5880,6 +5919,18 @@ fn text_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.text.change_case", "Shift+F3", is_text) {
         app.dialog = Dialog::ChangeCase(crate::ops2::CaseMode::Sentence);
     }
+    // Random capitals, braille and letters of a single stroke.
+    access::without(|| {
+        if item(ui, "menu.text.random_case", "", is_text) {
+            app.random_case(crate::path_fx::fresh_seed());
+        }
+        if item(ui, "menu.text.braille", "", is_text) {
+            app.text_to_braille();
+        }
+        if item_described(ui, "menu.text.single_line", "", is_text) {
+            app.open_path_fx(crate::path_fx::Op::SingleLine);
+        }
+    });
     // The size as the height of the capitals (#4094).
     if item(ui, "menu.text.text_height", "", is_text) {
         app.open_text_height();

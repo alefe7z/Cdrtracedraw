@@ -194,6 +194,28 @@ pub fn paint(app: &App, painter: &egui::Painter) {
             let paths = offset_curves(app, u.to_mm(*distance), *outside, *join, *steps);
             paint_paths(app, painter, &paths);
         }
+        Dialog::PathFx(fx) => {
+            // Worked out again only when the drawing, the selection or a
+            // setting changed.
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            app.engine.revision().hash(&mut h);
+            app.selection.hash(&mut h);
+            fx.op.hash(&mut h);
+            fx.values.iter().for_each(|v| v.to_bits().hash(&mut h));
+            let key = h.finish();
+            let id = egui::Id::new("path_fx_preview");
+            type Kept = (u64, Arc<Vec<BezPath>>);
+            let kept = painter.ctx().data(|d| d.get_temp::<Kept>(id));
+            let paths = match kept {
+                Some((k, p)) if k == key => p,
+                _ => {
+                    let p = Arc::new(app.path_fx_preview(fx));
+                    painter.ctx().data_mut(|d| d.insert_temp(id, (key, p.clone())));
+                    p
+                }
+            };
+            paint_paths(app, painter, &paths);
+        }
         _ => {}
     }
 }

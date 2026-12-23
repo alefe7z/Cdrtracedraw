@@ -571,7 +571,15 @@ pub(crate) fn history_label(label: &str) -> String {
         "Weld" => "menu.object.weld",
         "Wrap Paragraph Text" => "context.wrap_paragraph_text",
         "Wrap Style" => "context.wrap_style",
-        _ => return label.to_owned(),
+        "Spread Out" => "menu.object.spread_out",
+        "Quick Color" => "menu.effects.quick_colors",
+        "Random Case" => "menu.text.change_case",
+        "Convert to Braille" => "menu.text.braille",
+        "Trade Places" => "path_fx.trade_places",
+        _ => match crate::path_fx::Op::ALL.iter().find(|o| o.undo_name() == label) {
+            Some(op) => op.key(),
+            None => return label.to_owned(),
+        },
     };
     let mut translated = tr(key);
     let end = translated
