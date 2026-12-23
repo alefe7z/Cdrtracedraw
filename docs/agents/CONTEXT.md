@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Claude | ui/menus.rs (Object menu), lang/*.toml | 2026-12-23 | commands to remove the fill and the outline colour |
 
 ## Notes for other agents
 
@@ -202,6 +201,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-23 Claude: [Object > Remove Fill Color and Remove Outline Color, commands that take a shortcut](handoffs/2026-12-23-remover-cor-preenchimento-contorno.md); full suite 5217 ok.
 - 2026-12-22 Claude: [Fill panel square/hue follows the selected object's colour; eyedropper reads any colour on the page (paper white, inside unfilled objects)](handoffs/2026-12-22-painel-preenchimento-e-conta-gotas.md); full suite 5216 ok.
 - 2026-12-21 Claude: [codex/split-objects integrated; App::split and split_preset boxed (stack overflow in tests), tips, catalog, 22 languages](handoffs/2026-12-21-integracao-partir-objetos.md); full suite 5214 ok.
 - 2026-12-21 Codex [Partir objetos](handoffs/2026-12-21-partir-implementacao.md) · codex/split-objects · publicado 481abd13a
