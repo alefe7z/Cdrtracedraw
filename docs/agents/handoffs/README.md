@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-23 · [Motor de animação e capturas](2026-12-23-motor.md)
 - 2026-12-23 · [Animação e rig](2026-12-23-animacao.md)
 - 2026-12-23 · [Remover cor do preenchimento e do contorno](2026-12-23-remover-cor-preenchimento-contorno.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-22 · [Painel de preenchimento ao vivo e conta-gotas que pega qualquer cor](2026-12-22-painel-preenchimento-e-conta-gotas.md) · `claude/dazzling-gauss-f5ilgt`

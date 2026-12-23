@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/animation-rig`
-- Last commit before this one: `de057e410 Update the agents' status file`
-- Commits on the branch: 3632
+- Last commit before this one: `589dea1eb Add per-page animation tracks, kinematic links and GIF export`
+- Commits on the branch: 3633
 
 ## Last 20 commits
 
+- `589dea1eb` 2026-12-23 07:58 Alefe Miranda Silveira: Add per-page animation tracks, kinematic links and GIF export
 - `fb8870add` 2026-12-23 07:15 Alefe Miranda Silveira: Document animation and rig interface concepts
 - `fca794805` 2026-12-23 09:39 Claude: Claim: merge upstream v0.63.0
 - `02e7f3d09` 2026-12-23 09:27 Claude: Handoff: remove fill and outline colour commands
@@ -28,12 +29,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - `docs/agents/CONTEXT.md` (5)
 - `docs/agents/handoffs/README.md` (4)
+- `apps/tracedraw/src/ui/menus.rs` (2)
+- `apps/tracedraw/src/app.rs` (2)
 - `apps/tracedraw/lang/zh-TW.toml` (2)
 - `apps/tracedraw/lang/zh-CN.toml` (2)
 - `apps/tracedraw/lang/vi.toml` (2)
 - `apps/tracedraw/lang/uk.toml` (2)
 - `apps/tracedraw/lang/tr.toml` (2)
 - `apps/tracedraw/lang/ru.toml` (2)
+- `apps/tracedraw/lang/pt-BR.toml` (2)
 - `apps/tracedraw/lang/pl.toml` (2)
 - `apps/tracedraw/lang/nl.toml` (2)
 - `apps/tracedraw/lang/lo.toml` (2)
@@ -46,16 +50,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/fr.toml` (2)
 - `apps/tracedraw/lang/es.toml` (2)
 - `apps/tracedraw/lang/eo.toml` (2)
+- `apps/tracedraw/lang/en.toml` (2)
 - `apps/tracedraw/lang/de.toml` (2)
 - `apps/tracedraw/lang/cs.toml` (2)
 - `apps/tracedraw/lang/bn.toml` (2)
 - `apps/tracedraw/lang/ar.toml` (2)
 - `docs/agents/handoffs/partir-objetos-tela.png` (1)
 - `docs/agents/handoffs/2026-12-23-remover-cor-preenchimento-contorno.md` (1)
-- `docs/agents/handoffs/2026-12-23-animacao.md` (1)
-- `docs/agents/handoffs/2026-12-23-animacao-tempo.png` (1)
-- `docs/agents/handoffs/2026-12-23-animacao-rig.png` (1)
-- `docs/agents/handoffs/2026-12-22-painel-preenchimento-e-conta-gotas.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -65,12 +66,9 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/app.rs
-    M  apps/tracedraw/src/help_shots.rs
-    M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/mod.rs
-    A  apps/tracedraw/src/ui/motion.rs
-    M  crates/core/src/document.rs
+    A  docs/agents/handoffs/2026-12-23-motor-gear.png
+    A  docs/agents/handoffs/2026-12-23-motor-menu.png
+    A  docs/agents/handoffs/2026-12-23-motor-motor.png
+    A  docs/agents/handoffs/2026-12-23-motor.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
