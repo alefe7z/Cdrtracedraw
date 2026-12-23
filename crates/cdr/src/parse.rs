@@ -6066,18 +6066,20 @@ impl<'a> Ctx<'a> {
         // than uniform or fountain) is the pattern its record names, not
         // the mean of its two amounts (#2960).
         if mask.is_none() && style_fill_type.is_some_and(|t| !matches!(t, 0..=2)) {
-            if let Some(RecordTransparency::Mask(m @ (Fill::Pattern(_), _))) = &record_transparency
-            {
-                mask = Some(m.clone());
+            if let Some(RecordTransparency::Mask(m)) = &record_transparency {
+                if matches!(m.0, Fill::Pattern(_)) {
+                    mask = Some((**m).clone());
+                }
             }
         }
         // A fountain transparency the style string names without nodes
         // this reader takes is the fountain its record names, not the
         // mean of its two amounts drawn uniform (#3095).
         if mask.is_none() && style_fill_type == Some(2) {
-            if let Some(RecordTransparency::Mask(m @ (Fill::Fountain(_), _))) = &record_transparency
-            {
-                mask = Some(m.clone());
+            if let Some(RecordTransparency::Mask(m)) = &record_transparency {
+                if matches!(m.0, Fill::Fountain(_)) {
+                    mask = Some((**m).clone());
+                }
             }
         }
         if opacity >= 1.0 && mask.is_none() {
@@ -6105,7 +6107,7 @@ impl<'a> Ctx<'a> {
                 .is_some_and(text::object_transparency_is_empty)
         {
             match record_transparency {
-                Some(RecordTransparency::Mask(m)) => mask = Some(m),
+                Some(RecordTransparency::Mask(m)) => mask = Some(*m),
                 Some(RecordTransparency::Opacity(o)) => opacity = o,
                 None => {}
             }
@@ -7832,16 +7834,16 @@ impl<'a> Ctx<'a> {
                 .then(|| RecordTransparency::Opacity(1.0 - percent / 100.0));
         }
         match self.fills.get(&fill_id).map(|f| &f.fill) {
-            Some(Fill::Fountain(f)) => Some(RecordTransparency::Mask((grey_mask(f), 2))),
+            Some(Fill::Fountain(f)) => Some(RecordTransparency::Mask(Box::new((grey_mask(f), 2)))),
             Some(Fill::Pattern(p)) => {
                 let (start, end) = (percent, end);
                 if !(0.0..=100.0).contains(&start) || !(0.0..=100.0).contains(&end) {
                     return None;
                 }
-                Some(RecordTransparency::Mask((
+                Some(RecordTransparency::Mask(Box::new((
                     Fill::Pattern(pattern_mask(p, start, end)),
                     2,
-                )))
+                ))))
             }
             _ => {
                 self.report.warn(format!(
@@ -11486,7 +11488,7 @@ fn pattern_mask(
 /// What a version 16+ transparency record says on its own (#2960).
 enum RecordTransparency {
     /// A fountain or pattern whose lightness is the opacity.
-    Mask(Mask),
+    Mask(Box<Mask>),
     /// A uniform transparency.
     Opacity(f64),
 }
@@ -23246,7 +23248,10 @@ pub(crate) mod tests {
         assert!(read_to(0, 0.0, 0.0, 9).is_none());
         assert!(read_to(0, 250.0, 0.0, 9).is_none());
         // A fountain: its greys, white opaque.
-        let Some(RecordTransparency::Mask((Fill::Fountain(f), 2))) = read_to(1, 0.0, 0.0, 7) else {
+        let Some(RecordTransparency::Mask(m)) = read_to(1, 0.0, 0.0, 7) else {
+            panic!("no fountain mask");
+        };
+        let (Fill::Fountain(f), 2) = *m else {
             panic!("no fountain mask");
         };
         assert_eq!(f.stops[0].color, Color::Gray { v: 1.0 });
@@ -23255,11 +23260,10 @@ pub(crate) mod tests {
         // the transparency running from the end amount for black to the
         // start amount for white (100 and 0 in the reporter's file: white
         // see-through, black solid).
-        let Some(RecordTransparency::Mask((
-            Fill::Pattern(Pattern::TwoColor { front, back, .. }),
-            2,
-        ))) = read_to(7, 100.0, 0.0, 8)
-        else {
+        let Some(RecordTransparency::Mask(m)) = read_to(7, 100.0, 0.0, 8) else {
+            panic!("no two-colour mask");
+        };
+        let (Fill::Pattern(Pattern::TwoColor { front, back, .. }), 2) = *m else {
             panic!("no two-colour mask");
         };
         assert_eq!(
@@ -23267,11 +23271,10 @@ pub(crate) mod tests {
             (Color::Gray { v: 1.0 }, Color::Gray { v: 0.0 })
         );
         // Amounts of 30 % for white and 80 % for black.
-        let Some(RecordTransparency::Mask((
-            Fill::Pattern(Pattern::TwoColor { front, back, .. }),
-            _,
-        ))) = read_to(7, 30.0, 80.0, 8)
-        else {
+        let Some(RecordTransparency::Mask(m)) = read_to(7, 30.0, 80.0, 8) else {
+            panic!("no two-colour mask");
+        };
+        let (Fill::Pattern(Pattern::TwoColor { front, back, .. }), _) = *m else {
             panic!("no two-colour mask");
         };
         let grey = |c: Color| match c {
