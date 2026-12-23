@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `b965432a8 Perspective box, pixel art, spiro, stitches, vary values, object code, Visio, WPG and more`
-- Commits on the branch: 3337
+- Last commit before this one: `ee627cffe Visio text: more units, roomier frames; handoff of the Inkscape stage 7`
+- Commits on the branch: 3338
 
 ## Last 20 commits
 
+- `ee627cffe` 2026-12-23 19:35 Claude: Visio text: more units, roomier frames; handoff of the Inkscape stage 7
 - `b965432a8` 2026-12-23 19:13 Claude: Perspective box, pixel art, spiro, stitches, vary values, object code, Visio, WPG and more
 - `fbf3cd840` 2026-12-23 17:58 Claude: Claim: Inkscape functions, stage 7
 - `574db3ba5` 2026-12-23 17:11 Claude: Handoff: Inkscape stages 3 to 6 verified, claim closed
@@ -31,7 +32,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
+- `docs/agents/CONTEXT.md` (6)
 - `apps/tracedraw/src/app.rs` (5)
 - `apps/tracedraw/src/ui/menus.rs` (4)
 - `apps/tracedraw/src/lib.rs` (4)
@@ -68,9 +69,44 @@ None.
 
 ## Uncommitted when generated
 
-    M  crates/io/src/visio.rs
-    M  crates/io/src/visio_bin.rs
+    M  Cargo.lock
+    M  apps/tracedraw/Cargo.toml
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/icons.rs
+    M  apps/tracedraw/src/ui/reference_icons.rs
+    M  assets/icons/reference-bar/README.md
+    M  assets/icons/reference-bar/abrir.svg
+    M  assets/icons/reference-bar/altura-pagina.svg
+    M  assets/icons/reference-bar/colar.svg
+    M  assets/icons/reference-bar/configuracoes.svg
+    M  assets/icons/reference-bar/copiar.svg
+    M  assets/icons/reference-bar/desfazer.svg
+    M  assets/icons/reference-bar/duplicacao-x.svg
+    M  assets/icons/reference-bar/duplicacao-y.svg
+    A  assets/icons/reference-bar/excluir.svg
+    M  assets/icons/reference-bar/exportar.svg
+    A  assets/icons/reference-bar/grade.svg
+    A  assets/icons/reference-bar/guias.svg
+    M  assets/icons/reference-bar/importar.svg
+    M  assets/icons/reference-bar/imprimir.svg
+    A  assets/icons/reference-bar/iniciar.svg
+    M  assets/icons/reference-bar/largura-pagina.svg
+    M  assets/icons/reference-bar/novo.svg
+    M  assets/icons/reference-bar/orientacao-horizontal.svg
+    M  assets/icons/reference-bar/orientacao-vertical.svg
+    M  assets/icons/reference-bar/pagina-atual.svg
+    M  assets/icons/reference-bar/painel-lateral.svg
+    M  assets/icons/reference-bar/passo-movimento.svg
+    M  assets/icons/reference-bar/pdf.svg
+    M  assets/icons/reference-bar/recortar.svg
+    M  assets/icons/reference-bar/refazer.svg
+    A  assets/icons/reference-bar/reguas.svg
+    M  assets/icons/reference-bar/salvar.svg
+    A  assets/icons/reference-bar/tela-cheia.svg
+    M  assets/icons/reference-bar/todas-paginas.svg
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-23-inkscape-etapa-7.md
+    A  docs/agents/handoffs/2026-12-23-toolbar-svg.md
     M  docs/agents/handoffs/README.md
+    A  docs/agents/handoffs/barra-svg-pt-BR.png
+    A  docs/agents/handoffs/toolbar-svg.png
     ?? docs/agents/STATUS.md.tmp

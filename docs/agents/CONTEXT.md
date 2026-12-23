@@ -435,3 +435,4 @@ Newest first, one line per finished task: date, agent, what, commit.
 - 2026-10-23, Claude: Print Preview window like the reference (`6027201`).
 - 2026-10-23, Claude: Print dialog with seven tabs, Windows printers
   (`52895ef`).
+Codex – codex/toolbar-svg – 64 toolbar SVGs integrated, isolated rendering tests passed. See handoffs/2026-12-23-toolbar-svg.md.

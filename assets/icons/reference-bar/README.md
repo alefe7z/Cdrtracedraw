@@ -1,11 +1,11 @@
 # Toolbar artwork
 
-CD Draw embeds individual transparent PNGs from `png/`. The source for
-the horizontal bar glyphs is the owner's supplied capture where it shows
-the corresponding control. Other controls use artwork from the editable
-SVG files on the 24-unit grid. Embedded images are 192 x 192 and are
-resized and cached at the physical display size.
+CD Draw embeds the standalone SVGs listed in the artwork! macro in
+apps/tracedraw/src/ui/reference_icons.rs. Use a 24 × 24 viewBox and
+outline text as paths. The historical png/ files are unused by this renderer.
+No PNG generation step is needed.
 
-White marks use the caller's theme colour. Green, cyan and red are
-optional accents. Disabled controls and monochrome mode use the caller's
-colour throughout.
+Use #ffffff for theme ink and #00ff00, #00ffff or #ff0000 for optional
+green, cyan or red accents. Disabled controls and monochrome mode use
+the caller's colour throughout. resvg rasterizes on cache misses at
+physical pixel size. The painter aligns both texture edges to pixels.

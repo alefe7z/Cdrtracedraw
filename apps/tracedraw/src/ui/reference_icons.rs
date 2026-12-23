@@ -1,8 +1,21 @@
-//! Theme-aware PNG artwork and cached icon textures.
+//! Embedded SVG artwork rendered once per physical size and theme.
 use egui::{Color32, Painter, Pos2, Rect};
 
-#[cfg(test)]
-pub(crate) const NAMES: &[&str] = &[
+macro_rules! artwork {
+    ($($name:literal),+ $(,)?) => {
+        #[cfg(test)]
+        pub(crate) const NAMES: &[&str] = &[$($name),+];
+
+        fn source(name: &str) -> Option<&'static str> {
+            match name {
+                $($name => Some(include_str!(concat!("../../../../assets/icons/reference-bar/", $name, ".svg"))),)+
+                _ => None,
+            }
+        }
+    };
+}
+
+artwork! {
     "orientacao-vertical",
     "orientacao-horizontal",
     "todas-paginas",
@@ -61,212 +74,38 @@ pub(crate) const NAMES: &[&str] = &[
     "zoom-pagina",
     "zoom-selecao",
     "zoom-todos",
-];
-
-fn source(name: &str) -> Option<&'static [u8]> {
-    match name {
-        "orientacao-vertical" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/orientacao-vertical.png"
-        )),
-        "orientacao-horizontal" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/orientacao-horizontal.png"
-        )),
-        "todas-paginas" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/todas-paginas.png"
-        )),
-        "pagina-atual" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/pagina-atual.png"
-        )),
-        "largura-pagina" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/largura-pagina.png"
-        )),
-        "altura-pagina" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/altura-pagina.png"
-        )),
-        "passo-movimento" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/passo-movimento.png"
-        )),
-        "duplicacao-x" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/duplicacao-x.png"
-        )),
-        "duplicacao-y" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/duplicacao-y.png"
-        )),
-        "area-preenchida" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/area-preenchida.png"
-        )),
-        "alinhamento-esquerda" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/alinhamento-esquerda.png"
-        )),
-        "alinhamento-centro" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/alinhamento-centro.png"
-        )),
-        "alinhamento-direita" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/alinhamento-direita.png"
-        )),
-        "alinhamento-justificado" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/alinhamento-justificado.png"
-        )),
-        "editar-texto" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/editar-texto.png"
-        )),
-        "contorno-texto" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/contorno-texto.png"
-        )),
-        "texto-horizontal" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/texto-horizontal.png"
-        )),
-        "texto-vertical" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/texto-vertical.png"
-        )),
-        "painel-lateral" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/painel-lateral.png"
-        )),
-        "modelos" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/modelos.png"
-        )),
-        "entrelinhas" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/entrelinhas.png"
-        )),
-        "recuo-esquerdo" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/recuo-esquerdo.png"
-        )),
-        "recuo-direito" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/recuo-direito.png"
-        )),
-        "recuo-primeira-linha" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/recuo-primeira-linha.png"
-        )),
-        "espaco-antes" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/espaco-antes.png"
-        )),
-        "espaco-depois" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/espaco-depois.png"
-        )),
-        "abrir" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/abrir.png"
-        )),
-        "capitular" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/capitular.png"
-        )),
-        "captura" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/captura.png"
-        )),
-        "colar" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/colar.png"
-        )),
-        "colunas" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/colunas.png"
-        )),
-        "configuracoes" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/configuracoes.png"
-        )),
-        "copiar" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/copiar.png"
-        )),
-        "desfazer" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/desfazer.png"
-        )),
-        "espelhar-horizontal" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/espelhar-horizontal.png"
-        )),
-        "espelhar-vertical" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/espelhar-vertical.png"
-        )),
-        "exportar" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/exportar.png"
-        )),
-        "girar" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/girar.png"
-        )),
-        "importar" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/importar.png"
-        )),
-        "imprimir" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/imprimir.png"
-        )),
-        "inicio" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/inicio.png"
-        )),
-        "italico" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/italico.png"
-        )),
-        "lista" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/lista.png"
-        )),
-        "negrito" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/negrito.png"
-        )),
-        "novo" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/novo.png"
-        )),
-        "pdf" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/pdf.png"
-        )),
-        "recortar" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/recortar.png"
-        )),
-        "refazer" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/refazer.png"
-        )),
-        "salvar" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/salvar.png"
-        )),
-        "sublinhado" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/sublinhado.png"
-        )),
-        "texto" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/texto.png"
-        )),
-        "zoom-altura" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/zoom-altura.png"
-        )),
-        "zoom-largura" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/zoom-largura.png"
-        )),
-        "zoom-mais" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/zoom-mais.png"
-        )),
-        "zoom-menos" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/zoom-menos.png"
-        )),
-        "zoom-pagina" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/zoom-pagina.png"
-        )),
-        "zoom-selecao" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/zoom-selecao.png"
-        )),
-        "zoom-todos" => Some(include_bytes!(
-            "../../../../assets/icons/reference-bar/png/zoom-todos.png"
-        )),
-        _ => None,
-    }
+    "excluir",
+    "tela-cheia",
+    "reguas",
+    "grade",
+    "guias",
+    "iniciar",
 }
 
 fn raster(name: &str, side: u32, color: Color32, accents: bool) -> Option<egui::ColorImage> {
-    let mut icon = image::load_from_memory_with_format(source(name)?, image::ImageFormat::Png)
-        .ok()?
-        .into_rgba8();
+    // Tint before antialiasing to keep edges clean on light and dark backgrounds.
     let [r, g, b, _] = color.to_srgba_unmultiplied();
-    let plain = [r, g, b];
-    for pixel in icon.pixels_mut() {
-        let [r, g, b, alpha] = pixel.0;
-        let [r, g, b] = if accents {
-            match (r >= 128, g >= 128, b >= 128) {
-                (false, true, false) => [0x1e, 0x9e, 0x3c],
-                (false, true, true) => [0x14, 0x9a, 0xbd],
-                (true, false, false) => [0xcf, 0x59, 0x50],
-                _ => plain,
-            }
-        } else {
-            plain
-        };
-        pixel.0 = [r, g, b, alpha];
+    let plain = format!("#{r:02x}{g:02x}{b:02x}");
+    let mut svg = source(name)?.replace("#ffffff", "currentColor");
+    for (token, accent) in [
+        ("#00ff00", "#1e9e3c"),
+        ("#00ffff", "#149abd"),
+        ("#ff0000", "#cf5950"),
+    ] {
+        svg = svg.replace(token, if accents { accent } else { "currentColor" });
     }
-    let pixels = image::imageops::resize(&icon, side, side, image::imageops::FilterType::Lanczos3);
-    Some(egui::ColorImage::from_rgba_unmultiplied(
+    let svg = svg.replace("currentColor", &plain);
+    let tree = resvg::usvg::Tree::from_str(&svg, &Default::default()).ok()?;
+    let mut pixels = tiny_skia::Pixmap::new(side, side)?;
+    let scale = side as f32 / tree.size().width();
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixels.as_mut(),
+    );
+    Some(egui::ColorImage::from_rgba_premultiplied(
         [side as usize; 2],
-        pixels.as_raw(),
+        pixels.data(),
     ))
 }
 
@@ -288,11 +127,16 @@ pub(super) fn cached_texture(
 /// Render at physical display resolution, with optional accents only when enabled.
 pub fn draw(painter: &Painter, rect: Rect, name: &'static str, color: Color32) -> bool {
     let ctx = painter.ctx();
-    let side = (rect.width() * ctx.pixels_per_point())
-        .ceil()
+    let dpi = ctx.pixels_per_point();
+    let side = (rect.width().min(rect.height()) * dpi)
+        .round()
         .clamp(8.0, 256.0) as u32;
+    // An integer origin and extent avoid a second interpolation on the GPU.
+    let size = egui::Vec2::splat(side as f32 / dpi);
+    let origin = ((rect.center() - size * 0.5).to_vec2() * dpi).round() / dpi;
+    let rect = Rect::from_min_size(origin.to_pos2(), size);
     let accents = super::icons_cd::colored() && color == crate::theme::Tokens::icon();
-    let key = egui::Id::new(("reference_bar_vector_v2", name, side, color, accents));
+    let key = egui::Id::new(("reference_bar_svg_v3", name, side, color, accents));
     let texture = cached_texture(ctx, key, || {
         raster(name, side, color, accents).map(|image| {
             ctx.load_texture(
@@ -320,7 +164,7 @@ mod tests {
     #[test]
     fn every_reference_icon_renders_with_transparent_background() {
         for name in NAMES {
-            for side in [16, 24, 48] {
+            for side in [12, 16, 18, 20, 24, 30, 36, 48] {
                 let image = raster(name, side, Color32::WHITE, false).expect(name);
                 assert!(image.pixels.iter().any(|p| p.a() > 0), "{name}");
                 assert!(image.pixels.iter().any(|p| p.a() == 0), "{name}");
