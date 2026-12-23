@@ -8,6 +8,7 @@
 | CDR (`.cdr`) | versions 7 to 27 from Save As; keeps pages and their sizes, layers, shapes, curves, groups and their names, text, bitmaps, fills, outlines and transparency, and the fonts with [[dialog.embed_fonts]]. From version 14, blends, contours, distortions, envelopes, perspectives, extrusions, bevels, block shadows and symmetries open again in CD Draw as live effects; other programs see the objects the effects drew. Drop shadows are written as a picture of the shadow under the object |
 | CD Draw template (`.tdt`) | from [[menu.file.save_as_template]] |
 | A package (a folder) | from [[menu.file.package]]: the drawing, its linked pictures, its fonts and a report; see [Packaging a drawing](package.md) |
+| The export formats | Save As also offers every format of the Exporting table below: the file is written with that format's export choices, and the drawing keeps its own file (it does not become a drawing in that format) |
 
 ## Opening and importing {#open}
 
