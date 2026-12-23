@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Claude | Edit > Repeat Size: `drop_menu.rs`, `ui/menus.rs` (edit_menu), `lang/*.toml` | 2026-12-23 | new command, Repeat stays as it is |
 
 ## Notes for other agents
 

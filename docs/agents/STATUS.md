@@ -4,12 +4,14 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `32cbff267 Merge upstream TraceDraw v0.63.0 and later commits (bb52b0e0d)`
-- Commits on the branch: 3317
+- Last commit before this one: `950e911e1 Merge the animation interface concepts from the branch`
+- Commits on the branch: 3320
 
 ## Last 20 commits
 
+- `950e911e1` 2026-12-23 10:37 Claude: Merge the animation interface concepts from the branch
 - `32cbff267` 2026-12-23 10:37 Claude: Merge upstream TraceDraw v0.63.0 and later commits (bb52b0e0d)
+- `fb8870add` 2026-12-23 07:15 Alefe Miranda Silveira: Document animation and rig interface concepts
 - `fca794805` 2026-12-23 09:39 Claude: Claim: merge upstream v0.63.0
 - `02e7f3d09` 2026-12-23 09:27 Claude: Handoff: remove fill and outline colour commands
 - `9393129a1` 2026-12-23 09:13 Claude: Object > Remove Fill Color and Remove Outline Color as commands
@@ -26,25 +28,20 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `6c2f5a653` 2026-12-22 12:30 Claude: Request installers [exe]
 - `9a6e77ffe` 2026-12-22 03:57 TraceDraw Maintainers: CHANGELOG: version 15 .cdr linear fill on an envelope object (#6524)
 - `af40d9d9b` 2026-12-16 17:21 HrshD1eux: CDR import: place version 15 linear fill axes across all trfd matrices (#6524)
-- `d51366265` 2026-12-22 03:34 TraceDraw Maintainers: CHANGELOG: Objects docker drag out of a group in a clip frame (#6803)
-- `02dfb0cb7` 2026-12-19 17:42 Renato Paolocci: Fix: drag an object in a group inside a clip frame in the Objects docker
-- `3462fbc6c` 2026-12-22 03:07 TraceDraw Maintainers: .cdr save: say when text on a path goes as curves
 
 ## Files changed in the last 10 commits
 
-- `CHANGELOG.md` (4)
 - `docs/agents/CONTEXT.md` (3)
+- `docs/agents/handoffs/README.md` (2)
 - `apps/tracedraw/src/ui/menus.rs` (2)
-- `apps/tracedraw/src/pick_drag_tests.rs` (2)
-- `apps/tracedraw/src/interaction.rs` (2)
-- `vendor/winit/src/platform_impl/windows/keyboard.rs` (1)
-- `vendor/README.md` (1)
-- `docs/agents/handoffs/README.md` (1)
+- `CHANGELOG.md` (2)
 - `docs/agents/handoffs/2026-12-23-remover-cor-preenchimento-contorno.md` (1)
-- `crates/cdr/src/write/tests.rs` (1)
+- `docs/agents/handoffs/2026-12-23-animacao.md` (1)
+- `docs/agents/handoffs/2026-12-23-animacao-tempo.png` (1)
+- `docs/agents/handoffs/2026-12-23-animacao-rig.png` (1)
 - `apps/tracedraw/src/ui/transform_docker.rs` (1)
-- `apps/tracedraw/src/shape_tool.rs` (1)
 - `apps/tracedraw/src/ops2.rs` (1)
+- `apps/tracedraw/src/interaction.rs` (1)
 - `apps/tracedraw/src/documents.rs` (1)
 - `apps/tracedraw/src/app.rs` (1)
 - `apps/tracedraw/lang/zh-TW.toml` (1)
@@ -62,15 +59,16 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/it.toml` (1)
 - `apps/tracedraw/lang/id.toml` (1)
 - `apps/tracedraw/lang/hu.toml` (1)
+- `apps/tracedraw/lang/hi.toml` (1)
+- `apps/tracedraw/lang/fr.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Claude | Edit > Repeat Size: `drop_menu.rs`, `ui/menus.rs` (edit_menu), `lang/*.toml` | 2026-12-23 | new command, Repeat stays as it is |
 
 ## Uncommitted when generated
 
-    A  docs/agents/handoffs/2026-12-23-animacao-rig.png
-    A  docs/agents/handoffs/2026-12-23-animacao-tempo.png
-    A  docs/agents/handoffs/2026-12-23-animacao.md
-    M  docs/agents/handoffs/README.md
+    M  docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp
