@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/toolbar-svg`
-- Last commit before this one: `524a20090 Update the agents' status file`
-- Commits on the branch: 3803
+- Last commit before this one: `994b7c272 Show the rendered Portuguese toolbar and document integrated test results`
+- Commits on the branch: 3804
 
 ## Last 20 commits
 
+- `994b7c272` 2026-12-23 10:41 Alefe Miranda Silveira: Show the rendered Portuguese toolbar and document integrated test results
 - `172e95848` 2026-12-23 10:13 Alefe Miranda Silveira: Document SVG toolbar rendering and include icon specimens
 - `647cfd47f` 2026-12-23 10:13 Alefe Miranda Silveira: Render toolbar SVGs at physical resolution and refine page and file glyphs
 - `57fe23147` 2026-12-23 12:59 Claude: Previous Zoom and Next Zoom; an icon for the path effects' Another button
@@ -26,7 +27,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `bb52b0e0d` 2026-12-22 21:48 TraceDraw Maintainers: Repeat does the Transformations panel's Apply again
 - `6d41eea71` 2026-12-22 21:43 TraceDraw Maintainers: Edit a clip frame's contents while editing a symbol
 - `8be8a71b2` 2026-12-22 21:26 TraceDraw Maintainers: .cdr save: test a transparent curve inside a clip frame
-- `88da22b92` 2026-12-22 20:56 TraceDraw Maintainers: Wireframe: the Shape tool picks a segment only on its thin line
 
 ## Files changed in the last 10 commits
 
@@ -58,8 +58,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/bn.toml` (3)
 - `apps/tracedraw/lang/ar.toml` (3)
 - `docs/features.md` (2)
+- `docs/agents/handoffs/2026-12-23-toolbar-svg.md` (2)
 - `docs/agents/handoffs/2026-12-23-repetir-tamanho.md` (2)
-- `docs/agents/handoffs/2026-12-23-funcoes-do-inkscape.md` (2)
 
 ## Open claims (from CONTEXT.md)
 
@@ -69,6 +69,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/handoffs/2026-12-23-toolbar-svg.md
-    A  docs/agents/handoffs/barra-svg-pt-BR.png
     ?? docs/agents/STATUS.md.tmp
