@@ -64,3 +64,7 @@ Not bundled on purpose: licensed spot colour libraries, third-party
 clipart, templates, fonts other than the ones above, and colour profiles
 other than the ones a user loads. Test files that belong to someone else
 are never committed.
+
+## Animation
+
+See [animation sources and MIT notices](THIRD_PARTY_MOTION.md) for Godot, Bevy and Rive.

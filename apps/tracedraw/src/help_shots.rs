@@ -1051,3 +1051,118 @@ fn dock_color_v2_shot() {
         }
     }
 }
+
+#[test]
+#[ignore]
+fn motion_preview_shot() {
+    crate::i18n::with_thread_language("pt-BR", motion_shots_in_portuguese);
+}
+
+fn motion_shots_in_portuguese() {
+    use crate::ui::motion;
+    use tracedraw_core::{BezPath, Color, Fill, ShapeKind};
+    let mut app = App::headless();
+    app.settings.language = "pt-BR".into();
+    app.settings.theme = "dark".into();
+    app.show_welcome = false;
+    let mut gear = |x: f64, teeth: usize, color, name: &str| {
+        let mut path = BezPath::new();
+        for i in 0..teeth * 4 {
+            let angle = i as f64 * std::f64::consts::TAU / (teeth * 4) as f64;
+            let r = teeth as f64 * 1.55 + if i % 4 < 2 { 2.5 } else { -2.5 };
+            let pt = (x + r * angle.cos(), 148.0 + r * angle.sin());
+            if i == 0 {
+                path.move_to(pt);
+            } else {
+                path.line_to(pt);
+            }
+        }
+        path.close_path();
+        for i in 0..64 {
+            let a = -(i as f64) * std::f64::consts::TAU / 64.;
+            let pt = (x + 10. * a.cos(), 148. + 10. * a.sin());
+            if i == 0 {
+                path.move_to(pt);
+            } else {
+                path.line_to(pt);
+            }
+        }
+        path.close_path();
+        app.new_shape_styled(ShapeKind::Path { path, closed: true }, |s| {
+            s.name = Some(name.to_owned());
+            s.fill = Fill::Solid(color);
+        })
+        .unwrap()
+    };
+    let a = gear(43., 20, Color::rgb8(0, 166, 160), "Motor");
+    let b = gear(136., 40, Color::rgb8(238, 147, 25), "Saída");
+    app.select(vec![a]);
+    motion::command(&mut app, "menu.anim.spin");
+    app.select(vec![b, a]);
+    motion::command(&mut app, "menu.anim.gear");
+    let mut shooter = Shooter::new();
+    let dir = std::path::PathBuf::from(std::env::var("MOTION_SHOTS").unwrap());
+    app.show_dockers = false;
+    for view in ["motor", "gear", "menu", "arm"] {
+        app.select(vec![if view == "motor" { a } else { b }]);
+        motion::command(
+            &mut app,
+            if view == "gear" {
+                "menu.anim.rig"
+            } else {
+                "menu.anim.keys"
+            },
+        );
+        if view == "arm" {
+            app = App::headless();
+            app.settings.language = "pt-BR".into();
+            app.settings.theme = "dark".into();
+            app.show_welcome = false;
+            app.show_dockers = false;
+            let mut bar = |x: f64, color| {
+                app.new_shape_styled(
+                    ShapeKind::Rect {
+                        rect: tracedraw_core::geometry::Rect::new(x, 140., x + 70., 156.),
+                        radius: 6.,
+                        corners: None,
+                    },
+                    |s| s.fill = Fill::Solid(color),
+                )
+                .unwrap()
+            };
+            let first = bar(35., Color::rgb8(45, 158, 250));
+            let second = bar(105., Color::rgb8(238, 147, 25));
+            app.select(vec![first, second]);
+            motion::command(&mut app, "menu.anim.arm");
+        }
+        for i in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1500., 940.),
+                )),
+                time: Some(shooter.time),
+                ..Default::default()
+            };
+            shooter.time += 0.2;
+            let mut out = shooter.ctx.run_ui(input, |ui| {
+                crate::ui::root(&mut app, ui);
+                if view == "menu" {
+                    egui::Window::new("Animação")
+                        .fixed_pos(egui::pos2(300., 42.))
+                        .show(ui.ctx(), |ui| motion::menu(&mut app, ui));
+                }
+            });
+            shooter.tex.apply(&out.textures_delta);
+            out.textures_delta.clear();
+            if i == 3 {
+                let prims = shooter
+                    .ctx
+                    .tessellate(std::mem::take(&mut out.shapes), out.pixels_per_point);
+                let mut canvas = Canvas::new(1500, 940);
+                canvas.paint(&shooter.tex, &prims);
+                canvas.save(&dir.join(format!("{view}.png")), (0, 0, 1500, 940));
+            }
+        }
+    }
+}

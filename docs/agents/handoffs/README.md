@@ -3,6 +3,12 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-23 · [Integração do Codex: animação e ícones SVG](2026-12-23-integracao-codex-animacao.md) · `claude/dazzling-gauss-f5ilgt`
+- 2026-12-23 · [Braço IK/FK e articulação móvel](2026-12-23-arm.md) · codex/animation-rig
+- 2026-12-23 · [Curvas, articulação e intercâmbio de animações](2026-12-23-motion-interchange.md) · codex/animation-rig
+- 2026-12-23 · [Física e vídeo](2026-12-23-fisica-video.md)
+- 2026-12-23 · [Interface de animação](2026-12-23-animacao-ui.md)
+- 2026-12-23 · [Motor de animação e capturas](2026-12-23-motor.md)
 - 2026-12-23 · [Ícones SVG das barras](2026-12-23-toolbar-svg.md) · codex/toolbar-svg
 - 2026-12-23 · [Funções do Inkscape, etapa 7: caixa em perspectiva, pixel art, Visio e mais](2026-12-23-inkscape-etapa-7.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Funções do Inkscape, etapas 3 a 6: pincel, efeitos editáveis, formatos, web, fontes e vista girada](2026-12-23-inkscape-etapas-3-a-6.md) · `claude/dazzling-gauss-f5ilgt`

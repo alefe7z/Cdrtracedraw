@@ -1620,12 +1620,6 @@ pub(crate) mod invoke {
     }
 }
 
-// Empty menus must not register placeholder commands in shortcut searches.
-fn empty_menu(_app: &mut App, ui: &mut Ui) {
-    if !invoke::active() {
-        ui.weak(tr("menu.no_commands"));
-    }
-}
 
 /// Studio and Modules: the Silk Screen submenu, empty until the owner
 /// says what goes in it.
@@ -1651,7 +1645,7 @@ pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 15] {
         ("menu.table", table_menu),
         ("menu.tools", tools_menu),
         ("menu.studio_modules", studio_menu),
-        ("menu.animation", empty_menu),
+        ("menu.animation", super::motion::menu),
         ("menu.colors", colors_menu),
         ("menu.window", window_menu),
         ("menu.help", help_menu),
@@ -2093,9 +2087,7 @@ mod tests {
         assert!(find("menu.text.grammar").is_some(), "the grammar checker");
         assert!(find("menu.text.grammatik").is_none(), "the old key is gone");
         // The commands come in menu order, as the bar shows the menus.
-        // Studio and Modules (only the empty Silk Screen submenu) and
-        // Animation have no commands yet: every other menu has some.
-        let empty = ["menu.studio_modules", "menu.animation"];
+        let empty = ["menu.studio_modules"];
         let first = |menu: &str| {
             entries
                 .iter()

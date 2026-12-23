@@ -2278,6 +2278,8 @@ pub struct App {
     pub gray_gain_key: f32,
     /// The Transformations docker's page and fields.
     pub transform: crate::ui::transform_docker::TransformForm,
+    /// Animation: what the timeline and its preview show.
+    pub motion: Box<crate::ui::motion::Player>,
     /// Object > Split Objects. Boxed: `App` is built on the stack and is
     /// close to its limit in tests.
     pub split: Box<crate::ui::split::State>,
@@ -4615,6 +4617,7 @@ impl App {
             color_profile_key: None,
             gray_gain_key: 0.0,
             transform: Default::default(),
+            motion: Default::default(),
             split: Default::default(),
             reference_mirror: Default::default(),
             node_selection: Vec::new(),

@@ -1844,6 +1844,10 @@ mod tests {
         // Codex's Symmetry and Repeat panel keeps its text buttons until
         // the owner chooses pictures for them (rule 3).
         "ui/reference_mirror.rs",
+        // So do the Animation panels.
+        "ui/motion.rs",
+        "ui/motion/arm.rs",
+        "ui/motion/physics.rs",
     ];
 
     /// Every command button that names its key in the source has a

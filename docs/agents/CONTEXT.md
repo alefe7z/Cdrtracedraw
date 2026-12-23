@@ -201,6 +201,9 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-23 Claude: [Codex updates integrated: SVG toolbar artwork and the Animation workspace](handoffs/2026-12-23-integracao-codex-animacao.md); frames and preview now show the page, file dialogs go through `files`; full suite 5397 ok.
+- 2026-12-23 Codex: [Animation: timeline, curves, mechanics](handoffs/2026-12-23-motor.md), [physics and video](handoffs/2026-12-23-fisica-video.md), [PNG interchange](handoffs/2026-12-23-motion-interchange.md), [two-link arm](handoffs/2026-12-23-arm.md).
+- 2026-12-23 Codex: [64 toolbar SVGs](handoffs/2026-12-23-toolbar-svg.md).
 - 2026-12-23 Claude: [Inkscape functions, stage 7: perspective box, Spiro, stitches, pixel art, vary values, object code, triangle, colour blindness, Visio, WPG, ODG, POV-Ray, PSTricks](handoffs/2026-12-23-inkscape-etapa-7.md); full suite 5381 ok. Beside a group member use `PlaceBeside`, not `OrderRelative`.
 - 2026-12-23 Claude: [Inkscape functions, stages 3 to 6: Object Brush, live path effects, more formats, web slices, fonts from objects, turned view](handoffs/2026-12-23-inkscape-etapas-3-a-6.md); full suite 5363 ok. Drops from panels onto the page go through `App::page_at`.
 - 2026-12-23 Claude: [Inkscape functions, stage 2: Ready Effects gallery, 90 editable looks](handoffs/2026-12-23-efeitos-prontos.md); full suite 5351 ok. New `App` fields must be boxed (test stack).
@@ -435,4 +438,3 @@ Newest first, one line per finished task: date, agent, what, commit.
 - 2026-10-23, Claude: Print Preview window like the reference (`6027201`).
 - 2026-10-23, Claude: Print dialog with seven tabs, Windows printers
   (`52895ef`).
-Codex – codex/toolbar-svg – 64 toolbar SVGs integrated, isolated rendering tests passed. See handoffs/2026-12-23-toolbar-svg.md.

@@ -385,6 +385,7 @@ PNG/PDF/SVG and cached CDR output keep its appearance. See
 | View > Color Blindness: eight kinds of sight | works (see `behavior/color-blindness-view.md`) |
 | Spiro curve, embroidery stitches, fractal of the object's own curve | works (see `behavior/path-effects.md`) |
 | Triangle by measures in the shape generator | works (see `behavior/shape-generator.md`) |
+| Animation: timeline, keyframes, easing, gears, paths, rigid bodies, two-link arm; GIF, PNG, MP4 and WebM (the last two with FFmpeg installed) | works (see `behavior/animation.md`) |
 | Web Page from Slices (File > Export For) | works (see `behavior/web-slices.md`) |
 | Font from Objects (Text menu): TrueType or SVG font of the selected drawings | works (see `behavior/font-from-objects.md`) |
 | Turn View (View menu): the drawing turned or mirrored on screen alone | works (see `behavior/turned-view.md`) |

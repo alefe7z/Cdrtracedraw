@@ -22,6 +22,7 @@ doctest = false
 winresource = "0.1"
 
 [dependencies]
+rapier2d-f64 = "=0.22.0"
 # Font collection files the Font Manager imports (#4959).
 roxmltree = "0.21"
 tracedraw-core.workspace = true
