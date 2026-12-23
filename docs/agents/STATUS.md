@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/vectorcraft-extension`
-- Last commit before this one: `5270853f3 Size Studio windows for available height and retain scrolling`
-- Commits on the branch: 3649
+- Last commit before this one: `a002edad1 Document Studio extensions, screenshots, coverage and menu regression trace`
+- Commits on the branch: 3650
 
 ## Last 20 commits
 
+- `a002edad1` 2026-12-23 18:53 Alefe Miranda Silveira: Document Studio extensions, screenshots, coverage and menu regression trace
 - `5270853f3` 2026-12-23 18:40 Alefe Miranda Silveira: Size Studio windows for available height and retain scrolling
 - `b40c4fb01` 2026-12-23 18:22 Alefe Miranda Silveira: Add optional VectorCraft layouts, vector halftones and curve inspection to Studio
 - `c95e8d66c` 2026-12-23 13:02 Alefe Miranda Silveira: Document arm controls and provide an editable example, GIF and screenshot
@@ -22,14 +23,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `272fca8e0` 2026-12-23 07:58 Alefe Miranda Silveira: Document animation research, captures and test results
 - `589dea1eb` 2026-12-23 07:58 Alefe Miranda Silveira: Add per-page animation tracks, kinematic links and GIF export
 - `fb8870add` 2026-12-23 07:15 Alefe Miranda Silveira: Document animation and rig interface concepts
-- `fca794805` 2026-12-23 09:39 Claude: Claim: merge upstream v0.63.0
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (3)
 - `apps/tracedraw/lang/pt-BR.toml` (3)
 - `apps/tracedraw/lang/en.toml` (3)
-- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/vector_screen.rs` (2)
 - `apps/tracedraw/src/ui/vector_repeat.rs` (2)
 - `apps/tracedraw/src/ui/vector_inspect.rs` (2)
@@ -46,16 +46,16 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/braco.tdraw` (1)
 - `docs/agents/handoffs/braco.gif` (1)
 - `docs/agents/handoffs/arm.png` (1)
+- `docs/agents/handoffs/2026-12-23-vectorcraft.md` (1)
+- `docs/agents/handoffs/2026-12-23-vectorcraft-screen.png` (1)
+- `docs/agents/handoffs/2026-12-23-vectorcraft-repeat.png` (1)
+- `docs/agents/handoffs/2026-12-23-vectorcraft-inspect.png` (1)
 - `docs/agents/handoffs/2026-12-23-motion-interchange.md` (1)
-- `docs/agents/handoffs/2026-12-23-fisica-video.md` (1)
 - `docs/agents/handoffs/2026-12-23-arm.md` (1)
 - `apps/tracedraw/src/ui/vector_repeat/repeater_scatter.rs` (1)
 - `apps/tracedraw/src/ui/vector_repeat/repeater_radial.rs` (1)
 - `apps/tracedraw/src/ui/vector_repeat/repeater_path.rs` (1)
 - `apps/tracedraw/src/ui/motion/video.rs` (1)
-- `apps/tracedraw/src/ui/motion/timing.rs` (1)
-- `apps/tracedraw/src/ui/motion/sequence.rs` (1)
-- `apps/tracedraw/src/ui/motion/arm.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -65,10 +65,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-23-vectorcraft-inspect.png
-    A  docs/agents/handoffs/2026-12-23-vectorcraft-repeat.png
-    A  docs/agents/handoffs/2026-12-23-vectorcraft-screen.png
-    A  docs/agents/handoffs/2026-12-23-vectorcraft.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
