@@ -218,6 +218,7 @@ pub(crate) fn show(app: &mut App, ctx: &Context) {
     egui::Window::new(tr(KEY))
         .id(id.with("dialog"))
         .open(&mut open)
+        .default_height((ctx.content_rect().height() - 48.).clamp(160., 640.))
         .resizable(false)
         .vscroll(true)
         .show(ctx, |ui| {
