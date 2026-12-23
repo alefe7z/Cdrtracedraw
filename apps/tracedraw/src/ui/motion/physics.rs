@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 pub(super) struct Body {
     #[serde(default)]
     anchor: Option<[f64; 2]>,
+    #[serde(default)]
+    peer: Option<ShapeId>,
     fixed: bool,
     mass: f64,
     friction: f64,
@@ -19,6 +21,7 @@ impl Default for Body {
     fn default() -> Self {
         Self {
             anchor: None,
+            peer: None,
             fixed: false,
             mass: 1.,
             friction: 0.5,
@@ -55,6 +58,7 @@ fn bake(doc: &Document, page: PageId, clip: &mut Clip) -> Result<(), String> {
     let mut bodies = RigidBodySet::new();
     let mut colliders = ColliderSet::new();
     let mut moving = vec![];
+    let mut links = vec![];
     let mut joints = ImpulseJointSet::new();
     for (id, config) in &world.items {
         let (layer, shape) = doc.shape(*id).map_err(|_| tr("anim.body_invalid"))?;
@@ -124,13 +128,20 @@ fn bake(doc: &Document, page: PageId, clip: &mut Clip) -> Result<(), String> {
                     return Err(tr("anim.body_invalid"));
                 }
                 let offset = Vector::new(x, y) / 1000.;
-                let base = bodies.insert(
-                    RigidBodyBuilder::fixed()
-                        .translation(origin + offset)
-                        .build(),
-                );
-                let joint = RevoluteJointBuilder::new().local_anchor2(Point::from(offset));
-                joints.insert(base, handle, joint, true);
+                if let Some(peer) = config.peer {
+                    if peer == *id {
+                        return Err(tr("anim.bad_peer"));
+                    }
+                    links.push((handle, origin, offset, peer));
+                } else {
+                    let base = bodies.insert(
+                        RigidBodyBuilder::fixed()
+                            .translation(origin + offset)
+                            .build(),
+                    );
+                    let joint = RevoluteJointBuilder::new().local_anchor2(Point::from(offset));
+                    joints.insert(base, handle, joint, true);
+                }
             }
             moving.push((
                 *id,
@@ -141,6 +152,16 @@ fn bake(doc: &Document, page: PageId, clip: &mut Clip) -> Result<(), String> {
                 std::collections::BTreeMap::new(),
             ))
         }
+    }
+    for (handle, origin, offset, peer) in links {
+        let Some((_, other, other_origin, _, _, _)) = moving.iter().find(|v| v.0 == peer) else {
+            return Err(tr("anim.bad_peer"));
+        };
+        let joint = RevoluteJointBuilder::new()
+            .local_anchor1(Point::from(origin + offset - *other_origin))
+            .local_anchor2(Point::from(offset))
+            .contacts_enabled(false);
+        joints.insert(*other, handle, joint, true);
     }
     let mut pipeline = PhysicsPipeline::new();
     let mut islands = IslandManager::new();
@@ -226,12 +247,33 @@ pub(super) fn panel(app: &mut App, ui: &mut Ui, c: &mut Clip, id: ShapeId) {
             }
         }
     });
+    let peers: Vec<_> = world
+        .items
+        .iter()
+        .filter(|(key, b)| *key != id && !b.fixed)
+        .map(|(key, _)| *key)
+        .collect();
     if let Some((_, b)) = world.items.iter_mut().find(|x| x.0 == id && !x.1.fixed) {
         let mut pinned = b.anchor.is_some();
-        if ui.checkbox(&mut pinned, tr("anim.pin")).changed() {
+        if ui.checkbox(&mut pinned, tr("anim.hinge")).changed() {
             b.anchor = pinned.then_some([0., 0.]);
+            b.peer = None;
         }
         if pinned {
+            egui::ComboBox::from_label(tr("anim.connected"))
+                .selected_text(
+                    b.peer
+                        .map_or_else(|| tr("anim.world"), |k| format!("#{}", k.0)),
+                )
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut b.peer, None, tr("anim.world"));
+                    for key in &peers {
+                        ui.selectable_value(&mut b.peer, Some(*key), format!("#{}", key.0));
+                    }
+                });
+            if b.peer.is_some_and(|k| !peers.contains(&k)) {
+                ui.label(tr("anim.bad_peer"));
+            }
             ui.weak(tr("anim.pinhelp"));
         }
     }
@@ -283,6 +325,40 @@ pub(super) fn panel(app: &mut App, ui: &mut Ui, c: &mut Clip, id: ShapeId) {
 mod tests {
     use super::*;
     use tracedraw_core::{geometry::Rect, ShapeKind};
+    #[test]
+    fn moving_hinge() {
+        let mut app = App::headless();
+        let a = super::super::tests::rect(&mut app, 10.);
+        let b = super::super::tests::rect(&mut app, 20.);
+        let mut c = Clip {
+            end: 10,
+            ..Default::default()
+        };
+        c.world.items.push((
+            b,
+            Body {
+                anchor: Some([-5., 0.]),
+                peer: Some(a),
+                ..Default::default()
+            },
+        ));
+        assert!(bake(app.doc(), app.page, &mut c).is_err());
+        assert!(c.tracks.is_empty());
+        c.world.items.push((
+            a,
+            Body {
+                vy: 50.,
+                ..Default::default()
+            },
+        ));
+        bake(app.doc(), app.page, &mut c).unwrap();
+        for f in 0..=10 {
+            let pivot = tracedraw_core::geometry::Point::new(20., 15.);
+            let at = |id| c.evaluate(app.doc(), id, f, &mut vec![]).unwrap().0 * pivot;
+            assert!(at(a).distance(at(b)) < 0.2);
+        }
+        assert!(c.track(a).unwrap().at(10).deg.abs() > 1.);
+    }
     #[test]
     fn pin_drives_pendulum() {
         let mut app = App::headless();

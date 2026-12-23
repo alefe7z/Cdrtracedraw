@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/animation-rig`
-- Last commit before this one: `61843a499 Document motion integrations and verified interoperability`
-- Commits on the branch: 3643
+- Last commit before this one: `549ae8249 Update the agents' status file`
+- Commits on the branch: 3644
 
 ## Last 20 commits
 
@@ -24,11 +24,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `39ffae055` 2026-12-23 09:00 Claude: Claim: commands to remove fill and outline colour
 - `a5f857997` 2026-12-22 14:14 Claude: Fill panel follows the object's colour; eyedropper takes any colour on the page
 - `6c2f5a653` 2026-12-22 12:30 Claude: Request installers [exe]
-- `134414835` 2026-12-21 15:23 Claude: Fit Split Objects in: boxed state, tips, panel catalog, translations
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/handoffs/README.md` (3)
 - `apps/tracedraw/src/ui/motion.rs` (3)
 - `apps/tracedraw/lang/pt-BR.toml` (3)
 - `apps/tracedraw/lang/en.toml` (3)
@@ -40,10 +39,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `scripts/animation/README.md` (1)
 - `docs/agents/handoffs/motion-interchange-motor.png` (1)
 - `docs/agents/handoffs/motion-interchange-menu.png` (1)
-- `docs/agents/handoffs/2026-12-23-motor.md` (1)
-- `docs/agents/handoffs/2026-12-23-motor-motor.png` (1)
-- `docs/agents/handoffs/2026-12-23-motor-menu.png` (1)
-- `docs/agents/handoffs/2026-12-23-motor-gear.png` (1)
 - `docs/agents/handoffs/2026-12-23-motion-interchange.md` (1)
 - `docs/agents/handoffs/2026-12-23-fisica-video.md` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-ui.md` (1)
@@ -58,6 +53,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/Cargo.toml` (1)
 - `THIRD_PARTY_MOTION.md` (1)
 - `Cargo.lock` (1)
+- `ATTRIBUTION.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -67,4 +63,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/motion.rs
+    A  apps/tracedraw/src/ui/motion/arm.rs
+    M  apps/tracedraw/src/ui/motion/physics.rs
+     M docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp

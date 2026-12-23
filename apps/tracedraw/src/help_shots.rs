@@ -1103,7 +1103,7 @@ fn motion_shots_in_portuguese() {
     let mut shooter = Shooter::new();
     let dir = std::path::PathBuf::from(std::env::var("MOTION_SHOTS").unwrap());
     app.show_dockers = false;
-    for view in ["motor", "gear", "menu"] {
+    for view in ["motor", "gear", "menu", "arm"] {
         app.select(vec![if view == "motor" { a } else { b }]);
         motion::command(
             &mut app,
@@ -1113,6 +1113,28 @@ fn motion_shots_in_portuguese() {
                 "menu.anim.keys"
             },
         );
+        if view == "arm" {
+            app = App::headless();
+            app.settings.language = "pt-BR".into();
+            app.settings.theme = "dark".into();
+            app.show_welcome = false;
+            app.show_dockers = false;
+            let mut bar = |x: f64, color| {
+                app.new_shape_styled(
+                    ShapeKind::Rect {
+                        rect: tracedraw_core::geometry::Rect::new(x, 140., x + 70., 156.),
+                        radius: 6.,
+                        corners: None,
+                    },
+                    |s| s.fill = Fill::Solid(color),
+                )
+                .unwrap()
+            };
+            let first = bar(35., Color::rgb8(45, 158, 250));
+            let second = bar(105., Color::rgb8(238, 147, 25));
+            app.select(vec![first, second]);
+            motion::command(&mut app, "menu.anim.arm");
+        }
         for i in 0..4 {
             let input = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(

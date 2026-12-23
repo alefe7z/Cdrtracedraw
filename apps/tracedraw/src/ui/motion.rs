@@ -1,4 +1,5 @@
 //! Immutable frame evaluation. Transforms are relative to the original page.
+mod arm;
 mod physics;
 mod timing;
 use timing::Timing;
@@ -44,6 +45,8 @@ impl Default for Pose {
 }
 #[derive(Clone, Default, Serialize, Deserialize, PartialEq)]
 struct Track {
+    #[serde(default)]
+    arm_tip: Option<Point>,
     keys: BTreeMap<u32, Pose>,
     pivot: Option<Point>,
     parent: Option<ShapeId>,
@@ -195,6 +198,7 @@ impl Clip {
 }
 #[derive(Default)]
 pub struct Player {
+    arm: Option<arm::Draft>,
     side: bool,
     floating: bool,
     preview: bool,
@@ -230,6 +234,7 @@ fn sync(app: &mut App) {
     let id = (app.engine.instance(), app.page);
     if app.motion.owner != Some(id) {
         app.motion.owner = Some(id);
+        app.motion.arm = None;
         app.motion.frame = 0;
         app.motion.playing = false;
         app.motion.texture = None;
@@ -369,6 +374,13 @@ pub(crate) fn command(app: &mut App, key: &str) {
             app.motion.frame = 0;
             return;
         }
+        "menu.anim.arm" => {
+            app.motion.tab = 4;
+            app.motion.side = true;
+            app.motion.playing = false;
+            app.motion.preview = false;
+            return;
+        }
         "menu.anim.physics" => {
             app.motion.tab = 3;
             app.motion.side = true;
@@ -450,6 +462,7 @@ pub(crate) fn command(app: &mut App, key: &str) {
             t.gear = None;
             t.parent = None;
             t.path = None;
+            t.arm_tip = None;
         }
         _ => {
             let Some(&other) = app.selection.get(1) else {
@@ -495,6 +508,7 @@ pub fn menu(app: &mut App, ui: &mut Ui) {
         "menu.anim.path",
         "menu.anim.unlink",
         "menu.anim.clear",
+        "menu.anim.arm",
         "menu.anim.physics",
         "menu.anim.export",
         "menu.anim.png",
@@ -697,7 +711,7 @@ fn ruler(app: &mut App, ui: &mut Ui, c: &mut Clip) {
             })
         })
         .collect::<Vec<_>>();
-    if rows.is_empty() {
+    if rows.is_empty() && app.selection.is_empty() {
         ui.label(tr("anim.select"));
     }
     egui::ScrollArea::vertical()
@@ -963,9 +977,15 @@ fn inspector(app: &mut App, ui: &mut Ui, c: &mut Clip) {
     });
     ui.separator();
     ui.horizontal_wrapped(|ui| {
-        for (i, key) in ["anim.keys", "anim.curves", "anim.rig", "anim.physics"]
-            .iter()
-            .enumerate()
+        for (i, key) in [
+            "anim.keys",
+            "anim.curves",
+            "anim.rig",
+            "anim.physics",
+            "anim.arm",
+        ]
+        .iter()
+        .enumerate()
         {
             if ui.selectable_label(app.motion.tab == i, tr(key)).clicked() {
                 app.motion.tab = i
@@ -973,6 +993,10 @@ fn inspector(app: &mut App, ui: &mut Ui, c: &mut Clip) {
         }
     });
     ui.separator();
+    if app.motion.tab == 4 {
+        arm::panel(app, ui, c);
+        return;
+    }
     let Some(&id) = app.selection.first() else {
         ui.label(tr("anim.select"));
         return;
@@ -1104,6 +1128,7 @@ fn inspector(app: &mut App, ui: &mut Ui, c: &mut Clip) {
             t.parent = None;
             t.gear = None;
             t.path = None;
+            t.arm_tip = None;
         }
         if before != t {
             *c.track_mut(id) = t
