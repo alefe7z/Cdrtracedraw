@@ -36,7 +36,7 @@ use tracedraw_core::{
 };
 
 struct HostInner {
-    doc: Document,
+    doc: std::sync::Arc<Document>,
     page: PageId,
     layer: Option<LayerId>,
     selection: Vec<ShapeId>,
@@ -437,7 +437,7 @@ class Page {
   Delete() { __call('delete_page', {page:this.id}); }
   Duplicate(before) { return new Page(__call('duplicate_page', {page:this.id, before:!!before}).id); }
   get ActiveLayer() { return new Layer(__call('active_layer', {page:this.id}).id); }
-  get Shapes() { const page = this.id; return { get All() { return new ShapeRange(__call('page_shapes', {page:page}).ids); }, get Count() { return __call('page_shapes', {page:page}).ids.length; } }; }
+  get Shapes() { const page = this.id; return { get All() { return new ShapeRange(__call('page_shapes', {page:page}).ids); }, get Count() { return __call('page_shape_count', {page:page}).count; } }; }
   ReplaceText(needle, replacement, options) {
     const o = options || {};
     return __call('replace_text', {needle:needle, replacement:replacement,
@@ -533,7 +533,7 @@ pub fn run_vgcore(app: &mut App, src: &str, label: &'static str) -> Result<Vec<S
 
 fn host_for(app: &App, trust: Trust) -> HostInner {
     HostInner {
-        doc: app.engine.document().clone(),
+        doc: app.engine.shared_document(),
         page: app.page,
         layer: app.active_layer(),
         selection: app.selection.clone(),
@@ -741,6 +741,8 @@ impl ScriptFilter {
 /// command named after the plugin). See `behavior/plugins.md`.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Plugin {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_path: Option<std::path::PathBuf>,
     pub name: String,
     #[serde(default)]
     pub description: String,
@@ -748,11 +750,29 @@ pub struct Plugin {
     pub version: String,
     /// The names of its commands, in its order.
     pub commands: Vec<String>,
+    /// Actions in the context menu of a layer, in declaration order.
+    #[serde(default)]
+    pub layer_commands: Vec<String>,
+    /// Interactive tools shown in the Plugins menu.
+    #[serde(default)]
+    pub canvas_tools: Vec<PluginCanvasTool>,
     /// Off: kept, but its commands are not in the menu.
     #[serde(default = "plugin_on")]
     pub enabled: bool,
     pub source: String,
 }
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginCanvasTool {
+    pub name: String,
+    /// Screen-space text with optional {x} and {y} page-coordinate placeholders.
+    #[serde(default)]
+    pub pointer_label: String,
+}
+
+const PLUGIN_CANVAS_TOOLS: &str = "(Array.isArray(TraceDrawPlugin.canvasTools) \
+     ? TraceDrawPlugin.canvasTools.filter(t => t && typeof t.onClick === 'function') : [])";
 
 fn plugin_on() -> bool {
     true
@@ -764,6 +784,9 @@ const PLUGIN_COMMANDS: &str = "(Array.isArray(TraceDrawPlugin.commands) \
      ? TraceDrawPlugin.commands.filter(c => c && typeof c.run === 'function') \
      : (typeof TraceDrawPlugin.run === 'function' ? [TraceDrawPlugin] : []))";
 
+const PLUGIN_LAYER_COMMANDS: &str = "(Array.isArray(TraceDrawPlugin.layerCommands) \
+     ? TraceDrawPlugin.layerCommands.filter(c => c && typeof c.run === 'function') : [])";
+
 /// Check a plugin script and read what it says about itself: it runs
 /// against an empty drawing with the limits of AI Drawing scripts, and
 /// nothing it does is kept.
@@ -774,7 +797,11 @@ pub fn plugin_info(src: &str) -> Result<Plugin, String> {
          name: String(TraceDrawPlugin.name || ''),\
          description: String(TraceDrawPlugin.description || ''),\
          version: String(TraceDrawPlugin.version || ''),\
-         commands: {PLUGIN_COMMANDS}.map((c, i) => String(c.name || ('Command ' + (i + 1))))}})"
+         commands: {PLUGIN_COMMANDS}.map((c, i) => String(c.name || ('Command ' + (i + 1)))),\
+         layerCommands: {PLUGIN_LAYER_COMMANDS}.map((c, i) => String(c.name || ('Command ' + (i + 1)))),\
+         canvasTools: {PLUGIN_CANVAS_TOOLS}.map((t, i) => ({{\
+             name: String(t.name || ('Tool ' + (i + 1))).slice(0, 128),\
+             pointerLabel: String(t.pointerLabel || '').slice(0, 128)}}))}})"
     );
     let ev = evaluate(blank_host(doc, Trust::Untrusted), src, Some(&call), None)?;
     ev.result?;
@@ -788,22 +815,35 @@ pub fn plugin_info(src: &str) -> Result<Plugin, String> {
     if name.is_empty() {
         return Err("TraceDrawPlugin has no name".into());
     }
-    let commands: Vec<String> = v["commands"]
+    let labels = |key: &str| -> Vec<String> {
+        v[key]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|c| c.as_str().unwrap_or("").trim().to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let commands = labels("commands");
+    let layer_commands = labels("layerCommands");
+    let canvas_tools: Vec<PluginCanvasTool> = v["canvasTools"]
         .as_array()
-        .map(|a| {
-            a.iter()
-                .map(|c| c.as_str().unwrap_or("").trim().to_string())
-                .collect()
-        })
-        .unwrap_or_default();
-    if commands.is_empty() {
-        return Err("TraceDrawPlugin has no command with a run() function".into());
+        .into_iter()
+        .flatten()
+        .filter_map(|tool| serde_json::from_value(tool.clone()).ok())
+        .collect();
+    if commands.is_empty() && layer_commands.is_empty() && canvas_tools.is_empty() {
+        return Err("TraceDrawPlugin has no command with run() or canvas tool with onClick()".into());
     }
     Ok(Plugin {
+        source_path: None,
         name,
         description: field("description"),
         version: field("version"),
         commands,
+        layer_commands,
+        canvas_tools,
         enabled: true,
         source: src.to_string(),
     })
@@ -818,12 +858,28 @@ pub fn plugin_call() -> String {
 /// user's own: its changes are one undo step named "Plugin", kept up to
 /// an error. Returns the printed lines.
 pub fn run_plugin(app: &mut App, plugin: &Plugin, index: usize) -> Result<Vec<String>, String> {
-    let call = plugin_call();
+    run_plugin_action(app, plugin, index, &plugin_call())
+}
+
+/// Pass the clicked layer as a regular scripting Layer, without activating it.
+pub(crate) fn plugin_layer_call(layer: LayerId) -> String {
+    format!(
+        "{PLUGIN_LAYER_COMMANDS}[Number(__input)].run(new Layer({}))",
+        layer.raw()
+    )
+}
+
+pub(crate) fn run_plugin_action(
+    app: &mut App,
+    plugin: &Plugin,
+    index: usize,
+    call: &str,
+) -> Result<Vec<String>, String> {
     let index = index.to_string();
     let Evaluated { inner, result, .. } = evaluate(
         host_for(app, Trust::User),
         &plugin.source,
-        Some(&call),
+        Some(call),
         Some(&index),
     )?;
     let output = inner.output;
@@ -832,6 +888,26 @@ pub fn run_plugin(app: &mut App, plugin: &Plugin, index: usize) -> Result<Vec<St
     }
     apply(app, inner.commands, inner.selection, inner.page, "Plugin");
     result.map(|_| output)
+}
+
+/// A click is an overlay-only event. Reevaluate the installed declaration
+/// with bounded scripting limits. Never apply the temporary host's changes.
+pub(crate) fn plugin_canvas_click(
+    plugin: &Plugin,
+    index: usize,
+    point: Point,
+    previous: &[Point],
+) -> Result<Option<String>, String> {
+    let points: Vec<_> = previous.iter().map(|p| json!({ "x": p.x, "y": p.y })).collect();
+    let input = json!({ "x": point.x, "y": point.y, "points": points }).to_string();
+    let call = format!(
+        "(() => {{ const marker = {PLUGIN_CANVAS_TOOLS}[{index}].onClick(JSON.parse(__input)); \
+         return typeof marker === 'string' ? marker.slice(0, 128) : ''; }})()"
+    );
+    let doc = Document::new("Plugin tool", tracedraw_core::Size::new(210.0, 297.0));
+    let ev = evaluate(blank_host(doc, Trust::Untrusted), &plugin.source, Some(&call), Some(&input))?;
+    ev.result?;
+    Ok(ev.text.filter(|text| !text.is_empty()))
 }
 
 /// The names the object model for macros defines (globals, classes,
@@ -885,7 +961,7 @@ fn blank_host(doc: Document, trust: Trust) -> HostInner {
         .map(|l| l.id);
     let next_id = doc.ids().peek_next();
     HostInner {
-        doc,
+        doc: std::sync::Arc::new(doc),
         page,
         layer,
         selection: Vec::new(),
@@ -1377,7 +1453,8 @@ impl HostInner {
                 "more than {UNTRUSTED_MAX_CHANGES} changes; draw fewer objects"
             ));
         }
-        cmd.apply(&mut self.doc).map_err(|e| e.to_string())?;
+        cmd.apply(std::sync::Arc::make_mut(&mut self.doc))
+            .map_err(|e| e.to_string())?;
         self.commands.push(cmd);
         Ok(())
     }
@@ -1386,7 +1463,7 @@ impl HostInner {
         // Minted from the drawing's own counter: adding the shape when the
         // batch replays keeps the app's counter past it (see
         // `Command::AddShape`).
-        let id = self.doc.ids_mut().shape();
+        let id = std::sync::Arc::make_mut(&mut self.doc).ids_mut().shape();
         self.next_id = id.raw() + 1;
         id
     }
@@ -1681,6 +1758,18 @@ impl HostInner {
                     .layer(LayerId(id_arg(a, "layer")?))
                     .map_err(|e| e.to_string())?;
                 json!({"ids": l.shapes.iter().map(|s| s.id.raw()).collect::<Vec<_>>()})
+            }
+            // How many objects `page_shapes` would list, without the
+            // list: Shapes.Count on a page of many objects (#6393).
+            "page_shape_count" if id_arg(a, "page")? == 0 => {
+                json!({"count": self.doc.master.iter().map(|l| l.shapes.len()).sum::<usize>()})
+            }
+            "page_shape_count" => {
+                let p = self
+                    .doc
+                    .page(PageId(id_arg(a, "page")?))
+                    .map_err(|e| e.to_string())?;
+                json!({"count": p.layers.iter().map(|l| l.shapes.len()).sum::<usize>()})
             }
             "page_shapes" if id_arg(a, "page")? == 0 => {
                 // The master page's objects (#4512).
@@ -3095,6 +3184,27 @@ mod tests {
         assert!((b.x0 - 15.0).abs() < 1e-6 && (b.y0 - 25.0).abs() < 1e-6);
         assert_eq!(shapes[0].name.as_deref(), Some("box"));
         assert_eq!(a.engine.undo_label(), Some("Script"));
+    }
+
+    /// #6393: a script that only reads works on the drawing as the app
+    /// holds it, with no copy made of it, and counts a page's objects
+    /// without listing them; one that changes the drawing still works on
+    /// a copy of its own, the app's drawing untouched until it is done.
+    #[test]
+    fn a_script_that_only_reads_makes_no_copy_of_the_drawing() {
+        use std::sync::Arc;
+        let mut a = app();
+        let five = "for (let i = 0; i < 5; i++) ActiveLayer.CreateRectangle(i * 12, 0, 10, 10);";
+        run(&mut a, five).expect("drawn");
+        let reads = "print(ActivePage.Shapes.Count);";
+        let reads = evaluate(host_for(&a, Trust::User), reads, None, None).expect("ran");
+        assert!(Arc::ptr_eq(&reads.inner.doc, &a.engine.shared_document()));
+        assert_eq!(reads.inner.output, vec!["5".to_string()]);
+        let writes = "ActiveLayer.CreateEllipse(0, 50, 10, 10);";
+        let writes = evaluate(host_for(&a, Trust::User), writes, None, None).expect("ran");
+        assert!(!Arc::ptr_eq(&writes.inner.doc, &a.engine.shared_document()));
+        assert_eq!(a.doc().pages[0].layers[0].shapes.len(), 5);
+        assert_eq!(writes.inner.doc.pages[0].layers[0].shapes.len(), 6);
     }
 
     #[test]

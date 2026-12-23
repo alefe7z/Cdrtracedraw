@@ -252,8 +252,9 @@ fn hsb_square(p: &Painter, r: Rect, hue: f32, n: usize) {
 
 /// The screen colours of the viewer's square for `hue` in `model`, as an
 /// `(n + 1)` x `(n + 1)` grid of vertex colours, row by row from the top:
-/// in CMYK the look of the inks each point gives (#907), else the
-/// saturation and brightness of the hue.
+/// in CMYK the look of the inks each point gives (#907), in RGB that of
+/// its colour through the RGB profile (#6064), else the saturation and
+/// brightness of the hue.
 fn square_colors(hue: f32, model: &str, n: usize) -> Vec<Color32> {
     let n = n.max(1);
     let mut out = Vec::with_capacity((n + 1) * (n + 1));
@@ -323,7 +324,7 @@ pub(crate) fn color_square(p: &Painter, r: Rect, colors: &[Color32], n: usize) {
 }
 
 /// The hue strip, red at the top through the spectrum to red again: each
-/// hue's pure screen colour, or in CMYK the look of its solid inks.
+/// hue's pure colour as `viewer_look` shows it in `model`.
 fn hue_strip(p: &Painter, r: Rect, model: &str) {
     let mut mesh = Mesh::default();
     let n = 36u32;
@@ -1990,6 +1991,7 @@ fn spot_inks(app: &mut App, ui: &mut Ui, current: Color, with_tint: bool) {
     let inks = app.doc().inks.clone();
     let mut remove = None;
     let mut rename = None;
+    let mut recolor = None;
     for ink in &inks {
         ui.horizontal(|ui| {
             let (r, _) = ui.allocate_exact_size(Vec2::new(16.0, 16.0), Sense::hover());
@@ -2036,6 +2038,18 @@ fn spot_inks(app: &mut App, ui: &mut Ui, current: Color, with_tint: bool) {
             {
                 app.apply_outline_color(Some(ink.color(tint)));
             }
+            // Give the ink the docker's colour (#6498): every object and
+            // swatch using it follows, each at its own tint.
+            if ui
+                .add_enabled(
+                    !matches!(current, Color::Spot { ink: i, .. } if i == ink.id),
+                    crate::ui::btn_icons::Ib::new("docker.ink_set_color").small(),
+                )
+                .rich_tip(crate::ui::tips::keyed("docker.ink_set_color"))
+                .clicked()
+            {
+                recolor = Some(ink.id);
+            }
             if ui
                 .small_button(REMOVE_INK.to_string())
                 .rich_tip(tr("docker.remove_ink"))
@@ -2073,6 +2087,9 @@ fn spot_inks(app: &mut App, ui: &mut Ui, current: Color, with_tint: bool) {
     if let Some((id, name)) = rename {
         rename_ink(app, id, &name);
     }
+    if let Some(id) = recolor {
+        set_ink_color(app, id, current);
+    }
     if let Some(id) = remove {
         let inks: Vec<_> = app
             .doc()
@@ -2109,6 +2126,65 @@ pub fn rename_ink(app: &mut App, id: u32, name: &str) -> bool {
         })
         .collect();
     app.run(Command::SetInks { inks });
+    true
+}
+
+/// Give spot ink `id` the process colour `c` stands for (#6498), as one
+/// undo step: the ink keeps its name, number and plate, and every object
+/// using it (fills, gradient stops, outlines, text, the objects inside
+/// groups and symbols) and the document palette's swatches of it show
+/// the new colour, each at its own tint. Says whether anything changed:
+/// nothing does for an unknown ink, or a colour it stands for already.
+pub fn set_ink_color(app: &mut App, id: u32, c: Color) -> bool {
+    let Some(old) = app.doc().ink(id).cloned() else {
+        return false;
+    };
+    let cmyk = match c.convert_to("CMYK") {
+        Color::Cmyk { c, m, y, k } => [c, m, y, k],
+        _ => return false,
+    };
+    if cmyk == old.cmyk {
+        return false;
+    }
+    let new = tracedraw_core::document::Ink {
+        cmyk,
+        ..old.clone()
+    };
+    let retinted = |c: Color| match c {
+        Color::Spot { ink, tint, .. } if ink == id => new.color(tint),
+        c => c,
+    };
+    let doc = app.doc();
+    let mut used = crate::color_styles::document_colors(doc);
+    used.extend(crate::color_styles::shapes_colors(
+        doc.symbols.iter().map(|s| &s.shape),
+    ));
+    let pairs: Vec<(Color, Color)> = used
+        .into_iter()
+        .map(|c| (c, retinted(c)))
+        .filter(|(a, b)| a != b)
+        .collect();
+    let inks = doc
+        .inks
+        .iter()
+        .map(|i| if i.id == id { new.clone() } else { i.clone() })
+        .collect();
+    let palette: Vec<Color> = doc.palette.iter().map(|c| retinted(*c)).collect();
+    let mut cmds = vec![Command::SetInks { inks }];
+    if palette != doc.palette {
+        cmds.push(Command::SetDocumentPalette { colors: palette });
+    }
+    if !pairs.is_empty() {
+        cmds.push(Command::ReplaceColors {
+            pairs,
+            shapes: Vec::new(),
+            parts: Default::default(),
+        });
+    }
+    if let Err(e) = app.engine.run_batch("Spot Inks", &cmds) {
+        app.status = e.to_string();
+        return false;
+    }
     true
 }
 
@@ -2512,6 +2588,61 @@ pub(crate) mod tests {
                 b: 0.0
             }
         );
+    }
+
+    /// #6498: a spot ink given a new colour keeps its name and number,
+    /// and every object using it shows the new colour at its own tint,
+    /// the document palette's swatch too, in one undo step. Another ink
+    /// and other colours stay; an unknown ink changes nothing.
+    #[test]
+    fn a_spot_ink_takes_a_new_colour_everywhere() {
+        let mut app = App::headless();
+        let rect = |app: &mut App, x: f64| {
+            app.new_shape(ShapeKind::Rect {
+                rect: tracedraw_core::Rect::new(x, 0.0, x + 10.0, 10.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("shape")
+        };
+        let (a, b, c) = (rect(&mut app, 0.0), rect(&mut app, 20.0), rect(&mut app, 40.0));
+        let spot = add_ink(&mut app, "Brand".into(), Color::cmyk_pct(0.0, 100.0, 0.0, 0.0));
+        let gold = add_ink(&mut app, "Gold".into(), Color::cmyk_pct(0.0, 20.0, 80.0, 10.0));
+        let ink = app.doc().ink(spot).expect("ink").clone();
+        app.select(vec![a]);
+        app.apply_fill(Fill::Solid(ink.color(1.0)));
+        app.select(vec![b]);
+        app.apply_fill(Fill::Solid(ink.color(0.4)));
+        app.apply_outline_color(Some(ink.color(1.0)));
+        app.select(vec![c]);
+        let gold_c = app.doc().ink(gold).expect("gold").color(1.0);
+        app.apply_fill(Fill::Solid(gold_c));
+        app.run(Command::SetDocumentPalette {
+            colors: vec![ink.color(1.0), Color::BLACK],
+        });
+        let before = app.engine.history_labels().0.len();
+        let blue = Color::cmyk_pct(100.0, 60.0, 0.0, 0.0);
+        assert!(set_ink_color(&mut app, spot, blue));
+        assert_eq!(app.engine.history_labels().0.len(), before + 1);
+        let now = app.doc().ink(spot).expect("ink").clone();
+        assert_eq!(now.name, "Brand");
+        assert_eq!(now.cmyk, [100.0 / 100.0, 60.0 / 100.0, 0.0, 0.0]);
+        let fill = |app: &App, id| match &app.doc().find_shape(id).expect("shape").fill {
+            Fill::Solid(c) => *c,
+            f => panic!("{f:?}"),
+        };
+        assert_eq!(fill(&app, a), now.color(1.0));
+        assert_eq!(fill(&app, b), now.color(0.4), "its own tint");
+        let outline = app.doc().find_shape(b).and_then(|s| s.stroke.clone()).expect("outline");
+        assert_eq!(outline.color, now.color(1.0));
+        assert_eq!(fill(&app, c), gold_c, "another ink stays");
+        assert_eq!(app.doc().palette, vec![now.color(1.0), Color::BLACK]);
+        // The same colour again, or no such ink: nothing.
+        assert!(!set_ink_color(&mut app, spot, blue));
+        assert!(!set_ink_color(&mut app, 9999, blue));
+        app.undo();
+        assert_eq!(app.doc().ink(spot).expect("ink").cmyk, ink.cmyk);
+        assert_eq!(fill(&app, b), ink.color(0.4));
     }
 
     /// #2187: a spot ink of the drawing is renamed in place, as one undo

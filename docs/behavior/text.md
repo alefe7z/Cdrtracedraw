@@ -1306,7 +1306,10 @@ style. A family name ending in a weight ("Titillium Web SemiBold",
 "Lato Light", "Semi Bold" written apart too) that no font lists is
 drawn with the family's face nearest that weight, and is not reported
 missing (the notice on opening, the Font Manager and the fonts docker
-check the family without the weight, #892). Drawn that way, through the family without the weight or a
+check the family without the weight, #892). A family name ending in
+"Regular" ("Genora Sans Regular", as a `.cdr` file names the regular face of
+a family) is that family too, found and not reported missing, drawn in its
+regular face (`tests::a_family_named_with_regular_is_the_family`). Drawn that way, through the family without the weight or a
 stand-in, the weight in the name carries on everywhere: a variable font
 draws at it on its weight axis ("Quicksand SemiBold" at 600), a family
 with only a regular face draws a weight from 600 up thickened as bold
@@ -1512,6 +1515,13 @@ stand-in next to each missing family: "Arial (Liberation Sans)".
   circle follow it within a fraction of a degree; at a sharper corner
   each piece keeps its own direction (#2715,
   `document::tests::text_baselines_turn_smoothly_round_a_curve_and_keep_corners`).
+- Text on path, scaled with the Pick tool's handles: the letters scale
+  and the path stays, so the text stays on the curve it was fitted to
+  (the drag outline shows the same). Its distance from the path scales
+  with the letters, and the offset along the baseline goes with the
+  baseline's length, as for a new distance from the bar: text centred on
+  the bottom of a circle grows there and does not move round the circle
+  (`text_path::tests::a_centred_text_on_a_circle_scaled_with_the_handles_keeps_its_place`).
 - Text on path, editing it: with the Text tool the caret stands on the
   path, at the place of the letter it is before, as tall as the line and
   turned to the path's direction there; the selection is one band per
@@ -1809,7 +1819,12 @@ stand-in next to each missing family: "Arial (Liberation Sans)".
   `ops2::tests::text_on_a_straight_line_stands_on_it_from_the_start`,
   `ops2::tests::the_text_tool_on_a_paths_outline_starts_text_on_it`).
 - Change Case opens a dialog with Sentence case, lowercase, UPPERCASE,
-  Title Case and tOGGLE cASE; it needs a text selected. The runs of a
+  Title Case and tOGGLE cASE; it needs a text selected. Inside the
+  dialog, `S`, `L`, `U` and `T` switch directly to Sentence, lowercase,
+  UPPERCASE and Title Case, arrow keys step between the options, and
+  `Enter` applies the selected mode
+  (`ui::dialogs::tests::change_case_letter_keys_pick_the_case_and_enter_applies`).
+  The runs of a
   text (its parts in their own fonts, sizes, colours or bold) change as
   one text: a bold word in the middle of a sentence keeps its small
   letter in Sentence case, and a word in two looks takes one capital in

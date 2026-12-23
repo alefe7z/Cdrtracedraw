@@ -520,10 +520,20 @@ impl RunStyle {
             strikethrough: self.strikethrough.or(base.strikethrough),
             position: self.position.or(base.position),
             caps: self.caps.or(base.caps),
-            caps_features: self
-                .caps_features
-                .clone()
-                .or_else(|| base.caps_features.clone()),
+            // The capitals features belong to the font they came with too:
+            // a run naming a font of its own and none of them is set
+            // without them (#6562: a title's small capitals, set on the
+            // object's style for a face that has none, came to the
+            // article's runs in another face and turned it to capitals).
+            caps_features: if self.caps_features.is_some()
+                || !(self.font_id.is_some() || self.family.is_some())
+            {
+                self.caps_features
+                    .clone()
+                    .or_else(|| base.caps_features.clone())
+            } else {
+                None
+            },
             // The axes belong to the font they came with.
             font_axes: if self.font_id.is_some() || self.family.is_some() {
                 self.font_axes.clone()
@@ -1166,6 +1176,10 @@ pub(crate) struct Txsm {
     /// The settings of the first paragraph frame (version 16+: the style
     /// string of its frame record, holding its columns).
     pub frame_style: Option<String>,
+    /// Version 16+: the style string of each frame the text runs through,
+    /// in the order of `frame_ids`, each holding that frame's own
+    /// columns (#6639).
+    pub frame_styles: Vec<Option<String>>,
     /// Version 16+: the record's layout version (1700, 1800 ...).
     pub layout: Option<u16>,
     /// Version 16+ paragraph text (the frame flag clear): each
@@ -1279,6 +1293,7 @@ fn early_paragraphs(chars: &[u8], size_pt: Option<f64>) -> Txsm {
         paragraphs,
         inert_styles: 0,
         frame_style: None,
+        frame_styles: Vec::new(),
         layout: None,
         frame_text_styles: Vec::new(),
         columns: None,
@@ -1449,6 +1464,7 @@ fn read_txsm_7_frames(
         paragraphs: Vec::new(),
         inert_styles: 0,
         frame_style: None,
+        frame_styles: Vec::new(),
         layout: None,
         frame_text_styles: Vec::new(),
         columns: out_columns,
@@ -1623,7 +1639,10 @@ fn read_txsm_7_frames(
 
 /// A character's placement from its raw fields (a shift of 100 is the
 /// font size); values out of reason (shifts beyond 100 times the font
-/// size) are dropped.
+/// size) are dropped. A placement given as nought is kept: it puts the
+/// letter back on the baseline under a paragraph style that raises its
+/// letters (a version 27 menu's prices, "$1800" with a raised style and
+/// the "8" set back to 0, the "00" left raised, #6663).
 fn char_shift(angle: Option<i32>, dx: Option<i32>, dy: Option<i32>) -> Option<CharShift> {
     const MAX_SHIFT: i32 = 10_000;
     let dx = dx.unwrap_or(0);
@@ -1644,7 +1663,7 @@ fn char_shift(angle: Option<i32>, dx: Option<i32>, dy: Option<i32>) -> Option<Ch
         x_pct: f64::from(dx),
         y_pct: f64::from(dy),
     };
-    (shift != CharShift::default()).then_some(shift)
+    Some(shift)
 }
 
 /// `deg` half a turn on, the short way (-180 to 180).
@@ -1804,6 +1823,7 @@ fn read_txsm_16(d: &[u8], v: u16, charset: u8, warn: &mut dyn FnMut(String)) -> 
     let mut any_on_path = false;
     let mut path_settings = None;
     let mut frame_style = None;
+    let mut frame_styles = Vec::with_capacity(nf);
     let mut frame_ids = Vec::with_capacity(nf);
     for _ in 0..nf {
         frame_ids.push(r.u32()?);
@@ -1823,8 +1843,11 @@ fn read_txsm_16(d: &[u8], v: u16, charset: u8, warn: &mut dyn FnMut(String)) -> 
             r.skip(16);
             let style = read_style_string(&mut r, d, v, charset)?;
             if frame_style.is_none() {
-                frame_style = Some(style);
+                frame_style = Some(style.clone());
             }
+            frame_styles.push(Some(style));
+        } else {
+            frame_styles.push(None);
         }
     }
     let np = r.u32()? as usize;
@@ -1837,6 +1860,7 @@ fn read_txsm_16(d: &[u8], v: u16, charset: u8, warn: &mut dyn FnMut(String)) -> 
         paragraphs: Vec::new(),
         inert_styles: 0,
         frame_style,
+        frame_styles,
         layout: Some(layout),
         frame_text_styles: Vec::new(),
         columns: None,
@@ -3285,6 +3309,79 @@ fn inline_outline(outline: &Json) -> Option<Option<tracedraw_core::Stroke>> {
     Some(Some(st))
 }
 
+/// A painterly brush stroke's settings in the style string of its linked
+/// group (object type 39, version 27, #6562): `painter` holds the brush
+/// (`category` and `variant`), its `size` in 1/254000 inch, its
+/// `transparency` (0 to 100) and `seed`; `outline.color` its colour.
+/// The brush is taken as the nearest of ours by its names.
+pub(crate) fn painter_outline(
+    style: &str,
+) -> Option<(tracedraw_core::Color, f64, tracedraw_core::painterly::Painterly)> {
+    use tracedraw_core::painterly::{Painterly, PainterlyBrush as B};
+    let t = style.trim_matches(|c: char| c == '\0' || c.is_whitespace());
+    let json = parse_json(t)?;
+    let Json::Obj(items) = &*json else {
+        return None;
+    };
+    let Json::Obj(painter) = &items.iter().find(|(k, _)| k == "painter")?.1 else {
+        return None;
+    };
+    let get = |key: &str| painter.iter().find(|(k, _)| k == key).map(|(_, v)| v);
+    let size = get("size").and_then(Json::num)? / 10_000.0;
+    if !size.is_finite() || size <= 0.0 {
+        return None;
+    }
+    let text = |key: &str| match get(key) {
+        Some(Json::Str(s)) => s.to_lowercase(),
+        _ => String::new(),
+    };
+    let names = format!("{} {}", text("variant"), text("category"));
+    let brush = [
+        ("chalk", B::Chalk),
+        ("charcoal", B::Charcoal),
+        ("pastel", B::Pastel),
+        ("crayon", B::Pastel),
+        ("ink", B::InkWash),
+        ("wisp", B::InkWash),
+        ("water", B::Watercolor),
+        ("fluid", B::Watercolor),
+        ("dry", B::DryBrush),
+        ("fur", B::Fur),
+        ("hair", B::Fur),
+        ("spray", B::Spray),
+        ("air", B::Spray),
+        ("speck", B::Speckle),
+        ("splat", B::Speckle),
+        ("cloud", B::Cloud),
+        ("smoke", B::Cloud),
+        ("ribbon", B::Ribbon),
+    ]
+    .iter()
+    .find(|(word, _)| names.contains(word))
+    .map_or(B::Bristle, |(_, b)| *b);
+    let mut p = Painterly::new(brush);
+    p.transparency = get("transparency")
+        .and_then(Json::num)
+        .filter(|v| v.is_finite())
+        .map_or(0.0, |v| (v / 100.0).clamp(0.0, 1.0));
+    if let Some(seed) = get("seed").and_then(Json::num).filter(|v| v.is_finite() && *v >= 0.0) {
+        p.seed = seed.min(f64::from(u32::MAX)) as u32;
+    }
+    let color = items
+        .iter()
+        .find(|(k, _)| k == "outline")
+        .and_then(|(_, o)| match o {
+            Json::Obj(o) => o.iter().find(|(k, _)| k == "color").map(|(_, v)| v),
+            _ => None,
+        })
+        .and_then(|v| match v {
+            Json::Str(spec) => parse_color_spec(spec),
+            _ => None,
+        })
+        .unwrap_or(tracedraw_core::Color::BLACK);
+    Some((color, size, p))
+}
+
 /// The dash pattern of a style string outline's `dashDotSpec` (#5608):
 /// the count of lengths, then the lengths in widths of the line ("2,1,1",
 /// the dotted line of the guides' style of a version 27 file); "0" or
@@ -3483,9 +3580,18 @@ mod tests {
         assert_eq!((c.x_pct, c.y_pct), (236.0, 192.0));
         assert!((half_turned(c.angle_deg) + 41.066888).abs() < 1e-9);
         assert!((half_turned(-170.0) - 10.0).abs() < 1e-9);
-        // An upright letter with no shift keeps none.
+        // An upright letter with no shift keeps that nought (#6663); a
+        // style naming no placement has none.
         let plain = r#"{"character":{"angle":"0","h_shift":"0","v_shift":"0"}}"#;
-        assert_eq!(parse_style_string(plain).char_shift, None);
+        assert_eq!(parse_style_string(plain).char_shift, Some(CharShift::default()));
+        assert_eq!(parse_style_string(r#"{"character":{}}"#).char_shift, None);
+        // Under a paragraph style that raises its letters by 45 % (the
+        // "00" of a price "$1800"), the "8" set back to nought sits on
+        // the baseline; a letter naming nothing keeps the raise.
+        let raised = parse_style_string(r#"{"character":{"latin":{"font":"Arial","size":"41883"},"v_shift":"45"}}"#);
+        assert_eq!(parse_style_string(plain).over(&raised).char_shift, Some(CharShift::default()));
+        let left = parse_style_string(r#"{"character":{}}"#).over(&raised).char_shift.expect("kept");
+        assert_eq!(left.y_pct, 45.0);
     }
 
     /// Style strings of version 17 on are UTF-8: a font named in Chinese
@@ -3851,6 +3957,45 @@ mod tests {
         assert_eq!(frame_width_units("not json"), None);
     }
 
+    /// #6639: a text running through frames of 2, 3 and 7 columns (a
+    /// version 27 file) lists each frame with its own settings in the
+    /// record of the first; every frame's columns are kept, not only the
+    /// first's, so the frames it runs on into open with theirs.
+    #[test]
+    fn each_frame_a_text_runs_through_keeps_its_own_columns() {
+        let styles = [
+            r#"{"frame":{"columns":"882035,127000|882035,0","equalWidthColumns":"1"}}"#,
+            r#"{"frame":{"columns":"550437,127000|550437,127000|550437,0","equalWidthColumns":"1"}}"#,
+            r#"{"frame":{"columns":"161295,127000|161295,127000|161295,127000|161295,127000|161295,127000|161295,127000|161295,0"}}"#,
+        ];
+        let mut d = Vec::new();
+        d.extend(0u32.to_le_bytes()); // the frame records hold settings
+        d.extend([0; 32]);
+        d.extend(2700u16.to_le_bytes());
+        d.extend([0; 3]);
+        d.extend((styles.len() as u32).to_le_bytes());
+        for (i, st) in styles.iter().enumerate() {
+            d.extend((10 + i as u32).to_le_bytes());
+            d.extend([0; 48]);
+            d.extend(0u32.to_le_bytes()); // not on a path
+            d.extend([0; 8 + 16]);
+            d.extend((st.len() as u32).to_le_bytes());
+            d.extend(st.as_bytes());
+        }
+        d.extend(0u32.to_le_bytes()); // no paragraphs
+        let t = read_txsm_16(&d, 27, 0, &mut |_| {}).expect("txsm");
+        assert_eq!(t.frame_ids, [10, 11, 12]);
+        let columns: Vec<_> = t
+            .frame_styles
+            .iter()
+            .map(|s| s.as_deref().and_then(frame_columns))
+            .collect();
+        assert_eq!(
+            columns,
+            [Some((2, 127000.0)), Some((3, 127000.0)), Some((7, 127000.0))]
+        );
+    }
+
     /// #5423: a version 27 table whose four cells name their vertical
     /// placement in their text: each frame record's settings, pretty
     /// printed as the file holds them, give 0 top, 1 centre, 2 bottom and
@@ -4066,6 +4211,11 @@ mod tests {
         // A record naming none keeps the paragraph's.
         let over = RunStyle::default().over(&small);
         assert_eq!(over.caps_features, Some(vec!["smcp"]));
+        // One naming a font of its own and none of them goes without
+        // (#6562); one naming them keeps its own.
+        let other_font = parse_style_string(r#"{"character":{"latin":{"font":"Calibri"}}}"#);
+        assert_eq!(other_font.over(&small).caps_features, None);
+        assert_eq!(small.over(&plain).caps_features, Some(vec!["smcp"]));
     }
 
     #[test]

@@ -1173,6 +1173,8 @@ fn display_page(app: &mut App, ui: &mut Ui) {
     // Wireframe without the steps of blends, contours and extrusions (#6180).
     ui.checkbox(&mut app.settings.simple_wireframe, tr("options.simple_wireframe"))
         .rich_tip(crate::ui::tips::pair("options.simple_wireframe", "options.simple_wireframe_tip"));
+    ui.checkbox(&mut app.settings.transparency_slider, tr("options.transparency_slider"))
+        .rich_tip(crate::ui::tips::pair("options.transparency_slider", "options.transparency_slider_tip"));
     sep(ui);
     heading(ui, &tr("options.full_screen_preview"));
     off_radio(ui, false, &tr("opt.use_normal_view"));
@@ -1519,6 +1521,21 @@ fn edit_page(app: &mut App, ui: &mut Ui) {
         .rich_tip(crate::ui::tips::pair("options.objects_arrow_keys", "options.objects_arrow_keys_tip"));
     ui.checkbox(&mut app.settings.table_arrows_any, tr("options.table_arrows_any"))
         .rich_tip(crate::ui::tips::pair("options.table_arrows_any", "options.table_arrows_any_tip"));
+    // TraceDraw 0.61.1 to 0.63's new options, off at first too.
+    ui.checkbox(&mut app.settings.effects_scale_with_object, tr("options.effects_scale_with_object"))
+        .rich_tip(crate::ui::tips::pair("options.effects_scale_with_object", "options.effects_scale_with_object_tip"));
+    ui.checkbox(&mut app.settings.mirror_from_origin, tr("options.mirror_from_origin"))
+        .rich_tip(crate::ui::tips::pair("options.mirror_from_origin", "options.mirror_from_origin_tip"));
+    ui.checkbox(&mut app.settings.guide_rotate_shift_free, tr("options.guide_rotate_shift_free"))
+        .rich_tip(crate::ui::tips::pair("options.guide_rotate_shift_free", "options.guide_rotate_shift_free_tip"));
+    ui.checkbox(&mut app.settings.layer_menu_delete_empty, tr("options.layer_menu_delete_empty"))
+        .rich_tip(crate::ui::tips::pair("options.layer_menu_delete_empty", "options.layer_menu_delete_empty_tip"));
+    ui.checkbox(&mut app.settings.bitmap_size_in_mb, tr("options.bitmap_size_in_mb"))
+        .rich_tip(crate::ui::tips::pair("options.bitmap_size_in_mb", "options.bitmap_size_in_mb_tip"));
+    ui.checkbox(&mut app.settings.macros_remember_collapsed, tr("options.macros_remember_collapsed"))
+        .rich_tip(crate::ui::tips::pair("options.macros_remember_collapsed", "options.macros_remember_collapsed_tip"));
+    ui.checkbox(&mut app.settings.page_copy_next_number, tr("options.page_copy_next_number"))
+        .rich_tip(crate::ui::tips::pair("options.page_copy_next_number", "options.page_copy_next_number_tip"));
 }
 
 fn shape_label(s: NodeShape) -> String {
@@ -1688,6 +1705,10 @@ fn clip_frame_page(app: &mut App, ui: &mut Ui) {
     off_radio(ui, false, &tr("opt.empty_lines_screen"));
     sep(ui);
     note(ui, &tr("opt.clip_note"));
+    sep(ui);
+    // Extract Contents leaves the plain shape (#6564).
+    ui.checkbox(&mut app.settings.extract_frees_frame, tr("options.extract_frees_frame"))
+        .rich_tip(crate::ui::tips::pair("options.extract_frees_frame", "options.extract_frees_frame_tip"));
 }
 
 fn snapping_page(app: &mut App, ui: &mut Ui) {
@@ -2144,6 +2165,8 @@ fn text_page(app: &mut App, ui: &mut Ui) {
             });
         }
     });
+    ui.checkbox(&mut app.settings.alt_arrows_scroll_typing, tr("options.alt_arrows_scroll_typing"))
+        .rich_tip(crate::ui::tips::pair("options.alt_arrows_scroll_typing", "options.alt_arrows_scroll_typing_tip"));
 }
 
 // ----- Customization -----------------------------------------------------
@@ -4117,6 +4140,16 @@ fn background_page(app: &mut App, ui: &mut Ui) {
             )
             .pick_file(app, move |app, p| app.set_page_background_image(page, &p));
     }
+    // The background on screen only, as Print page background off does
+    // for printing (#6582).
+    ui.checkbox(
+        &mut app.settings.background_not_exported,
+        tr("options.background_not_exported"),
+    )
+    .rich_tip(crate::ui::tips::pair(
+        "options.background_not_exported",
+        "options.background_not_exported_tip",
+    ));
 }
 
 /// The picture of a rectangle corner: rounded, scalloped or chamfered.

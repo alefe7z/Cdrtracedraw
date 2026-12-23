@@ -1456,6 +1456,19 @@ fn bar_command_hit(id: &str, tip: &str, enabled: bool, resp: &mut Response) {
         resp.ctx
             .data_mut(|d| d.insert_temp(property_pick_id(), (resp.interact_rect, id.to_string())));
     }
+    if bar_command_asked(id, tip, enabled) {
+        resp.flags.insert(egui::response::Flags::FAKE_PRIMARY_CLICKED);
+    }
+}
+
+/// A bar command with no button of its own drawn, as each row of a list
+/// on the bar (the text alignments, #6583): kept for the Commands page
+/// under `tip`'s first line, and true when a shortcut asked for it and it
+/// can run.
+pub fn bar_command_asked(id: &str, tip: &str, enabled: bool) -> bool {
+    if crate::ui::menus::invoke::active() {
+        return false;
+    }
     let name = tip.lines().next().unwrap_or("").trim().to_string();
     if !name.is_empty() {
         BAR_SEEN.with(|s| {
@@ -1466,9 +1479,9 @@ fn bar_command_hit(id: &str, tip: &str, enabled: bool, resp: &mut Response) {
         });
     }
     if !enabled {
-        return;
+        return false;
     }
-    let fire = BAR_FIRE.with(|f| {
+    BAR_FIRE.with(|f| {
         let mut f = f.borrow_mut();
         if f.1.as_deref() == Some(id) {
             f.1 = None;
@@ -1476,21 +1489,29 @@ fn bar_command_hit(id: &str, tip: &str, enabled: bool, resp: &mut Response) {
         } else {
             false
         }
-    });
-    if fire {
-        resp.flags.insert(egui::response::Flags::FAKE_PRIMARY_CLICKED);
-    }
+    })
 }
 
-/// The property bar's buttons seen this run: id and name, by id.
+/// The property bar's buttons seen this run: id and name, by id; and the
+/// text alignments, also before the text bar was shown (#6583).
 pub fn seen_bar_commands() -> Vec<(String, String)> {
-    BAR_SEEN.with(|s| s.borrow().iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+    let mut out: Vec<(String, String)> =
+        BAR_SEEN.with(|s| s.borrow().iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+    for (id, name) in crate::ui::toolbar::text_align_commands() {
+        if !out.iter().any(|(k, _)| *k == id) {
+            out.push((id, name));
+        }
+    }
+    out
 }
 
 /// The name of the bar button `id`: as its tip has it, else made from
 /// its id ("bar.AddNode" reads "Add Node").
 pub fn bar_command_name(id: &str) -> String {
     if let Some(n) = BAR_SEEN.with(|s| s.borrow().get(id).cloned()) {
+        return n;
+    }
+    if let Some(n) = crate::ui::toolbar::text_align_command_name(id) {
         return n;
     }
     let raw = id.strip_prefix(BAR_COMMAND).unwrap_or(id);

@@ -376,7 +376,7 @@ cargo run --release -p tracedraw -- drawing.cdr   # open a file
 cargo test --workspace                            # the test suite
 ```
 
-A recent stable Rust (1.89 or newer; CI builds with 1.97). On Linux the
+A recent stable Rust (1.95 or newer, as the window library the editor uses needs it; CI builds with 1.97). On Linux the
 editor needs X11 or Wayland, libxkbcommon and Mesa.
 
 ### What it runs on

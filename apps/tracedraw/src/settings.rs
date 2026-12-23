@@ -935,6 +935,16 @@ pub struct Settings {
     /// scaled in proportion. Off at first: the page as it was.
     #[serde(default)]
     pub size_by_measure: bool,
+    /// Options > Edit (Advanced): Duplicate Page names the copy of a page
+    /// named by a number with the next number (#6542). Off at first:
+    /// copies keep the usual copy name.
+    #[serde(default)]
+    pub page_copy_next_number: bool,
+    /// Options > Clip Frames: Extract Contents gives back the plain shape
+    /// the frame was made from instead of an empty frame (#6564). Off at
+    /// first: the frame stays, empty, as before.
+    #[serde(default)]
+    pub extract_frees_frame: bool,
     /// Options > Display: pictures drawn larger than their pixels are
     /// smoothed on screen (#4989). Off shows each pixel as a hard-edged
     /// square, for tracing low-resolution artwork; exports keep smoothing.
@@ -1287,6 +1297,11 @@ pub struct Settings {
     /// way the toolbox shows. Off by default (#4809).
     #[serde(default)]
     pub one_transparency_tool: bool,
+    /// Options > Display: with the Transparency tool, a selection with
+    /// no transparency or an even one shows a slider under it on the
+    /// page that sets its amount (#6412). Off by default.
+    #[serde(default)]
+    pub transparency_slider: bool,
     /// Options > Display: the width and height of a rectangle, ellipse or
     /// other shape being drawn show beside it, in the drawing units, as
     /// it is dragged. Off by default (#4701).
@@ -1342,12 +1357,22 @@ pub struct Settings {
     /// piece is closed along the cut and keeps its fill.
     #[serde(default)]
     pub knife_open_cut: bool,
+    /// Options > Edit: resizing an object resizes the measures of its
+    /// effects with it, as Scale with Object does for an outline (#6501).
+    /// Off at first: effects keep their measures.
+    #[serde(default)]
+    pub effects_scale_with_object: bool,
     /// Options > Edit: Copy on a layer in the Objects docker keeps the
     /// whole layer (name, settings and every object, hidden and locked
     /// ones too) and Paste brings it in as a new layer, in this drawing or
     /// another one (#5389). Off at first: Copy and Paste work on objects.
     #[serde(default)]
     pub copy_whole_layers: bool,
+    /// Options > Document > Background: exports leave the pages'
+    /// background out, as Print does with Print page background off
+    /// (#6582). Off at first: the background is exported.
+    #[serde(default)]
+    pub background_not_exported: bool,
     /// Options > Edit: the Envelope presets list offers more shapes (arc,
     /// lower arc, shells, wave, fish, rise, inflate; #5535). Off at first.
     #[serde(default)]
@@ -1362,6 +1387,11 @@ pub struct Settings {
     /// the last-selected one (#5512). Off at first.
     #[serde(default)]
     pub butt_shapes: bool,
+    /// Options > Edit: Mirror Horizontally and Mirror Vertically flip the
+    /// selection across the property bar's object origin, not its centre
+    /// (#6580). Off at first: they flip across the centre.
+    #[serde(default)]
+    pub mirror_from_origin: bool,
     /// Options > Text > Fonts: fonts installed or removed while the
     /// program is open show in the font lists when the window gets the
     /// focus back (#5550). Off at first.
@@ -1793,6 +1823,32 @@ pub struct Settings {
     /// are dragged to another place in it (#5609). Off at first.
     #[serde(default)]
     pub drag_selected_text: bool,
+    /// Options > Edit: while a text is edited, Alt with an arrow key
+    /// scrolls the view as on the page instead of moving the typing
+    /// cursor (#5954). Off at first.
+    #[serde(default)]
+    pub alt_arrows_scroll_typing: bool,
+    /// Options > Edit: Shift held while turning a guideline by its
+    /// rotation handle turns it to the pointer's own angle instead of
+    /// whole degrees (#5847). Off at first.
+    #[serde(default)]
+    pub guide_rotate_shift_free: bool,
+    /// Options > Edit: the layer menu of the Objects panel offers Delete
+    /// Empty Layers (#5825). Off at first.
+    #[serde(default)]
+    pub layer_menu_delete_empty: bool,
+    /// Options > Edit: Convert to Bitmap gives the size in MB from one
+    /// megabyte up (#5989). Off at first: always in KB.
+    #[serde(default)]
+    pub bitmap_size_in_mb: bool,
+    /// Options > Edit: the Macro Manager opens with the projects collapsed
+    /// that were left collapsed (#6471). Off at first: all open.
+    #[serde(default)]
+    pub macros_remember_collapsed: bool,
+    /// The collapsed projects, by the file of their copy, kept while
+    /// `macros_remember_collapsed` is on.
+    #[serde(default)]
+    pub macros_collapsed: std::collections::BTreeSet<String>,
     /// Options > Edit: Ctrl+A with objects selected first takes every
     /// object of the page of the same kinds; a second Ctrl+A takes all
     /// (#5441). Off at first.
@@ -3772,6 +3828,8 @@ impl Default for Settings {
             progress_every_file: false,
             close_quit_keys: false,
             size_by_measure: false,
+            page_copy_next_number: false,
+            extract_frees_frame: false,
             smooth_bitmaps: true,
             fine_resampling: false,
             export_supersample: 1,
@@ -3849,6 +3907,7 @@ impl Default for Settings {
             crop_handle_crosshair: false,
             builder_minus_cursor: false,
             one_transparency_tool: false,
+            transparency_slider: false,
             live_draw_size: false,
             screen_ppi: default_screen_ppi(),
             zoom_right_click_out: true,
@@ -3860,10 +3919,13 @@ impl Default for Settings {
             grid_along_constrained: false,
             copy_area_selection: false,
             knife_open_cut: false,
+            effects_scale_with_object: false,
             copy_whole_layers: false,
+            background_not_exported: false,
             more_envelope_presets: false,
             more_arrowheads: false,
             butt_shapes: false,
+            mirror_from_origin: false,
             watch_fonts: false,
             table_style_many: false,
             table_arrows_any: false,
@@ -4028,6 +4090,12 @@ impl Default for Settings {
             enter_opens_tool_options: false,
             text_key_edits_selected_text: false,
             drag_selected_text: false,
+            alt_arrows_scroll_typing: false,
+            guide_rotate_shift_free: false,
+            layer_menu_delete_empty: false,
+            bitmap_size_in_mb: false,
+            macros_remember_collapsed: false,
+            macros_collapsed: Default::default(),
             select_all_same_kind_first: false,
             rows_columns_live: false,
             status_area: false,
@@ -4816,7 +4884,8 @@ mod tests {
         let s = read.upgrade();
         assert_eq!(s.upgrades, UPGRADES);
         assert!(s.nodes.corner_widgets && s.nodes.corners_follow_edits);
-        assert!(!s.nodes.show_direction && !s.treat_all_filled);
+        assert!(!s.nodes.show_direction);
+        assert!(!s.treat_all_filled);
         assert!(!s.focus_double_click && !s.smooth_zoom);
         assert!(!s.formats.import_link_pictures);
         assert!(!s.panels.color_live && !s.undo_selects_changed);

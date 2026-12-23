@@ -496,7 +496,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         egui::Panel::bottom("print_preview_status")
             .frame(bar_frame())
             .exact_size(26.0)
-            .show(ui, |ui| status_bar(ui, &pv));
+            .show(ui, |ui| status_bar(app, ui, &pv));
         egui::Panel::bottom("print_preview_pages")
             .frame(
                 egui::Frame::new()
@@ -1271,7 +1271,7 @@ fn page_tabs(ui: &mut Ui, list: &[(usize, usize, String)], at: &mut usize) {
     });
 }
 
-fn status_bar(ui: &mut Ui, pv: &PrintPreview) {
+fn status_bar(app: &App, ui: &mut Ui, pv: &PrintPreview) {
     ui.horizontal_centered(|ui| {
         ui.label(egui::RichText::new(tr("ppv.selection_none")).size(11.5));
         bar_sep(ui);
@@ -1279,6 +1279,12 @@ fn status_bar(ui: &mut Ui, pv: &PrintPreview) {
         printer_icon(ui.painter(), r, Tokens::text());
         let name = pv.st.printer.clone().unwrap_or_else(|| tr("prt.viewer"));
         ui.label(egui::RichText::new(trf("ppv.printer", &[("name", &name)])).size(11.5));
+        // A print on its way says so, with how far it is (#6479).
+        if app.print_job.is_some() || !app.print_jobs_before.is_empty() {
+            bar_sep(ui);
+            ui.spinner();
+            ui.label(egui::RichText::new(&app.status).size(11.5));
+        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let mode = if pv.showing_plates() {
                 tr("ppv.cmyk_seps")

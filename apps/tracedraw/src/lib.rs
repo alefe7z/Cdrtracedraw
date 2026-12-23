@@ -90,6 +90,7 @@ mod envelope_shapes;
 mod export;
 mod extra_keys;
 mod export_assets;
+mod icc_embed;
 mod quick_export;
 mod extrude_tool;
 mod eyedropper;
@@ -303,6 +304,7 @@ mod snap;
 mod snap_points;
 mod soft_canvas;
 mod soft_keyboard;
+mod stuck_keys;
 mod spell;
 #[cfg(windows)]
 mod spell_windows;
@@ -403,6 +405,8 @@ mod view_steps;
 mod view_motion;
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 mod wayland_copy;
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
+mod portal_save;
 #[cfg(windows)]
 mod win_clipboard;
 #[cfg(windows)]
@@ -1171,6 +1175,8 @@ impl eframe::App for Shell {
         system_chars::take_into(raw_input);
         // What Android's on-screen keyboard typed (#1309).
         soft_keyboard::take_into(raw_input);
+        // Shift left down by an on-screen keyboard once typing ends (#6742).
+        stuck_keys::filter_raw_input(ctx, raw_input);
         pen::filter_raw_input(ctx, raw_input);
         // A pen that lifts for an instant, or a press reported twice,
         // keeps one drag one drag (#5353).

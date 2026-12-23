@@ -106,20 +106,24 @@ impl App {
     /// The table being edited with the Table tool, else the selected one,
     /// with its transform.
     pub fn table_target(&self) -> Option<(ShapeId, Affine, Table)> {
-        let id = match &self.table_edit {
-            Some(e) => e.shape,
-            None => match self.selected_table() {
-                Some((id, _)) => id,
-                // Several tables selected (a calendar's months), with the
-                // option on: the first stands for them all (#5558).
-                None => *self.many_tables()?.first()?,
-            },
-        };
-        let s = self.table_shape(id)?;
-        match &s.kind {
-            ShapeKind::Table(t) => Some((id, s.transform, t.clone())),
-            _ => None,
+        let id = self.table_target_id()?;
+        let table = self.table_ref(id)?;
+        let transform = self.doc().parent_transform(id)? * self.doc().find_shape(id)?.transform;
+        Some((id, transform, table.clone()))
+    }
+
+    /// The table the controls read. For a whole-table selection with
+    /// several tables, the first one supplies the displayed values.
+    pub fn table_target_id(&self) -> Option<ShapeId> {
+        if let Some(edit) = &self.table_edit {
+            return self.table_ref(edit.shape).map(|_| edit.shape);
         }
+        if let [id] = self.selection.as_slice() {
+            if self.table_ref(*id).is_some() {
+                return Some(*id);
+            }
+        }
+        self.many_tables()?.first().copied()
     }
 
     /// The selected cells of table `id`, or every cell when none are.
@@ -203,9 +207,12 @@ impl App {
     }
 
     pub(crate) fn table_of(&self, id: ShapeId) -> Option<Table> {
-        let s = self.table_shape(id)?;
-        match &s.kind {
-            ShapeKind::Table(t) => Some(t.clone()),
+        self.table_ref(id).cloned()
+    }
+
+    pub(crate) fn table_ref(&self, id: ShapeId) -> Option<&Table> {
+        match &self.doc().find_shape(id)?.kind {
+            ShapeKind::Table(t) => Some(t),
             _ => None,
         }
     }
@@ -213,7 +220,7 @@ impl App {
     /// Select cells of table `id`; the first one is the active cell.
     fn set_table_cells(&mut self, id: ShapeId, cells: Vec<(u32, u32)>) {
         let len = self
-            .table_of(id)
+            .table_ref(id)
             .and_then(|t| {
                 let (r, c) = cells.first().copied()?;
                 let i = t.cell_index(r, c)?;
@@ -858,9 +865,12 @@ impl App {
     /// Width of the columns and height of the rows the selected cells cover
     /// (the bar's fields): the first one's.
     pub fn table_cell_size(&self) -> Option<(f64, f64)> {
-        let (id, _, t) = self.table_target()?;
-        let cells = self.table_selected_cells(id, &t);
-        let (r0, r1, c0, c1) = t.span_of(&cells)?;
+        let id = self.table_target_id()?;
+        let t = self.table_ref(id)?;
+        let (r0, r1, c0, c1) = match &self.table_edit {
+            Some(e) if e.shape == id && !e.cells.is_empty() => t.span_of(&e.cells)?,
+            _ => t.span_of(&t.all_cells())?,
+        };
         let w: f64 = t
             .col_widths
             .iter()
@@ -1011,7 +1021,7 @@ impl App {
     /// The fill of the active cell (its own, else the table's).
     pub fn table_active_fill(&self) -> Option<Fill> {
         let e = self.table_edit.as_ref()?;
-        let t = self.table_of(e.shape)?;
+        let t = self.table_ref(e.shape)?;
         let (r, c) = e.cells.first().copied()?;
         let cell = t.cells.get(t.cell_index(r, c)?)?;
         Some(cell.fill.clone().unwrap_or_else(|| t.cell_fill.clone()))
@@ -1046,7 +1056,8 @@ impl App {
     /// The border the bar shows: the active cell's first chosen side with a
     /// setting of its own, else the table's.
     pub fn table_shown_border(&self) -> Option<Stroke> {
-        let (id, _, t) = self.table_target()?;
+        let id = self.table_target_id()?;
+        let t = self.table_ref(id)?;
         let own = self
             .table_edit
             .as_ref()
@@ -1220,7 +1231,7 @@ impl App {
     /// Where the text sits in the active cell, top to bottom.
     pub fn active_cell_vertical_align(&self) -> Option<tracedraw_core::VerticalAlign> {
         let e = self.table_edit.as_ref()?;
-        let t = self.table_of(e.shape)?;
+        let t = self.table_ref(e.shape)?;
         let (r, c) = e.cells.first().copied()?;
         let i = t.cell_index(r, c)?;
         t.cells.get(i).map(|cell| cell.valign)
@@ -1296,7 +1307,7 @@ impl App {
             self.cell_select_all();
             return;
         }
-        if let Some(t) = self.table_of(e.shape) {
+        if let Some(t) = self.table_ref(e.shape) {
             let mut cells = t.all_cells();
             if let Some(first) = e.cells.first() {
                 if let Some(pos) = cells.iter().position(|c| c == first) {
@@ -1392,6 +1403,27 @@ mod tests {
         let id = app.new_shape(ShapeKind::Table(t)).unwrap();
         app.select(vec![id]);
         (app, id)
+    }
+
+    #[test]
+    fn selecting_a_large_table_keeps_the_active_cell_and_full_extent() {
+        let (mut app, id) = app_with_table();
+        app.table_set_counts(12, 8);
+        app.table_click(id, Point::new(45.0, 15.0), false);
+        let before = app.table_edit.as_ref().unwrap().cells[0];
+        let fill = app.table_active_fill();
+        let caret = app.cell_caret_geometry().unwrap();
+        app.table_select_all();
+        let cells = &app.table_edit.as_ref().unwrap().cells;
+        assert_eq!(cells.len(), 96);
+        assert_eq!(cells[0], before);
+        assert_eq!(app.table_active_fill(), fill);
+        assert_eq!(app.cell_caret_geometry().unwrap(), caret);
+        let t = app.table_ref(id).unwrap();
+        assert_eq!(
+            app.table_cell_size(),
+            Some((t.rect.width(), t.rect.height()))
+        );
     }
 
     /// The Pick and the Shape tool choose cells of a table: one cell, one
@@ -1561,6 +1593,42 @@ mod tests {
         let mut c = app.table_edit.as_ref().unwrap().cells.clone();
         c.sort_unstable();
         c
+    }
+
+    /// #6801: the character outline of Properties (colour and width) on a
+    /// cell being edited goes to the cell's characters, the selected ones
+    /// or all of them; the borders of the table stay as they were.
+    #[test]
+    fn the_character_outline_in_a_cell_outlines_its_letters_not_the_borders() {
+        use tracedraw_core::Color;
+        let (mut app, id) = app_with_table();
+        app.table_click(id, at(0, 0), false);
+        app.cell_insert("Hello");
+        let before = table(&app);
+        let red = Color::rgb8(220, 0, 0);
+        crate::ui::text_docker::cells_outline_color(&mut app, red);
+        crate::ui::text_docker::cells_outline_width(&mut app, 0.5);
+        let after = table(&app);
+        let cell = &after.cells[after.cell_index(0, 0).unwrap()];
+        assert!(!cell.text.is_empty());
+        for sp in &cell.text {
+            let o = sp.outline.as_ref().expect("the letters take an outline");
+            assert_eq!(o.color, red, "{:?}", sp.text);
+            assert!((o.width - 0.5).abs() < 1e-9, "{:?}", sp.text);
+        }
+        let strip = |t: &tracedraw_core::Table| {
+            let mut t = t.clone();
+            for c in &mut t.cells {
+                c.text.clear();
+            }
+            t
+        };
+        assert_eq!(strip(&after), strip(&before), "the borders keep theirs");
+        // Width 0 takes the letters' outline off.
+        crate::ui::text_docker::cells_outline_width(&mut app, 0.0);
+        let t = table(&app);
+        let cell = &t.cells[t.cell_index(0, 0).unwrap()];
+        assert!(cell.text.iter().all(|sp| sp.outline.as_ref().is_some_and(|o| o.width == 0.0)));
     }
 
     /// #5484: a drag inside a cell selects its characters (with the

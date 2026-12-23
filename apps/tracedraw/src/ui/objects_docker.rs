@@ -53,6 +53,7 @@ struct Actions {
     /// The search text (lower case) while objects not matching it are
     /// left out of the rows drawn now (#4258); empty: all are listed.
     object_filter: String,
+    layer_plugin: Option<(LayerId, String, usize)>,
     /// Edit Across Layers turned on or off (#3276).
     across: Option<bool>,
     visible: Option<(LayerId, bool)>,
@@ -85,6 +86,7 @@ struct Actions {
     /// The name typed in place and confirmed (Enter, or a click away).
     inline_done: Option<(RenameTarget, String)>,
     delete_layer: Option<LayerId>,
+    delete_empty_layers: bool,
     reorder: Option<(LayerId, usize)>,
     /// Each object row drawn and where, and each layer row
     /// that takes objects, for a row dragged along the list (live test
@@ -1430,11 +1432,13 @@ fn layer_rows(
             "docker.layer_to_master",
             "docker.move_to_page",
             "docker.layer_properties",
+            "menu.tools.plugins",
             "docker.collapse_layers",
             "docker.expand_layers",
             "docker.layers_start_collapsed",
             "docker.layers_only",
             "docker.delete_layer",
+            "docker.delete_empty_layers",
         ])
         .iter()
         .copied()
@@ -1712,6 +1716,11 @@ fn layer_rows(
                         ui.close();
                     }
                 }
+                "menu.tools.plugins" => {
+                    if let Some((name, index)) = crate::plugins::layer_menu_items(app, ui) {
+                        act.layer_plugin = Some((layer.id, name, index));
+                    }
+                }
                 "docker.collapse_layers" | "docker.expand_layers" => {
                     let collapse = key == "docker.collapse_layers";
                     if collapse {
@@ -1749,6 +1758,20 @@ fn layer_rows(
                             .clicked()
                     {
                         act.delete_layer = Some(layer.id);
+                        ui.close();
+                    }
+                }
+                "docker.delete_empty_layers" => {
+                    if app.settings.layer_menu_delete_empty
+                        && show_item(ui, key)
+                        && ui
+                            .add_enabled(
+                                !empty_layers(app.doc()).is_empty(),
+                                crate::ui::btn_icons::Ib::new("docker.delete_empty_layers"),
+                            )
+                            .clicked()
+                    {
+                        act.delete_empty_layers = true;
                         ui.close();
                     }
                 }
@@ -4286,6 +4309,20 @@ fn deletable_layers(app: &App) -> Vec<LayerId> {
     deletable_layers_from(app.doc(), &candidates)
 }
 
+/// The layers Delete Empty Layers takes (#5825): the pages' own layers
+/// with no objects, locked ones left. Every page keeps a layer, the
+/// bottom one when all of them are empty. Master layers stay.
+fn empty_layers(doc: &tracedraw_core::Document) -> Vec<LayerId> {
+    let candidates: Vec<LayerId> = doc
+        .pages
+        .iter()
+        .flat_map(|p| p.layers.iter().rev())
+        .filter(|l| l.shapes.is_empty() && !l.locked)
+        .map(|l| l.id)
+        .collect();
+    deletable_layers_from(doc, &candidates)
+}
+
 /// The active layer when Delete can take it: a master layer, or one of
 /// several layers of the page (a page keeps its last layer).
 fn deletable_layer(app: &App) -> Option<LayerId> {
@@ -4307,6 +4344,14 @@ fn delete_layer(app: &mut App, layer: LayerId) {
         return;
     }
     app.selection.clear();
+    delete_layers(app, aimed);
+}
+
+/// Delete the layers `aimed`, which may all be deleted, in one undo step.
+fn delete_layers(app: &mut App, aimed: Vec<LayerId>) {
+    if aimed.is_empty() {
+        return;
+    }
     // A frame of a linked chain on a layer leaves its text to the
     // frames left, as a deleted frame does (#1986).
     let mut ids: Vec<ShapeId> = Vec::new();
@@ -4804,7 +4849,17 @@ fn frees_clip_contents(app: &App, ids: &[ShapeId], drop: RowDrop) -> bool {
         return false;
     };
     let contents = app.clip_edit_contents();
-    if ids.is_empty() || !ids.iter().all(|id| contents.contains(id)) {
+    // An object of the contents, or one in a group among them (dragged
+    // out of the group and the clip frame at once).
+    let inside = |id: &ShapeId| {
+        contents.contains(id)
+            || app
+                .doc()
+                .ancestors(*id)
+                .iter()
+                .any(|a| contents.contains(a))
+    };
+    if ids.is_empty() || !ids.iter().all(inside) {
         return false;
     }
     let out = |id: ShapeId| id == *frame || outside.contains(&id);
@@ -4871,6 +4926,13 @@ fn clip_rows(app: &mut App, ids: &[ShapeId], frame: ShapeId) {
 /// contents, and the object is selected. False when `id` is in no
 /// PowerClip.
 fn select_clip_content(app: &mut App, id: ShapeId) -> bool {
+    enter_clip_content(app, id, false)
+}
+
+/// [`select_clip_content`], or with `dragged` for a row dragged in the
+/// list: the contents are taken out for editing for an object
+/// inside a group among them too (it stayed stuck in the clip frame).
+fn enter_clip_content(app: &mut App, id: ShapeId, dragged: bool) -> bool {
     // Into each clip frame on the way to the object, outermost first: a
     // content of a clip frame inside another is reached through both
     // (#4110: only the innermost one was looked at, and editing it while
@@ -4890,7 +4952,7 @@ fn select_clip_content(app: &mut App, id: ShapeId) -> bool {
         let next_is_clip = doc
             .find_shape(next)
             .is_some_and(|s| matches!(s.kind, ShapeKind::ClipFrame { .. }));
-        if !in_contents || doc.shape(top).is_err() || (next != id && !next_is_clip) {
+        if !in_contents || doc.shape(top).is_err() || (next != id && !next_is_clip && !dragged) {
             break;
         }
         app.select(vec![top]);
@@ -5113,7 +5175,12 @@ fn drag_rows(
         // chosen, as a click on its row does, and then it is dropped, so
         // one drag frees it with no click first (#4061).
         if app.clip_frame_edit.is_none() && !app.doc().ancestors(dragged).is_empty() {
-            select_clip_content(app, dragged);
+            enter_clip_content(app, dragged, true);
+            // Not an object of the contents itself but one in a group
+            // among them: the row dragged is its own, still chosen.
+            if app.clip_frame_edit.is_some() && !app.selection.contains(&dragged) {
+                app.select(vec![dragged]);
+            }
         }
         let ids = dragged_objects(app, dragged);
         drop_rows(app, &ids, drop);
@@ -5367,6 +5434,9 @@ fn apply(app: &mut App, ui: &Ui, mut act: Actions) {
     if let Some(layer) = act.delete_layer {
         delete_layer(app, layer);
     }
+    if act.delete_empty_layers {
+        delete_layers(app, empty_layers(app.doc()));
+    }
     if let Some((layer, index)) = act.reorder {
         app.run(Command::ReorderLayer { layer, index });
     }
@@ -5404,6 +5474,9 @@ fn apply(app: &mut App, ui: &Ui, mut act: Actions) {
     }
     if let Some(layer) = act.select_layer {
         select_layer_objects(app, layer);
+    }
+    if let Some((layer, name, index)) = act.layer_plugin {
+        app.run_plugin_layer_command(&name, index, layer);
     }
     if let Some((layer, what)) = act.layer_clip {
         match what {
@@ -5648,6 +5721,63 @@ fn select_row(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// #5825: Delete Empty Layers takes the layers with no objects from
+    /// every page in one step, keeps locked and master layers, and leaves
+    /// a page its bottom layer when all of them are empty.
+    #[test]
+    fn delete_empty_layers_keeps_the_filled_and_locked_ones() {
+        let mut app = App::headless();
+        let page = app.doc().pages[0].id;
+        app.new_shape(tracedraw_core::ShapeKind::Rect {
+            rect: tracedraw_core::geometry::Rect::new(0.0, 0.0, 10.0, 10.0),
+            radius: 0.0,
+            corners: None,
+        })
+        .expect("shape");
+        for name in ["empty", "kept locked", "another empty"] {
+            app.run(Command::AddLayer {
+                page,
+                name: name.into(),
+            });
+        }
+        let locked = app.doc().pages[0].layers[2].id;
+        app.run(Command::SetLayerLocked {
+            layer: locked,
+            locked: true,
+        });
+        app.run(Command::AddPage {
+            name: None,
+            size: app.doc().pages[0].size,
+            layer: Some("bottom".into()),
+        });
+        let second = app.doc().pages[1].id;
+        app.run(Command::AddLayer {
+            page: second,
+            name: "top".into(),
+        });
+        let names = |app: &App, page: usize| -> Vec<String> {
+            app.doc().pages[page]
+                .layers
+                .iter()
+                .map(|l| l.name.clone())
+                .collect()
+        };
+        let first_layer = app.doc().pages[0].layers[0].name.clone();
+        let before = (names(&app, 0), names(&app, 1), app.doc().master.len());
+        let steps = app.engine.history_labels().0.len();
+
+        let empty = empty_layers(app.doc());
+        delete_layers(&mut app, empty);
+
+        assert_eq!(names(&app, 0), vec![first_layer, "kept locked".to_string()]);
+        assert_eq!(names(&app, 1), vec!["bottom".to_string()]);
+        assert_eq!(app.doc().master.len(), before.2);
+        assert_eq!(app.engine.history_labels().0.len(), steps + 1, "one step");
+        assert!(empty_layers(app.doc()).is_empty());
+        app.undo();
+        assert_eq!((names(&app, 0), names(&app, 1)), (before.0, before.1));
+    }
 
     /// #5389: with the option on, Copy on a layer keeps the whole layer
     /// and Paste in another drawing brings it in as a new layer with its
@@ -8669,6 +8799,73 @@ mod drag_tests {
         };
         assert_eq!(contents, [b]);
         assert!(app.doc().shape(c).is_ok(), "c on the layer, free");
+    }
+
+    /// An object in a group among a clip frame's contents, dragged out of
+    /// it in the list: it comes out onto the layer, and the rest of the
+    /// group stays inside.
+    #[test]
+    fn an_object_in_a_group_inside_a_clip_frame_drags_out() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        let a = app.new_shape(rect_kind()).expect("a");
+        let b = app.new_shape(rect_kind()).expect("b");
+        let c = app.new_shape(rect_kind()).expect("c");
+        app.select(vec![b, c]);
+        app.group_selection();
+        let g = app.selection[0];
+        clip_rows(&mut app, &[g], a);
+        app.objects_open_groups.insert(g);
+        app.select(vec![a]);
+        frame(&ctx, &mut app, Vec::new());
+        let rb = object_row(&ctx, b);
+        let layer = app.active_layer().expect("layer");
+        let rl = layer_row(&ctx, layer);
+        drag(&ctx, &mut app, rb.center(), rl.center());
+        if app.clip_frame_edit.is_some() {
+            app.finish_clip_frame_edit();
+        }
+        assert!(app.doc().shape(b).is_ok(), "b on the layer, free");
+        assert!(!app.doc().ancestors(b).contains(&a), "b out of the frame");
+        assert!(app.doc().ancestors(c).contains(&a), "c stays inside");
+    }
+
+    /// An object in a group inside a clip frame dropped beside another of
+    /// the same group changes place there (it stayed where it was), with
+    /// the contents taken out for editing as for any other content.
+    #[test]
+    fn an_object_in_a_group_inside_a_clip_frame_changes_place() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        let a = app.new_shape(rect_kind()).expect("a");
+        let b = app.new_shape(rect_kind()).expect("b");
+        let c = app.new_shape(rect_kind()).expect("c");
+        app.select(vec![b, c]);
+        app.group_selection();
+        let g = app.selection[0];
+        clip_rows(&mut app, &[g], a);
+        app.objects_open_groups.insert(g);
+        app.select(vec![a]);
+        frame(&ctx, &mut app, Vec::new());
+        let order = |app: &App| match &app.doc().find_shape(g).expect("g").kind {
+            ShapeKind::Group { children, .. } => children.iter().map(|s| s.id).collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
+        assert_eq!(order(&app), [b, c]);
+        let (rb, rc) = (object_row(&ctx, b), object_row(&ctx, c));
+        drag(
+            &ctx,
+            &mut app,
+            rb.center(),
+            rc.center() - Vec2::new(0.0, rc.height() * 0.4),
+        );
+        assert!(app.clip_frame_edit.is_some());
+        app.finish_clip_frame_edit();
+        assert_eq!(order(&app), [c, b]);
+        assert!(
+            app.doc().ancestors(g).contains(&a),
+            "the group stays inside"
+        );
     }
 
     /// A clip frame inside another (#4110): a click on a content of the

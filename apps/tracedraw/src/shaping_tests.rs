@@ -485,6 +485,68 @@ fn boundary_has_no_fill() {
     assert!(made[0].stroke.is_some(), "an outline");
 }
 
+/// A badge whose letters are holes in it, and a label over its edge:
+/// Create Boundary goes round the outside of them alone, one edge with no
+/// holes; it went round every hole too (#6811).
+fn badge_with_holes(app: &mut App) -> Vec<ShapeId> {
+    let mut p = BezPath::new();
+    p.move_to((0.0, 0.0));
+    p.line_to((100.0, 0.0));
+    p.line_to((100.0, 100.0));
+    p.line_to((0.0, 100.0));
+    p.close_path();
+    for x in [20.0, 60.0] {
+        p.move_to((x, 30.0));
+        p.line_to((x, 70.0));
+        p.line_to((x + 20.0, 70.0));
+        p.line_to((x + 20.0, 30.0));
+        p.close_path();
+    }
+    let badge = app
+        .new_shape(ShapeKind::Path {
+            path: p,
+            closed: true,
+        })
+        .expect("badge");
+    let label = app
+        .new_shape(ShapeKind::Rect {
+            rect: tracedraw_core::geometry::Rect::new(-10.0, 80.0, 110.0, 110.0),
+            radius: 0.0,
+            corners: None,
+        })
+        .expect("label");
+    vec![badge, label]
+}
+
+#[test]
+fn boundary_goes_round_the_outside_and_leaves_out_the_holes() {
+    let (area, made, _) =
+        run(&badge_with_holes, Shaping::Boundary, &as_built).expect("a boundary");
+    assert_eq!(made.len(), 1);
+    let contours = made[0]
+        .page_path()
+        .elements()
+        .iter()
+        .filter(|e| matches!(e, tracedraw_core::geometry::PathEl::MoveTo(_)))
+        .count();
+    assert_eq!(contours, 1, "one outer edge, no holes");
+    // The badge and the label sticking out: 100 x 100 + 2 x (10 x 30) + 100 x 10.
+    assert!(near(area, 11_600.0, 50.0), "{area}");
+    // White Underbase leaves the holes bare: no white under them.
+    let mut app = App::headless();
+    let ids = badge_with_holes(&mut app);
+    app.select(ids);
+    assert!(app.white_underbase(0.0));
+    let base = app.doc().find_shape(app.selection[0]).expect("underbase").clone();
+    let contours = base
+        .page_path()
+        .elements()
+        .iter()
+        .filter(|e| matches!(e, tracedraw_core::geometry::PathEl::MoveTo(_)))
+        .count();
+    assert_eq!(contours, 3, "the outer edge and the two holes");
+}
+
 /// The objects of `group` (one level), in their order.
 fn children_of(app: &App, group: ShapeId) -> Vec<Shape> {
     match &app.doc().find_shape(group).expect("group").kind {
@@ -603,6 +665,38 @@ fn combine_inside_a_group_keeps_the_result_in_the_group() {
     app.undo();
     let back: Vec<ShapeId> = children_of(&app, group).iter().map(|k| k.id).collect();
     assert_eq!(back, vec![a, b, c]);
+}
+
+/// Break Apart on a combined curve picked inside a group splits it there:
+/// its pieces take its place in the group, where they lay on the page,
+/// selected; one Undo brings the curve back (#6675: nothing happened).
+#[test]
+fn break_apart_inside_a_group_keeps_the_pieces_in_the_group() {
+    let mut app = App::headless();
+    let (group, [a, b, c], above) = grouped_squares(&mut app);
+    app.select(vec![a, b]);
+    app.combine();
+    let combined = children_of(&app, group)[0].id;
+    let bb = app.doc().shape_on_page(combined).expect("placed").bounds();
+    let layer_before = top_ids(&app);
+    app.select(vec![combined]);
+    app.break_apart();
+    assert_eq!(top_ids(&app), layer_before);
+    let kids = children_of(&app, group);
+    assert_eq!(kids.len(), 3, "{kids:?}");
+    assert_eq!(kids[2].id, c, "the third object stays above");
+    assert_eq!(app.selection.len(), 2);
+    assert!(app.selection.iter().all(|id| *id == kids[0].id || *id == kids[1].id));
+    let mut joined = app.doc().shape_on_page(kids[0].id).expect("piece").bounds();
+    joined = joined.union(app.doc().shape_on_page(kids[1].id).expect("piece").bounds());
+    assert!(
+        (joined.x0 - bb.x0).abs() < 1e-6 && (joined.y1 - bb.y1).abs() < 1e-6,
+        "{joined:?} {bb:?}"
+    );
+    assert_eq!(top_ids(&app).last(), Some(&above));
+    app.undo();
+    let back: Vec<ShapeId> = children_of(&app, group).iter().map(|k| k.id).collect();
+    assert_eq!(back, vec![combined, c]);
 }
 
 /// Simplify with a group at the bottom: each object of the group loses

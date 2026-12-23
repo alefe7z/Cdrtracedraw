@@ -507,11 +507,13 @@ pub(crate) const CATALOG: &[MenuDefinition] = &[
             "docker.layer_to_master",
             "docker.move_to_page",
             "docker.layer_properties",
+            "menu.tools.plugins",
             "docker.collapse_layers",
             "docker.expand_layers",
             "docker.layers_start_collapsed",
             "docker.layers_only",
             "docker.delete_layer",
+            "docker.delete_empty_layers",
         ],
     },
     MenuDefinition {

@@ -622,14 +622,25 @@ impl App {
         }
         // Distance grows towards the letters' tops: the guide's left, or
         // its right when the letters are flipped.
-        let across = if ft.on_path.flipped() {
+        let mut across = if ft.on_path.flipped() {
             d0 - d1
         } else {
             d1 - d0
         };
+        if self.settings.path_text_centre_snap {
+            // Dragged round the path, a hand that drifts a little in or
+            // out keeps the text on its line: it leaves the path only
+            // when pulled more than 20 pixels across, and then from there
+            // without a jump (#6696).
+            let hold = 20.0 / f64::from(self.view.zoom().max(1e-3));
+            across = across.signum() * (across.abs() - hold).max(0.0);
+        }
         ft.on_path.offset += ds;
         if self.settings.path_text_centre_snap {
-            let tol = 8.0 / f64::from(self.view.zoom().max(1e-3));
+            // Held while the pointer stays within 20 pixels of the centre,
+            // so the text locks there until pulled away; 8 pixels gave only
+            // a slight tug (#6488).
+            let tol = 20.0 / f64::from(self.view.zoom().max(1e-3));
             if let Some(shift) = self.centre_snap_shift(&ft, tol) {
                 ft.on_path.offset += shift;
             }
@@ -650,6 +661,25 @@ impl App {
     /// the path's top, bottom, left or right (on the page), when it is
     /// within `tol` mm of one of them.
     pub(crate) fn centre_snap_shift(&self, ft: &FittedText, tol: f64) -> Option<f64> {
+        self.centre_snap(ft, tol).map(|(shift, _)| shift)
+    }
+
+    /// Where on the page a fitted text dragged along its path sits on one
+    /// of the path's centres, with centre snapping on: the mark the drag
+    /// shows there (#6488).
+    pub fn along_path_centre_mark(&self, start: Point, current: Point) -> Option<Point> {
+        if !self.settings.path_text_centre_snap {
+            return None;
+        }
+        let ft = self.along_path_settings(start, current)?;
+        let (_, at) = self.centre_snap(&ft, 0.05)?;
+        let (q, _) = ft.on_path.baseline().at(at)?;
+        Some(ft.to_page * q)
+    }
+
+    /// [`Self::centre_snap_shift`] and how far along the path the centre
+    /// it snaps to lies.
+    fn centre_snap(&self, ft: &FittedText, tol: f64) -> Option<(f64, f64)> {
         let s = self.doc().find_shape(ft.id)?;
         let ShapeKind::Text { spans, para, .. } = &s.kind else {
             return None;
@@ -700,16 +730,12 @@ impl App {
             }
         }
         ext.iter()
-            .map(|(_, at)| {
+            .map(|&(_, at)| {
                 let d = (at - mid).rem_euclid(total);
-                if d > total / 2.0 {
-                    d - total
-                } else {
-                    d
-                }
+                (if d > total / 2.0 { d - total } else { d }, at)
             })
-            .filter(|d| d.abs() <= tol)
-            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+            .filter(|(d, _)| d.abs() <= tol)
+            .min_by(|a, b| a.0.abs().total_cmp(&b.0.abs()))
     }
 
     /// What a drag along the path shows: the letters' outline and the
@@ -896,6 +922,44 @@ mod tests {
                 (a.min(*x), b.max(*x))
             });
         assert!(lo < 80.0 && hi > 100.0, "{lo} to {hi}");
+    }
+
+    /// #6717: the wavy underline of a misspelled word on a circle follows
+    /// the circle, not a straight line from the word's start to its end.
+    #[test]
+    fn a_misspelled_word_round_a_circle_is_underlined_along_it() {
+        tracedraw_text::install();
+        if tracedraw_text::fonts().families().is_empty() {
+            return;
+        }
+        let mut app = App::headless();
+        app.settings.autocorrect.enabled = false;
+        app.settings.spelling.underline_misspelled = true;
+        app.settings.spelling.underline_every_text = true;
+        let e = app
+            .new_shape(ShapeKind::Ellipse {
+                rect: Rect::new(40.0, 100.0, 140.0, 200.0),
+                arc: None,
+            })
+            .expect("circle");
+        app.start_text(Point::new(10.0, 20.0), None);
+        app.text_insert("qzxvbnqzxvbnqzxvbnqzxvbnqzxvbn");
+        app.finish_text();
+        let t = app.selection[0];
+        app.selection = vec![t, e];
+        app.fit_text_to_path();
+        let marks = app.page_misspelled_marks();
+        assert!(marks.len() > 4, "{marks:?}");
+        // Every piece lies near the circle (centre 90,150, radius 50),
+        // its middle as well as its ends.
+        let centre = Point::new(90.0, 150.0);
+        for (a, b, _) in marks.iter() {
+            let mid = a.midpoint(*b);
+            for q in [*a, *b, mid] {
+                let r = (q - centre).hypot();
+                assert!((r - 50.0).abs() < 4.0, "{q:?} {r}");
+            }
+        }
     }
 
     /// #2423: on a path going up the page the letters lie on their side,
@@ -1105,6 +1169,102 @@ mod tests {
         // extremes nothing is near.
         ft.on_path.offset += 30.0;
         assert!(app.centre_snap_shift(&ft, 3.0).is_none());
+    }
+
+    /// #6488: dragged round a circle with centre snapping on, the text is
+    /// held on a centre while the pointer stays within 20 pixels of it
+    /// (8 gave only a slight tug), and a mark shows where it is held.
+    #[test]
+    fn text_dragged_round_a_circle_is_held_on_a_centre_with_a_mark() {
+        tracedraw_text::install();
+        if tracedraw_text::fonts().families().is_empty() {
+            return;
+        }
+        let mut app = App::headless();
+        app.view.set_zoom(4.0);
+        app.settings.path_text_centre_snap = true;
+        let e = app
+            .new_shape(ShapeKind::Ellipse {
+                rect: Rect::new(60.0, 110.0, 160.0, 210.0),
+                arc: None,
+            })
+            .expect("circle");
+        app.start_text(Point::new(10.0, 20.0), None);
+        app.text_insert("CENTRE");
+        app.finish_text();
+        let t = app.selection[0];
+        app.selection = vec![t, e];
+        app.fit_text_to_path();
+        app.selection = vec![t];
+        let ft = app.fitted_text().expect("fitted");
+        let d0 = app.centre_snap_shift(&ft, 1e9).expect("an extreme");
+        // 4 mm (16 pixels) past a centre: held there.
+        app.edit_fitted_text(|op, _| op.offset += d0 + 4.0);
+        let p = Point::new(110.0, 110.0);
+        let before = app.fitted_text().expect("fitted").on_path.offset;
+        let held = app.along_path_settings(p, p).expect("drag").on_path.offset;
+        assert!((held - (before - 4.0)).abs() < 0.6, "{held} from {before}");
+        let mark = app.along_path_centre_mark(p, p).expect("a mark");
+        let centre = Point::new(110.0, 160.0);
+        let off = mark - centre;
+        assert!(
+            (off.x.abs() - 50.0).abs() < 0.5 && off.y.abs() < 0.5
+                || (off.y.abs() - 50.0).abs() < 0.5 && off.x.abs() < 0.5,
+            "on the circle's top, bottom or a side: {mark:?}"
+        );
+        // 8 mm (32 pixels) past it: free, and no mark.
+        app.edit_fitted_text(|op, _| op.offset += 4.0);
+        let before = app.fitted_text().expect("fitted").on_path.offset;
+        let free = app.along_path_settings(p, p).expect("drag").on_path.offset;
+        assert!((free - before).abs() < 1e-9);
+        assert!(app.along_path_centre_mark(p, p).is_none());
+    }
+
+    /// #6696: with centre snapping on, text dragged round a circle by a
+    /// hand that drifts a little in and out stays on the circle; a clear
+    /// pull still moves it off, from there without a jump. With the
+    /// option off the text follows the pointer across as before.
+    #[test]
+    fn text_dragged_round_a_circle_stays_on_it_when_the_hand_drifts() {
+        tracedraw_text::install();
+        if tracedraw_text::fonts().families().is_empty() {
+            return;
+        }
+        let mut app = App::headless();
+        app.view.set_zoom(4.0);
+        app.settings.path_text_centre_snap = true;
+        let e = app
+            .new_shape(ShapeKind::Ellipse {
+                rect: Rect::new(60.0, 110.0, 160.0, 210.0),
+                arc: None,
+            })
+            .expect("circle");
+        app.start_text(Point::new(10.0, 20.0), None);
+        app.text_insert("CENTRE");
+        app.finish_text();
+        let t = app.selection[0];
+        app.selection = vec![t, e];
+        app.fit_text_to_path();
+        app.selection = vec![t];
+        let c = Point::new(110.0, 160.0);
+        let on = |deg: f64, r: f64| {
+            let a = deg.to_radians();
+            Point::new(c.x + r * a.cos(), c.y + r * a.sin())
+        };
+        let start = on(90.0, 52.0);
+        for i in 0..36 {
+            // 2 mm (8 pixels) in or out of the press's line.
+            let r = 52.0 + if i % 2 == 0 { 2.0 } else { -2.0 };
+            let ft = app.along_path_settings(start, on(90.0 - 10.0 * i as f64, r)).unwrap();
+            assert!(ft.on_path.distance.abs() < 1e-9, "{i}: {}", ft.on_path.distance);
+        }
+        // Pulled 10 mm (40 pixels) out: 5 mm off, past the 20 pixels held.
+        let ft = app.along_path_settings(start, on(90.0, 62.0)).unwrap();
+        assert!((ft.on_path.distance - 5.0).abs() < 0.05, "{}", ft.on_path.distance);
+        // The option off: the text follows the pointer across.
+        app.settings.path_text_centre_snap = false;
+        let ft = app.along_path_settings(start, on(90.0, 54.0)).unwrap();
+        assert!((ft.on_path.distance - 2.0).abs() < 0.05, "{}", ft.on_path.distance);
     }
 
     /// Text centred on the bottom of a circle stays centred there when it
@@ -1542,5 +1702,116 @@ mod tests {
             app.doc().shape(t).expect("text").1.transform,
             corner * before.transform
         );
+    }
+
+    /// #6812: a text fitted to a path goes into a .cdr file as the
+    /// outlines of its letters, no longer editable there; the status
+    /// says so once it is saved, as it does for mesh fills. A .tdraw
+    /// keeps it, and says nothing.
+    #[test]
+    fn saving_text_on_a_path_to_cdr_says_it_went_as_curves() {
+        tracedraw_text::install();
+        if tracedraw_text::fonts().families().is_empty() {
+            return;
+        }
+        let mut app = App::headless();
+        app.settings.autocorrect.enabled = false;
+        let e = app
+            .new_shape(ShapeKind::Ellipse {
+                rect: Rect::new(60.0, 110.0, 140.0, 190.0),
+                arc: None,
+            })
+            .expect("circle");
+        app.start_text(Point::new(10.0, 20.0), None);
+        app.text_insert("ROUND");
+        app.finish_text();
+        let t = app.selection[0];
+        app.selection = vec![t, e];
+        app.fit_text_to_path();
+        assert_eq!(
+            tracedraw_cdr::write::fitted_texts_saved_as_curves(app.doc()),
+            1
+        );
+        let dir = std::env::temp_dir().join(format!("tracedraw-6812-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cdr = dir.join("round.cdr");
+        app.save_to(cdr.clone());
+        assert!(cdr.is_file(), "{}", app.status);
+        assert!(app.status.contains("as curves"), "{}", app.status);
+        app.save_to(dir.join("round.tdraw"));
+        assert!(!app.status.contains("as curves"), "{}", app.status);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A text centred on the bottom of a circle and set off it, scaled
+    /// with the handles, grows in place: its distance from the circle
+    /// scales and the baseline it stands on changes length, so the
+    /// offset along it goes with that length. Left as it was, the text
+    /// drifted round the circle, further the bigger the scale, in the
+    /// drag outline and on release.
+    #[test]
+    fn a_centred_text_on_a_circle_scaled_with_the_handles_keeps_its_place() {
+        use tracedraw_core::geometry::Shape as _;
+        tracedraw_text::install();
+        if tracedraw_text::fonts().families().is_empty() {
+            return;
+        }
+        let mut app = App::headless();
+        app.settings.autocorrect.enabled = false;
+        let e = app
+            .new_shape(ShapeKind::Ellipse {
+                rect: Rect::new(60.0, 110.0, 140.0, 190.0),
+                arc: None,
+            })
+            .expect("circle");
+        app.start_text(Point::new(10.0, 20.0), None);
+        app.text_insert("HOME");
+        app.finish_text();
+        let t = app.selection[0];
+        app.selection = vec![t, e];
+        app.fit_text_to_path();
+        app.selection = vec![t];
+        app.place_fitted_text_round(true);
+        app.edit_fitted_text(|tp, _| tp.set_distance(6.0));
+        let middle = |app: &App| {
+            let sh = app.doc().shape(t).expect("text").1.clone();
+            app.visual_bounds(&sh).center()
+        };
+        let before = middle(&app);
+        assert!((before.x - 100.0).abs() < 1.5, "{before:?}");
+        // The letters' box is not quite symmetric about their advance, and
+        // the asymmetry grows with the scale; the drift this guards
+        // against is some centimetres.
+        for k in [1.5, 2.0] {
+            let corner = Affine::translate((20.0, 80.0))
+                * Affine::scale(k)
+                * Affine::translate((-20.0, -80.0));
+            assert!(app.resizes_fitted_text(t, corner, &[t]));
+            // The drag outline shows where the release leaves the text.
+            let shape = app.doc().shape(t).expect("text").1.clone();
+            let outline = crate::canvas::transform_outline_paths(&app, &shape, corner);
+            let shown = outline
+                .iter()
+                .map(|p| p.bounding_box())
+                .reduce(|a, b| a.union(b))
+                .expect("an outline")
+                .center();
+            app.select(vec![t]);
+            app.transform_selection(corner);
+            let after = middle(&app);
+            assert!(
+                (after.x - before.x).abs() < 3.0,
+                "scale {k}: {before:?} became {after:?}"
+            );
+            let released = app.doc().shape(t).expect("text").1.clone();
+            let made = released.page_path().bounding_box().center();
+            assert!(
+                (shown.x - made.x).abs() < 1e-6 && (shown.y - made.y).abs() < 1e-6,
+                "scale {k}: outline {shown:?}, release {made:?}"
+            );
+            app.undo();
+            assert!((middle(&app).x - before.x).abs() < 1e-6);
+        }
     }
 }

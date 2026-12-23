@@ -4,7 +4,7 @@
 //! froze meanwhile (#2849). A `.cdr` or `.cmx` goes to the worker the
 //! same way.
 
-use std::io::Read;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
@@ -160,6 +160,9 @@ impl Opening {
 
     /// How much of the file is read, 0 to 1.
     pub fn fraction(&self) -> f32 {
+        if self.building.load(Ordering::Relaxed) {
+            return 1.0;
+        }
         let done = self.done_bytes.load(Ordering::Relaxed) as f64;
         (done / self.size.max(1) as f64).clamp(0.0, 1.0) as f32
     }
@@ -205,10 +208,12 @@ pub fn window(app: &mut crate::app::App, ctx: &egui::Context) {
                 ui.add(egui::ProgressBar::new(1.0).animate(true));
             } else {
                 let mb = |b: u64| format!("{:.0}", b as f64 / (1024.0 * 1024.0));
+                // Seeking may read the same ZIP header more than once.
+                let done = job.done_bytes.load(Ordering::Relaxed).min(job.size);
                 ui.label(trf(
                     "opening.reading",
                     &[
-                        ("done", &mb(job.done_bytes.load(Ordering::Relaxed))),
+                        ("done", &mb(done)),
                         ("size", &mb(job.size)),
                     ],
                 ));
@@ -235,17 +240,27 @@ struct Counting<R> {
 }
 
 impl<R: Read> Read for Counting<R> {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        if self.cancel.load(Ordering::Relaxed) {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::Interrupted,
-                "cancelled",
-            ));
-        }
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        check_cancelled(&self.cancel)?;
         let n = self.inner.read(buf)?;
         self.done.fetch_add(n as u64, Ordering::Relaxed);
         Ok(n)
     }
+}
+
+impl<R: Seek> Seek for Counting<R> {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        check_cancelled(&self.cancel)?;
+        self.inner.seek(pos)
+    }
+}
+
+fn check_cancelled(cancel: &AtomicBool) -> io::Result<()> {
+    if cancel.load(Ordering::Relaxed) {
+        // Read::read_to_end and read_exact retry Interrupted errors.
+        return Err(io::Error::other("cancelled"));
+    }
+    Ok(())
 }
 
 /// Read a `.tdraw` file, packed or plain, counting its bytes in `done`.
@@ -294,28 +309,51 @@ fn read_pdf(
     }
 }
 
-/// Read a `.cdr` or `.cmx` file, counting its bytes in `done`, then
-/// parsing it (the bar then says the drawing is being built). The free
-/// RAM is told to the reader first, so a large picture is sampled.
+/// The editor shows the required and available memory in the user's language.
+pub(crate) fn cdr_error_message(error: &tracedraw_cdr::Error) -> String {
+    if let tracedraw_cdr::Error::NeedsMemory { need, free } = error {
+        let gib = |bytes: u64| format!("{:.2}", bytes as f64 / (1u64 << 30) as f64);
+        crate::i18n::trf(
+            "status.cdr_memory",
+            &[("need", &gib(*need)), ("free", &gib(*free))],
+        )
+    } else {
+        error.to_string()
+    }
+}
+
+/// Open a `.cdr` or `.cmx` on a cancellable, seekable reader. Report
+/// available RAM before the CDR reader starts inflating any streams.
 fn read_cdr(
     path: &Path,
     done: &Arc<AtomicU64>,
     building: &AtomicBool,
     cancel: &Arc<AtomicBool>,
 ) -> OpenRead {
-    let bytes = read_bytes(path, done, cancel).map_err(|e| e.to_string())?;
-    if cancel.load(Ordering::Relaxed) {
-        return Err("cancelled".into());
-    }
-    building.store(true, Ordering::Relaxed);
-    let free = free_ram();
-    tracedraw_cdr::set_open_ram(free);
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let source = Counting {
+        inner: io::BufReader::with_capacity(64 * 1024, file),
+        done: done.clone(),
+        cancel: cancel.clone(),
+    };
+    tracedraw_cdr::set_open_ram(free_ram());
     let title = path
         .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("Untitled")
         .to_string();
-    tracedraw_cdr::open_bytes(&bytes, &title)
+    let opened = tracedraw_cdr::open_reader_with_storage(
+        source,
+        &title,
+        || {
+            check_cancelled(cancel)?;
+            building.store(true, Ordering::Relaxed);
+            Ok(())
+        },
+        crate::files::cdr_store(),
+    );
+    check_cancelled(cancel).map_err(|e| e.to_string())?;
+    opened
         .map(|(mut doc, report)| {
             // Clones saved by TraceDraw follow their masters again (#2879).
             crate::object_clone::rebase_clone_links(&mut doc);
@@ -326,7 +364,7 @@ fn read_cdr(
                 message: e.to_string(),
                 why: why.clone(),
             }),
-            e => Err(e.to_string()),
+            e => Err(cdr_error_message(&e)),
         })
 }
 
@@ -431,11 +469,50 @@ pub(crate) fn free_ram() -> u64 {
             }
             0
         }
-        #[cfg(not(target_os = "linux"))]
+        // macOS: the pages `vm_stat` counts free, inactive, speculative
+        // or purgeable, all of which the system hands out on demand. It
+        // said nothing before, so the pictures of a large .cdr were read
+        // for a 2 GB machine and came in at three quarters of their
+        // pixels (#6875).
+        #[cfg(target_os = "macos")]
+        {
+            std::process::Command::new("vm_stat")
+                .output()
+                .ok()
+                .and_then(|o| String::from_utf8(o.stdout).ok())
+                .map_or(0, |t| vm_stat_available(&t))
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         {
             0
         }
     }
+}
+
+/// Bytes the system can hand out at once, from the text `vm_stat`
+/// prints: its page size and the free, inactive, speculative and
+/// purgeable pages. 0 when the text says none of it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn vm_stat_available(text: &str) -> u64 {
+    let page = text
+        .lines()
+        .next()
+        .and_then(|l| l.split("page size of ").nth(1))
+        .and_then(|r| r.split_whitespace().next())
+        .and_then(|n| n.parse::<u64>().ok())
+        .unwrap_or(4096);
+    let pages: u64 = text
+        .lines()
+        .filter_map(|l| {
+            let (name, n) = l.split_once(':')?;
+            let counted = matches!(
+                name.trim(),
+                "Pages free" | "Pages inactive" | "Pages speculative" | "Pages purgeable"
+            );
+            counted.then(|| n.trim().trim_end_matches('.').parse::<u64>().ok())?
+        })
+        .sum();
+    pages.saturating_mul(page)
 }
 
 /// The bytes of `path`, counted in `done` and stopped when cancelled.
@@ -480,6 +557,36 @@ fn read_text(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_cancelled_reader_stops_reads_and_seeks() {
+        let mut source = Counting {
+            inner: io::Cursor::new(b"test"),
+            done: Arc::new(AtomicU64::new(0)),
+            cancel: Arc::new(AtomicBool::new(true)),
+        };
+        // An Interrupted error would make read_exact retry indefinitely.
+        let mut bytes = [0; 4];
+        assert!(source.read_exact(&mut bytes).is_err());
+        assert!(source.rewind().is_err());
+    }
+
+    /// #6875: the memory free on macOS is read from `vm_stat`: free,
+    /// inactive, speculative and purgeable pages at its page size.
+    #[test]
+    fn free_memory_is_read_from_vm_stat() {
+        let text = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\n\
+Pages free:                               10000.\n\
+Pages active:                            200000.\n\
+Pages inactive:                           30000.\n\
+Pages speculative:                         1000.\n\
+Pages throttled:                              0.\n\
+Pages wired down:                         90000.\n\
+Pages purgeable:                           2000.\n\
+\"Translation faults\":                 123456789.\n";
+        assert_eq!(super::vm_stat_available(text), 43_000 * 16_384);
+        assert_eq!(super::vm_stat_available(""), 0);
+    }
+
     /// #4845: Undo keeps room for a third of the machine's memory, at
     /// least 1 GB: with 1 GB only, a drawing of half a million objects
     /// kept its newest step alone, and Undo went back once.
@@ -533,7 +640,7 @@ mod tests {
     }
 
     /// A `.cdr` file is read on the worker as well: the drawing comes
-    /// back with the reader's report, every byte counted.
+    /// back with the reader's report and reaches the building stage.
     #[test]
     fn a_cdr_file_is_read_on_a_worker() {
         let dir = std::env::temp_dir().join(format!("td-opening-cdr-{}", std::process::id()));

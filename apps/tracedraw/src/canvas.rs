@@ -432,6 +432,7 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
     crate::table_tool::draw_table_drag(app, painter);
     crate::table_parts::draw_table_links(app, painter);
     crate::page_batch::draw_page_picks(app, painter);
+    draw_shown_export_area(app, painter);
     crate::variable_outline::draw_width_nodes(app, painter);
     crate::join_tool::draw_join_ends(app, painter);
     crate::shape_builder::draw(app, painter);
@@ -451,6 +452,7 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
     draw_grid_axis_controls(app, painter);
     draw_anchors(app, painter);
     draw_fountain_handles(app, painter);
+    draw_transparency_slider(app, painter);
     draw_pattern_handles(app, painter);
     draw_shadow_handles(app, painter);
     draw_shadow_edge_hint(app, painter);
@@ -818,12 +820,20 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
 /// follows the line's height on screen.
 fn draw_misspelled(painter: &Painter, view: &View, marks: &[(Point, Point, f64)]) {
     const RED: Color32 = Color32::from_rgb(220, 30, 30);
+    // How far the zigzag has gone along a run of marks that join end to
+    // start (a word on a path is laid along it in short pieces, #6717),
+    // so the wave goes on without a break.
+    let mut carry = 0.0f32;
+    let mut last_end: Option<egui::Pos2> = None;
     for (from, to, height) in marks {
         let a = view.to_screen(*from);
         let b = view.to_screen(*to);
         let d = b - a;
         let len = d.length();
-        if len < 1.0 {
+        if last_end.is_none_or(|e| (e - a).length() > 0.5) {
+            carry = 0.0;
+        }
+        if len < 1e-3 {
             continue;
         }
         let dir = d / len;
@@ -831,15 +841,29 @@ fn draw_misspelled(painter: &Painter, view: &View, marks: &[(Point, Point, f64)]
         let h = (*height as f32 * view.zoom()).max(4.0);
         let amp = (h * 0.04).clamp(1.0, 2.5);
         let step = amp * 2.0;
-        let count = ((len / step).ceil() as usize).clamp(1, 2000);
-        let at = |i: usize| {
-            let t = (i as f32 * step).min(len);
-            let side = if i % 2 == 0 { -amp } else { amp };
-            a + dir * t + n * side
+        // The wave's side at the distance `s` along the run: -amp at even
+        // steps, amp at odd ones, straight between.
+        let side = |s: f32| {
+            let k = (s / step).floor();
+            let f = s / step - k;
+            let even = (k as i64) % 2 == 0;
+            let (p, q) = if even { (-amp, amp) } else { (amp, -amp) };
+            p + (q - p) * f
         };
-        for i in 0..count {
-            painter.line_segment([at(i), at(i + 1)], EStroke::new(1.0, RED));
+        let at = |t: f32| a + dir * t + n * side(carry + t);
+        let mut pts = vec![at(0.0)];
+        let first = (carry / step).floor() as i64 + 1;
+        let mut k = first;
+        while (k as f32) * step - carry < len && pts.len() < 2000 {
+            pts.push(at(k as f32 * step - carry));
+            k += 1;
         }
+        pts.push(at(len));
+        for w in pts.windows(2) {
+            painter.line_segment([w[0], w[1]], EStroke::new(1.0, RED));
+        }
+        carry += len;
+        last_end = Some(b);
     }
 }
 
@@ -1449,9 +1473,12 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
     // The whole page drawn small, with what is drawn beside it (#2354),
     // for where the picture does not reach while the view moves (#2048).
     // Not while something is previewed or only part of the drawing
-    // shows: the backdrop is the drawing as it stands.
+    // shows: the backdrop is the drawing as it stands. Asked for while
+    // the canvas shows resident tiles too, so it is drawn for the zoom
+    // out or the pan that follows (#6523: a large drawing at rest showed
+    // its tiles every frame and never got one).
     #[cfg(not(target_arch = "wasm32"))]
-    let backdrop = if app.raster.borrow().resident_tiles().is_empty() && preview.is_none()
+    let backdrop = if preview.is_none()
         && !app.raster.borrow().waiting_for_cold_tiles()
         && app.render_focus().is_none()
         && app.view_mode != crate::app::ViewMode::Pixels
@@ -1937,10 +1964,14 @@ fn dashed_selection_line(painter: &Painter, pts: &[Pos2]) {
 /// default outline (at least one pixel wide; the selection colour when new
 /// objects get no outline), so the preview looks like the result.
 /// Over it, a black line on a white one, so the shape's edge shows on
-/// any outline and any colour under it (#670).
+/// any outline and any colour under it (#670). In Wireframe the outline
+/// is one pixel wide, as the shape will show once drawn (#6516).
 fn draw_creation_preview(app: &App, painter: &Painter, path: &BezPath) {
     let view = &app.view;
     let stroke = match &app.default_stroke() {
+        // Wireframe draws every outline one pixel wide: the shape being
+        // drawn too, not at its outline's width (#6516).
+        Some(s) if app.wireframe => EStroke::new(1.0, to_color32(s.color)),
         Some(s) => EStroke::new((s.width as f32 * view.zoom()).max(1.0), to_color32(s.color)),
         None => EStroke::new(1.0, Tokens::SELECTION),
     };
@@ -2331,6 +2362,33 @@ fn draw_pattern_handles(app: &App, painter: &Painter) {
         painter.circle_filled(q, 4.5, Color32::WHITE);
         painter.circle_stroke(q, 4.5, line);
     }
+}
+
+/// The on-page transparency slider under the selection (an option,
+/// #6412): a track that fills from the left as the amount grows, a round
+/// knob at the amount, and the amount in percent beside it.
+fn draw_transparency_slider(app: &App, painter: &Painter) {
+    let Some((a, b, amount)) = app.transparency_slider() else {
+        return;
+    };
+    let line = EStroke::new(1.0, Tokens::SELECTION);
+    let track = egui::Rect::from_min_max(a - egui::vec2(0.0, 2.5), b + egui::vec2(0.0, 2.5));
+    painter.rect_filled(track, 2.0, Color32::WHITE);
+    let knob = egui::pos2(a.x + (b.x - a.x) * (amount / 100.0) as f32, a.y);
+    painter.rect_filled(
+        egui::Rect::from_min_max(track.min, egui::pos2(knob.x, track.max.y)),
+        2.0,
+        Color32::from_gray(90),
+    );
+    painter.rect_stroke(track, 2.0, line, egui::StrokeKind::Outside);
+    painter.circle(knob, 6.0, Color32::WHITE, line);
+    painter.text(
+        egui::pos2(b.x + 10.0, b.y),
+        egui::Align2::LEFT_CENTER,
+        format!("{amount:.0}%"),
+        egui::FontId::proportional(12.0),
+        Tokens::SELECTION,
+    );
 }
 
 /// Interactive Fill: the fill's nodes as the reference shows them (#330):
@@ -3150,11 +3208,8 @@ fn draw_table_cells(app: &App, painter: &Painter) {
         return;
     };
     let view = &app.view;
-    for cell in &t.cells {
-        if !e.cells.contains(&(cell.row, cell.col)) {
-            continue;
-        }
-        let r = s.transform.transform_rect_bbox(t.cell_rect(cell));
+    t.selected_cell_rects(&e.cells, |rect| {
+        let r = s.transform.transform_rect_bbox(rect);
         let sr = view.rect_to_screen(r);
         painter.rect_filled(sr, 0.0, Tokens::SELECTION.gamma_multiply(0.25));
         painter.rect_stroke(
@@ -3163,7 +3218,7 @@ fn draw_table_cells(app: &App, painter: &Painter) {
             EStroke::new(1.5, Tokens::SELECTION),
             epaint::StrokeKind::Inside,
         );
-    }
+    });
     // Caret and selection inside the active cell.
     if let Some((top, bottom, quads)) = app.cell_caret_geometry() {
         for q in quads {
@@ -3366,6 +3421,21 @@ fn draw_along_path(app: &App, painter: &Painter, start: Point, current: Point) {
     for (pts, _) in flatten(&line, &app.view) {
         dashed_polyline(painter, &pts, stroke, 4.0, 3.0);
     }
+    // The text's middle held on one of the path's centres (#6488).
+    if let Some(mark) = app.along_path_centre_mark(start, current) {
+        let at = app.view.to_screen(mark);
+        let red = Color32::from_rgb(220, 30, 30);
+        painter.circle_stroke(at, 5.0, EStroke::new(3.0, Color32::from_white_alpha(220)));
+        painter.circle_stroke(at, 5.0, EStroke::new(1.5, red));
+        painter.line_segment(
+            [at - egui::vec2(8.0, 0.0), at + egui::vec2(8.0, 0.0)],
+            EStroke::new(1.0, red),
+        );
+        painter.line_segment(
+            [at - egui::vec2(0.0, 8.0), at + egui::vec2(0.0, 8.0)],
+            EStroke::new(1.0, red),
+        );
+    }
     if let Some(ft) = app.along_path_settings(start, current) {
         let u = app.units;
         let text = format!(
@@ -3548,7 +3618,9 @@ fn draw_selection(app: &App, painter: &Painter, preview: Option<Affine>) {
         return;
     }
     let shapes = app.selected_rc();
-    if shapes.is_empty() {
+    // Objects hidden by their eye and chosen in the Objects docker show
+    // no handles on the drawing: nothing there can be dragged (#6826).
+    if shapes.is_empty() || app.selection_all_hidden() {
         return;
     }
     let view = &app.view;
@@ -5060,6 +5132,34 @@ pub(crate) fn kind_outline(s: &tracedraw_core::Shape, view: &View) -> Vec<Vec<Po
         })
         .filter(|pts| pts.len() >= 2)
         .collect()
+}
+
+/// The area an Export docker asset's "Show it in the drawing" link
+/// marks (#6860): shaded in the selection's colour for a moment, fading
+/// out, on its page.
+fn draw_shown_export_area(app: &App, painter: &Painter) {
+    let Some((page, rect, at)) = app.export_assets.shown else {
+        return;
+    };
+    if page != app.page {
+        return;
+    }
+    let now = painter.ctx().input(|i| i.time);
+    let left = crate::export_assets::SHOWN_AREA_SECS - (now - at);
+    if !(0.0..=crate::export_assets::SHOWN_AREA_SECS).contains(&left) {
+        return;
+    }
+    let fade = (left / 0.6).min(1.0) as f32;
+    let color = crate::theme::Tokens::SELECTION;
+    let s = app.view.rect_to_screen(rect);
+    painter.rect_filled(s, 0.0, color.gamma_multiply(0.25 * fade));
+    painter.rect_stroke(
+        s,
+        0.0,
+        egui::Stroke::new(2.0, color.gamma_multiply(fade)),
+        egui::StrokeKind::Inside,
+    );
+    painter.ctx().request_repaint();
 }
 
 /// The node marquees, rectangular or freehand, of the Shape tool and of
@@ -7134,6 +7234,36 @@ mod tests {
         assert!(shows_transform_outline(&app, false));
         let old: crate::settings::Settings = serde_json::from_str("{}").expect("old settings");
         assert!(old.transform_outline_over_objects, "on for settings saved before");
+    }
+
+    /// In Wireframe the shape being drawn shows its outline one pixel
+    /// wide, as it will once drawn; zoomed in, it showed at the outline's
+    /// width (#6516).
+    #[test]
+    fn the_shape_being_drawn_in_wireframe_has_a_thin_outline() {
+        let ctx = egui::Context::default();
+        let mut app = App::headless();
+        app.view.set_zoom(60.0);
+        let path = tracedraw_core::geometry::Shape::to_path(&Rect::new(0.0, 0.0, 10.0, 10.0), 0.1);
+        let mut widest = |app: &App| {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                draw_creation_preview(app, ui.painter(), &path);
+            });
+            out.textures_delta.clear();
+            out.shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Path(p) => Some(p.stroke.width),
+                    egui::Shape::LineSegment { stroke, .. } => Some(stroke.width),
+                    _ => None,
+                })
+                .fold(0.0f32, f32::max)
+        };
+        let w = app.default_stroke().map_or(0.0, |s| s.width as f32 * 60.0);
+        assert!(w > 2.0, "wider than a pixel at this zoom: {w}");
+        assert!(widest(&app) > 2.0, "the outline's width in the normal view");
+        app.wireframe = true;
+        assert!(widest(&app) <= HALO_WIDTH, "{}", widest(&app));
     }
 
     /// Options > Display can hide the dashed outlines a selected clip

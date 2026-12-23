@@ -150,7 +150,7 @@ tool's property bar edits, so a change on either shows on the other, is
 kept with the tool settings across restarts (`settings.tools`) and is put
 back by Cancel.
 
-Pick (cross hair cursor; treat all objects as filled, on by default:
+Pick (cross hair cursor; treat all objects as filled, off by default; on,
 unfilled objects are picked inside too; marquee selects touched objects,
 off by default: a marquee or freehand selection takes what it touches and
 Alt only what lies wholly inside; Ctrl and Shift keys: Traditional, at
@@ -636,3 +636,40 @@ Two options on the Edit page, off at first:
   selected characters themselves, nothing moves; a press let go without
   a drag puts the caret there
   (`selected_characters_are_dragged_to_another_place_when_asked`).
+- **Alt+arrows scroll the view while typing** (off,
+  `alt_arrows_scroll_typing`, #5954): while a text is edited, Alt with an
+  arrow key scrolls the view as on the page, Alt+Shift four times as far,
+  and the typing cursor stays where it is. Off, the keys move the cursor
+  (`pick_drag_tests::alt_arrows_scroll_the_view_while_typing`).
+- **Macro Manager remembers collapsed projects** (off,
+  `macros_remember_collapsed`, #6471): a project left collapsed in the
+  Macro Manager is collapsed again the next time the app opens, also
+  after a rename. Off, every project starts open
+  (`ui::macros_ui::tests::collapsed_projects_are_remembered_when_asked`).
+
+## Edit: scale effects with the object
+
+(#6501, `effects_scale_with_object`, off at first) "Scale effects with the
+object": resizing an object multiplies the lengths of its effects by the
+factor its area grows by, `sqrt(|det|)`, the factor an outline with Scale
+with object takes, in the same undo step. A move, turn or mirror changes
+nothing; a stretch gives the geometric mean of the two sides.
+
+- Scaled: drop shadow offset and feathering; contour distance; extrusion
+  depth and bevel; bevel distance; block shadow offset, gap and spread;
+  inner and outer shadows, glow, feathering, blur, grain and halftone;
+  copy and grid moves and gaps; offset path, roughen, jitter, scribble,
+  shape frame, trim marks, sprayer, tiles, zipper teeth and a path
+  pattern of the effect's own.
+- Counts, angles, percents and colours stay as they are.
+- A member of a resized group already takes the effects that draw shapes
+  with the group's transform; its shadows, glows, feathering, blur, grain
+  and halftone, measured on the page, are scaled.
+- A pattern that follows an object of the drawing keeps that object's
+  size. Paragraph text takes a resize as a new frame, so its effects keep
+  their measures.
+- While a handle is dragged the effects show their old measures; they
+  take the new ones when the button is let go.
+
+(`effect_scale::tests`,
+`scale_known::tests::effects_scale_with_the_object_when_asked`).

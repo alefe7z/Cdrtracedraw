@@ -444,7 +444,7 @@ pub(crate) fn named_library_colours(
     out: &mut std::collections::BTreeMap<u16, (String, [f32; 4])>,
 ) {
     let mut at = 0;
-    while let Some(i) = find(&data[at..], b"SPOT,") {
+    while let Some(i) = memchr::memmem::find(&data[at..], b"SPOT,") {
         let start = at + i;
         at = start + 5;
         let end = data[start..]
@@ -483,8 +483,26 @@ pub(crate) fn named_library_colours(
     }
 }
 
-fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
-    hay.windows(needle.len()).position(|w| w == needle)
+/// Give each ink of `doc` that a spot colour of the document palette
+/// `palette` names (a tint of a named ink, `Color::Spot` with ink 0) that
+/// colour's process colour, in the ink list and the drawing.
+pub(crate) fn inks_from_palette(doc: &mut Document, palette: &[(String, Color)]) {
+    let mut found = std::collections::BTreeMap::new();
+    for (name, c) in palette {
+        let Color::Spot { ink: 0, c, m, y, k, .. } = *c else {
+            continue;
+        };
+        if let Some(ink) = doc
+            .inks
+            .iter()
+            .find(|i| i.id & LIBRARY_INK == 0 && i.name.eq_ignore_ascii_case(name.trim()))
+        {
+            found.insert(ink.id, [c, m, y, k]);
+        }
+    }
+    if !found.is_empty() {
+        recolor_inks(doc, &found);
+    }
 }
 
 /// A document palette colour as the drawing keeps it: a tint of a named
