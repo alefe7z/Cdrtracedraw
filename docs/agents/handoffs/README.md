@@ -4,6 +4,7 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 
 ## Índice
 - 2026-12-23 · [Funções do Inkscape, etapa 2: efeitos prontos](2026-12-23-efeitos-prontos.md) · `claude/dazzling-gauss-f5ilgt`
+- 2026-12-23 · [Clippy: máscara da transparência em Box (PR #2 verde)](2026-12-23-clippy-record-transparency.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Funções do Inkscape 1.4.4, etapa 1](2026-12-23-funcoes-do-inkscape.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Repetir tamanho](2026-12-23-repetir-tamanho.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Fusão do TraceDraw v0.63.0 e commits seguintes](2026-12-23-fusao-upstream-0630.md) · `claude/dazzling-gauss-f5ilgt`
