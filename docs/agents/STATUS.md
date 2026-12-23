@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/animation-rig`
-- Last commit before this one: `eea34d865 Bake 2D rigid body simulations and export MP4 and WebM through FFmpeg`
-- Commits on the branch: 3639
+- Last commit before this one: `6c9b79370 Document physics and video setup and test results`
+- Commits on the branch: 3640
 
 ## Last 20 commits
 
+- `6c9b79370` 2026-12-23 09:14 Alefe Miranda Silveira: Document physics and video setup and test results
 - `eea34d865` 2026-12-23 09:14 Alefe Miranda Silveira: Bake 2D rigid body simulations and export MP4 and WebM through FFmpeg
 - `d89ca11eb` 2026-12-23 08:42 Alefe Miranda Silveira: Record animation workspace screenshots and verification
 - `8b09094a5` 2026-12-23 08:42 Alefe Miranda Silveira: Dock the animation timeline, inspector and interactive easing graph
@@ -27,7 +28,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/handoffs/README.md` (4)
 - `apps/tracedraw/src/ui/motion.rs` (3)
 - `apps/tracedraw/lang/pt-BR.toml` (3)
 - `apps/tracedraw/lang/en.toml` (3)
@@ -37,6 +38,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-23-motor-motor.png` (1)
 - `docs/agents/handoffs/2026-12-23-motor-menu.png` (1)
 - `docs/agents/handoffs/2026-12-23-motor-gear.png` (1)
+- `docs/agents/handoffs/2026-12-23-fisica-video.md` (1)
 - `docs/agents/handoffs/2026-12-23-animacao.md` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-ui.md` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-ui-motor.png` (1)
@@ -44,7 +46,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-23-animacao-ui-gear.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-tempo.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-rig.png` (1)
-- `docs/agents/CONTEXT.md` (1)
 - `crates/core/src/document.rs` (1)
 - `apps/tracedraw/src/ui/motion/video.rs` (1)
 - `apps/tracedraw/src/ui/motion/physics.rs` (1)
@@ -61,6 +62,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    A  docs/agents/handoffs/2026-12-23-fisica-video.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
