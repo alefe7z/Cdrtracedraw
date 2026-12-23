@@ -229,6 +229,7 @@ mod palette;
 mod palm;
 mod parallel_lines;
 mod path_fx;
+mod zoom_trail;
 mod pen;
 mod pen_look;
 mod perspective_draw;

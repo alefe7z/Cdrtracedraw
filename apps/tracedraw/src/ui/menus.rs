@@ -4001,6 +4001,15 @@ fn view_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.view.zoom_to_page", "", true) {
         app.zoom_to_page();
     }
+    // The views before and after the last changes of zoom.
+    access::without(|| {
+        if item(ui, "menu.view.zoom_previous", "", true) {
+            app.zoom_trail_step(true);
+        }
+        if item(ui, "menu.view.zoom_next", "", true) {
+            app.zoom_trail_step(false);
+        }
+    });
     // The key held shows the Navigator while it is down (`view_navigator`);
     // the menu row opens it until a click.
     if item(

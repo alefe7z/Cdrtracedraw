@@ -4,6 +4,7 @@
 use crate::app::App;
 use crate::i18n::tr;
 use crate::path_fx::{Kind, PathFx};
+use crate::ui::btn_icons::IconUi;
 use crate::ui::dialogs::{ok_cancel, window};
 use crate::ui::field::NumField;
 use crate::ui::tips::{keyed, RichTip};
@@ -68,7 +69,7 @@ pub fn dialog(app: &mut App, ctx: &Context, st: &mut PathFx, close: &mut bool) {
                                         *v = f64::from(n);
                                     }
                                     if ui
-                                        .button(tr("path_fx.another"))
+                                        .ibutton("path_fx.another")
                                         .rich_tip(keyed("path_fx.another"))
                                         .clicked()
                                     {

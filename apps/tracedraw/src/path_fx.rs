@@ -1813,7 +1813,7 @@ fn cell(dots: &str) -> char {
         .bytes()
         .filter(|b| (b'1'..=b'6').contains(b))
         .fold(0u32, |a, b| a | 1 << (b - b'1'));
-    char::from_u32(0x2800 + bits).unwrap_or('\u{2800}')
+    char::from_u32(0x2800 + bits).unwrap_or(' ')
 }
 
 /// A character in the Portuguese and international braille table;

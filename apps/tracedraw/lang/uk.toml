@@ -15833,3 +15833,5 @@ shapegen.cover_flap_desc = "Width of the flaps; 0 for none." # mt
 shapegen.second_color = "Second color:" # mt
 shapegen.second_color_desc = "Folds, bleed and smaller divisions." # mt
 path_fx.trade_places = "Trade Places" # mt
+menu.view.zoom_previous = "Previous Zoom" # mt
+menu.view.zoom_next = "Next Zoom" # mt

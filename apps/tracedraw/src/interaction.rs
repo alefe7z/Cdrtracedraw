@@ -2473,6 +2473,7 @@ impl App {
     }
 
     pub fn canvas_input(&mut self, response: &Response, mods: Modifiers) {
+        self.watch_zoom(&response.ctx);
         if self.active_plugin_canvas_tool().is_none() {
             self.plugin_canvas_tool = None;
         }
