@@ -102,6 +102,24 @@ copies can be varied at once. The dialog keeps the amounts for next time.
 
 ![The Transform Each dialog box](../../img/objects-transforming-transform-each.png)
 
+## Values that vary over several objects {#vary-values}
+
+[[menu.object > menu.object.transformations > menu.object.vary_values]] gives
+the selected objects one value that goes evenly from a first to a last amount:
+opacity, width, height, scale, turn, move, outline width, font size, or the
+hue, saturation or brightness of the fill. Choose the value, the amounts of the
+first and last object, and which object comes first. With a single group
+selected, its members get the amounts. It is one undo step.
+
+## Object code {#object-code}
+
+[[menu.object > menu.object.svg_code]] shows the selected objects as the text of
+an SVG file. Change numbers, colours or whole elements and choose **OK**: the
+objects whose text changed are replaced in place, in one undo step, and the
+others stay as they are. A changed object comes back as a plain one, without
+live effects. When the text has a mistake the dialog says so and stays open.
+Long picture data shows as `[picture 1]`; leave that mark where it is.
+
 ## Undoing transformations {#clear}
 
 [[menu.object > menu.object.clear_transformations]] takes the selected objects

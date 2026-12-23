@@ -173,6 +173,9 @@ pub enum Op {
     Between,
     Knot,
     Extend,
+    Spiro,
+    Stitches,
+    OwnFractal,
 }
 
 use Kind::*;
@@ -180,7 +183,7 @@ use Kind::*;
 impl Op {
     /// The effects that change outlines or draw from them (the submenu
     /// of the Effects menu).
-    pub const PATHS: [Op; 20] = [
+    pub const PATHS: [Op; 23] = [
         Op::Fractalize,
         Op::Jitter,
         Op::Straighten,
@@ -201,19 +204,22 @@ impl Op {
         Op::Between,
         Op::Knot,
         Op::Extend,
+        Op::Spiro,
+        Op::Stitches,
+        Op::OwnFractal,
     ];
     /// The arrangements (Object > Align and Distribute).
     pub const ARRANGE: [Op; 4] = [Op::NoOverlap, Op::OnCircle, Op::Scatter, Op::Restack];
 
-    pub const ALL: [Op; 25] = {
-        let mut all = [Op::SingleLine; 25];
+    pub const ALL: [Op; 28] = {
+        let mut all = [Op::SingleLine; 28];
         let mut i = 0;
-        while i < 20 {
+        while i < 23 {
             all[i] = Op::PATHS[i];
             i += 1;
         }
-        while i < 24 {
-            all[i] = Op::ARRANGE[i - 20];
+        while i < 27 {
+            all[i] = Op::ARRANGE[i - 23];
             i += 1;
         }
         all
@@ -247,6 +253,9 @@ impl Op {
             Op::Between => "menu.effects.path_between",
             Op::Knot => "menu.effects.path_knot",
             Op::Extend => "menu.effects.path_extend",
+            Op::Spiro => "menu.effects.path_spiro",
+            Op::Stitches => "menu.effects.path_stitches",
+            Op::OwnFractal => "menu.effects.path_own_fractal",
         }
     }
 
@@ -277,6 +286,9 @@ impl Op {
             Op::Between => "Curves Between Two",
             Op::Knot => "Knot",
             Op::Extend => "Lengthen Ends",
+            Op::Spiro => "Spiro Curve",
+            Op::Stitches => "Embroidery Stitches",
+            Op::OwnFractal => "Fractal of the Curve",
         }
     }
 
@@ -342,6 +354,28 @@ impl Op {
                 const P: &[Param] = &[
                     p("path_fx.at_start", Length, 5.0, 0.0, 1000.0),
                     p("path_fx.at_end", Length, 5.0, 0.0, 1000.0),
+                ];
+                P
+            }
+            Op::Spiro => {
+                const P: &[Param] = &[p("path_fx.keep_corners", Check, 0.0, 0.0, 1.0)];
+                P
+            }
+            Op::Stitches => {
+                const P: &[Param] = &[
+                    p("path_fx.stitch", Length, 3.0, 0.2, 100.0),
+                    p("path_fx.row_gap", Length, 0.4, 0.05, 50.0),
+                    p("path_fx.stitch_angle", Degrees, 45.0, -360.0, 360.0),
+                    p("path_fx.stitch_shift", Percent, 33.0, 0.0, 100.0),
+                    p("path_fx.join_rows", Check, 1.0, 0.0, 1.0),
+                ];
+                P
+            }
+            Op::OwnFractal => {
+                const P: &[Param] = &[
+                    p("path_fx.steps", Count, 3.0, 1.0, 8.0),
+                    p("path_fx.flip_copies", Check, 0.0, 0.0, 1.0),
+                    p("path_fx.keep_steps", Check, 0.0, 0.0, 1.0),
                 ];
                 P
             }
@@ -1211,6 +1245,248 @@ fn extend_ends(path: &BezPath, start: f64, end: f64) -> BezPath {
     from_runs(&rs)
 }
 
+/// Each run as a spiro curve through its nodes; with `corners`, one
+/// begins anew at every node where the outline bends sharply.
+fn spiro(path: &BezPath, corners: bool) -> BezPath {
+    let mut out = BezPath::new();
+    for (segs, closed) in runs(path) {
+        let pts = nodes(&segs, closed);
+        let n = pts.len();
+        if n > 20_000 {
+            out.extend(from_runs(&[(segs, closed)]));
+            continue;
+        }
+        let sharp = |i: usize| {
+            let (l, r) = (segs[(i + segs.len() - 1) % segs.len()], segs[i % segs.len()]);
+            let (a, b) = (l.to_cubic(), r.to_cubic());
+            let pick = |v: [Vec2; 3]| v.into_iter().find(|v| v.hypot() > 1e-9).unwrap_or_default();
+            let u = pick([a.p3 - a.p2, a.p3 - a.p1, a.p3 - a.p0]);
+            let v = pick([b.p1 - b.p0, b.p2 - b.p0, b.p3 - b.p0]);
+            u.cross(v).atan2(u.dot(v)).abs() > 0.35
+        };
+        let breaks: Vec<usize> = match corners {
+            true if closed => (0..n).filter(|i| sharp(*i)).collect(),
+            true => (1..n - 1).filter(|i| sharp(*i)).collect(),
+            false => Vec::new(),
+        };
+        if breaks.is_empty() {
+            out.extend(crate::spiro::through(&pts, closed));
+            continue;
+        }
+        let mut stops = breaks.clone();
+        if closed {
+            stops.push(breaks[0] + n);
+        } else {
+            stops.insert(0, 0);
+            stops.push(n - 1);
+        }
+        for (k, w) in stops.windows(2).enumerate() {
+            let part: Vec<Point> = (w[0]..=w[1]).map(|i| pts[i % n]).collect();
+            let p = crate::spiro::through(&part, false);
+            for el in p.elements().iter().skip(usize::from(k > 0)) {
+                out.push(*el);
+            }
+        }
+        if closed {
+            out.close_path();
+        }
+    }
+    out
+}
+
+struct Stitch {
+    long: f64,
+    gap: f64,
+    angle: f64,
+    /// How far each row's stitches start from the row before's, a share
+    /// of a stitch.
+    shift: f64,
+    /// Rows sewn on in one thread, there and back.
+    join: bool,
+}
+
+/// The outline filled with rows of stitches, a node at every needle
+/// hole.
+fn stitches(path: &BezPath, s: &Stitch) -> BezPath {
+    let turn = Affine::rotate(-s.angle);
+    let back = Affine::rotate(s.angle);
+    let mut sides: Vec<(Point, Point)> = Vec::new();
+    let (mut first, mut last) = (Point::ZERO, Point::ZERO);
+    kurbo::flatten((turn * path.clone()).elements().iter().copied(), 0.01, |el| match el {
+        PathEl::MoveTo(q) => {
+            if last != first {
+                sides.push((last, first));
+            }
+            (first, last) = (q, q);
+        }
+        PathEl::LineTo(q) => {
+            sides.push((last, q));
+            last = q;
+        }
+        _ => {
+            sides.push((last, first));
+            last = first;
+        }
+    });
+    if last != first {
+        sides.push((last, first));
+    }
+    let b = (turn * path.clone()).bounding_box();
+    let rows = b.height() / s.gap;
+    if !(rows >= 1.0) || rows * (b.width() / s.long + 2.0) > MAX_NODES as f64 {
+        return path.clone();
+    }
+    let rows = rows as usize;
+    // The sides by the row they begin at, so that each row looks only at
+    // those it can meet.
+    let y_of = |r: usize| b.y0 + (r as f64 + 0.5) * s.gap;
+    let mut on: Vec<Vec<f64>> = vec![Vec::new(); rows];
+    for (p, q) in sides {
+        let (lo, hi) = if p.y < q.y { (p, q) } else { (q, p) };
+        let from = ((lo.y - b.y0) / s.gap - 0.5).ceil().max(0.0) as usize;
+        for (r, xs) in on.iter_mut().enumerate().skip(from) {
+            let y = y_of(r);
+            if y >= hi.y {
+                break;
+            }
+            if y >= lo.y {
+                xs.push(lo.x + (hi.x - lo.x) * (y - lo.y) / (hi.y - lo.y));
+            }
+        }
+    }
+    // Each thread: its holes, its last row's stretch and way.
+    let mut done: Vec<Vec<Point>> = Vec::new();
+    let mut open: Vec<(Vec<Point>, f64, f64, bool)> = Vec::new();
+    for (r, xs) in on.iter_mut().enumerate() {
+        xs.sort_by(f64::total_cmp);
+        let y = y_of(r);
+        let spans: Vec<(f64, f64)> = xs
+            .chunks_exact(2)
+            .map(|c| (c[0], c[1]))
+            .filter(|c| c.1 - c.0 > 1e-6)
+            .collect();
+        let mut next = Vec::with_capacity(spans.len());
+        for &(x0, x1) in &spans {
+            let phase = (r as f64 * s.shift).fract() * s.long;
+            let mut holes = vec![Point::new(x0, y)];
+            let mut k = ((x0 - b.x0 - phase) / s.long).floor() + 1.0;
+            loop {
+                let x = b.x0 + phase + k * s.long;
+                if x >= x1 - s.long * 0.1 {
+                    break;
+                }
+                if x > x0 + s.long * 0.1 {
+                    holes.push(Point::new(x, y));
+                }
+                k += 1.0;
+            }
+            holes.push(Point::new(x1, y));
+            // One stretch under one stretch: the same thread goes on.
+            let meets = |a: f64, b: f64| a < x1 && b > x0;
+            let mut over = open.iter().enumerate().filter(|(_, o)| meets(o.1, o.2));
+            let one = over.next().map(|(i, _)| i).filter(|_| over.next().is_none());
+            let one = one.filter(|i| {
+                let (a, b) = (open[*i].1, open[*i].2);
+                s.join && spans.iter().filter(|c| a < c.1 && b > c.0).count() == 1
+            });
+            match one {
+                Some(i) => {
+                    let mut thread = std::mem::take(&mut open[i].0);
+                    let rightward = !open[i].3;
+                    if !rightward {
+                        holes.reverse();
+                    }
+                    thread.extend(holes);
+                    next.push((thread, x0, x1, rightward));
+                }
+                None => next.push((holes, x0, x1, true)),
+            }
+        }
+        done.extend(open.into_iter().map(|o| o.0).filter(|t| !t.is_empty()));
+        open = next;
+    }
+    done.extend(open.into_iter().map(|o| o.0));
+    let mut out = BezPath::new();
+    for t in done {
+        out.extend(open_line(&t));
+    }
+    if out.elements().is_empty() {
+        return path.clone();
+    }
+    back * out
+}
+
+/// Every side of `base` in turn replaced by the whole `pattern`, laid
+/// from the side's start to its end, `steps` times over. `flip` mirrors
+/// every other copy; `keep` leaves each step's drawing.
+fn own_fractal(pattern: &[PathSeg], base: &(Vec<PathSeg>, bool), steps: u32, flip: bool, keep: bool) -> BezPath {
+    let whole = || from_runs(std::slice::from_ref(base));
+    let (Some(a), Some(z)) = (pattern.first().map(|s| s.start()), pattern.last().map(|s| s.end())) else {
+        return whole();
+    };
+    let across = z - a;
+    if across.hypot() < 1e-9 {
+        return whole();
+    }
+    // Takes the pattern's ends onto a side's.
+    let onto = |p: Point, q: Point, mirrored: bool| -> Affine {
+        let d = q - p;
+        let k = d.hypot() / across.hypot();
+        let m = if mirrored { Affine::scale_non_uniform(1.0, -1.0) } else { Affine::IDENTITY };
+        Affine::translate(p.to_vec2())
+            * Affine::rotate(d.atan2())
+            * Affine::scale(k)
+            * m
+            * Affine::rotate(-across.atan2())
+            * Affine::translate(-a.to_vec2())
+    };
+    let mut sides: Vec<(Point, Point, bool)> = nodes(&base.0, base.1)
+        .windows(2)
+        .map(|w| (w[0], w[1], false))
+        .collect();
+    if let (true, Some(f), Some(l)) = (base.1, base.0.first(), base.0.last()) {
+        let end = if l.end().distance(f.start()) > 1e-6 { l.end() } else { l.start() };
+        sides.push((end, f.start(), false));
+    }
+    let own = base.0.as_slice() == pattern;
+    let mut out = if keep { whole() } else { BezPath::new() };
+    // The pattern drawn once is the curve itself: its first step.
+    for step in u32::from(own)..steps {
+        if sides.len() * pattern.len() > MAX_NODES / 4 {
+            if !keep {
+                break;
+            }
+            return out;
+        }
+        let last = step + 1 == steps;
+        if last || keep {
+            let mut one: Vec<PathSeg> = Vec::with_capacity(sides.len() * pattern.len());
+            for (p, q, m) in &sides {
+                let t = onto(*p, *q, *m);
+                one.extend(pattern.iter().map(|s| t * *s));
+            }
+            out.extend(from_runs(&[(one, base.1)]));
+        }
+        if !last {
+            sides = sides
+                .iter()
+                .flat_map(|(p, q, m)| {
+                    let t = onto(*p, *q, *m);
+                    pattern
+                        .iter()
+                        .enumerate()
+                        .map(move |(i, s)| (t * s.start(), t * s.end(), *m != (flip && i % 2 == 1)))
+                })
+                .collect();
+        }
+    }
+    if out.elements().is_empty() {
+        whole()
+    } else {
+        out
+    }
+}
+
 impl Op {
     /// Whether the effect can stay live on an object: those that make
     /// curves alone, no texts.
@@ -1290,6 +1566,39 @@ pub fn compute(fx: &PathFx, src: &[Source], unit: &UnitName) -> Made {
         Op::SmoothNodes => out.changed = each(&mut |s| smooth_nodes(&s.path, fx.v(0) / 100.0)),
         Op::Knot => out.changed = each(&mut |s| knot(&s.path, fx.v(0), fx.on(1))),
         Op::Extend => out.changed = each(&mut |s| extend_ends(&s.path, fx.v(0), fx.v(1))),
+        Op::Spiro => out.changed = each(&mut |s| spiro(&s.path, fx.on(0))),
+        Op::Stitches => {
+            let s = Stitch {
+                long: fx.v(0),
+                gap: fx.v(1),
+                angle: fx.v(2).to_radians(),
+                shift: fx.v(3) / 100.0,
+                join: fx.on(4),
+            };
+            out.changed = each(&mut |src| stitches(&src.path, &s));
+        }
+        Op::OwnFractal => {
+            let rs: Vec<_> = src.iter().flat_map(|s| runs(&s.path)).collect();
+            // The first open curve is the pattern; a drawing of that one
+            // curve alone grows from itself.
+            if let Some(k) = rs.iter().position(|r| !r.1) {
+                let pattern = rs[k].0.clone();
+                let alone = rs.len() == 1;
+                let mut at = 0;
+                out.changed = each(&mut |s| {
+                    let mut p = BezPath::new();
+                    for r in runs(&s.path) {
+                        if at == k && !alone {
+                            p.extend(from_runs(&[r]));
+                        } else {
+                            p.extend(own_fractal(&pattern, &r, fx.v(0) as u32, fx.on(1), fx.on(2)));
+                        }
+                        at += 1;
+                    }
+                    p
+                });
+            }
+        }
         Op::Between => {
             let rs: Vec<_> = src.iter().flat_map(|s| runs(&s.path)).collect();
             if let [a, b, ..] = rs.as_slice() {
@@ -1700,6 +2009,46 @@ mod tests {
     }
 
     /// Any value from a file, on any outline: no panic, only numbers.
+    #[test]
+    fn stitches_fill_the_shape_with_rows() {
+        let b = Rect::new(0.0, 0.0, 20.0, 10.0).to_path(1e-3);
+        let sewn = live(&fx(Op::Stitches, &[4.0, 1.0, 0.0, 50.0, 1.0]), &b);
+        // One thread there and back, ten rows.
+        let rs = runs(&sewn);
+        assert_eq!(rs.len(), 1);
+        assert!((long(&sewn) - (10.0 * 20.0 + 9.0)).abs() < 1e-6);
+        assert!(rs[0].0.iter().all(|s| s.arclen(1e-6) < 4.0 * 1.2));
+        let rows = live(&fx(Op::Stitches, &[4.0, 1.0, 30.0, 50.0, 0.0]), &b);
+        assert!(runs(&rows).len() > 10);
+        assert!(b.bounding_box().inflate(1e-6, 1e-6).contains_rect(rows.bounding_box()));
+        // A hole stays open.
+        let mut ring = Circle::new((0.0, 0.0), 10.0).to_path(1e-3);
+        ring.extend(Circle::new((0.0, 0.0), 5.0).to_path(1e-3));
+        let sewn = live(&fx(Op::Stitches, &[3.0, 0.5, 20.0, 33.0, 1.0]), &ring);
+        for s in sewn.segments() {
+            assert!(s.eval(0.5).to_vec2().hypot() > 4.7, "{s:?}");
+        }
+    }
+
+    #[test]
+    fn a_curve_makes_a_fractal_of_itself() {
+        // Koch's curve from its own first step.
+        let h = 3f64.sqrt() / 2.0;
+        let koch = line(&[(0.0, 0.0), (1.0, 0.0), (1.5, h), (2.0, 0.0), (3.0, 0.0)]);
+        for (n, sides) in [(1.0, 4), (2.0, 16), (3.0, 64)] {
+            let f = live(&fx(Op::OwnFractal, &[n, 0.0, 0.0]), &koch);
+            assert_eq!(f.segments().count(), sides);
+            assert!((long(&f) - 3.0 * (4f64 / 3.0).powf(n)).abs() < 1e-6);
+        }
+        // On a triangle drawn beside it: the snowflake.
+        let mut both = koch.clone();
+        both.extend(polygon(&[Point::new(5.0, 0.0), Point::new(6.5, 3.0 * h), Point::new(8.0, 0.0)]));
+        let f = live(&fx(Op::OwnFractal, &[2.0, 0.0, 0.0]), &both);
+        let rs = runs(&f);
+        assert_eq!(rs.iter().map(|r| r.0.len()).collect::<Vec<_>>(), vec![4, 48]);
+        assert!(rs[1].1);
+    }
+
     #[test]
     fn live_effects_take_any_value() {
         let mut open = BezPath::new();

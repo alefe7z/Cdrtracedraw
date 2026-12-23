@@ -98,5 +98,19 @@ borda da caixa, cortados por **Raios** (8 de início) do centro até o anel de
 fora, o primeiro apontando para cima. É um grupo de elipses e linhas, o anel
 de fora atrás; mantenha <kbd>Ctrl</kbd> pressionado para anéis redondos.
 
+## Caixa em perspectiva {#perspective-box}
+
+A ferramenta [[tool.perspective_box]] desenha uma caixa de seis faces cujas
+arestas correm para pontos de fuga.
+
+1. Arraste na diagonal para a face da frente. Segure <kbd>Shift</kbd> antes de soltar para puxar a profundidade.
+2. Arraste uma alça quadrada para mover um canto; com <kbd>Shift</kbd> ele se afasta ou se aproxima de você.
+3. Arraste uma alça redonda para mover um ponto de fuga. As caixas selecionadas que o usam acompanham.
+4. **Largura**, **Altura** e **Profundidade** na barra de propriedades deixam paralelas as arestas dessa direção.
+
+A caixa é um grupo comum de seis curvas, então cada face aceita qualquer
+preenchimento, e a ferramenta reconhece a caixa quando ela é selecionada. Com
+[[menu.view.draw_in_perspective]] ligado, as caixas novas usam os pontos de fuga dele.
+
 Os valores padrão de pontas, voltas, linhas e colunas também estão nas páginas
 de ferramentas das opções; veja [Opções das ferramentas](../customize/tool-options.md).

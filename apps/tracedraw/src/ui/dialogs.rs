@@ -606,7 +606,7 @@ pub const SVG_TEXT_KEYS: [&str; 3] = [
     "dialog.svg_text_fonts",
 ];
 
-pub const EXPORT_FORMATS: [(&str, &str); 25] = [
+pub const EXPORT_FORMATS: [(&str, &str); 28] = [
     ("SVG", "svg"),
     ("PDF", "pdf"),
     ("PNG", "png"),
@@ -632,6 +632,9 @@ pub const EXPORT_FORMATS: [(&str, &str); 25] = [
     ("FXG", "fxg"),
     ("Synfig", "sif"),
     ("XCF", "xcf"),
+    ("ODG", "odg"),
+    ("POV", "pov"),
+    ("TEX", "tex"),
 ];
 
 /// The kinds of AI file the export writes, as translation keys: the
@@ -672,6 +675,9 @@ pub fn export_patterns(ext: &str) -> &'static str {
         "fxg" => "*.fxg",
         "sif" => "*.sif",
         "xcf" => "*.xcf",
+        "odg" => "*.odg",
+        "pov" => "*.pov",
+        "tex" => "*.tex",
         _ => "*.*",
     }
 }
@@ -1884,6 +1890,12 @@ pub enum Dialog {
     Formula(crate::ui::formula_dialog::FormulaState),
     /// Object > Transformations > Transform Each.
     TransformEach(crate::ui::transform_each::TransformEach),
+    /// One value going over several objects (`vary_values`).
+    VaryValues(crate::ui::vary_values::VaryValues),
+    /// The objects as SVG text (`svg_code`).
+    SvgCode(Box<crate::ui::svg_code::SvgCode>),
+    /// Pixel Art to Curves (`pixel_vector`).
+    PixelArt(crate::pixel_vector::Settings),
     /// Font from Objects (`font_maker`).
     FontMaker(Box<crate::font_maker::FontMaker>),
     /// A path effect's settings (`path_fx`).
@@ -4099,6 +4111,9 @@ pub fn show(app: &mut App, ctx: &Context) {
         Dialog::Formula(st) => crate::ui::formula_dialog::dialog(app, ctx, st, &mut close),
         Dialog::FontMaker(st) => crate::ui::font_maker_dialog::dialog(app, ctx, st, &mut close),
         Dialog::PathFx(st) => crate::ui::path_fx_dialog::dialog(app, ctx, st, &mut close),
+        Dialog::VaryValues(st) => crate::ui::vary_values::dialog(app, ctx, st, &mut close),
+        Dialog::SvgCode(st) => crate::ui::svg_code::dialog(app, ctx, st, &mut close),
+        Dialog::PixelArt(st) => crate::ui::pixel_vector_dialog::dialog(app, ctx, st, &mut close),
         Dialog::TransformEach(st) => crate::ui::transform_each::dialog(app, ctx, st, &mut close),
         Dialog::Flare(st) => crate::ui::flare::dialog(app, ctx, st, &mut close),
         Dialog::Calendar(st) => crate::ui::calendar::dialog(app, ctx, st, &mut close),
@@ -11498,6 +11513,9 @@ pub(crate) mod tests {
             Dialog::Barcode(BarcodeState::default()),
             Dialog::Formula(Default::default()),
             Dialog::TransformEach(Default::default()),
+            Dialog::VaryValues(Default::default()),
+            Dialog::SvgCode(Box::default()),
+            Dialog::PixelArt(Default::default()),
             Dialog::FontMaker(Box::default()),
             Dialog::PathFx(crate::path_fx::PathFx::new(crate::path_fx::Op::Ruler)),
             Dialog::Flare(Default::default()),

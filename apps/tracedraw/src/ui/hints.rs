@@ -309,6 +309,7 @@ impl Topic {
                 Tool::CommonShapes,
                 Tool::GraphPaper,
                 Tool::ShapeGenerator,
+                Tool::PerspectiveBox,
                 Tool::ActionLines,
                 Tool::Balloon,
             ],

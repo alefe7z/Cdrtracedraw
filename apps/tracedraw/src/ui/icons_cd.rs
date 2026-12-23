@@ -877,6 +877,12 @@ pub fn draw(painter: &Painter, r: Rect, tool: Tool, color: Color32) {
                 .collect();
             ic.open(&pts, s);
         }
+        Tool::PerspectiveBox => {
+            // A box seen from a corner.
+            ic.fill(&[(8.0, 2.5), (8.0, 14.0), (2.5, 10.5), (2.5, 4.5)], color);
+            ic.closed(&[(8.0, 2.5), (13.5, 4.5), (13.5, 10.5), (8.0, 14.0), (2.5, 10.5), (2.5, 4.5)], s);
+            ic.open(&[(8.0, 2.5), (8.0, 14.0)], s);
+        }
         Tool::CommonShapes => {
             // Heart: two arcs meeting at the bottom point.
             let mut pts = ic.arc(5.0, 6.0, 3.2, 3.2, PI, TAU, 10);

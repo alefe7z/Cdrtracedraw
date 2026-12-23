@@ -1477,11 +1477,32 @@ pub struct Pivots {
     pub several: std::collections::HashMap<Vec<ShapeId>, (f64, f64)>,
 }
 
-/// Reads an HPGL, CGM or Xfig file, by what it holds.
+/// The files [`parse_line_drawing`] reads, by extension.
+pub const LINE_DRAWINGS: &[&str] = &[
+    "plt", "hpgl", "hgl", "cgm", "fig", "wpg", "vsd", "vss", "vst", "vsdx", "vsdm", "vssx", "vssm",
+    "vstx", "vstm", "vdx", "vsx", "vtx",
+];
+
+/// [`parse_line_drawing`], each page of a file of several on its own.
+fn parse_line_pages(bytes: &[u8]) -> Result<Vec<tracedraw_io::plt::Imported>, String> {
+    let mut ids = tracedraw_core::id::IdSource::default();
+    if tracedraw_io::visio::is_visio(bytes) {
+        return tracedraw_io::visio::parse_pages(bytes, &mut ids);
+    }
+    Ok(vec![parse_line_drawing(bytes, &mut ids)?])
+}
+
+/// Reads an HPGL, CGM, Xfig, WordPerfect or Visio file, by what it holds.
 fn parse_line_drawing(
     bytes: &[u8],
     ids: &mut tracedraw_core::id::IdSource,
 ) -> Result<tracedraw_io::plt::Imported, String> {
+    if tracedraw_io::wpg::is_wpg(bytes) {
+        return tracedraw_io::wpg::parse(bytes, ids);
+    }
+    if tracedraw_io::visio::is_visio(bytes) {
+        return tracedraw_io::visio::parse(bytes, ids);
+    }
     if tracedraw_io::fig::is_fig(bytes) {
         tracedraw_io::fig::parse(bytes, ids)
     } else if tracedraw_io::cgm::is_cgm(bytes) || bytes.starts_with(b"BEGMF") {
@@ -1494,7 +1515,8 @@ fn parse_line_drawing(
 /// The extensions File > Open reads.
 pub const OPEN_EXTENSIONS: &[&str] = &[
     "cdr", "cdt", "cdrt", "csl", "cmx", "tdraw", "svg", "svgz", "pdf", "ai", "eps", "ps", "prn",
-    "dxf", "psd", "psb", "emf", "wmf", "plt", "hpgl", "hgl", "cgm", "fig", "txt", "rtf", "docx", "xlsx", "csv",
+    "dxf", "psd", "psb", "emf", "wmf", "plt", "hpgl", "hgl", "cgm", "fig",
+    "wpg", "vsd", "vss", "vst", "vsdx", "vsdm", "vssx", "vssm", "vstx", "vstm", "vdx", "vsx", "vtx", "txt", "rtf", "docx", "xlsx", "csv",
     "tsv", "pmd", "pm6", "p65",
 ];
 
@@ -1507,7 +1529,8 @@ pub const PICTURE_EXTENSIONS: &[&str] = &[
 /// filters).
 pub const IMPORT_EXTENSIONS: &[&str] = &[
     "cdr", "cdt", "cdrt", "csl", "cmx", "tdraw", "svg", "svgz", "pdf", "ai", "eps", "ps", "prn",
-    "dxf", "psd", "psb", "emf", "wmf", "plt", "hpgl", "hgl", "cgm", "fig", "txt", "rtf", "docx", "xlsx", "csv",
+    "dxf", "psd", "psb", "emf", "wmf", "plt", "hpgl", "hgl", "cgm", "fig",
+    "wpg", "vsd", "vss", "vst", "vsdx", "vsdm", "vssx", "vssm", "vstx", "vstm", "vdx", "vsx", "vtx", "txt", "rtf", "docx", "xlsx", "csv",
     "tsv", "pmd", "pm6", "p65", "png", "jpg", "jpeg", "bmp", "gif", "webp", "tif", "tiff", "jxl",
 ];
 
@@ -1947,6 +1970,8 @@ pub struct App {
     pub inner_shadow: InnerShadowStyle,
     pub table_border: Option<Stroke>,
     pub graph_rows: u32,
+    /// The Perspective Box tool.
+    pub box_tool: Box<crate::perspective_box::BoxTool>,
     pub graph_cols: u32,
     /// Graph Paper as a radial grid: rings and spokes.
     pub graph_radial: bool,
@@ -2009,7 +2034,10 @@ pub struct App {
     pub turned: crate::turned_view::Turned,
     /// Font from Objects as set last.
     pub last_font_maker: Option<Box<crate::font_maker::FontMaker>>,
-    /// The Transform Each settings used last.
+    /// The settings of Vary Values, Pixel Art to Curves and Transform
+    /// Each used last.
+    pub last_vary_values: crate::ui::vary_values::VaryValues,
+    pub last_pixel_art: crate::pixel_vector::Settings,
     pub last_transform_each: crate::ui::transform_each::TransformEach,
     /// The Light Flare settings used last.
     pub last_flare: crate::ui::flare::Flare,
@@ -2594,6 +2622,9 @@ pub struct App {
     /// The Colour hub panel (Colours menu): its mode, harmony and marks.
     pub color_hub: crate::ui::color_hub::HubState,
     pub proof_colors: bool,
+    /// View > Colour Blindness: the window's colours as this sight sees
+    /// them.
+    pub sight: crate::sight::Sight,
     pub show_page_border: bool,
     /// View > Page > Page Shadow: the shadow under the page, apart from
     /// its border, so a white page on a white desktop can keep its edge
@@ -4450,6 +4481,7 @@ impl App {
             inner_shadow: InnerShadowStyle::default(),
             table_border: Some(Stroke::hairline(Color::BLACK)),
             graph_rows: 4,
+            box_tool: Default::default(),
             graph_cols: 3,
             graph_radial: false,
             graph_rings: 5,
@@ -4480,6 +4512,8 @@ impl App {
             path_fx_live: false,
             turned: Default::default(),
             last_font_maker: None,
+            last_vary_values: Default::default(),
+            last_pixel_art: Default::default(),
             last_transform_each: Default::default(),
             last_flare: Default::default(),
             last_calendar: Default::default(),
@@ -4715,6 +4749,7 @@ impl App {
             view_before_wireframe: ViewMode::Enhanced,
             color_hub: Default::default(),
             proof_colors: false,
+            sight: Default::default(),
             show_page_border: true,
             show_page_shadow: true,
             simulate_overprints: false,
@@ -11469,6 +11504,8 @@ impl App {
             .add_filter("HPGL plotter (*.plt, *.hpgl)", &["plt", "hpgl", "hgl"])
             .add_filter("CGM (*.cgm)", &["cgm"])
             .add_filter("Xfig (*.fig)", &["fig"])
+            .add_filter("Visio (*.vsd, *.vsdx, *.vdx)", tracedraw_io::visio::EXTENSIONS)
+            .add_filter("WordPerfect (*.wpg)", &["wpg"])
             .add_filter("Text (*.txt, *.rtf, *.docx)", &["txt", "rtf", "docx"])
             .add_filter(
                 crate::i18n::tr("file.spreadsheets"),
@@ -11887,28 +11924,39 @@ impl App {
                     };
                     (doc, msg)
                 })
-        } else if matches!(ext.as_str(), "plt" | "hpgl" | "hgl" | "cgm" | "fig") {
+        } else if LINE_DRAWINGS.contains(&ext.as_str()) {
             let kind = ext.to_ascii_uppercase();
-            let is_plotter = !matches!(ext.as_str(), "cgm" | "fig");
+            let is_plotter = matches!(ext.as_str(), "plt" | "hpgl" | "hgl");
             crate::files::read(&path)
                 .map_err(|e| e.to_string())
-                .and_then(|bytes| {
-                    parse_line_drawing(&bytes, &mut tracedraw_core::id::IdSource::default())
-                })
-                .map(|imported| {
+                .and_then(|bytes| parse_line_pages(&bytes))
+                .map(|pages| {
                     let title = path
                         .file_stem()
                         .map(|s| s.to_string_lossy().to_string())
                         .unwrap_or_else(App::untitled_name);
-                    for w in &imported.warnings {
-                        log::warn!("plt: {w}");
-                    }
-                    let mut doc = App::localized_document(title, imported.size);
+                    let size = pages.first().map_or(tracedraw_core::document::paper::A4, |p| p.size);
+                    let mut doc = App::localized_document(title, size);
                     let mut ids = doc.ids().clone();
-                    let n = imported.shapes.len();
-                    for s in imported.shapes {
-                        let shape = reid_with(s, &mut ids);
-                        doc.pages[0].layers[0].shapes.push(shape);
+                    let n: usize = pages.iter().map(|p| p.shapes.len()).sum();
+                    for (k, imported) in pages.into_iter().enumerate() {
+                        for w in &imported.warnings {
+                            log::warn!("{kind}: {w}");
+                        }
+                        if k > 0 {
+                            let mut page = doc.pages[0].clone();
+                            page.id = ids.page();
+                            page.name = crate::i18n::trf("doc.page_n", &[("n", &(k + 1).to_string())]);
+                            page.size = imported.size;
+                            page.layers.truncate(1);
+                            page.layers[0].id = ids.layer();
+                            page.layers[0].shapes.clear();
+                            doc.pages.push(page);
+                        }
+                        for s in imported.shapes {
+                            let shape = reid_with(s, &mut ids);
+                            doc.pages[k].layers[0].shapes.push(shape);
+                        }
                     }
                     doc.set_ids(ids);
                     (doc, format!("{}: {n} stroke(s)", if is_plotter { "HPGL".into() } else { kind }))
@@ -12314,6 +12362,19 @@ impl App {
                         | "hgl"
                         | "cgm"
                         | "fig"
+                        | "wpg"
+                        | "vsd"
+                        | "vss"
+                        | "vst"
+                        | "vsdx"
+                        | "vsdm"
+                        | "vssx"
+                        | "vssm"
+                        | "vstx"
+                        | "vstm"
+                        | "vdx"
+                        | "vsx"
+                        | "vtx"
                         | "txt"
                         | "rtf"
                         | "docx"
@@ -13626,6 +13687,8 @@ impl App {
             .add_filter("HPGL plotter (*.plt, *.hpgl)", &["plt", "hpgl", "hgl"])
             .add_filter("CGM (*.cgm)", &["cgm"])
             .add_filter("Xfig (*.fig)", &["fig"])
+            .add_filter("Visio (*.vsd, *.vsdx, *.vdx)", tracedraw_io::visio::EXTENSIONS)
+            .add_filter("WordPerfect (*.wpg)", &["wpg"])
             .add_filter("Text (*.txt, *.rtf, *.docx)", &["txt", "rtf", "docx"])
             .add_filter(
                 crate::i18n::tr("file.spreadsheets"),
@@ -13745,7 +13808,7 @@ impl App {
             self.import_metafile(&path);
             return;
         }
-        if matches!(ext.as_str(), "plt" | "hpgl" | "hgl" | "cgm" | "fig") {
+        if LINE_DRAWINGS.contains(&ext.as_str()) {
             self.import_plt(&path);
             return;
         }
@@ -14025,7 +14088,7 @@ impl App {
                 tracedraw_io::dxf::parse(&text, &mut IdSource::default())?.shapes
             }
             "emf" | "wmf" => tracedraw_io::emf::parse(&bytes()?, &mut IdSource::default())?.shapes,
-            "plt" | "hpgl" | "hgl" | "cgm" | "fig" => {
+            e if LINE_DRAWINGS.contains(&e) => {
                 parse_line_drawing(&bytes()?, &mut IdSource::default())?.shapes
             }
             "eps" | "ps" => tracedraw_io::eps_import::parse(&bytes()?, &mut IdSource::default())?.shapes,

@@ -77,10 +77,11 @@ pub enum GenKind {
     FoldingBox,
     RuledGrid,
     BookCover,
+    Triangle,
 }
 
 impl GenKind {
-    pub const ALL: [GenKind; 35] = [
+    pub const ALL: [GenKind; 36] = [
         GenKind::DotGrid,
         GenKind::Truchet,
         GenKind::Tessellation,
@@ -116,6 +117,7 @@ impl GenKind {
         GenKind::FoldingBox,
         GenKind::RuledGrid,
         GenKind::BookCover,
+        GenKind::Triangle,
     ];
     pub fn key(self) -> &'static str {
         match self {
@@ -154,6 +156,7 @@ impl GenKind {
             GenKind::FoldingBox => "shapegen.kind_folding_box",
             GenKind::RuledGrid => "shapegen.kind_ruled_grid",
             GenKind::BookCover => "shapegen.kind_book_cover",
+            GenKind::Triangle => "shapegen.kind_triangle",
         }
     }
     /// Whether the generator works from the panel's picked selection (an
@@ -184,7 +187,11 @@ impl GenKind {
     pub fn uses_box(self) -> bool {
         !matches!(
             self,
-            GenKind::ConeTemplate | GenKind::Gear | GenKind::FoldingBox | GenKind::BookCover
+            GenKind::ConeTemplate
+                | GenKind::Gear
+                | GenKind::FoldingBox
+                | GenKind::BookCover
+                | GenKind::Triangle
         )
     }
 }
@@ -1298,6 +1305,7 @@ pub fn generate(settings: &ShapeGenSettings) -> Generated {
         GenKind::FoldingBox => crate::shape_gen_tech::folding_box(&s, &mut out),
         GenKind::RuledGrid => crate::shape_gen_tech::ruled_grid(&s, &mut out),
         GenKind::BookCover => crate::shape_gen_tech::book_cover(&s, &mut out),
+        GenKind::Triangle => crate::shape_gen_tech::triangle(&s, &mut out),
     }
     crate::shape_gen_warp::post(&s, &mut out);
     out

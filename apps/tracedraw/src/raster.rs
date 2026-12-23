@@ -19,6 +19,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 mod pan_texture;
 
+use crate::sight::Shown;
 use crate::view::View;
 use egui::{ColorImage, Context, Rect, TextureHandle, TextureId, TextureOptions};
 use tracedraw_core::{geometry::Affine, Document, PageId, ShapeId};
@@ -98,7 +99,7 @@ struct BackKey {
     wireframe: bool,
     simulate_overprints: bool,
     complex_effects: bool,
-    proof: bool,
+    proof: Shown,
 }
 
 /// The whole page drawn small (see [`Raster::backdrop`]).
@@ -567,7 +568,7 @@ pub struct Raster {
     /// Proofed colours on a grid of screen colours (View > Proof Colors),
     /// made when first needed and dropped with the texture (the colour
     /// settings changed).
-    proof: Option<std::sync::Arc<ProofLut>>,
+    proof: Option<(Shown, std::sync::Arc<ProofLut>)>,
     /// How long the last render took, seconds.
     last_seconds: f64,
     /// The render running on its own thread, if any.
@@ -729,7 +730,7 @@ pub struct Raster {
     hold: Option<std::sync::Arc<std::sync::Mutex<()>>>,
 }
 
-/// Screen colours as they would print, on a `N` x `N` x `N` grid of the
+/// Screen colours as they would print, on a `n` x `n` x `n` grid of the
 /// screen's red, green and blue; colours between are interpolated.
 struct ProofLut {
     table: Vec<[f32; 3]>,
@@ -737,19 +738,25 @@ struct ProofLut {
     /// alone with Map gray to CMYK black, so its proof is not the mix of
     /// its colour neighbours on the grid (#6865: bands on a grey ramp).
     greys: Vec<[f32; 3]>,
+    /// Colours along each side of the grid.
+    n: usize,
 }
 
 impl ProofLut {
-    const N: usize = 17;
-
-    fn new() -> Self {
-        let n = Self::N;
+    /// A proof goes through the colour conversion, a sight through a
+    /// curve that wants a finer grid.
+    fn new(shown: Shown) -> Self {
+        let n = if shown.proof { 17 } else { 33 };
+        let see = |rgb: [f32; 3]| {
+            let rgb = if shown.proof { tracedraw_core::color::proof_rgb(rgb) } else { rgb };
+            shown.sight.see(rgb)
+        };
         let step = 1.0 / (n - 1) as f32;
         let mut table = Vec::with_capacity(n * n * n);
         for r in 0..n {
             for g in 0..n {
                 for b in 0..n {
-                    table.push(tracedraw_core::color::proof_rgb([
+                    table.push(see([
                         r as f32 * step,
                         g as f32 * step,
                         b as f32 * step,
@@ -760,10 +767,10 @@ impl ProofLut {
         let greys = (0..=255)
             .map(|i| {
                 let v = i as f32 / 255.0;
-                tracedraw_core::color::proof_rgb([v, v, v])
+                see([v, v, v])
             })
             .collect();
-        ProofLut { table, greys }
+        ProofLut { table, greys, n }
     }
 
     /// The proofed colour of `rgb` (0 to 1), interpolated between the
@@ -778,7 +785,7 @@ impl ProofLut {
             let (lo, hi) = (self.greys[i], self.greys[i + 1]);
             return [0, 1, 2].map(|k| lo[k] + (hi[k] - lo[k]) * t);
         }
-        let n = Self::N;
+        let n = self.n;
         let scale = (n - 1) as f32;
         let mut i0 = [0usize; 3];
         let mut t = [0.0f32; 3];
@@ -1116,7 +1123,7 @@ struct Key {
     wireframe: bool,
     simulate_overprints: bool,
     complex_effects: bool,
-    proof: bool,
+    proof: Shown,
     focus: Option<(Vec<ShapeId>, u32)>,
     /// The Pixels view: the document pixels drawn (dpi, first column, top
     /// row).
@@ -1197,11 +1204,7 @@ impl Raster {
             self.key = Some(key.clone());
             return Some((self.texture.as_ref()?.id(), screen));
         }
-        let lut = key.proof.then(|| {
-            self.proof
-                .get_or_insert_with(|| std::sync::Arc::new(ProofLut::new()))
-                .clone()
-        });
+        let lut = self.lut(key.proof);
         let t = web_time::Instant::now();
         let mut patches = [None, None];
         for (patch, (x0, y0, rw, rh, sub)) in patches.iter_mut().zip(views.into_iter().flatten()) {
@@ -1265,6 +1268,7 @@ impl Raster {
         if self.texture.as_ref()?.size() != [key.size.0 as usize, key.size.1 as usize] {
             return None;
         }
+        let lut = self.lut(key.proof);
         let (kept_key, kept) = self.pan_pixels.as_deref()?;
         let shown = self.key.as_ref()?;
         if kept_key != shown || !shown.same_but_view(key, false) || shown.zoom != key.zoom {
@@ -1299,11 +1303,6 @@ impl Raster {
         if !ok || kept.size != [w as usize, h as usize] {
             return None;
         }
-        let lut = key.proof.then(|| {
-            self.proof
-                .get_or_insert_with(|| std::sync::Arc::new(ProofLut::new()))
-                .clone()
-        });
         // Strips drawn ahead of the pan (#5459) give the edge when one
         // holds it; one drawn for the other way, another zoom or another
         // revision of the drawing is let go (its thread stops).
@@ -1885,11 +1884,7 @@ impl Raster {
             Some(shared) => (shared, None),
             None => self.copy_of(doc, key.revision),
         };
-        let lut = key.proof.then(|| {
-            self.proof
-                .get_or_insert_with(|| std::sync::Arc::new(ProofLut::new()))
-                .clone()
-        });
+        let lut = self.lut(key.proof);
         let (w, h) = key.size;
         let opts = RenderOptions {
             width: w,
@@ -2094,6 +2089,17 @@ impl Raster {
         self.clear_pictures();
     }
 
+    /// The table the colours show through as `shown` asks, if any.
+    fn lut(&mut self, shown: Shown) -> Option<std::sync::Arc<ProofLut>> {
+        if shown.is_plain() {
+            return None;
+        }
+        if self.proof.as_ref().is_none_or(|(s, _)| *s != shown) {
+            self.proof = Some((shown, std::sync::Arc::new(ProofLut::new(shown))));
+        }
+        self.proof.as_ref().map(|(_, l)| l.clone())
+    }
+
     /// The view moves into or out of a focus level: drawn anew, a picture
     /// kept for the end of focus staying (#6215).
     pub fn refocus(&mut self) {
@@ -2255,7 +2261,7 @@ impl Raster {
             wireframe: false,
             simulate_overprints: false,
             complex_effects,
-            proof: false,
+            proof: Shown::default(),
             focus: None,
             viewport_grid: None,
             pixels: None,
@@ -2276,10 +2282,11 @@ impl Raster {
         wireframe: bool,
         simulate_overprints: bool,
         complex_effects: bool,
-        proof: bool,
+        proof: impl Into<Shown>,
         focus: Option<(Vec<ShapeId>, f32)>,
         pixel_dpi: Option<f64>,
     ) -> Option<(TextureId, Rect)> {
+        let proof = proof.into();
         // A previous picture can bridge an edit or view change, but not a
         // page change: its paper and objects would flash on the new page.
         // Leave only the canvas paper until the new page is ready.
@@ -2764,11 +2771,7 @@ impl Raster {
             paper: true,
             smooth_bitmaps: tracedraw_render::smooth_bitmaps(),
         };
-        let lut = proof.then(|| {
-            self.proof
-                .get_or_insert_with(|| std::sync::Arc::new(ProofLut::new()))
-                .clone()
-        });
+        let lut = self.lut(proof);
         let picture_rect = tracedraw_core::geometry::Rect::new(
             -vt.origin_x / vt.zoom,
             (vt.origin_y - h as f64) / vt.zoom,
@@ -3011,8 +3014,9 @@ impl Raster {
         wireframe: bool,
         simulate_overprints: bool,
         complex_effects: bool,
-        proof: bool,
+        proof: impl Into<Shown>,
     ) -> Option<(TextureId, Rect)> {
+        let proof = proof.into();
         if self.waiting_for_cold_tiles() {
             return None;
         }
@@ -3110,11 +3114,7 @@ impl Raster {
                         area.x0 + w as f64 / scale,
                         area.y1,
                     );
-                    let lut = proof.then(|| {
-                        self.proof
-                            .get_or_insert_with(|| std::sync::Arc::new(ProofLut::new()))
-                            .clone()
-                    });
+                    let lut = self.lut(proof);
                     // The drawing shared by the caller, or the copy a
                     // zoom's renders share: made here, at rest, it is
                     // there for the first step of the next zoom.
@@ -3967,7 +3967,7 @@ mod tests {
         let key = Key {
             viewport_grid: Some(ppp.to_bits()), revision: 1, page, zoom: view.zoom64(),
             offset: view.origin64(), size: (40, 50), preview: None, wireframe: false,
-            simulate_overprints: false, complex_effects: true, proof: false, focus: None, pixels: None,
+            simulate_overprints: false, complex_effects: true, proof: Shown::default(), focus: None, pixels: None,
         };
         let make = |x: f32, color| {
             let area = Rect::from_min_size(egui::pos2(x, 0.0), egui::vec2(32.0, 40.0));
@@ -4007,7 +4007,7 @@ mod tests {
         let exact = ViewTransform { zoom: 1.25, origin_x: 0.0, origin_y: 50.0, stretch_y: 1.0 };
         for incompatible in [
             Key { revision: 2, ..requested.clone() },
-            Key { proof: true, ..requested.clone() },
+            Key { proof: true.into(), ..requested.clone() },
             Key { viewport_grid: Some(1.5_f32.to_bits()), ..requested.clone() },
         ] {
             assert!(raster.cover_with_resident_tiles(&incompatible, exact, window, ppp).is_none());
@@ -4048,7 +4048,7 @@ mod tests {
         let key = Key {
             viewport_grid: Some(ppp.to_bits()), revision: 1, page, zoom: view.zoom64(),
             offset: view.origin64(), size: (40, 50), preview: None, wireframe: false,
-            simulate_overprints: false, complex_effects: true, proof: false, focus: None, pixels: None,
+            simulate_overprints: false, complex_effects: true, proof: Shown::default(), focus: None, pixels: None,
         };
         let make = |x: f32, color| {
             let area = Rect::from_min_size(egui::pos2(x, 0.0), egui::vec2(32.0, 40.0));
@@ -4133,7 +4133,7 @@ mod tests {
             wireframe: false,
             simulate_overprints: false,
             complex_effects: false,
-            proof: false,
+            proof: Shown::default(),
             focus: None,
             viewport_grid: None,
             pixels: None,
@@ -4187,7 +4187,7 @@ mod tests {
             wireframe: false,
             simulate_overprints: false,
             complex_effects: false,
-            proof: false,
+            proof: Shown::default(),
             focus: None,
             pixels: None,
         };
@@ -4258,7 +4258,7 @@ mod tests {
             wireframe: false,
             simulate_overprints: false,
             complex_effects: false,
-            proof: false,
+            proof: Shown::default(),
             focus: None,
             pixels: None,
         };
@@ -4293,7 +4293,7 @@ mod tests {
             wireframe: false,
             simulate_overprints: false,
             complex_effects: false,
-            proof: false,
+            proof: Shown::default(),
             focus: None,
             viewport_grid: None,
             pixels: None,
@@ -5111,7 +5111,7 @@ mod tests {
         use tracedraw_core::color::engine;
         let was = engine::map_gray_to_black();
         engine::set_map_gray_to_black(true);
-        let lut = ProofLut::new();
+        let lut = ProofLut::new(true.into());
         let mut worst = 0.0f32;
         for i in 0..=255u8 {
             let v = i as f32 / 255.0;
@@ -5126,7 +5126,7 @@ mod tests {
 
     #[test]
     fn proofed_pixels_follow_the_grid_of_proofed_colours() {
-        let lut = ProofLut::new();
+        let lut = ProofLut::new(true.into());
         // On the grid, the proofed colour itself.
         let blue = lut.apply([0.0, 0.0, 1.0]);
         let want = tracedraw_core::color::proof_rgb([0.0, 0.0, 1.0]);
@@ -6410,7 +6410,7 @@ mod tests {
                 wireframe: false,
                 simulate_overprints: false,
                 complex_effects: false,
-                proof: false,
+                proof: Shown::default(),
             },
             page_rect: tracedraw_core::geometry::Rect::new(0.0, 0.0, 1.0, 1.0),
             rx,
@@ -7330,7 +7330,7 @@ mod tests {
             wireframe: false,
             simulate_overprints: false,
             complex_effects: true,
-            proof: false,
+            proof: Shown::default(),
             focus: None,
             viewport_grid: None,
             pixels: None,

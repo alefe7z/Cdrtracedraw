@@ -215,6 +215,19 @@ impl Session {
         }
     }
 
+    /// Where lines across, up and away run to (homogeneous).
+    pub(crate) fn vanishing(&self) -> [H; 3] {
+        match self.kind {
+            Kind::One => [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], hp(self.vanish[0])],
+            Kind::Two => [hp(self.vanish[0]), [0.0, 1.0, 0.0], hp(self.vanish[1])],
+            Kind::Three => [hp(self.vanish[0]), hp(self.vanish[2]), hp(self.vanish[1])],
+            Kind::Corners => {
+                let [a, b] = self.side_vanishing();
+                [a, self.vertical_vanishing(), b]
+            }
+        }
+    }
+
     /// 4 Corners: the vanishing points of the base plane's two pairs of
     /// sides (homogeneous: at infinity for sides that do not meet).
     fn side_vanishing(&self) -> [H; 2] {
@@ -476,13 +489,13 @@ impl Session {
 }
 
 /// A point or a line in homogeneous coordinates.
-type H = [f64; 3];
+pub(crate) type H = [f64; 3];
 
-fn hp(p: Point) -> H {
+pub(crate) fn hp(p: Point) -> H {
     [p.x, p.y, 1.0]
 }
 
-fn cross(a: H, b: H) -> H {
+pub(crate) fn cross(a: H, b: H) -> H {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -491,7 +504,7 @@ fn cross(a: H, b: H) -> H {
 }
 
 /// The page point of a homogeneous point; none at (or near) infinity.
-fn point_of(h: H) -> Option<Point> {
+pub(crate) fn point_of(h: H) -> Option<Point> {
     let scale = h[0].abs().max(h[1].abs());
     if h[2].abs() <= 1e-9 * scale || h[2] == 0.0 {
         return None;
@@ -502,7 +515,7 @@ fn point_of(h: H) -> Option<Point> {
 
 /// The unit direction from `p` towards the homogeneous point `v` (along
 /// it, when it is at infinity).
-fn toward_unit(p: Point, v: H) -> Option<tracedraw_core::geometry::Vec2> {
+pub(crate) fn toward_unit(p: Point, v: H) -> Option<tracedraw_core::geometry::Vec2> {
     let d = match point_of(v) {
         Some(q) => q - p,
         None => tracedraw_core::geometry::Vec2::new(v[0], v[1]),

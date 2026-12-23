@@ -2852,6 +2852,7 @@ impl App {
             | Tool::Smudge
             | Tool::Roughen
             | Tool::ObjectBrush
+            | Tool::PerspectiveBox
             | Tool::VariableOutline
             | Tool::Join
             | Tool::SegmentDelete

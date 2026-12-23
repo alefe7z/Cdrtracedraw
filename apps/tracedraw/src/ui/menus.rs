@@ -4064,6 +4064,16 @@ fn view_menu(app: &mut App, ui: &mut Ui) {
         app.simulate_overprints = !app.simulate_overprints;
         app.raster.borrow_mut().invalidate();
     }
+    // The window as people with a colour vision deficiency see it.
+    access::without(|| {
+        sub(ui, "menu.view.sight", |ui| {
+            for (sight, id) in crate::sight::Sight::ALL {
+                if radio(ui, id, "", app.sight == sight) {
+                    app.sight = sight;
+                }
+            }
+        });
+    });
     // One ink at a time in the drawing window, in its colour.
     sub(ui, "menu.view.separations", |ui| {
         if radio(
@@ -4809,6 +4819,11 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
         if item(ui, "menu.object.transform_each", "", has) {
             app.open_transform_each();
         }
+        // One value going from a first to a last amount over them.
+        let several = app.can_vary_values();
+        if access::without(|| item_described(ui, "menu.object.vary_values", "", several)) {
+            app.open_vary_values();
+        }
         // The width and height typed in a small box; a shortcut can be
         // given to it in Customization (#3799).
         if item(ui, "menu.object.object_size", "", has) {
@@ -5282,6 +5297,10 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
     if access::without(|| item(ui, "menu.object.remove_outline_color", "", paintable)) {
         app.apply_outline_color(None);
     }
+    // The objects as the text of an SVG file.
+    if access::without(|| item_described(ui, "menu.object.svg_code", "", has)) {
+        app.open_svg_code();
+    }
     if item(ui, "menu.object.join_curves", "", true) {
         app.show_dockers = true;
         app.docker_tab = crate::app::DockerTab::JoinCurves;
@@ -5722,6 +5741,9 @@ fn bitmaps_menu(app: &mut App, ui: &mut Ui) {
         // (#4720).
         if item_described(ui, "menu.bitmaps.quick_silhouette_trace", "", has_bitmap) {
             app.quick_silhouette_trace();
+        }
+        if access::without(|| item_described(ui, "menu.bitmaps.pixel_art", "", has_bitmap)) {
+            app.dialog = Dialog::PixelArt(app.last_pixel_art);
         }
         let last = app.last_trace.is_some();
         if item(ui, "menu.bitmaps.repeat_last_trace", "", has_bitmap && last) {

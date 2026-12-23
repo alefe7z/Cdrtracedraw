@@ -487,6 +487,13 @@ pub fn draw_on(painter: &Painter, r: Rect, tool: Tool, color: Color32, bg: Color
             pen.thin("M9 3v18M15 3v18M3 9h18M3 15h18", ink);
             pen.node(21.0, 21.0, true);
         }
+        Tool::PerspectiveBox => {
+            // A box seen from a corner, one face in colour.
+            pen.fill("M12 5l8 2.6v8.2L12 21z", pen.wash(), true);
+            pen.fill("M12 5v16l-8-5.2V7.6z", acc, true);
+            pen.stroke("M12 5l8 2.6v8.2L12 21l-8-5.2V7.6z", LINE, ink);
+            pen.stroke("M12 5v16", LINE, ink);
+        }
         Tool::ShapeGenerator => {
             // A pattern of quarter circles filling a box, the node on
             // its corner.

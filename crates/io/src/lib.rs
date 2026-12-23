@@ -11,6 +11,7 @@ pub mod eps;
 pub mod eps_import;
 pub mod fig;
 pub mod flat;
+pub mod flat_more;
 pub mod font_file;
 pub mod ggr;
 pub mod html;
@@ -37,6 +38,9 @@ pub mod svg;
 pub mod svg_import;
 mod svg_text;
 pub mod text_import;
+pub mod visio;
+mod visio_bin;
+pub mod wpg;
 pub mod xcf;
 pub mod xlsx;
 

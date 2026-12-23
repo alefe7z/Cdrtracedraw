@@ -438,6 +438,7 @@ pub fn draw_canvas(app: &App, painter: &Painter, rect: ERect) {
     crate::shape_builder::draw(app, painter);
     crate::comments::draw_comments(app, painter);
     crate::perspective_draw::draw_grid(app, painter, rect);
+    crate::perspective_box::draw(app, painter);
     draw_frame_links(app, painter);
     draw_content_links(app, painter);
     crate::tab_ruler::draw(app, painter);
@@ -1458,7 +1459,7 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
         app.wireframe,
         app.simulate_overprints,
         app.rasterize_complex_effects,
-        app.proof_colors,
+        app.shown_colors(),
         app.render_focus(),
         (app.view_mode == crate::app::ViewMode::Pixels).then(|| app.document_dpi()),
     );
@@ -1494,7 +1495,7 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
             app.wireframe,
             app.simulate_overprints,
             app.rasterize_complex_effects,
-            app.proof_colors,
+            app.shown_colors(),
         )
     } else {
         None

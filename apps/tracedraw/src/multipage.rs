@@ -1212,7 +1212,7 @@ pub fn draw_other_pages(
                     app.wireframe,
                     app.simulate_overprints,
                     app.rasterize_complex_effects,
-                    app.proof_colors,
+                    app.shown_colors(),
                     None,
                     None,
                 );

@@ -787,6 +787,9 @@ fn page_file(
         "xaml" => tracedraw_io::flat::page_to_xaml(doc, k)?.into_bytes(),
         "fxg" => tracedraw_io::flat::page_to_fxg(doc, k)?.into_bytes(),
         "sif" => tracedraw_io::flat::page_to_sif(doc, k)?.into_bytes(),
+        "odg" => tracedraw_io::flat_more::page_to_odg(doc, k)?,
+        "pov" => tracedraw_io::flat_more::page_to_pov(doc, k)?.into_bytes(),
+        "tex" => tracedraw_io::flat_more::page_to_pstricks(doc, k)?.into_bytes(),
         "xcf" => tracedraw_io::xcf::page_to_xcf(doc, k, st.render_dpi()).ok_or("render failed")?,
         "eps" => tracedraw_io::eps::page_to_eps(doc, k).into_bytes(),
         // The classic AI file: one artboard, so one page per file (#1728).

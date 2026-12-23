@@ -377,6 +377,14 @@ PNG/PDF/SVG and cached CDR output keep its appearance. See
 | Path effects kept editable on the object (Keep editable in their dialog; values in the Effects panel), and simplify, smooth through nodes, curves between two, knot and lengthen ends | works (see `behavior/path-effects.md`) |
 | Object Brush: paints over objects to recolour, lighten, darken, vary, move, gather, scatter, grow, turn, fade, soften, copy or remove them | works (see `behavior/brushes.md`) |
 | Export XAML, FXG, Synfig, GIMP XCF, SVGZ, a smaller SVG and an HTML5 canvas page; import CGM (binary) and Xfig | works (see `behavior/more-formats.md`) |
+| Export OpenDocument drawing (LibreOffice), POV-Ray and LaTeX/PSTricks; open Visio (VSD, VSDX, VDX) and WordPerfect WPG | works (see `behavior/more-formats.md`) |
+| Perspective Box tool: a box with movable corners and vanishing points | works (see `behavior/perspective-box.md`) |
+| Pixel Art to Curves | works (see `behavior/pixel-art.md`) |
+| Vary Values over several objects | works (see `behavior/vary-values.md`) |
+| Object Code: the selection as SVG text, edited by hand | works (see `behavior/object-code.md`) |
+| View > Color Blindness: eight kinds of sight | works (see `behavior/color-blindness-view.md`) |
+| Spiro curve, embroidery stitches, fractal of the object's own curve | works (see `behavior/path-effects.md`) |
+| Triangle by measures in the shape generator | works (see `behavior/shape-generator.md`) |
 | Web Page from Slices (File > Export For) | works (see `behavior/web-slices.md`) |
 | Font from Objects (Text menu): TrueType or SVG font of the selected drawings | works (see `behavior/font-from-objects.md`) |
 | Turn View (View menu): the drawing turned or mirrored on screen alone | works (see `behavior/turned-view.md`) |

@@ -117,5 +117,19 @@ box, crossed by **Spokes** (8 at first) from the middle to the outer ring, the
 first pointing up. It is one group of ellipses and lines, the outer ring at
 the back; hold <kbd>Ctrl</kbd> for round rings.
 
+## Perspective Box {#perspective-box}
+
+The [[tool.perspective_box]] tool draws a box of six faces whose edges run to
+vanishing points.
+
+1. Drag diagonally for the front face. Hold <kbd>Shift</kbd> before letting go to pull the depth.
+2. Drag a square handle to move a corner; with <kbd>Shift</kbd> it moves away from you or nearer.
+3. Drag a round handle to move a vanishing point. Selected boxes that share it follow.
+4. **Across**, **Up** and **Depth** on the property bar make the edges of that direction parallel.
+
+The box is a plain group of six curves, so each face can take any fill, and the
+tool knows the box again when it is selected. While
+[[menu.view.draw_in_perspective]] is on, new boxes use its vanishing points.
+
 The default points, revolutions, rows and columns are also on the tool pages
 of the options; see [Tool options](../customize/tool-options.md).

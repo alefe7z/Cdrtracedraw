@@ -347,4 +347,8 @@ the settings) and `ui/shape_gen_docker.rs`. Issues #3412 and #3413.
   lines, folds in the second colour.
 - Ruled grids: minor lines first and in the second colour; a logarithmic
   axis has one decade in each main division.
+- Triangle by measures: three sides, two sides and the angle between or
+  facing the first, or a side and the angles at its ends. With the angle
+  facing a side, the larger of the two possible triangles. Measures that
+  close no triangle draw nothing and the panel says so.
 - Book cover: spine = sheets x thickness, two pages to a sheet.

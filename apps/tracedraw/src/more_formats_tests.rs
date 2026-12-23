@@ -38,6 +38,9 @@ fn the_new_formats_are_written() {
         ("fxg", b"<"),
         ("sif", b"<"),
         ("xcf", b"gimp xcf "),
+        ("odg", b"PK"),
+        ("pov", b"//"),
+        ("tex", b"%"),
     ] {
         let bytes = write(ext, ExportState::default());
         assert!(bytes.starts_with(head), "{ext}: {:?}", &bytes[..bytes.len().min(16)]);
@@ -90,6 +93,55 @@ fn cgm_and_fig_open_and_import() {
         app.select_all();
         assert_eq!(app.selected_shapes().len(), 1, "{name}: {}", app.status);
     }
+    std::fs::remove_dir_all(&dir).expect("cleared");
+}
+
+/// Visio opens with a page for each of its pages and comes in as one
+/// import; a WordPerfect picture opens too.
+#[test]
+fn visio_and_wordperfect_pictures_open_and_import() {
+    let dir = folder("office-files");
+    let shape = "<Shape ID='1'><XForm><PinX>2</PinX><PinY>2</PinY><Width>2</Width><Height>1</Height>\
+        <LocPinX>1</LocPinX><LocPinY>0.5</LocPinY></XForm><Geom IX='0'><MoveTo IX='1'><X>0</X><Y>0</Y></MoveTo>\
+        <LineTo IX='2'><X>2</X><Y>0</Y></LineTo><LineTo IX='3'><X>2</X><Y>1</Y></LineTo></Geom></Shape>";
+    let page = |id: u32, w: u32| {
+        format!(
+            "<Page ID='{id}'><PageSheet><PageProps><PageWidth>{w}</PageWidth><PageHeight>5</PageHeight></PageProps>\
+             </PageSheet><Shapes>{shape}</Shapes></Page>"
+        )
+    };
+    let vdx = format!(
+        "<?xml version='1.0'?><VisioDocument xmlns='http://schemas.microsoft.com/visio/2003/core'><Pages>{}{}</Pages></VisioDocument>",
+        page(0, 10),
+        page(1, 4)
+    );
+    std::fs::write(dir.join("a.vdx"), vdx).expect("written");
+    let mut wpg = vec![0xff, b'W', b'P', b'C', 26, 0, 0, 0, 1, 0x16, 1, 0];
+    wpg.resize(26, 0);
+    let words = |v: &[u16]| v.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+    for (kind, data) in [
+        (0x0f, [vec![1, 0], words(&[6000, 4800])].concat()),
+        (0x01, vec![1, 12]),
+        (0x07, words(&[300, 300, 1500, 900])),
+        (0x10, Vec::new()),
+    ] {
+        wpg.extend([kind, 255]);
+        wpg.extend((data.len() as u16).to_le_bytes());
+        wpg.extend(data);
+    }
+    std::fs::write(dir.join("a.wpg"), wpg).expect("written");
+    for (name, pages) in [("a.vdx", 2), ("a.wpg", 1)] {
+        let mut app = App::headless();
+        app.import_path(&dir.join(name));
+        assert!(!app.selected_shapes().is_empty(), "{name}: {}", app.status);
+        let mut app = App::headless();
+        app.open_path(dir.join(name));
+        assert_eq!(app.doc().pages.len(), pages, "{name}: {}", app.status);
+        assert!(app.doc().pages.iter().all(|p| p.layers[0].shapes.len() == 1), "{name}");
+    }
+    let mut app = App::headless();
+    app.open_path(dir.join("a.vdx"));
+    assert!((app.doc().pages[1].size.width - 101.6).abs() < 1e-6);
     std::fs::remove_dir_all(&dir).expect("cleared");
 }
 

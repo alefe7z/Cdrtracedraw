@@ -30,3 +30,13 @@ has no access letter, so the letters of the older rows stay.
   a live Ruler has no numbers. Lengths grow with the object. Two-curve
   effects take the first two sub-paths of one object.
 - Knot cuts one strand at each crossing, over and under in turn.
+- Spiro Curve (`crates/core/src/spiro.rs`): the curve through the same
+  nodes whose bend changes evenly between them (Euler spirals), solved for
+  the angle at each node; Keep corners leaves cusp nodes as ends.
+- Embroidery Stitches: areas become rows of straight stitches at an angle,
+  no stitch longer than the length set, each row's holes shifted from the
+  row before; open curves become running stitches. Join the rows makes one
+  thread.
+- Fractal of the Curve: each segment of the curve is replaced by the whole
+  curve, its ends on the segment's, for the steps set, up to a limit of
+  points.

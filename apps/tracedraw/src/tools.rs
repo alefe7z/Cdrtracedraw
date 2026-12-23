@@ -58,6 +58,7 @@ pub enum Tool {
     Balloon,
     GraphPaper,
     ShapeGenerator,
+    PerspectiveBox,
     // Text group
     Text,
     Table,
@@ -179,6 +180,7 @@ pub const GROUPS: &[ToolGroup] = &[
             Tool::CommonShapes,
             Tool::Balloon,
             Tool::ShapeGenerator,
+            Tool::PerspectiveBox,
         ],
         hidden: false,
     },
@@ -237,7 +239,7 @@ pub const GROUPS: &[ToolGroup] = &[
 ];
 
 impl Tool {
-    pub const ALL: [Tool; 72] = [
+    pub const ALL: [Tool; 73] = [
         Tool::Pick,
         Tool::FreeformPick,
         Tool::FreeTransform,
@@ -282,6 +284,7 @@ impl Tool {
         Tool::Balloon,
         Tool::GraphPaper,
         Tool::ShapeGenerator,
+        Tool::PerspectiveBox,
         Tool::Text,
         Tool::Table,
         Tool::ParallelDimension,
@@ -359,6 +362,7 @@ impl Tool {
             Tool::Balloon => "balloon",
             Tool::GraphPaper => "graph_paper",
             Tool::ShapeGenerator => "shape_generator",
+            Tool::PerspectiveBox => "perspective_box",
             Tool::Text => "text",
             Tool::Table => "table",
             Tool::ParallelDimension => "parallel_dimension",
@@ -495,6 +499,7 @@ impl Tool {
             || matches!(
                 self,
                 Tool::Spiral
+                    | Tool::PerspectiveBox
                     | Tool::CommonShapes
                     | Tool::Knife
                     | Tool::BrushStrokes

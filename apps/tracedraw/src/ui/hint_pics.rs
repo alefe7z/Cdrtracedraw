@@ -86,6 +86,7 @@ pub fn steps(tool: Tool) -> &'static [Option<Pic>] {
         Tool::ActionLines => &[p!(action_kinds), p!(action_drag)],
         Tool::Balloon => &[p!(balloon_drag), p!(balloon_tail), None],
         Tool::GraphPaper => &[p!(graph_rows), p!(graph_drag), p!(graph_cells)],
+        Tool::PerspectiveBox => &[p!(box_drag), p!(box_points), None],
         Tool::ShapeGenerator => &[p!(gen_kinds), p!(gen_drag), p!(gen_group)],
         Tool::Text => &[p!(text_artistic), p!(text_paragraph), None],
         Tool::Table => &[p!(table_drag), p!(table_type), None],
@@ -1890,6 +1891,24 @@ fn ellipse3_height(k: &K) {
     let top = (c.0 + 22.0 * 0.35, c.1 - 22.0 * 0.94);
     k.click(top);
     k.tool_cursor(top, Tool::ThreePointEllipse);
+}
+
+fn box_faces(k: &K) {
+    k.shape(&[(66.0, 36.0), (104.0, 30.0), (104.0, 80.0), (66.0, 72.0)], Paint::Solid(ORANGE));
+    k.shape(&[(104.0, 30.0), (132.0, 38.0), (132.0, 70.0), (104.0, 80.0)], Paint::Solid(YELLOW));
+}
+
+fn box_drag(k: &K) {
+    box_faces(k);
+    k.drag((66.0, 36.0), (102.0, 78.0));
+    k.tool_cursor((104.0, 80.0), Tool::PerspectiveBox);
+}
+
+fn box_points(k: &K) {
+    k.dashed_closed(&[(104.0, 30.0), (190.0, 53.0), (104.0, 80.0)], GHOST);
+    box_faces(k);
+    k.p.circle_filled(k.pt((190.0, 53.0)), k.px(4.0), ACCENT);
+    k.tool_cursor((190.0, 53.0), Tool::PerspectiveBox);
 }
 
 fn polygon_drag(k: &K) {

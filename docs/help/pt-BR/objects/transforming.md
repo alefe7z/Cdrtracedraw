@@ -105,6 +105,25 @@ para a próxima vez.
 
 ![A caixa de diálogo Transformar cada um](../../img/objects-transforming-transform-each.png)
 
+## Valores que variam entre vários objetos {#vary-values}
+
+[[menu.object > menu.object.transformations > menu.object.vary_values]] dá aos
+objetos selecionados um valor que vai por igual de uma quantia inicial a uma
+final: opacidade, largura, altura, escala, giro, deslocamento, largura do
+contorno, tamanho da fonte, ou matiz, saturação e brilho do preenchimento.
+Escolha o valor, as quantias do primeiro e do último objeto e qual objeto vem
+primeiro. Com um só grupo selecionado, os membros dele recebem as quantias. É um
+só passo de desfazer.
+
+## Código do objeto {#object-code}
+
+[[menu.object > menu.object.svg_code]] mostra os objetos selecionados como o
+texto de um arquivo SVG. Mude números, cores ou elementos inteiros e escolha
+**OK**: os objetos cujo texto mudou são trocados no lugar, num só passo de
+desfazer, e os outros ficam como estão. Um objeto mudado volta simples, sem
+efeitos editáveis. Quando o texto tem um erro, a janela avisa e continua aberta.
+Dados longos de imagem aparecem como `[picture 1]`; deixe essa marca onde está.
+
 ## Desfazer transformações {#clear}
 
 [[menu.object > menu.object.clear_transformations]] devolve os objetos

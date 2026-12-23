@@ -25,6 +25,8 @@
 | EMF, WMF | caminhos, canetas, pincéis, texto, bitmaps, recortes |
 | PLT (HPGL) | traços de caneta de plotter |
 | CGM (binário), Xfig (.fig) | linhas, curvas, áreas, texto |
+| Visio (VSD a partir da versão 6, VSDX, VDX, estênceis e modelos) | formas, conectores, texto, imagens, uma página para cada página |
+| Imagens do WordPerfect (WPG 1 e 2) | linhas, curvas, áreas, texto, bitmaps |
 | PSD, PSB | as camadas como bitmaps, com opacidade, visibilidade e máscaras |
 | PNG, JPEG, BMP, GIF, WebP, TIFF, JPEG XL | bitmaps |
 | TXT, RTF, DOCX | texto de parágrafo com a formatação |
@@ -44,6 +46,9 @@ imagens editáveis, ou como SVG, e abra esse arquivo.
 | EPS, PostScript (`.ps`), PRN | vetorial, para impressão |
 | DXF, PLT | vetorial, para CAD, plotters e plotters de recorte |
 | SVGZ, XAML, FXG, Synfig (.sif) | vetorial, para outros programas |
+| ODG | desenho OpenDocument, para o LibreOffice Draw |
+| POV | cena do POV-Ray, cada objeto um sólido fino; sem imagens |
+| TEX | PSTricks, para usar no LaTeX; sem imagens |
 | XCF | imagem do GIMP com camadas |
 | EMF, WMF | vetorial, para programas de escritório |
 | PNG, JPEG, WebP, GIF, BMP, TIFF, JPEG XL | bitmap |

@@ -320,3 +320,16 @@ element names, Synfig's `.sif` as read by the `synfig` program, GIMP's
 `devel-docs/xcf.txt`, ISO/IEC 8632-3 (CGM binary encoding), the Xfig 3.2
 format description, the OpenType table layouts and SVG 1.1 Fonts. No
 Inkscape code was copied or translated.
+
+Stage 7, the same day. Visio: Microsoft's published descriptions of the
+VSDX and VDX formats; for the binary `.vsd` and for WPG, which have none
+complete, libvisio 0.1.7 and libwpg were read for facts about the layout
+(record numbers, field places, the default WPG palettes) and their test
+files used as samples (not committed); the readers were written anew and
+no code was copied or translated. OpenDocument 1.3, the POV-Ray 3.7
+reference and the PSTricks manual gave the exports, checked by drawing
+them in LibreOffice, POV-Ray and LaTeX. `pixel_vector.rs` follows the
+paper "Depixelizing Pixel Art" (Kopf and Lischinski, 2011), `spiro.rs`
+the geometry of Euler spirals, `sight.rs` the matrices published by
+Machado, Oliveira and Fernandes (2009). `perspective_box.rs` is
+projective geometry worked out here.

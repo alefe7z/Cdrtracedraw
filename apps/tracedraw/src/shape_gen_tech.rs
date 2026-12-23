@@ -40,6 +40,10 @@ choices!(
     /// The ruled grid drawn.
     GridType, Cartesian => "shapegen.grid_cartesian", Polar => "shapegen.grid_polar",
     Isometric => "shapegen.grid_isometric");
+choices!(
+    /// Which measures of a triangle are given.
+    TriangleBy, Sides => "shapegen.tri_sides", Between => "shapegen.tri_between",
+    Opposite => "shapegen.tri_opposite", Ends => "shapegen.tri_ends");
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -80,6 +84,11 @@ pub struct TechSettings {
     pub sheet: f64,
     pub bleed: f64,
     pub flap: f64,
+
+    pub triangle: TriangleBy,
+    /// Sides, mm, and angles, degrees, of the triangle.
+    pub sides: [f64; 3],
+    pub angles: [f64; 2],
 }
 
 impl Default for TechSettings {
@@ -109,6 +118,9 @@ impl Default for TechSettings {
             sheet: 0.1,
             bleed: 3.0,
             flap: 0.0,
+            triangle: TriangleBy::Sides,
+            sides: [60.0, 50.0, 40.0],
+            angles: [60.0, 45.0],
         }
     }
 }
@@ -147,6 +159,12 @@ impl TechSettings {
         fix(&mut self.sheet, 0.01, 5.0, d.sheet);
         fix(&mut self.bleed, 0.0, 50.0, d.bleed);
         fix(&mut self.flap, 0.0, 1000.0, 0.0);
+        for (v, dv) in self.sides.iter_mut().zip(d.sides) {
+            fix(v, 0.1, 5000.0, dv);
+        }
+        for (v, dv) in self.angles.iter_mut().zip(d.angles) {
+            fix(v, 0.1, 179.9, dv);
+        }
     }
 }
 
@@ -725,6 +743,41 @@ pub(crate) fn book_cover(s: &ShapeGenSettings, out: &mut Generated) {
     }
 }
 
+/// The three corners of the triangle the measures give, its first side
+/// lying level at the bottom. None when they close no triangle.
+pub fn triangle_corners(t: &TechSettings) -> Option<[Point; 3]> {
+    let [a, b, c] = t.sides;
+    let [p, q] = t.angles.map(f64::to_radians);
+    // The level side, the side up from its left end and the angle there.
+    let (base, left, turn) = match t.triangle {
+        TriangleBy::Sides => (a, b, ((a * a + b * b - c * c) / (2.0 * a * b)).acos()),
+        TriangleBy::Between => (a, b, p),
+        TriangleBy::Opposite => {
+            // The first side faces the angle, the second lies beside it;
+            // of the two triangles possible, the larger.
+            let k = a * a - (b * p.sin()).powi(2);
+            let rest = b * p.cos() + k.max(0.0).sqrt();
+            if k < -1e-9 || rest <= 1e-9 {
+                return None;
+            }
+            (b, rest, p)
+        }
+        TriangleBy::Ends => (a, a * q.sin() / (p + q).sin(), p),
+    };
+    let top = Point::ORIGIN + Vec2::from_angle(turn) * left;
+    let whole = turn.is_finite() && turn > 1e-6 && turn < PI - 1e-6 && left.is_finite() && left > 0.0;
+    (whole && (t.triangle != TriangleBy::Ends || p + q < PI - 1e-6)).then(|| [Point::ORIGIN, Point::new(base, 0.0), top])
+}
+
+/// The triangle of the measures given; nothing when they close none.
+pub(crate) fn triangle(s: &ShapeGenSettings, out: &mut Generated) {
+    let Some([a, b, c]) = triangle_corners(&s.tech) else { return };
+    let mut p = line(a, b);
+    p.line_to(c);
+    p.close_path();
+    out.push(p, true, Paint::Line);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -777,6 +830,27 @@ mod tests {
             let edges = fs.iter().map(|f| f.0.len()).sum::<usize>() / 2;
             assert_eq!(v + f, edges + 2, "{solid:?}");
         }
+    }
+
+    #[test]
+    fn a_triangle_has_the_measures_given() {
+        let sides = |by, sides, angles| {
+            let t = TechSettings { triangle: by, sides, angles, ..Default::default() };
+            triangle_corners(&t).map(|[a, b, c]| [(b - a).hypot(), (c - a).hypot(), (c - b).hypot()])
+        };
+        let near = |s: Option<[f64; 3]>, w: [f64; 3]| {
+            let s = s.expect("a triangle");
+            assert!(s.iter().zip(w).all(|(a, b)| (a - b).abs() < 1e-9), "{s:?} {w:?}");
+        };
+        near(sides(TriangleBy::Sides, [3.0, 4.0, 5.0], [0.0; 2]), [3.0, 4.0, 5.0]);
+        near(sides(TriangleBy::Between, [3.0, 4.0, 1.0], [90.0, 0.0]), [3.0, 4.0, 5.0]);
+        // 5 faces the right angle, 3 lies beside it.
+        near(sides(TriangleBy::Opposite, [5.0, 3.0, 1.0], [90.0, 0.0]), [3.0, 4.0, 5.0]);
+        near(sides(TriangleBy::Ends, [2.0, 1.0, 1.0], [60.0, 60.0]), [2.0; 3]);
+        assert_eq!(sides(TriangleBy::Sides, [1.0, 1.0, 5.0], [0.0; 2]), None);
+        assert_eq!(sides(TriangleBy::Opposite, [1.0, 5.0, 5.0], [80.0, 0.0]), None);
+        assert_eq!(sides(TriangleBy::Ends, [1.0; 3], [100.0, 90.0]), None);
+        assert!(with(GenKind::Triangle, |t| t.sides = [1.0, 1.0, 5.0]).items.is_empty());
     }
 
     #[test]

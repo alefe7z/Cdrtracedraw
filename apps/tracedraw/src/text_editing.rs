@@ -4597,7 +4597,7 @@ impl App {
         };
         if self.wireframe
             || self.simulate_overprints
-            || self.proof_colors
+            || !self.shown_colors().is_plain()
             || self.view_mode == crate::app::ViewMode::Pixels
             || self.render_focus().is_some()
             || self.is_linked_frame(te.shape)
@@ -4717,7 +4717,7 @@ impl App {
         let Some(sess) = ov.session.as_ref() else {
             let keep = !self.wireframe
                 && !self.simulate_overprints
-                && !self.proof_colors
+                && self.shown_colors().is_plain()
                 && self.view_mode != crate::app::ViewMode::Pixels
                 && self.render_focus().is_none()
                 && ov.cached.as_ref().is_some_and(|c| {

@@ -181,6 +181,7 @@ impl App {
             Tool::AttractRepel | Tool::Smudge | Tool::Roughen | Tool::ObjectBrush => {
                 self.brush_input(response, p, mods)
             }
+            Tool::PerspectiveBox => self.perspective_box_input(response, p, mods),
             Tool::VariableOutline => self.variable_outline_input(response, p, mods),
             Tool::Join => self.join_tool_input(response, p),
             Tool::SegmentDelete => {

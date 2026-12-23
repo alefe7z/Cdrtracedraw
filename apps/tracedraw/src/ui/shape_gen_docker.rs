@@ -883,7 +883,7 @@ fn seed_row(ui: &mut Ui, s: &mut ShapeGenSettings) {
 
 /// The rows of the technical shapes (`shape_gen_tech`).
 fn tech_rows(ui: &mut Ui, units: crate::app::Units, precision: usize, s: &mut ShapeGenSettings) {
-    use crate::shape_gen_tech::{GearType, GridType, Solid, SolidLook};
+    use crate::shape_gen_tech::{GearType, GridType, Solid, SolidLook, TriangleBy};
     let second = {
         let t = &mut *s.tech;
         let mm = |ui: &mut Ui, v: &mut f64, lo: f64, hi: f64, key: &'static str| {
@@ -965,6 +965,28 @@ fn tech_rows(ui: &mut Ui, units: crate::app::Units, precision: usize, s: &mut Sh
                     tick(ui, &mut t.log[1], "shapegen.grid_log_y");
                 }
                 true
+            }
+            GenKind::Triangle => {
+                row(ui, &tr("shapegen.tri_by"), |ui| {
+                    combo(ui, "shapegen_triangle", &mut t.triangle, TriangleBy::ALL, TriangleBy::key, "shapegen.tri_by")
+                });
+                let (sides, angles) = match t.triangle {
+                    TriangleBy::Sides => (3, 0),
+                    TriangleBy::Between | TriangleBy::Opposite => (2, 1),
+                    TriangleBy::Ends => (1, 2),
+                };
+                let keys = ["shapegen.tri_side_a", "shapegen.tri_side_b", "shapegen.tri_side_c"];
+                for (v, key) in t.sides.iter_mut().zip(keys).take(sides) {
+                    mm(ui, v, 0.1, 5000.0, key);
+                }
+                let keys = ["shapegen.tri_angle", "shapegen.tri_angle_b"];
+                for (v, key) in t.angles.iter_mut().zip(keys).take(angles) {
+                    deg(ui, v, 0.1, 179.9, key);
+                }
+                if crate::shape_gen_tech::triangle_corners(t).is_none() {
+                    ui.label(tr("shapegen.tri_open"));
+                }
+                false
             }
             _ => {
                 mm(ui, &mut t.page[0], 10.0, 3000.0, "shapegen.page_width");
@@ -2653,7 +2675,8 @@ pub fn shape_generator(app: &mut App, ui: &mut Ui) {
             | GenKind::WireSphere
             | GenKind::FoldingBox
             | GenKind::RuledGrid
-            | GenKind::BookCover => tech_rows(ui, units, precision, s),
+            | GenKind::BookCover
+            | GenKind::Triangle => tech_rows(ui, units, precision, s),
             GenKind::Interlace => {
                 row(ui, &tr("shapegen.knot_type"), |ui| {
                     combo(
