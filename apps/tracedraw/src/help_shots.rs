@@ -1166,3 +1166,64 @@ fn motion_shots_in_portuguese() {
         }
     }
 }
+
+#[test]
+#[ignore = "Render the Silk Screen extension with a stepped tonal ramp"]
+fn vector_screen_shot() {
+    let Some(dir) = std::env::var_os("VECTOR_SHOTS") else { return };
+    crate::i18n::with_thread_language("pt-BR", || {
+        use tracedraw_core::{Color, Fill, ShapeKind, geometry::Rect};
+        let mut app = App::headless();
+        app.settings.theme = "dark".into();
+        app.settings.language = "pt-BR".into();
+        let mut ids = vec![];
+        for i in 0..10 {
+            let x = 10. + 6. * i as f64;
+            ids.push(app.new_shape_styled(ShapeKind::Rect {
+                rect: Rect::new(x, 10., x + 6., 42.), radius: 0., corners: None,
+            }, |s| {
+                let g = 240 - i * 24;
+                s.fill = Fill::Solid(Color::rgb8(g,g,g));
+                s.stroke = None;
+            }).unwrap());
+        }
+        app.select(ids);
+        let mut shooter = Shooter::new();
+        let mut capture = None;
+        for i in 0..4 {
+            capture = Some(shooter.frame_sized(&mut app, [960, 900], |app, ctx| {
+                if i == 0 {
+                    assert!(crate::ui::menus::run_command(app, ctx, "menu.studio.vector_screen"));
+                }
+                crate::ui::vector_screen::show(app, ctx);
+            }));
+        }
+        let canvas = capture.unwrap();
+        canvas.save(&std::path::PathBuf::from(&dir).join("screen.png"), canvas.drawn_box().unwrap());
+        app.select(vec![app.selection[0]]);
+        let mut shooter = Shooter::new();
+        let mut capture = None;
+        for i in 0..4 {
+            capture = Some(shooter.frame_sized(&mut app, [960, 900], |app, ctx| {
+                if i == 0 {
+                    assert!(crate::ui::menus::run_command(app, ctx, "repeat.sun"));
+                }
+                crate::ui::vector_repeat::show(app, ctx);
+            }));
+        }
+        let canvas = capture.unwrap();
+        canvas.save(&std::path::PathBuf::from(&dir).join("repeat.png"), canvas.drawn_box().unwrap());
+        let mut shooter = Shooter::new();
+        let mut capture = None;
+        for i in 0..4 {
+            capture = Some(shooter.frame_sized(&mut app, [960, 900], |app, ctx| {
+                if i == 0 {
+                    assert!(crate::ui::menus::run_command(app, ctx, "menu.studio.inspect"));
+                }
+                crate::ui::vector_inspect::show(app, ctx);
+            }));
+        }
+        let canvas = capture.unwrap();
+        canvas.save(&std::path::PathBuf::from(dir).join("inspect.png"), canvas.drawn_box().unwrap());
+    });
+}

@@ -180,6 +180,9 @@ pub mod toolbox;
 pub mod reference_mirror;
 pub mod split;
 pub mod motion;
+pub(crate) mod vector_screen;
+pub(crate) mod vector_repeat;
+pub(crate) mod vector_inspect;
 pub mod transform_docker;
 pub mod transform_each;
 pub mod transparency_docker;
@@ -1069,6 +1072,9 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
 
     if app.pixel_edit.is_none() {
         motion::workspace(app, ui);
+        vector_screen::show(app, &ctx);
+        vector_repeat::show(app, &ctx);
+        vector_inspect::show(app, &ctx);
     }
     egui::CentralPanel::default()
         .frame(Frame::NONE)

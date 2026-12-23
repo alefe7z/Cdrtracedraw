@@ -66,3 +66,23 @@ are never committed.
 ## Animation
 
 See [animation sources and MIT notices](THIRD_PARTY_MOTION.md) for Godot, Bevy and Rive.
+
+## Vector Halftone
+
+The R2 threshold and minimum highlight coverage operations in
+`apps/tracedraw/src/ui/vector_screen.rs` are adapted from VectorCraft
+[`halftone.rs`](https://github.com/storytold/vectorcraft/blob/b6ca36d6860f659f686b814691f40b06effcbcc4/crates/effects/src/addons/halftone.rs).
+Copyright (c) 2026 ArtCraft Team and the VectorCraft contributors.
+Used under the [MIT license](LICENSE-VectorCraft). Include this notice
+and license with redistributions. Sampling, geometry, UI and history use
+the native CD Draw model.
+
+## Vector repeats
+
+The three modules in `apps/tracedraw/src/ui/vector_repeat/` adapt
+[VectorCraft crates/doc/src](https://github.com/storytold/vectorcraft/tree/b6ca36d6860f659f686b814691f40b06effcbcc4/crates/doc/src)
+repeater_path.rs, repeater_radial.rs and repeater_scatter.rs under the same
+[MIT license](LICENSE-VectorCraft). Copyright (c) 2026 ArtCraft Team and
+the VectorCraft contributors. Keep the notice with redistributed copies.
+
+The staggered pitch calculation in `vector_repeat.rs` adapts follow_hex from VectorCraft crates/doc/src/repeater/hex_layout.rs at the same revision under the same MIT notice.
