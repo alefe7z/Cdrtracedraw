@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `02e7f3d09 Handoff: remove fill and outline colour commands`
-- Commits on the branch: 3154
+- Last commit before this one: `fca794805 Claim: merge upstream v0.63.0`
+- Commits on the branch: 3630
 
 ## Last 20 commits
 
+- `fca794805` 2026-12-23 09:39 Claude: Claim: merge upstream v0.63.0
 - `02e7f3d09` 2026-12-23 09:27 Claude: Handoff: remove fill and outline colour commands
 - `9393129a1` 2026-12-23 09:13 Claude: Object > Remove Fill Color and Remove Outline Color as commands
 - `39ffae055` 2026-12-23 09:00 Claude: Claim: commands to remove fill and outline colour
@@ -23,11 +24,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `ac0490299` 2026-12-21 10:15 Alefe Miranda Silveira: Specify multiple cuts and mechanical constraints for split docker concept
 - `19c3ca5ca` 2026-12-21 10:12 Alefe Miranda Silveira: Document split object docker concept with visual reference
 - `63390f31b` 2026-12-21 12:48 Claude: Quick Rotations: 90 degrees left and right, 180 and fractions as commands
-- `76a67e5d0` 2026-12-20 13:45 Claude: Request installers [exe]
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
+- `docs/agents/CONTEXT.md` (6)
 - `docs/agents/handoffs/README.md` (4)
 - `apps/tracedraw/lang/zh-TW.toml` (2)
 - `apps/tracedraw/lang/zh-CN.toml` (2)
@@ -66,5 +66,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-23-animacao-rig.png
+    A  docs/agents/handoffs/2026-12-23-animacao-tempo.png
+    A  docs/agents/handoffs/2026-12-23-animacao.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
