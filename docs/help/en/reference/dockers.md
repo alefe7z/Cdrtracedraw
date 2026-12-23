@@ -26,7 +26,6 @@ click on either tab closes and opens the column without undoing the split.
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -61,6 +60,6 @@ click on either tab closes and opens the column without undoing the split.
 - The close button in a panel's title bar takes it out of the tabs; the
   collapse button folds the panel area; its arrows point to the side of the
   window the panels fold toward (left for panels docked at the left).
-- The panels you leave open come back the next time TraceDraw starts.
+- The panels you leave open come back the next time CD Draw starts.
 - Panel shortcuts toggle: pressing one when its panel is in front hides the
   panels.

@@ -35,6 +35,10 @@ The reach of its lines and edge pointers is 4 screen points.
 
 - Click in a cell: it becomes the active cell (the caret goes to the
   character under the pointer) and the only selected cell.
+- Drag inside a cell (Table tool, or Text tool): the caret goes where
+  the drag starts and the drag selects the cell's characters up to the
+  pointer; once the pointer leaves the cell it selects cells as below
+  (#5484).
 - Drag across cells: the block from the cell where the drag began to
   the cell under the pointer; past the table's edge the edge cells are
   taken. A block always grows to take in whole merged cells.
@@ -105,6 +109,12 @@ Split into Rows or Columns, acting the same way (#2976,
 `table::tests::the_context_menu_has_the_table_commands`); Cut, Copy,
 Paste and Delete stay where the menu has them.
 
+With cells selected, the Table tool's property bar (and the bar of a
+table picked with the Pick tool) has Merge Cells, Unmerge Cells, Split
+into Rows and Split into Columns as pictures after the cell size, their
+names in the tips, doing what the menu items do (#3393,
+`ui::table_bar::tests::the_bar_merges_and_splits_selected_cells`).
+
 - Insert: Row Above, Row Below, Column Left, Column Right insert as many
   rows (columns) as the selected cells cover, above the first or below
   the last of them (left of the first, right of the last); without a
@@ -164,6 +174,10 @@ With cells selected (the active cell counts), the property bar shows:
   table is the selection. A right click on a palette colour gives every
   border of those cells that colour, keeping the width and style the
   bar shows (No Color takes them away; "Cell Borders" undo step) (#2707).
+  With characters selected in the cell being edited (a drag in it, or
+  Shift+arrows), a palette colour goes to those characters instead: a
+  click their fill ("Character Fill"), a right click their outline
+  ("Character Outline"), each its own undo step (#5484).
 - Border: which borders of the selected cells to set (All, Outside,
   Inside, Top, Bottom, Left, Right, Inner horizontal, Inner vertical),
   then the width (0 = no border), colour and style. Outside, Top,
@@ -202,6 +216,70 @@ selected cell (one "Cell Text" step), and the alignment sets the cells'
 alignment. Empty cells keep no style.
 (`table_tool::tests::text_style_reaches_every_selected_cell`)
 
+## Rounded corners
+
+Options on the bar has Rounded corners (#4688): Square, The four outer
+corners, The two top corners, The two bottom corners, Every cell with
+gaps and Every cell touching, with a radius (3 mm at first, up to
+200 mm). The outer lines stop where a rounded corner starts and an arc
+of the corner's edge joins them; the radius drawn is no larger than the
+outer rows and columns, so no inner line meets the curve, and the fill
+of a corner cell rounds with it. Every cell with gaps switches on
+separated borders (1.5 mm when they were off) and gives each cell's box
+rounded corners; Every cell touching switches them off and rounds each
+cell's box where the cells meet. One "Rounded Corners" undo step.
+(`tracedraw_core::table::tests::rounded_tables_round_their_corners`)
+
+## Table styles
+
+Table > Table Styles and the Styles button on the bar give the whole
+table a ready look in one undo step: Plain grid, Dark header, Banded
+rows, Lines across, Minimal, Rounded, Rounded tiles and Totals row. A
+style sets the table's border, the cells' fills and borders, bold
+header text (white on a dark header), every other body row tinted,
+rounding and spacing; the text, the rows and columns and their sizes
+stay. The header is the first row, or the rows a merged cell of the
+first row covers.
+(`table_templates::tests::every_table_style_keeps_the_cells_and_differs`,
+`table_templates::tests::banded_and_rounded_styles`,
+`table_templates::tests::a_style_applies_in_one_undo_step`)
+
+## A table in parts
+
+A long table can be cut into parts that move on their own and joined
+again (#4691). The commands are in the Table menu and the Table submenu
+of the right-click menu; Options on the bar sets how many header rows
+each later part repeats (1 at first, 0 for none).
+
+- Split Table Here: with a cell of a row other than the first chosen
+  (and no merged cell across the line above it), the rows above stay
+  where they are and the rest becomes a table of its own 8 mm below,
+  the header rows repeated on top, and is selected. A part can be split
+  again; later parts keep their order.
+- Attach Table Parts: every part joins the first one in order, the
+  repeated header rows left out, and the other parts are deleted.
+- Continue Table on Next Pages: the table keeps its place and is cut
+  where it meets the bottom page margin (10 mm when the document has
+  none); the rest goes on at the top margin of the next page, the
+  header rows repeated, as many pages on as it takes. A part goes on
+  the next page's layer of the same name (else its top layer); new
+  pages, the size of the table's page, are added at the end. A table
+  already in parts is joined first, so after editing it the command
+  lays it out again. A table that fits is left alone with a note; a
+  rotated or skewed one is refused. No cut goes through a merged cell,
+  and a row too tall for a page still gets a page of its own.
+- The parts carry `table_part` = "table/index/header rows" in their
+  object data, so they find each other wherever they are. With a part
+  selected, a dashed line joins each part on the page to the next one;
+  a part whose next one is on another page says "Continues on page N",
+  and the next one "Continued from page N". Nothing of this prints.
+- Each command is one undo step.
+(`tracedraw_core::table::tests::a_table_splits_into_parts_and_attaches_back`,
+`tracedraw_core::table::tests::a_table_flows_into_parts_that_fit`,
+`table_parts::tests::a_table_splits_at_a_row_and_attaches_back`,
+`table_parts::tests::a_long_table_flows_onto_the_next_pages`,
+`table_parts::tests::a_table_that_fits_does_not_flow`)
+
 ## Checks
 
 - Given a 3 x 4 table, when cells are dragged from (0, 0) to (1, 2),
@@ -225,7 +303,14 @@ With the Table tool, or the Text tool, a click in a cell makes it active
 and puts the caret at the character under the pointer; the Text tool
 makes no new text over the table, and a click off the table lets the
 cell go (#2438,
-`pick_drag_tests::the_text_tool_types_into_the_table_cell_clicked`). Typing, Backspace, Delete, Home, End,
+`pick_drag_tests::the_text_tool_types_into_the_table_cell_clicked`). A
+cell picked with the Shape tool (which a double click on a table with the
+Pick tool chooses) shows the caret and takes what is typed as well (#5697,
+`small_requests_tests::a_cell_picked_with_the_shape_tool_takes_what_is_typed`). The
+bar's text fields (font, size, bold, italic, underline, alignment) show
+those of the cell's text at the caret, read again when the caret, the
+cell or the drawing changes; an empty cell leaves them (#5744,
+`table_tool::tests::the_text_fields_show_the_text_at_the_caret_of_a_cell`). Typing, Backspace, Delete, Home, End,
 Ctrl+Home/End, Ctrl+A and Ctrl+B/I/U work as in text editing (formatting
 applies to the selected characters, or to the whole cell without a
 selection); Enter adds a line, Tab and Shift+Tab move to the next and

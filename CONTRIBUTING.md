@@ -1,73 +1,18 @@
-# Contributing to TraceDraw
+# Contributing to CD Draw
 
 Thank you for helping. Read `AGENTS.md` first: it holds the engineering
 rules (commands, no panics on input, layering, tests, units, language).
 This file covers what every contribution must also respect.
 
-## Reporting a problem
+## Contributions
 
-Make sure you understand all the rules on this page before you open an
-issue or a discussion. Use one of the forms under **New issue**, so the report has what it takes
-to find the problem:
-
-- **One problem per issue.** A report with several problems is hard to
-  follow and cannot be closed until all of them are done; open one for
-  each.
-- **The TraceDraw version** (Help > About), and check it still happens
-  in the latest release.
-- **What to repeat it with:** the steps, and a drawing that shows it
-  (zipped, as GitHub takes no `.tdraw` or `.cdr` files), a screenshot or
-  a short video. For a `.cdr` that opens wrong the file is needed: a
-  small drawing made just for the report is best. Never attach
-  confidential work.
-- **Bug or feature:** something that exists and works wrong is a bug;
-  something TraceDraw does not do yet is a feature request.
-
-Reports without what it takes to repeat the problem are marked
-`needs info` until the missing details come.
-
-### What you post stays public {#posts-stay-public}
-
-Issues, discussions, comments and the files attached to them are public
-and are kept as part of the project's history. From 18 November 2026 on,
-they are not deleted on request:
-
-- **Attached files cannot be removed by the project.** Screenshots,
-  videos and drawings uploaded to GitHub are stored by GitHub, not by
-  TraceDraw. Taking a file out of a comment, or even deleting the whole
-  issue, does not delete the file, and its link keeps working; only
-  GitHub Support can remove it.
-- **Issues and discussions are not deleted.** They record why the code
-  changed: commits, pull requests and the change log point to them, and
-  they are what is checked when a problem comes back.
-
-So before you post, check that your text, screenshots, videos and files
-show nothing private or confidential: client work, names, e-mail
-addresses, folder paths, other open windows. You can still edit your own
-posts and comments.
-
-## Clean contributions
-
-- Send only work you wrote yourself, or work under a license compatible
-  with MIT OR Apache-2.0 that you have the right to submit, with its
-  origin stated in the pull request.
-- Never send code, data or assets that were decompiled, disassembled or
-  dumped from any program, or copied from proprietary software, its
-  documentation or its installation files. This includes material
-  produced by AI tools from such sources.
-- Never port code from other implementations of a file format. Write it
-  from public format notes and from files you own, and record what you
-  learned, its source and the date in `CLEANROOM.md`.
-- Bundle only original or openly licensed assets (icons, fonts, images,
-  palettes, templates, test files) and list each one in
-  `ATTRIBUTION.md` with its author, source and license.
-- TraceDraw stands on its own: do not name other vendors or their
-  products in code, comments, docs, commit messages or file names, and do
-  not describe a feature as modelled on another program. Give features
-  descriptive names of their own. The one exception is the trademark
-  notice (README, `PRIVACY.md`, About box, web page, store listings),
-  which names the owner of the `.cdr` trademark to say that TraceDraw is
-  independent of it.
+- State the origin of third-party code, data or assets in the pull
+  request and list them in `ATTRIBUTION.md` with their author, source and
+  license.
+- Record new format knowledge, its source and the date in
+  `CLEANROOM.md`.
+- What the project follows, uses or bundles is the owner's decision
+  (`AGENTS.md`, rule 3).
 
 ## Sign-off (DCO)
 

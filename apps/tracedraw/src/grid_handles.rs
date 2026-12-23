@@ -30,6 +30,8 @@ pub enum GridHandle {
     GapY,
     /// How many columns and rows.
     Count,
+    /// The shift of every other row (brick layouts, #4624).
+    Shift,
 }
 
 /// The cell of a Grid kept for the drawing's revision it was found at.
@@ -68,6 +70,15 @@ pub fn handles(e: &Effect, cell: Rect, zoom: f64) -> Vec<(GridHandle, Point)> {
         GridHandle::Count,
         Point::new(cell.x1 + o.x + k, cell.y0 + o.y - k),
     ));
+    if rows > 1 {
+        // On the left edge of the second row's first cell: it moves the
+        // row sideways.
+        let o = live::grid_offset(e, cell, 0, 1);
+        out.push((
+            GridHandle::Shift,
+            Point::new(cell.x0 + o.x, cell.center().y + o.y),
+        ));
+    }
     out
 }
 
@@ -80,6 +91,8 @@ pub fn dragged(start: &Effect, cell: Rect, h: GridHandle, d: Vec2, snap: f64) ->
         rows,
         gap_x,
         gap_y,
+        shift_x,
+        more,
         ..
     } = &mut e
     else {
@@ -90,6 +103,16 @@ pub fn dragged(start: &Effect, cell: Rect, h: GridHandle, d: Vec2, snap: f64) ->
     match h {
         GridHandle::GapX => *gap_x = near_none(*gap_x + d.x).max(-cell.width() * 0.99),
         GridHandle::GapY => *gap_y = near_none(*gap_y - d.y).max(-cell.height() * 0.99),
+        GridHandle::Shift => {
+            if more.shift_relative {
+                if cell.width() > 1e-9 {
+                    let pct = *shift_x + d.x / cell.width() * 100.0;
+                    *shift_x = if (pct / 100.0 * cell.width()).abs() <= snap { 0.0 } else { pct.clamp(-100.0, 100.0) };
+                }
+            } else {
+                *shift_x = near_none(*shift_x + d.x);
+            }
+        }
         GridHandle::Count => {
             let (c0, r0) = live::grid_size(start);
             let step_x = cell.width() + *gap_x;
@@ -129,10 +152,20 @@ impl App {
         Some((id, cell, e))
     }
 
+    /// The cell size (mm) of the first selected object's Grid, for the
+    /// panel turning its shift from mm to percent and back (#4624).
+    pub fn grid_cell_size_hint(&self) -> (f64, f64) {
+        self.selection
+            .first()
+            .and_then(|id| self.doc().shape_on_page(*id))
+            .and_then(|s| live::grid_cell(&s))
+            .map_or((0.0, 0.0), |r| (r.width(), r.height()))
+    }
+
     /// The handles of the grid being shown (page space).
     pub fn grid_handles(&self) -> Vec<(GridHandle, Point)> {
         match self.grid_under_edit() {
-            Some((_, cell, e)) => handles(&e, cell, f64::from(self.view.zoom)),
+            Some((_, cell, e)) => handles(&e, cell, f64::from(self.view.zoom())),
             None => Vec::new(),
         }
     }
@@ -143,7 +176,7 @@ impl App {
         let Some((id, _, start)) = self.grid_under_edit() else {
             return false;
         };
-        let reach = REACH_PX / f64::from(self.view.zoom.max(1e-6));
+        let reach = REACH_PX / f64::from(self.view.zoom().max(1e-6));
         let Some((handle, _)) = self
             .grid_handles()
             .into_iter()
@@ -176,7 +209,7 @@ impl App {
         let Some((_, cell, _)) = self.grid_under_edit() else {
             return;
         };
-        let snap = REACH_PX / f64::from(self.view.zoom.max(1e-6));
+        let snap = REACH_PX / f64::from(self.view.zoom().max(1e-6));
         let e = dragged(&start, cell, handle, p - from, snap);
         self.set_grid_of(id, e);
     }
@@ -228,6 +261,7 @@ mod tests {
             gap_y: gap,
             shift_x: 0.0,
             shift_y: 0.0,
+            more: Default::default(),
         }
     }
 
@@ -242,6 +276,7 @@ mod tests {
         assert_eq!(hs[0], (GridHandle::GapX, Point::new(12.0, 5.0)));
         assert_eq!(hs[1], (GridHandle::GapY, Point::new(5.0, -2.0)));
         assert_eq!(hs[2].0, GridHandle::Count);
+        assert_eq!(hs[3], (GridHandle::Shift, Point::new(0.0, -7.0)));
         let gx = |e: &Effect| match e {
             Effect::Grid { gap_x, gap_y, .. } => (*gap_x, *gap_y),
             _ => (f64::NAN, f64::NAN),
@@ -284,6 +319,51 @@ mod tests {
         assert_eq!(live::grid_size(&more), (5, 3));
         let fewer = dragged(&e, cell, GridHandle::Count, Vec2::new(-100.0, 100.0), 0.5);
         assert_eq!(live::grid_size(&fewer), (1, 1));
+    }
+
+    /// #5373: with Options > Edit > Convert the copies too, Convert to
+    /// Curves on a rectangle with a 3 x 2 Grid gives six curves, as one
+    /// undo step; off, the rectangle alone becomes a curve, its Grid kept.
+    #[test]
+    fn convert_to_curves_takes_the_grids_copies_when_asked() {
+        for on in [false, true] {
+            let mut app = App::headless();
+            let id = app
+                .new_shape(ShapeKind::Rect {
+                    rect: Rect::new(0.0, 0.0, 10.0, 10.0),
+                    radius: 0.0,
+                    corners: None,
+                })
+                .expect("shape");
+            let mut effects = app.doc().find_shape(id).expect("shape").effects.clone();
+            effects.push(grid(3, 2, 2.0));
+            app.engine
+                .run(&Command::SetEffects { shape: id, effects })
+                .expect("grid");
+            app.settings.curves_with_copies = on;
+            app.select(vec![id]);
+            assert!(app.can_convert_to_curves());
+            let count = |app: &App| app.page_layers().iter().map(|l| l.shapes.len()).sum::<usize>();
+            let before = count(&app);
+            app.convert_to_curves();
+            let paths = app
+                .page_layers()
+                .iter()
+                .flat_map(|l| l.shapes.iter())
+                .filter(|s| matches!(s.kind, ShapeKind::Path { .. }) && s.effects.is_empty())
+                .count();
+            if on {
+                assert_eq!(paths, 6, "every copy a curve");
+                app.undo();
+                assert_eq!(count(&app), before, "one undo step");
+                let s = app.doc().find_shape(id).expect("back");
+                assert!(grid_of(s).is_some() && matches!(s.kind, ShapeKind::Rect { .. }));
+            } else {
+                assert_eq!(count(&app), before);
+                let s = app.doc().find_shape(id).expect("shape");
+                assert!(grid_of(s).is_some(), "the grid stays live");
+            }
+        }
     }
 
     /// A drag on a handle in the app changes the grid of the selected

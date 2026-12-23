@@ -44,7 +44,22 @@ panel and the document grid all count from it.
 
 Units (inches, millimeters, picas,
 points, pixels, ciceros, didots, feet, yards, miles, centimeters, meters,
-kilometers), Origin (horizontal, vertical), Tick divisions, Nudge (nudge
+kilometers; then, under a heading each, the units CD Draw adds at the
+owner's request: the rest of the SI from quectometres to gigametres and
+ångströms; imperial and US (microinches, mils, lines, hands, spans,
+fathoms, rods, chains, furlongs, US survey miles, leagues); typography
+(EMUs, twips, Q, ATA points, ISO didots, agates, ISO ciceros); screens
+(dp, sp, iOS points); footwear (Paris points and halves, English sizes
+and halves, Mondopoint, leather ounces); fashion (button and watch
+lignes, French inches); copper ounces of circuit boards; old Brazilian
+and Portuguese (palmos, pés, côvados, varas, braças, léguas de sesmaria
+and métricas); nautical (cables, nautical miles and leagues); Japanese
+bu, sun, shaku, ken and Chinese cun, chi; astronomical units,
+light-years and parsecs. Each can be typed after a number in a field
+("2 ftm", "1 Mm"; the exact case first, so Mm is megametres and mm
+millimetres). Units of area, angle, relative sizes (em, vw, %) and
+tabulated gauges (AWG, sheet gauges, tex) are not lengths of a fixed
+size and are not in the list), Origin (horizontal, vertical), Tick divisions, Nudge (nudge
 2.54 mm, super nudge 5.08 mm with Shift, micro nudge 0.254 mm with Ctrl),
 Show rulers, and a button that puts the origin back at the page corner.
 
@@ -99,7 +114,7 @@ scale is the whole drawing's (#3450,
 - Lines across the page like a ruled notebook: the first one "start from
   top" below the page top (12.7 mm), then every 14 pt down to the page
   bottom, in the line colour (light blue by default).
-- View > Snap To > Baseline Grid snaps to them; Text > Align to Baseline
+- View > Snap To > Baseline Grid snaps to them; Text > Baseline > Align to Baseline
   Grid uses the spacing, and the baselines of paragraph text then sit on
   these very lines (measured from the page top and the start offset;
   see `text-wrap.md`).
@@ -199,7 +214,9 @@ scale is the whole drawing's (#3450,
   `guidelines_copy_paste_in_place_and_take_the_transformations_docker`).
 - A click on the only selected guideline shows its rotation handles: a
   pivot where it was clicked and two curved arrows 70 px along it.
-  Dragging an arrow turns the guideline about the pivot in whole degrees;
+  Dragging an arrow turns the guideline about the pivot in whole degrees,
+  or with Shift held to the pointer's own angle (#5847,
+  `pick_drag_tests::shift_turns_a_guideline_to_any_angle_while_rotating`);
   0 and 180 make it horizontal, 90 and 270 vertical. The pivot (the
   pointer shows the move arrows over it) can be dragged anywhere: it
   snaps as a drawing tool's point does (to objects' nodes and other
@@ -235,6 +252,15 @@ scale is the whole drawing's (#3450,
   guideline only follows up and down, a vertical one only sideways, and a
   press that moves none of them adds no step (#781,
   `pick_drag_tests::arrow_keys_nudge_the_selected_guidelines`).
+- With the Pick tool, guidelines selected and no object, the align keys
+  put the ones that are not locked on the middle of the page, as they do
+  for objects (with another tool they stay its shortcuts):
+  <kbd>C</kbd> moves vertical and slanted guidelines to the page's
+  vertical middle line, <kbd>E</kbd> moves horizontal and slanted ones to
+  its horizontal middle line, <kbd>P</kbd> centres each on the page. One
+  undo step "Centre Guidelines" per press; a press that moves none adds no
+  step (#5594,
+  `pick_drag_tests::align_keys_centre_the_selected_guidelines_on_the_page`).
 - Right-click on a guideline: Undo, Delete, Lock or Unlock, Properties
   (opens the Guidelines panel with the guideline's values). A double
   click on a guideline (where no object is) does the same: the panel
@@ -256,7 +282,7 @@ scale is the whole drawing's (#3450,
 
 ### Convert to Guidelines
 
-Object > Convert to Guidelines, also in the objects' right-click menu
+Object > Convert > Convert to Guidelines, also in the objects' right-click menu
 under Convert Outline to Object (#3954): each selected unlocked object
 becomes guidelines and is removed, one undo step ("Convert to
 Guidelines"). Each straight side gives one guideline through it

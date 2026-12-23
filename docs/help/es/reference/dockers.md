@@ -22,7 +22,6 @@ izquierda). Esta página enumera cada panel y la página que lo explica.
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -59,6 +58,6 @@ izquierda). Esta página enumera cada panel y la página que lo explica.
   sus flechas apuntan al lado de la ventana hacia el que se pliega (a la
   izquierda para los paneles acoplados a la izquierda).
 - Los paneles que deja abiertos vuelven la próxima vez que se inicia
-  TraceDraw.
+  CD Draw.
 - Los atajos de los paneles alternan: pulsar uno cuando su panel está al
   frente oculta los paneles.

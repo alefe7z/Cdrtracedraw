@@ -108,6 +108,7 @@ pub struct SystemInsets {
 
 /// The activity's answer, "top bottom left right tl tr br bl" in pixels
 /// (`TraceDrawActivity.getScreenInsets`); `None` when it has none yet.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn parse_system(answer: &str) -> Option<SystemInsets> {
     let v: Vec<f32> = answer
         .split_whitespace()
@@ -329,6 +330,7 @@ pub fn corner_mesh(rect: egui::Rect, radius: f32, color: egui::Color32) -> egui:
 /// Options > Display, Screen margins: follow the system, the four
 /// margins (linked or not), the corner radius and Reset; every change
 /// shows at once.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn options_section(ui: &mut egui::Ui, m: &mut ScreenMargins) {
     use crate::i18n::tr;
     use crate::ui::tips::RichTip as _;
@@ -408,6 +410,7 @@ pub fn options_section(ui: &mut egui::Ui, m: &mut ScreenMargins) {
 }
 
 /// With the sides linked, the side that changed sets all four.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn link_sides(m: &mut ScreenMargins, before: [f32; 4]) {
     let now = [m.top, m.bottom, m.left, m.right];
     if let Some(v) = now

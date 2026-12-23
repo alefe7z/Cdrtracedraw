@@ -127,11 +127,16 @@ fn name_list(
                     vec2(NAME_LINE - 4.0, NAME_LINE - 4.0),
                 );
                 painter.rect_filled(cell, 0.0, crate::canvas::to_color32(*c));
-                painter.rect_stroke(cell, 0.0, Stroke::new(1.0, FRAME), egui::StrokeKind::Outside);
+                painter.rect_stroke(
+                    cell,
+                    0.0,
+                    Stroke::new(1.0, FRAME),
+                    egui::StrokeKind::Outside,
+                );
                 let label = if name.trim().is_empty() {
                     color_values(*c)
                 } else {
-                    name.clone()
+                    crate::palette::shown_color_name(name, *c)
                 };
                 painter.with_clip_rect(line).text(
                     pos2(cell.right() + 6.0, line.center().y),
@@ -280,6 +285,9 @@ pub fn swatch_count(app: &App, which: Row) -> usize {
 const LEAD: f32 = 77.0;
 /// Room for the scroll and expand buttons at the right.
 const TAIL: f32 = 51.0;
+/// Width of a named swatch in the document palette laid along the
+/// window: the colour across, its name (or its values) written in it.
+const NAMED_W: f32 = 160.0;
 const FRAME: Color32 = Color32::from_gray(90);
 const NO_COLOR_LINE: Color32 = Color32::from_rgb(255, 64, 64);
 /// Seconds a swatch is held before its shades pop up.
@@ -350,6 +358,43 @@ pub fn palette_column(app: &mut App, ui: &mut Ui) {
 struct Axis {
     vertical: bool,
     origin: Pos2,
+}
+
+/// Where a strip's swatches lie on the screen, kept for colours dropped
+/// among them (discussion #5217).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StripGeom {
+    pub rect: Rect,
+    pub origin: Pos2,
+    pub vertical: bool,
+    pub stride: f32,
+    pub cols: usize,
+    pub lines: usize,
+    pub scroll: usize,
+    pub no_color: bool,
+}
+
+impl StripGeom {
+    /// The place in the palette's list of colours a colour dropped at
+    /// `at` goes to: before the swatch whose left half is under the
+    /// pointer, after it on its right half. None off the strip.
+    pub fn insert_index(&self, at: Pos2) -> Option<usize> {
+        if !self.rect.contains(at) {
+            return None;
+        }
+        let (along, across) = if self.vertical {
+            (at.y - self.origin.y, at.x - self.origin.x)
+        } else {
+            (at.x - self.origin.x, at.y - self.origin.y)
+        };
+        let st = self.stride.max(1.0);
+        let col = ((along - LEAD - 1.0) / st).round().max(0.0) as usize;
+        let col = col.min(self.cols.max(1));
+        let line = ((across - 3.0) / st).floor().max(0.0) as usize;
+        let line = line.min(self.lines.max(1) - 1);
+        let slot = self.scroll + line * self.cols.max(1) + col;
+        Some(slot.saturating_sub(usize::from(self.no_color)))
+    }
 }
 
 impl Axis {
@@ -447,10 +492,30 @@ static DEFAULTS: std::sync::LazyLock<std::collections::HashMap<String, (Color, C
             .collect()
     });
 
-/// Whether the drawing's primary colour mode is RGB.
+/// Whether the palettes show their colours as RGB: the drawing's
+/// primary colour mode is RGB (#483) and no palette of RGB colours is
+/// shown. With an RGB palette open beside it, a CMYK palette keeps its
+/// own colours, so the two do not look the same and the one clicked
+/// applies its own kind of colour (#5220).
 fn rgb_drawing(app: &App) -> bool {
     app.has_document()
         && app.doc().metadata.primary_color_mode == tracedraw_core::document::PrimaryColorMode::Rgb
+        && !rgb_palette_shown(app)
+}
+
+/// Whether a palette shown in a bar holds RGB colours (spot inks and
+/// registration aside), such as the RGB default palette.
+fn rgb_palette_shown(app: &App) -> bool {
+    app.visible_palettes.iter().any(|&i| {
+        app.palettes.get(i).is_some_and(|p| {
+            let mut own = p
+                .colors
+                .iter()
+                .filter(|(_, c)| !matches!(c, Color::Spot { .. } | Color::Registration))
+                .peekable();
+            own.peek().is_some() && own.all(|(_, c)| c.model_name() == "RGB")
+        })
+    })
 }
 
 /// `c` as an RGB colour, a spot ink or registration as it is. A CMYK
@@ -568,6 +633,8 @@ pub fn swatch_tip(name: &str, c: Color) -> String {
     if name.is_empty() {
         values
     } else {
+        // A built-in palette's name in the interface's language (#6395).
+        let name = crate::palette::shown_color_name(name, c);
         format!("{name}\n{values}")
     }
 }
@@ -578,6 +645,7 @@ pub fn swatch_tip_ui(ui: &mut Ui, name: &str, c: Color) {
     ui.spacing_mut().item_spacing.y = 1.0;
     let size = ui.style().text_styles[&egui::TextStyle::Body].size;
     if !name.is_empty() {
+        let name = crate::palette::shown_color_name(name, c);
         ui.label(egui::RichText::new(name).font(crate::theme::bold(size)));
     }
     ui.label(color_lines(c));
@@ -639,6 +707,17 @@ pub fn thickness(app: &App, which: Row) -> f32 {
     thickness_for(swatch_side_of(app, which), lines_of(app, which))
 }
 
+/// The length the docked strip of `which` takes to show every colour at
+/// its rows: its grip and buttons at the start (76 px), the swatches, the
+/// arrows at the end (52 px). A palette in a row of toolbars asks this
+/// (see `bars::share_row_flex`).
+pub fn natural_len(app: &App, which: Row) -> f32 {
+    let count = swatch_count(app, which);
+    let lines = lines_of(app, which).max(1);
+    let along = count.div_ceil(lines) as f32 * stride_of(app, which);
+    (76.0 + along + 52.0).ceil()
+}
+
 /// Rows of swatches in the strip of `which` (the document palette row
 /// has one): a floating strip's flow from its size, a docked one's
 /// setting, "Fit" as many as show every colour in the length it had
@@ -665,6 +744,33 @@ pub fn fit_lines(app: &App, which: Row) -> usize {
         .clamp(1, usize::from(crate::settings::MAX_ROWS))
 }
 
+/// What a named swatch says: the colour's name, else its values in
+/// short (`C100 M100 Y100 K100`).
+pub fn swatch_label(name: &str, c: Color) -> String {
+    if !name.trim().is_empty() {
+        return name.to_string();
+    }
+    let pct = |v: f32| (v * 100.0).round() as i32;
+    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as i32;
+    match c {
+        Color::Cmyk { c, m, y, k } => {
+            format!("C{} M{} Y{} K{}", pct(c), pct(m), pct(y), pct(k))
+        }
+        Color::Rgb { r, g, b } => format!("R{} G{} B{}", byte(r), byte(g), byte(b)),
+        other => color_values(other),
+    }
+}
+
+/// Text that reads on a swatch of colour `fill`.
+fn label_color(fill: Color32) -> Color32 {
+    let l = 0.299 * fill.r() as f32 + 0.587 * fill.g() as f32 + 0.114 * fill.b() as f32;
+    if l > 150.0 {
+        Color32::from_gray(40)
+    } else {
+        Color32::WHITE
+    }
+}
+
 /// How many swatches `stride` apart fit in a row of this width (the No
 /// Color well counts as one).
 pub fn visible_slots(width: f32, stride: f32) -> usize {
@@ -678,6 +784,10 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     let thick = thickness(app, which);
     let sw = swatch_side_of(app, which);
     let st = stride_of(app, which);
+    // The document palette, laid along the window, shows its colours as
+    // wide swatches with their names, and no No Color well.
+    let named = which == Row::Document && !vertical && lines == 1;
+    let along = if named { NAMED_W } else { st };
     let is_doc = shows_document(app, which);
     let size = if vertical {
         vec2(thick, ui.available_height())
@@ -762,15 +872,29 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     }
 
     let colors = colors_of(app, which);
+    // The No Color well leads the named row too: without it the row gave
+    // no way to take a fill or an outline away.
     let no_color = app.settings.palette.show_no_color;
     let count = colors.len() + usize::from(no_color);
     // Several rows fill line by line: each line holds the next run of the
     // palette, and the strip scrolls a swatch at a time (#610).
-    let cols = visible_slots(len, st);
+    let cols = visible_slots(len, along);
     let slots = cols * lines;
     let max_scroll = count.saturating_sub(slots);
     let scroll = (*scroll_of(app, which)).min(max_scroll);
     *scroll_of(app, which) = scroll;
+    if which == Row::Main {
+        app.main_palette_strip = Some(StripGeom {
+            rect,
+            origin: ax.origin,
+            vertical,
+            stride: st,
+            cols,
+            lines,
+            scroll,
+            no_color,
+        });
+    }
 
     // The palette menu button.
     let menu_rect = ax.rect(13.0, EDGE, 15.0, 22.0);
@@ -924,6 +1048,20 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
         );
     });
     let shown = slots.min(count.saturating_sub(scroll));
+    // Ctrl+wheel over the strip sizes its swatches, no other palette's
+    // (#2900), an empty one too; the plain wheel scrolls it.
+    if let Some(steps) = crate::ui::bars::ctrl_wheel_steps(
+        ui,
+        rect,
+        ui.id().with(("palette_size_wheel", which.key())),
+    ) {
+        let now = strip_prefs(app, which).swatch;
+        crate::ui::palette_bars::set_swatch(
+            app,
+            which,
+            crate::settings::swatch_resized(now, steps),
+        );
+    }
     if shown == 0 {
         if let Some(hint) = hint.filter(|_| !vertical) {
             painter.text(
@@ -939,6 +1077,9 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     let mut px = Pixels::default();
     // One frame per line, as long as the swatches it holds.
     for line in 0..shown.div_ceil(cols) {
+        if named {
+            break;
+        }
         let n = cols.min(shown - line * cols);
         px.rect(
             ax.rect(LEAD, EDGE + line as f32 * st, n as f32 * st + 1.0, st + 1.0),
@@ -946,20 +1087,6 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
         );
     }
     px.paint(&painter);
-    // Ctrl+wheel over the strip sizes its swatches, no other palette's
-    // (#2900); the plain wheel scrolls it.
-    if let Some(steps) = crate::ui::bars::ctrl_wheel_steps(
-        ui,
-        rect,
-        ui.id().with(("palette_size_wheel", which.key())),
-    ) {
-        let now = strip_prefs(app, which).swatch;
-        crate::ui::palette_bars::set_swatch(
-            app,
-            which,
-            crate::settings::swatch_resized(now, steps),
-        );
-    }
     // The plain wheel: a swatch a notch, on the desktop and in the
     // browser alike (#1406).
     let steps = if ui.rect_contains_pointer(rect) {
@@ -989,11 +1116,11 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
         let mut grab = before;
         if max_scroll > 0 {
             let room = ax.rect(LEAD, 0.0, (len - LEAD - TAIL).max(0.0), thick);
-            let was = scroll as f32 * st;
+            let was = scroll as f32 * along;
             if let Some(pos) =
                 crate::ui::overflow::finger_slide(ui, key, &mut grab, room, !vertical, was)
             {
-                let to = (pos / st).round().max(0.0) as usize;
+                let to = (pos / along).round().max(0.0) as usize;
                 *scroll_of(app, which) = to.min(max_scroll);
                 app.palette_drag = None;
             }
@@ -1014,9 +1141,9 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     for slot in 0..shown {
         let index = scroll + slot;
         let cell = ax.rect(
-            LEAD + 1.0 + (slot % cols) as f32 * st,
+            LEAD + 1.0 + (slot % cols) as f32 * along,
             EDGE + 1.0 + (slot / cols) as f32 * st,
-            sw,
+            if named { NAMED_W - 2.0 } else { sw },
             sw,
         );
         let color_index = if no_color {
@@ -1029,7 +1156,7 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
     }
     if let Some(hint) = hint.filter(|_| shown < slots && colors.is_empty() && !vertical) {
         painter.text(
-            ax.point(LEAD + shown as f32 * st + 9.0, EDGE + 11.0),
+            ax.point(LEAD + shown as f32 * along + 9.0, EDGE + 11.0),
             Align2::LEFT_CENTER,
             tr(hint),
             FontId::proportional(11.0),
@@ -1040,6 +1167,23 @@ fn row(app: &mut App, ui: &mut Ui, which: Row, vertical: bool) {
 
 /// One swatch; `entry` is `None` for the No Color well.
 #[allow(clippy::too_many_arguments)]
+/// Show Color Names turned on or off from `which` row's menu: on, the
+/// row opens out at once as the list of names (the names only show in
+/// that list, so the choice seemed to do nothing, #3790); off, the list
+/// closes.
+pub(crate) fn toggle_color_names(app: &mut App, which: Row) {
+    let on = !app.settings.palette.show_names;
+    app.settings.palette.show_names = on;
+    app.settings.save();
+    if on {
+        if !colors_of(app, which).is_empty() {
+            app.palette_expanded = Some(which);
+        }
+    } else if app.palette_expanded == Some(which) {
+        app.palette_expanded = None;
+    }
+}
+
 fn swatch(
     app: &mut App,
     ui: &mut Ui,
@@ -1063,6 +1207,9 @@ fn swatch(
     match entry {
         None => {
             painter.rect_filled(cell, 0.0, Color32::WHITE);
+            if cell.width() > cell.height() * 2.0 {
+                painter.rect_stroke(cell, 0.0, Stroke::new(1.0, FRAME), egui::StrokeKind::Inside);
+            }
             painter.line_segment(
                 [
                     cell.left_bottom() + vec2(2.5, -2.5),
@@ -1071,8 +1218,21 @@ fn swatch(
                 Stroke::new(1.0, NO_COLOR_LINE),
             );
         }
-        Some((_, c)) => {
-            painter.rect_filled(cell, 0.0, crate::canvas::to_color32(*c));
+        Some((name, c)) => {
+            let fill = crate::canvas::to_color32(*c);
+            painter.rect_filled(cell, 0.0, fill);
+            if cell.width() > cell.height() * 2.0 {
+                // A named swatch: its name in the middle, clipped to it,
+                // framed so a white one shows on the bar.
+                painter.rect_stroke(cell, 0.0, Stroke::new(1.0, FRAME), egui::StrokeKind::Inside);
+                painter.with_clip_rect(cell.shrink(2.0)).text(
+                    cell.center(),
+                    Align2::CENTER_CENTER,
+                    swatch_label(name, *c),
+                    FontId::proportional(12.0),
+                    label_color(fill),
+                );
+            }
             if matches!(c, tracedraw_core::Color::Spot { .. }) {
                 spot_mark(painter, cell, *c);
             }
@@ -1211,6 +1371,8 @@ fn swatch(
             app.doc_palette_current = color_index;
         }
         match entry {
+            _ if alt_click_outline(app, ui.ctx()) => right_click_outline(app, ui, entry),
+            _ if app.area_fill_swatch(entry.map(|(_, c)| *c), false) => {}
             None if app.pixel_edit.is_some() => {}
             None => app.apply_fill(Fill::None),
             Some((_, c)) => {
@@ -1307,10 +1469,20 @@ fn swatch(
     }
 }
 
+/// With Options > Color Palette "Alt+click sets the outline" on (#5906),
+/// a click on a swatch with Alt held colours the outline, as a right
+/// click does. Off at first: the click colours the fill.
+fn alt_click_outline(app: &App, ctx: &egui::Context) -> bool {
+    app.settings.palette.alt_click_outline && ctx.input(|i| i.modifiers.alt)
+}
+
 /// A right click on a swatch that sets the outline: Ctrl held mixes a
 /// tenth of the colour into the outline, as Ctrl+click mixes into the
 /// fill; otherwise the outline takes the colour (#2132).
 fn right_click_outline(app: &mut App, ui: &Ui, entry: Option<&(String, Color)>) {
+    if app.area_fill_swatch(entry.map(|(_, c)| *c), true) {
+        return;
+    }
     // The image editing mode: the outline colour of the shapes.
     if let Some(pe) = app.pixel_edit.as_mut() {
         if let Some((_, c)) = entry {
@@ -1670,8 +1842,7 @@ fn menu_of(app: &mut App, ui: &mut Ui, which: Row, color_index: Option<usize>) {
             }
             "palette.show_names" => {
                 if check(ui, key, "", app.settings.palette.show_names) {
-                    app.settings.palette.show_names = !app.settings.palette.show_names;
-                    app.settings.save();
+                    toggle_color_names(app, which);
                 }
             }
             "palette.size" | "palette.rows" | "palette.position" => {
@@ -1972,6 +2143,9 @@ fn document_item(app: &mut App, ui: &mut Ui, key: &str) {
     }
 }
 
+/// Room beside a scrolling table of swatches for its scroll bar.
+const SCROLL_ROOM: f32 = 12.0;
+
 /// Pop-ups drawn over the window: a colour's shades and the expanded
 /// palette. Called once per frame after the rows.
 pub fn popups(app: &mut App, ctx: &egui::Context) {
@@ -2026,7 +2200,8 @@ pub fn popups(app: &mut App, ctx: &egui::Context) {
                     }
                 }
             });
-        if let Some((c, outline)) = picked {
+        let alt = alt_click_outline(app, ctx);
+        if let Some((c, outline)) = picked.map(|(c, o)| (c, o || alt)) {
             app.palette_shades = None;
             if outline {
                 app.apply_outline_color(Some(c));
@@ -2056,7 +2231,7 @@ pub fn popups(app: &mut App, ctx: &egui::Context) {
         let names = app.settings.palette.show_names;
         // A list of names: one line a colour, scrolling past 20 lines.
         let list = vec2(240.0, (colors.len().max(1) as f32 * NAME_LINE).min(20.0 * NAME_LINE) + 8.0);
-        let (cols, size, pos) = if vertical {
+        let (cols, size, pos, tall) = if vertical {
             // Beside a column: towards the middle of the window.
             let cols = 12usize;
             let rows = colors.len().div_ceil(cols).max(1);
@@ -2070,11 +2245,13 @@ pub fn popups(app: &mut App, ctx: &egui::Context) {
             } else {
                 strip.x + thick + 8.0
             };
+            // No taller than the window: the rest scrolls (#5674).
+            let tall = size.y.min((screen.height() - 32.0).max(3.0 * st));
             let y = strip
                 .y
-                .min(screen.bottom() - size.y - 24.0)
+                .min(screen.bottom() - tall - 24.0)
                 .max(screen.top());
-            (cols, size, pos2(x, y))
+            (cols, size, pos2(x, y), tall)
         } else {
             let cols = (((screen.right() - strip.x - 24.0) / st).floor() as usize).clamp(1, 33);
             let rows = colors.len().div_ceil(cols).max(1);
@@ -2083,14 +2260,21 @@ pub fn popups(app: &mut App, ctx: &egui::Context) {
             } else {
                 vec2(cols as f32 * st + 1.0, rows as f32 * st + 1.0)
             };
-            // Above the row, or below it when it is docked at the top.
+            // Above the row, or below it when it is docked at the top;
+            // on the side with more room, and no taller than that room,
+            // when neither holds every colour: the rest scrolls (#5674).
             let above = strip.y - size.y - 16.0;
-            let y = if above < screen.top() {
-                strip.y + thick + 8.0
+            let room_above = strip.y - 16.0 - screen.top();
+            let room_below = screen.bottom() - (strip.y + thick + 8.0) - 16.0;
+            let (y, tall) = if above >= screen.top() {
+                (above, size.y)
+            } else if size.y <= room_below || room_below >= room_above {
+                (strip.y + thick + 8.0, size.y.min(room_below.max(3.0 * st)))
             } else {
-                above
+                let tall = size.y.min(room_above.max(3.0 * st));
+                (strip.y - tall - 16.0, tall)
             };
-            (cols, size, pos2(strip.x - 7.0, y))
+            (cols, size, pos2(strip.x - 7.0, y), tall)
         };
         let mut picked = None;
         let area = egui::Area::new(id)
@@ -2102,15 +2286,10 @@ pub fn popups(app: &mut App, ctx: &egui::Context) {
                         picked = name_list(ui, id, &colors, size);
                         return;
                     }
-                    let (r, _) = ui.allocate_exact_size(size, Sense::hover());
-                    let painter = ui.painter();
-                    painter.rect_filled(r, 0.0, FRAME);
-                    for (i, (name, c)) in colors.iter().enumerate() {
-                        let (col, row) = ((i % cols) as f32, (i / cols) as f32);
-                        let cell = Rect::from_min_size(
-                            r.min + vec2(1.0 + col * st, 1.0 + row * st),
-                            vec2(sw, sw),
-                        );
+                    // One swatch of the table, at `cell`.
+                    let mut swatch_at = |ui: &mut Ui, i: usize, cell: Rect| {
+                        let (name, c) = &colors[i];
+                        let painter = ui.painter();
                         painter.rect_filled(cell, 0.0, crate::canvas::to_color32(*c));
                         let resp = ui
                             .interact(cell, id.with(i), Sense::click())
@@ -2129,10 +2308,55 @@ pub fn popups(app: &mut App, ctx: &egui::Context) {
                         if resp.secondary_clicked() {
                             picked = Some((*c, true));
                         }
+                    };
+                    if tall < size.y {
+                        // More colours than the window has room for (a
+                        // colour library of thousands): the table scrolls
+                        // and only the rows in sight are drawn (#5674).
+                        let rows = colors.len().div_ceil(cols).max(1);
+                        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                        egui::ScrollArea::vertical()
+                            .id_salt(id.with("table"))
+                            .max_height(tall)
+                            .min_scrolled_height(tall)
+                            .auto_shrink([true, true])
+                            .show_rows(ui, st, rows, |ui, range| {
+                                for row in range {
+                                    let (r, _) = ui.allocate_exact_size(
+                                        vec2(size.x + SCROLL_ROOM, st),
+                                        Sense::hover(),
+                                    );
+                                    let band = Rect::from_min_size(r.min, vec2(size.x, st + 1.0));
+                                    ui.painter().rect_filled(band, 0.0, FRAME);
+                                    for col in 0..cols {
+                                        let i = row * cols + col;
+                                        if i >= colors.len() {
+                                            break;
+                                        }
+                                        let cell = Rect::from_min_size(
+                                            r.min + vec2(1.0 + col as f32 * st, 1.0),
+                                            vec2(sw, sw),
+                                        );
+                                        swatch_at(ui, i, cell);
+                                    }
+                                }
+                            });
+                        return;
+                    }
+                    let (r, _) = ui.allocate_exact_size(size, Sense::hover());
+                    ui.painter().rect_filled(r, 0.0, FRAME);
+                    for i in 0..colors.len() {
+                        let (col, row) = ((i % cols) as f32, (i / cols) as f32);
+                        let cell = Rect::from_min_size(
+                            r.min + vec2(1.0 + col * st, 1.0 + row * st),
+                            vec2(sw, sw),
+                        );
+                        swatch_at(ui, i, cell);
                     }
                 });
             });
-        if let Some((c, outline)) = picked {
+        let alt = alt_click_outline(app, ctx);
+        if let Some((c, outline)) = picked.map(|(c, o)| (c, o || alt)) {
             app.palette_expanded = None;
             if outline {
                 app.apply_outline_color(Some(c));
@@ -2167,7 +2391,22 @@ fn clicked_outside(ctx: &egui::Context, r: Rect) -> bool {
 /// A 5 x 5 grid around a colour: lighter tints upwards, more black
 /// downwards, less colourful to the left, more to the right; the colour
 /// itself in the middle.
+/// A spot ink gives its own tints instead, from full strength down to
+/// 4 % in steps of 4 %, row by row: neighbouring colours would be process
+/// colours, and picking one lost the ink (D#5379).
 pub fn shades(c: Color) -> Vec<Color> {
+    if let Color::Spot { ink, c, m, y, k, .. } = c {
+        return (0..25)
+            .map(|i| Color::Spot {
+                ink,
+                tint: (100 - 4 * i) as f32 / 100.0,
+                c,
+                m,
+                y,
+                k,
+            })
+            .collect();
+    }
     let mut out = Vec::with_capacity(25);
     for row in -2i32..=2 {
         for col in -2i32..=2 {
@@ -2610,6 +2849,53 @@ mod tests {
         assert!(g[22].luminance() < c.luminance());
     }
 
+    /// A spot ink's shades are its own tints, strongest first, all the
+    /// same ink (D#5379).
+    #[test]
+    fn spot_shades_are_tints_of_the_same_ink() {
+        let gold = Color::Spot {
+            ink: 3,
+            tint: 0.6,
+            c: 0.0,
+            m: 0.2,
+            y: 0.8,
+            k: 0.1,
+        };
+        let g = shades(gold);
+        assert_eq!(g.len(), 25);
+        for (i, s) in g.iter().enumerate() {
+            let Color::Spot { ink, tint, c, m, y, k } = *s else {
+                panic!("shade {i} is not the spot ink: {s:?}");
+            };
+            assert_eq!((ink, c, m, y, k), (3, 0.0, 0.2, 0.8, 0.1));
+            assert!((tint - (100 - 4 * i) as f32 / 100.0).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn named_swatches_say_the_name_or_the_short_values() {
+        let c = Color::cmyk_pct(100.0, 100.0, 100.0, 100.0);
+        assert_eq!(swatch_label("", c), "C100 M100 Y100 K100");
+        assert_eq!(swatch_label("  ", c), "C100 M100 Y100 K100");
+        assert_eq!(swatch_label("Preto", c), "Preto");
+        assert_eq!(swatch_label("", Color::rgb8(46, 48, 145)), "R46 G48 B145");
+        // Dark text on light colours, white on dark ones.
+        assert_eq!(label_color(Color32::WHITE), Color32::from_gray(40));
+        assert_eq!(
+            label_color(Color32::from_rgb(255, 242, 0)),
+            Color32::from_gray(40)
+        );
+        assert_eq!(label_color(Color32::BLACK), Color32::WHITE);
+        assert_eq!(label_color(Color32::from_rgb(46, 48, 145)), Color32::WHITE);
+    }
+
+    #[test]
+    fn named_swatches_fit_fewer_to_a_row() {
+        let w = LEAD + TAIL + 1.0 + NAMED_W * 4.0;
+        assert_eq!(visible_slots(w, NAMED_W), 4);
+        assert!(visible_slots(w, STRIDE) > 4);
+    }
+
     #[test]
     fn mixing_moves_a_tenth_of_the_way() {
         let a = Color::cmyk_pct(0.0, 0.0, 0.0, 0.0);
@@ -2723,6 +3009,97 @@ mod tests {
             fill: Fill::Solid(other),
         });
         assert_eq!(app.doc().palette.len(), 3);
+    }
+
+    /// With Options > Color Palette "Alt+click sets the outline" on, a
+    /// click on a swatch with Alt held colours the outline, as a right
+    /// click does, and leaves the fill alone; off (the default) the click
+    /// colours the fill as before (#5906).
+    #[test]
+    fn alt_click_sets_the_outline_when_asked() {
+        use tracedraw_core::{geometry::Rect as R, ShapeKind, Stroke};
+        let mut app = App::headless();
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: R::new(0.0, 0.0, 10.0, 10.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("shape");
+        let white = Color::rgb8(255, 255, 255);
+        app.run(tracedraw_core::Command::SetStroke {
+            shapes: vec![id],
+            stroke: Some(Stroke::new(white, 0.5)),
+        });
+        app.run(tracedraw_core::Command::SetFill {
+            shapes: vec![id],
+            fill: Fill::Solid(white),
+        });
+        app.select(vec![id]);
+        let ctx = crate::theme::ui_context();
+        let clock = std::cell::Cell::new(0.0);
+        let click = |app: &mut App, x: f32, modifiers: egui::Modifiers| {
+            clock.set(clock.get() + 1.0);
+            for (i, pressed) in [(0, false), (1, true), (2, false), (3, false)] {
+                let mut events = vec![
+                    egui::Event::ModifiersChanged(modifiers),
+                    egui::Event::PointerMoved(egui::pos2(x, 10.0)),
+                ];
+                if i == 1 || i == 2 {
+                    events.push(egui::Event::PointerButton {
+                        pos: egui::pos2(x, 10.0),
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers,
+                    });
+                }
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(800.0, 100.0),
+                    )),
+                    events,
+                    time: Some({
+                        clock.set(clock.get() + 0.05);
+                        clock.get()
+                    }),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| palette_row(app, ui));
+                out.textures_delta.clear();
+            }
+        };
+        let paint = |app: &App| {
+            let s = app.doc().find_shape(id).expect("shape");
+            (s.fill.clone(), s.stroke.as_ref().map(|s| s.color))
+        };
+        // A swatch whose click fills with a colour.
+        let (x, swatch) = (0..30)
+            .map(|k| 30.0 + k as f32 * 21.0)
+            .find_map(|x| {
+                click(&mut app, x, egui::Modifiers::NONE);
+                let now = paint(&app).0;
+                if now != Fill::Solid(white) {
+                    app.undo();
+                }
+                match now {
+                    Fill::Solid(c) if c != white => Some((x, c)),
+                    _ => None,
+                }
+            })
+            .expect("a coloured swatch");
+        // Off: Alt+click fills, as a click does.
+        click(&mut app, x, egui::Modifiers::ALT);
+        assert_eq!(paint(&app), (Fill::Solid(swatch), Some(white)));
+        app.undo();
+        // On: Alt+click sets the outline only.
+        app.settings.palette.alt_click_outline = true;
+        click(&mut app, x, egui::Modifiers::ALT);
+        assert_eq!(paint(&app), (Fill::Solid(white), Some(swatch)));
+        app.undo();
+        // A click without Alt still fills.
+        click(&mut app, x, egui::Modifiers::NONE);
+        assert_eq!(paint(&app), (Fill::Solid(swatch), Some(white)));
     }
 
     /// A right click with Ctrl held on a palette colour mixes a tenth of
@@ -2975,6 +3352,91 @@ mod tests {
         );
     }
 
+    /// A palette of thousands of colours opened out stays inside the
+    /// window and scrolls, drawing only the rows in sight; it reached far
+    /// past the window's bottom, most of its colours out of reach, with
+    /// every swatch drawn on every frame (#5674).
+    #[test]
+    fn a_huge_palette_opened_out_stays_in_the_window_and_scrolls() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        app.palette = (0..2600)
+            .map(|i| {
+                let v = (i % 100) as f32 / 100.0;
+                (format!("Ink {i}"), Color::Rgb { r: v, g: 1.0 - v, b: 0.5 })
+            })
+            .collect();
+        app.palette_rgb = as_rgb(&app.palette);
+        app.settings.palette.show_names = false;
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 764.0));
+        let run = |app: &mut App, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                palette_row(app, ui);
+                popups(app, ui.ctx());
+            });
+            out.textures_delta.clear();
+            out.shapes.len()
+        };
+        run(&mut app, Vec::new());
+        app.palette_expanded = Some(Row::Main);
+        run(&mut app, Vec::new());
+        run(&mut app, Vec::new());
+        let drawn = run(&mut app, Vec::new());
+        let area = ctx
+            .memory(|m| m.area_rect(egui::Id::new("palette_expanded")))
+            .expect("the table");
+        assert!(
+            area.top() >= screen.top() && area.bottom() <= screen.bottom(),
+            "{area:?} inside {screen:?}"
+        );
+        assert!(area.height() > 500.0, "{area:?} uses the room there is");
+        assert!(drawn < 2000, "{drawn} shapes: only the rows in sight");
+        // The wheel brings the later colours: the last one can be picked.
+        let inside = area.center();
+        run(&mut app, vec![egui::Event::PointerMoved(inside)]);
+        for _ in 0..40 {
+            run(
+                &mut app,
+                vec![egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, -400.0),
+                    modifiers: egui::Modifiers::NONE,
+                    phase: egui::TouchPhase::Move,
+                }],
+            );
+        }
+        crate::ui::tips::start_recording();
+        run(&mut app, Vec::new());
+        let tips = crate::ui::tips::recorded();
+        assert!(tips.iter().any(|t| t.starts_with("Ink 2599")), "the last colour is drawn");
+        assert!(!tips.iter().any(|t| t.starts_with("Ink 0\n")), "the first rows are not");
+        // A palette that fits is drawn whole, as before.
+        app.palette.truncate(200);
+        app.palette_rgb = as_rgb(&app.palette);
+        run(&mut app, Vec::new());
+        let whole = run(&mut app, Vec::new());
+        assert!(whole > 200, "{whole} shapes: every swatch");
+    }
+
+    /// Turning Show Color Names on from a row's menu shows the names at
+    /// once: the row opens out as the list; off closes it (#3790).
+    #[test]
+    fn show_color_names_opens_the_list_at_once() {
+        let mut app = App::headless();
+        assert!(!colors_of(&app, Row::Main).is_empty());
+        toggle_color_names(&mut app, Row::Main);
+        assert!(app.settings.palette.show_names);
+        assert_eq!(app.palette_expanded, Some(Row::Main));
+        toggle_color_names(&mut app, Row::Main);
+        assert!(!app.settings.palette.show_names);
+        assert_eq!(app.palette_expanded, None);
+    }
+
     /// Show Color Names opens the palette out as a scrolling list of
     /// names, narrow and no taller than 20 lines, clear of the row
     /// (#3512).
@@ -3108,7 +3570,7 @@ mod tests {
         App::setup_context(&ctx);
         let clock = std::cell::Cell::new(0.0);
         // One frame with `events`; the place of each text drawn.
-        let mut frame = |app: &mut App, events: Vec<egui::Event>| -> Vec<(String, egui::Rect)> {
+        let frame = |app: &mut App, events: Vec<egui::Event>| -> Vec<(String, egui::Rect)> {
             clock.set(clock.get() + 0.1);
             let input = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
@@ -3295,6 +3757,35 @@ mod tests {
             .find(|p| p.key == "palette.default_rgb")
             .expect("the RGB default palette");
         assert_eq!(builtin.colors, crate::palette::default_rgb());
+    }
+
+    /// With the RGB default palette shown beside the CMYK one, an RGB
+    /// drawing shows the CMYK palette's own colours: both read as RGB
+    /// and looked the same (#5220). Alone, the CMYK palette is shown as
+    /// RGB as before (#483).
+    #[test]
+    fn a_cmyk_palette_beside_an_rgb_one_keeps_its_colours() {
+        let mut app = App::headless();
+        let mut metadata = app.doc().metadata.clone();
+        metadata.primary_color_mode = tracedraw_core::document::PrimaryColorMode::Rgb;
+        app.run(tracedraw_core::Command::SetMetadata { metadata });
+        let blue = |row: &[(String, Color)]| {
+            row.iter()
+                .find(|(n, _)| n == "Blue")
+                .map(|(_, c)| *c)
+                .expect("Blue")
+        };
+        assert_eq!(blue(&colors_of(&app, Row::Main)), Color::rgb8(0, 0, 255));
+        let rgb = app
+            .palettes
+            .iter()
+            .position(|p| p.key == "palette.default_rgb")
+            .expect("the RGB default palette");
+        app.visible_palettes.push(rgb);
+        let main = colors_of(&app, Row::Main);
+        assert_eq!(main, app.palette);
+        assert_eq!(blue(&main).model_name(), "CMYK");
+        assert_eq!(palette_value(&app, Row::Main, 0), None);
     }
 
     /// A CMYK colour outside the default palette takes 255 (1 - min(1,

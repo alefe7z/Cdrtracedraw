@@ -22,7 +22,7 @@ const TraceDrawFilter = {
 ```
 
 - Scripts panel, **Install as Filter**: checks the script in the panel
-  (it runs against an empty drawing with the limits of AI Drawing
+  (it runs against an empty drawing with the limits of untrusted
   scripts, and nothing it does is kept) and keeps it in the preferences.
   It needs a name, at least one extension (letters and digits) and
   `Import` or `Export`. A filter of the same name is replaced. The panel
@@ -37,7 +37,7 @@ const TraceDrawFilter = {
   (Options > Global > File Formats). When `Import` throws, nothing is
   added and the status line shows the error. What the script prints goes
   to the Scripts panel's output.
-- File > Export: the filters that export are listed after the built-in
+- File > Export > Export: the filters that export are listed after the built-in
   formats. The filter sees the page, every page (All pages) or the
   selection (Selected only) as the active document, its first page
   active; `Export()` must return a string, which is written as the file.

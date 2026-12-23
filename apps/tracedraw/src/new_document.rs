@@ -149,7 +149,16 @@ impl Default for NewDocSettings {
     }
 }
 
-const GRAY_PROFILES: [&str; 3] = ["Dot Gain 20%", "Dot Gain 15%", "Gray Gamma 2.2"];
+/// The built-in grayscale profiles: the dot gains a press may need
+/// (#4561) and plain gamma.
+pub const GRAY_PROFILES: [&str; 6] = [
+    "Dot Gain 20%",
+    "Dot Gain 10%",
+    "Dot Gain 15%",
+    "Dot Gain 25%",
+    "Dot Gain 30%",
+    "Gray Gamma 2.2",
+];
 const INTENTS: [&str; 4] = [
     "Perceptual",
     "Relative colorimetric",
@@ -574,6 +583,7 @@ pub fn create(app: &mut App, st: &NewDocState) {
     });
     doc.cmyk_profile = cmyk_profile_file(&st.settings.cmyk_profile, &found);
     app.settings.document_defaults.apply(&mut doc);
+    crate::styles::start_with_library(&mut doc, &app.settings.object_style_library);
     // The name shown was the next Untitled-N: use it up.
     app.untitled_counter += 1;
     app.open_document(doc, None);
@@ -679,7 +689,7 @@ fn dimensions(
     let shown = if st.settings.values.page_size == CUSTOM {
         tr("newdoc.preset_custom")
     } else {
-        st.settings.values.page_size.clone()
+        crate::ui::dialogs::paper_label(&st.settings.values.page_size)
     };
     chrome::combo(
         ui,
@@ -765,6 +775,7 @@ fn dimensions(
         u.label(),
         |ui| {
             for x in Units::ALL {
+                crate::ui::field::unit_heading(ui, x);
                 ui.selectable_value(&mut u, x, x.label());
             }
         },
@@ -1012,15 +1023,50 @@ fn orientation_button(
     painter.rect_stroke(
         page,
         0.0,
-        egui::Stroke::new(1.0, egui::Color32::from_gray(40)),
+        egui::Stroke::new(1.0, page_outline(selected)),
         egui::StrokeKind::Inside,
     );
     resp
 }
 
+/// The colour of the small page an orientation button draws: dark on the
+/// white of the chosen one, the text colour on the panel for the other,
+/// so that one shows in the dark themes too; it was dark on the dark
+/// panel and looked switched off (#6348).
+fn page_outline(selected: bool) -> egui::Color32 {
+    if selected {
+        egui::Color32::from_gray(40)
+    } else {
+        crate::theme::Tokens::text()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The orientation button not chosen shows its page against the
+    /// panel in every theme (#6348): in the dark ones its page was dark on
+    /// dark.
+    #[test]
+    fn the_orientation_not_chosen_shows_in_every_theme() {
+        use crate::theme::{set_theme, Theme, Tokens};
+        let light = |c: egui::Color32| {
+            (0.2126 * f32::from(c.r()) + 0.7152 * f32::from(c.g()) + 0.0722 * f32::from(c.b()))
+                / 255.0
+        };
+        for theme in [Theme::Light, Theme::MediumLight, Theme::MediumDark, Theme::Dark] {
+            set_theme(theme);
+            let (page, panel) = (page_outline(false), Tokens::panel());
+            assert!(
+                (light(page) - light(panel)).abs() >= 0.35,
+                "{theme:?}: page {page:?} on panel {panel:?}"
+            );
+            let chosen = page_outline(true);
+            assert!(light(egui::Color32::WHITE) - light(chosen) >= 0.5, "{theme:?}");
+        }
+        set_theme(Theme::Light);
+    }
 
     /// Color settings opens as it was left, and the choice survives the
     /// settings file (#4058).

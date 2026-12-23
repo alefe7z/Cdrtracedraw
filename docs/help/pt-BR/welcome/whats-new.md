@@ -2,7 +2,7 @@
 
 > *Tradução automática: esta página pode estar atrasada em relação à versão em inglês.*
 
-Cada versão do TraceDraw traz recursos e correções. Esta página explica como
+Cada versão do CD Draw traz recursos e correções. Esta página explica como
 saber o que mudou e lista os destaques das versões mais recentes.
 
 ## Ver as novidades no programa {#in-the-program}
@@ -17,7 +17,7 @@ saber o que mudou e lista os destaques das versões mais recentes.
   que é novo nesta versão: um pequeno ponto aparece no fim de cada comando
   novo, ao lado da seta de um submenu que leva a um deles e sobre o título de
   um menu que contém um. As marcas somem quando você desativa o comando, e ele
-  volta desativado na próxima vez que o TraceDraw é iniciado.
+  volta desativado na próxima vez que o CD Draw é iniciado.
 - A lista completa de mudanças de cada versão está no
   [registro de alterações](https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md)
   do projeto.
@@ -25,7 +25,7 @@ saber o que mudou e lista os destaques das versões mais recentes.
 ## Destaques das versões recentes {#highlights}
 
 - **Extrusão, sombras e uma rodada de correções.** [[menu.effects > menu.effects.extrude]] mantém no lugar um corpo girado no espaço, e chanfros em texto não se dobram mais; as sombras mantêm os furos dos anéis e caem de um objeto extrudado junto com seu corpo; [[menu.edit > menu.edit.select_similar]] olha dentro dos grupos; [[menu.bitmaps > menu.bitmaps.convert_to_bitmap]] mantém o lugar da imagem na pilha; [[menu.view > menu.view.navigator]] é um comando de menu com a tecla N; arquivos .cdr abrem com suas tabelas e nomes de arquivo em tailandês mostram suas letras.
-- **Percursos CNC, exportação e seleção.** [[menu.tools > menu.tools.tracecut]] gera G-code para uma fresadora CNC e desenha ilhoses, caixas com encaixes e bandejas dobradas; [[menu.file > menu.file.export]] pede primeiro o arquivo e depois mostra as opções do formato, e [[menu.file > menu.file.export_with_options]] sempre as mostra; [[menu.edit > menu.edit.select_similar]] e [[menu.edit > menu.edit.invert_selection]] mudam a seleção; [[menu.object > menu.object.insert > menu.object.add_dimensions]] cota a seleção; os preenchimentos procedurais, os botões OpenType e a interface em laosiano são novos.
+- **Percursos CNC, exportação e seleção.** [[menu.tools > menu.tools.tracecut]] gera G-code para uma fresadora CNC e desenha ilhoses, caixas com encaixes e bandejas dobradas; [[menu.file > menu.file.export_group > menu.file.export]] pede primeiro o arquivo e depois mostra as opções do formato, e [[menu.file > menu.file.export_group > menu.file.export_with_options]] sempre as mostra; [[menu.edit > menu.edit.select_similar]] e [[menu.edit > menu.edit.invert_selection]] mudam a seleção; [[menu.object > menu.object.insert > menu.object.add_dimensions]] cota a seleção; os preenchimentos procedurais, os botões OpenType e a interface em laosiano são novos.
 - **Páginas espelhadas e texto vinculado.** [[menu.layout > menu.layout.facing_pages]] mostra as páginas lado a lado em spreads; [[menu.text > menu.text.link_content]] vincula textos para que digitar em um altere os outros; um PDF de várias páginas pergunta quais páginas importar; [[menu.edit > menu.edit.step_and_repeat]] pode preencher uma página com cópias.
 - **Toque e celulares.** Os botões Shift, Ctrl e Alt da barra padrão ficam
   pressionados para um dedo; no Android a interface fica longe do entalhe da
@@ -51,9 +51,6 @@ saber o que mudou e lista os destaques das versões mais recentes.
   desenhado em tamanho pequeno ao lado do nome; Ctrl+roda sobre a lista ou o
   controle deslizante na parte de baixo define o tamanho. Veja
   [Organizar objetos e camadas](../objects/objects-and-layers.md#objects-docker).
-- **Tablets e Android.** A versão para navegador se instala como app num
-  tablet ou computador, e um app para Android roda em tablets, celulares e
-  Chromebooks. Veja [Tablets e o app para Android](../get-started/tablets-and-android.md).
 - **Pressão da caneta.** A pressão de uma mesa digitalizadora define a
   largura das linhas de Mão livre e das pinceladas. Veja
   [Desenhar com uma mesa digitalizadora](../lines-shapes/pen-pressure.md).
@@ -78,7 +75,7 @@ saber o que mudou e lista os destaques das versões mais recentes.
   Veja [A prévia de antes e depois](../bitmaps/before-after-preview.md).
 - **Ajuda no seu idioma.** Todo botão **?** e a tecla <kbd>F1</kbd> abrem a
   página desta Ajuda sobre a caixa de diálogo, o painel ou a ferramenta à sua
-  frente, no idioma em que o TraceDraw está configurado.
+  frente, no idioma em que o CD Draw está configurado.
 - **Propriedades do documento.** [[menu.file > menu.file.document_properties]]
   guarda o idioma, título, assunto, autor, direitos autorais, etiquetas, notas
   e classificação de um desenho, sobre um relatório completo do que o desenho

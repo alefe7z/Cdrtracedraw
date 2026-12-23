@@ -23,9 +23,9 @@ use tracedraw_core::Color;
 const GAP: f32 = 4.0;
 const MARGIN: f32 = 4.0;
 /// The popup's size before it has been measured once.
-const FIRST_SIZE: Vec2 = Vec2::new(250.0, 330.0);
+const FIRST_SIZE: Vec2 = Vec2::new(268.0, 340.0);
 /// The width the popup's contents get.
-const CONTENT_WIDTH: f32 = 232.0;
+const CONTENT_WIDTH: f32 = 250.0;
 
 /// What a picker keeps while it is open.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -42,75 +42,6 @@ struct Open {
 
 /// The harmony a picker shows when it opens.
 const FIRST_HARMONY: crate::palette::Harmony = crate::palette::Harmony::Complementary;
-
-/// The swatches of `harmony` for colour `c`, each in the model `c` is
-/// edited in, so a pick keeps the colour's model.
-pub fn harmony_swatches(c: Color, harmony: crate::palette::Harmony) -> Vec<Color> {
-    let model = edit_model(c);
-    harmony
-        .colors(c)
-        .into_iter()
-        .map(|h| h.convert_to(model))
-        .collect()
-}
-
-/// The id of the `i`th harmony swatch of picker `id`.
-fn harmony_swatch_id(id: Id, i: usize) -> Id {
-    id.with(("harmony_swatch", i))
-}
-
-/// The harmony list and its swatches; true when a swatch was clicked,
-/// `c` then being its colour.
-fn harmony_row(ui: &mut Ui, id: Id, c: &mut Color, harmony: &mut crate::palette::Harmony) -> bool {
-    use crate::palette::Harmony;
-    let mut picked = false;
-    ui.horizontal(|ui| {
-        ui.label(
-            egui::RichText::new(tr("color_picker.harmony"))
-                .color(Tokens::text_dim())
-                .size(11.0),
-        );
-        crate::ui::keynav::ComboBox::from_id_salt(id.with("harmony"))
-            .selected_text(tr(harmony.key()))
-            .width(130.0)
-            .show_ui(ui, |ui| {
-                for h in Harmony::ALL {
-                    ui.selectable_value(harmony, h, tr(h.key()))
-                        .rich_tip(crate::ui::tips::keyed(h.key()));
-                }
-            })
-            .response
-            .rich_tip(crate::ui::tips::keyed("color_picker.harmony"));
-    });
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 3.0;
-        for (i, h) in harmony_swatches(*c, *harmony).into_iter().enumerate() {
-            let (rect, _) = ui.allocate_exact_size(Vec2::new(28.0, 18.0), Sense::hover());
-            let resp = ui
-                .interact(rect, harmony_swatch_id(id, i), Sense::click())
-                .rich_tip(crate::app::color_description(h));
-            let [r, g, b] = h.to_rgb8();
-            ui.painter()
-                .rect_filled(rect.shrink(1.0), 2.0, Color32::from_rgb(r, g, b));
-            let border = if resp.hovered() {
-                Tokens::text()
-            } else {
-                Tokens::control_border()
-            };
-            ui.painter().rect_stroke(
-                rect,
-                2.0,
-                Stroke::new(1.0, border),
-                egui::StrokeKind::Inside,
-            );
-            if resp.clicked() && h != *c {
-                *c = h;
-                picked = true;
-            }
-        }
-    });
-    picked
-}
 
 /// A dotted strip `width` points wide that drags what it sits on: the
 /// distance the pointer moved over it this frame.
@@ -461,6 +392,10 @@ pub fn eyedropper(ui: &mut Ui, id: Id, c: &mut Color) -> bool {
     if let Some(p) = take_pick(ui, id) {
         *c = p;
         changed = true;
+        // The viewer and the colour box drawn before the button in this
+        // frame show the picked colour in the next one, which nothing
+        // else would bring before the pointer moves (#6643).
+        ui.ctx().request_repaint();
     }
     let waiting = waiting(ui, id);
     let (r, resp) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click());
@@ -488,12 +423,77 @@ pub fn eyedropper(ui: &mut Ui, id: Id, c: &mut Color) -> bool {
     changed
 }
 
+/// A colour box: the colour framed by the controls' border, or by the
+/// dim text colour when the colour is close to the bar behind it (black
+/// on the dark theme, white on the light one; the text colour where the
+/// dim one is close too), so the box always shows (#5542).
+pub fn paint_swatch(painter: &egui::Painter, swatch: egui::Rect, rgb: [u8; 3]) {
+    painter.rect_filled(swatch.shrink(1.0), 2.0, Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
+    painter.rect_stroke(
+        swatch,
+        2.0,
+        Stroke::new(1.0, swatch_border(rgb, Tokens::panel())),
+        egui::StrokeKind::Inside,
+    );
+}
+
+/// The frame of a colour box of `rgb` on a bar of colour `bar`.
+fn swatch_border(rgb: [u8; 3], bar: Color32) -> Color32 {
+    let light = |c: [u8; 3]| {
+        (0.2126 * f32::from(c[0]) + 0.7152 * f32::from(c[1]) + 0.0722 * f32::from(c[2])) / 255.0
+    };
+    let border = Tokens::control_border();
+    let near = |a: [u8; 3]| (light(a) - light(rgb)).abs() < 0.2;
+    let rgb_of = |c: Color32| [c.r(), c.g(), c.b()];
+    if !near(rgb_of(bar)) && !near(rgb_of(border)) {
+        return border;
+    }
+    let dim = Tokens::text_dim();
+    if near(rgb_of(dim)) {
+        Tokens::text()
+    } else {
+        dim
+    }
+}
+
 /// A colour swatch that opens the picker. True when the colour changed.
 pub fn color_button(ui: &mut Ui, c: &mut Color) -> bool {
-    let (swatch, resp) = ui.allocate_exact_size(Vec2::new(40.0, 18.0), Sense::click());
+    color_button_sized(ui, c, Vec2::new(40.0, 18.0), false)
+}
+
+/// [`color_button`] of `size`; with `arrow`, a list's frame with the
+/// swatch and a down arrow (the Properties docker's outline colour).
+pub fn color_button_sized(ui: &mut Ui, c: &mut Color, size: Vec2, arrow: bool) -> bool {
+    let (frame, resp) = ui.allocate_exact_size(size, Sense::click());
     let resp = resp.rich_tip(crate::ui::tips::keyed("color_picker.button"));
     let id = resp.id.with("color_picker");
     let [r, g, b] = c.to_rgb8();
+    let swatch = if arrow {
+        // A grey list with the swatch and a thin chevron, no frame.
+        let dark = ui.visuals().dark_mode;
+        let fill = match (dark, resp.hovered()) {
+            (true, false) => Color32::from_gray(60),
+            (true, true) => Color32::from_gray(72),
+            (false, false) => Tokens::control_fill(),
+            (false, true) => Tokens::tool_hover(),
+        };
+        ui.painter().rect_filled(frame, 3.0, fill);
+        let a = egui::pos2(frame.right() - 9.5, frame.center().y);
+        ui.painter().line_segment(
+            [a + Vec2::new(-4.0, -2.0), a + Vec2::new(0.0, 2.0)],
+            Stroke::new(1.2, Tokens::icon()),
+        );
+        ui.painter().line_segment(
+            [a + Vec2::new(0.0, 2.0), a + Vec2::new(4.0, -2.0)],
+            Stroke::new(1.2, Tokens::icon()),
+        );
+        Rect::from_min_max(
+            frame.min + Vec2::new(4.0, 4.0),
+            egui::pos2(frame.right() - 21.0, frame.bottom() - 4.0),
+        )
+    } else {
+        frame
+    };
     ui.painter()
         .rect_filled(swatch.shrink(1.0), 2.0, Color32::from_rgb(r, g, b));
     ui.painter().rect_stroke(
@@ -503,6 +503,31 @@ pub fn color_button(ui: &mut Ui, c: &mut Color) -> bool {
         egui::StrokeKind::Inside,
     );
     picker_popup(ui, id, swatch, c, resp.clicked())
+}
+
+/// [`color_button`] whose picker also holds a transparency slider at its
+/// bottom (0 % opaque, 100 % clear), so a gradient node's colour and
+/// transparency are set in one panel (D#4098). Returns whether the
+/// colour changed and whether the transparency did.
+pub fn color_button_with_transparency(
+    ui: &mut Ui,
+    c: &mut Color,
+    transparency: &mut f64,
+) -> (bool, bool) {
+    let (swatch, resp) = ui.allocate_exact_size(Vec2::new(40.0, 18.0), Sense::click());
+    let resp = resp.rich_tip(crate::ui::tips::keyed("color_picker.button"));
+    let id = resp.id.with("color_picker");
+    paint_swatch(ui.painter(), swatch, c.to_rgb8());
+    let mut alpha_changed = false;
+    let changed = picker_popup_with(
+        ui,
+        id,
+        swatch,
+        c,
+        resp.clicked(),
+        Some((transparency, &mut alpha_changed)),
+    );
+    (changed, alpha_changed)
 }
 
 /// Open picker `id` for `c` (it shows where [`picker_beside`] draws it).
@@ -536,12 +561,27 @@ pub fn picker_beside(ui: &mut Ui, id: Id, anchor: Rect, c: &mut Color) -> bool {
 
 /// The popup of picker `id` beside `swatch`; `clicked` opens or closes it.
 fn picker_popup(ui: &mut Ui, id: Id, swatch: Rect, c: &mut Color, clicked: bool) -> bool {
+    picker_popup_with(ui, id, swatch, c, clicked, None)
+}
+
+/// [`picker_popup`], with a transparency slider under the colour when
+/// `alpha` holds one (its value and whether it changed).
+fn picker_popup_with(
+    ui: &mut Ui,
+    id: Id,
+    swatch: Rect,
+    c: &mut Color,
+    clicked: bool,
+    mut alpha: Option<(&mut f64, &mut bool)>,
+) -> bool {
     let mut open = ui.data(|d| d.get_temp::<Open>(id));
     // A colour its eyedropper asked for, picked from the drawing.
     let mut changed = false;
+    let mut picked = false;
     if let Some(p) = take_pick(ui, id) {
         *c = p;
         changed = true;
+        picked = true;
     }
     let was_picking = picking(ui.ctx());
     if clicked {
@@ -556,6 +596,11 @@ fn picker_popup(ui: &mut Ui, id: Id, swatch: Rect, c: &mut Color, clicked: bool)
         };
     }
     if let Some(mut st) = open {
+        // The viewer turns to a picked colour's hue: it kept the old one
+        // and showed another colour than the one picked (#6643).
+        if picked {
+            st.hue = viewer_point(*c).0;
+        }
         let screen = ui.ctx().content_rect();
         let placed = place(swatch, st.size, screen);
         // Dragged by its strip, kept inside the window.
@@ -572,47 +617,31 @@ fn picker_popup(ui: &mut Ui, id: Id, swatch: Rect, c: &mut Color, clicked: bool)
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_width(CONTENT_WIDTH);
                     st.offset += drag_strip(ui, Vec2::new(CONTENT_WIDTH, 8.0));
-                    if let Some((h, s, b)) = crate::ui::color_docker::viewer(ui, st.hue, *c) {
-                        st.hue = h;
-                        *c = from_viewer(h, s, b, model);
-                        changed = true;
-                    }
-                    ui.add_space(6.0);
-                    // The model the colour is kept in, changed on demand:
-                    // the colour converts, and from then on the object
-                    // holds a colour of that model.
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            egui::RichText::new(tr("docker.model"))
-                                .color(Tokens::text_dim())
-                                .size(11.0),
-                        );
-                        changed |= model_list(ui, id.with("model"), c);
-                        changed |= eyedropper(ui, id, c);
-                    });
-                    let model = edit_model(*c);
-                    let mut m = c.convert_to(model);
-                    // HEX shows the code alone, in the field under (#2606).
-                    if !shows_hex(ui.ctx(), id.with("model"), *c)
-                        && crate::ui::color_docker::sliders(ui, &mut m)
-                    {
-                        *c = m;
-                        changed = true;
-                    }
-                    // A code typed or pasted sets the colour (#2606).
-                    if hex_field(ui, id, c) {
-                        st.hue = viewer_point(*c).0;
-                        changed = true;
-                    }
-                    ui.label(
-                        egui::RichText::new(crate::app::color_description(*c))
-                            .color(Tokens::text_dim())
-                            .size(11.0),
-                    );
-                    ui.add_space(4.0);
-                    if harmony_row(ui, id, c, &mut st.harmony) {
-                        st.hue = viewer_point(*c).0;
-                        changed = true;
+                    // The same editor as the Properties docker's Fill
+                    // section (the owner's reference).
+                    let out = crate::ui::color_panel::panel(ui, id, c, false);
+                    changed |= out.changed;
+                    let _ = (&mut st.hue, &mut st.harmony, model);
+                    // Node transparency, when the caller edits one.
+                    if let Some((t, t_changed)) = alpha.as_mut() {
+                        ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                egui::RichText::new(tr("toolbar.node_transparency"))
+                                    .color(Tokens::text_dim())
+                                    .size(11.0),
+                            );
+                            if ui
+                                .add(
+                                    crate::ui::Slider::new(&mut **t, 0.0..=100.0)
+                                        .suffix(" %")
+                                        .fixed_decimals(0),
+                                )
+                                .changed()
+                            {
+                                **t_changed = true;
+                            }
+                        });
                     }
                 });
             });
@@ -645,6 +674,143 @@ fn picker_popup(ui: &mut Ui, id: Id, swatch: Rect, c: &mut Color, clicked: bool)
     changed
 }
 
+/// A channel of the precise colour editor (#5601): its model, name,
+/// limits and decimals.
+struct Channel {
+    model: &'static str,
+    name: &'static str,
+    max: f64,
+    lo: f64,
+    decimals: usize,
+}
+
+/// The channels of every model the precise editor shows at once.
+const CHANNELS: [Channel; 13] = [
+    Channel { model: "RGB", name: "R", max: 255.0, lo: 0.0, decimals: 0 },
+    Channel { model: "RGB", name: "G", max: 255.0, lo: 0.0, decimals: 0 },
+    Channel { model: "RGB", name: "B", max: 255.0, lo: 0.0, decimals: 0 },
+    Channel { model: "CMYK", name: "C", max: 100.0, lo: 0.0, decimals: 1 },
+    Channel { model: "CMYK", name: "M", max: 100.0, lo: 0.0, decimals: 1 },
+    Channel { model: "CMYK", name: "Y", max: 100.0, lo: 0.0, decimals: 1 },
+    Channel { model: "CMYK", name: "K", max: 100.0, lo: 0.0, decimals: 1 },
+    Channel { model: "HSB", name: "H", max: 360.0, lo: 0.0, decimals: 1 },
+    Channel { model: "HSB", name: "S", max: 100.0, lo: 0.0, decimals: 1 },
+    Channel { model: "HSB", name: "B", max: 100.0, lo: 0.0, decimals: 1 },
+    Channel { model: "Lab", name: "L", max: 100.0, lo: 0.0, decimals: 1 },
+    Channel { model: "Lab", name: "a", max: 127.0, lo: -128.0, decimals: 1 },
+    Channel { model: "Lab", name: "b", max: 127.0, lo: -128.0, decimals: 1 },
+];
+
+/// The values of `c` in `model`, as the precise editor shows them:
+/// RGB 0 to 255, CMYK and saturation, brightness in percent, hue in
+/// degrees, Lab as it is.
+pub fn channel_values(c: Color, model: &str) -> Vec<f64> {
+    let f = |v: f32| f64::from(v);
+    match (model, c.convert_to(model)) {
+        (_, Color::Rgb { r, g, b }) => vec![f(r) * 255.0, f(g) * 255.0, f(b) * 255.0],
+        (_, Color::Cmyk { c, m, y, k }) => vec![f(c) * 100.0, f(m) * 100.0, f(y) * 100.0, f(k) * 100.0],
+        (_, Color::Hsb { h, s, b }) => vec![f(h), f(s) * 100.0, f(b) * 100.0],
+        (_, Color::Lab { l, a, b }) => vec![f(l), f(a), f(b)],
+        _ => Vec::new(),
+    }
+}
+
+/// The colour `values` give in `model` (see [`channel_values`]).
+pub fn from_channel_values(model: &str, v: &[f64]) -> Option<Color> {
+    let g = |i: usize, k: f64| v.get(i).map(|x| (x / k) as f32);
+    Some(match model {
+        "RGB" => Color::Rgb { r: g(0, 255.0)?, g: g(1, 255.0)?, b: g(2, 255.0)? },
+        "CMYK" => Color::Cmyk { c: g(0, 100.0)?, m: g(1, 100.0)?, y: g(2, 100.0)?, k: g(3, 100.0)? },
+        "HSB" => Color::Hsb { h: g(0, 1.0)?, s: g(1, 100.0)?, b: g(2, 100.0)? },
+        "Lab" => Color::Lab { l: g(0, 1.0)?, a: g(1, 1.0)?, b: g(2, 1.0)? },
+        _ => return None,
+    })
+}
+
+/// The precise colour editor (#5601): a large viewer, the colour as it
+/// was beside the colour as it is now, and every model's values at once
+/// (RGB, CMYK, HSB and Lab, with decimals) to type or drag, the code,
+/// and the eyedropper. A value typed in one model sets the colour, which
+/// stays in its own model (a CMYK colour stays CMYK). True when the
+/// colour changed.
+pub fn precise_editor(ui: &mut Ui, id: Id, c: &mut Color, before: Color) -> bool {
+    let mut changed = false;
+    let mut picked = false;
+    if let Some(p) = take_pick(ui, id) {
+        *c = p;
+        changed = true;
+        picked = true;
+    }
+    let own = edit_model(*c);
+    let hue_id = id.with("hue");
+    let mut hue: f32 = ui.data(|d| d.get_temp(hue_id)).unwrap_or_else(|| viewer_point(*c).0);
+    // A picked colour's hue for the viewer (#6643).
+    if picked {
+        hue = viewer_point(*c).0;
+    }
+    ui.horizontal_top(|ui| {
+        ui.vertical(|ui| {
+            ui.set_width(250.0);
+            if let Some((h, s, b)) = crate::ui::color_docker::viewer(ui, hue, *c) {
+                hue = h;
+                *c = from_viewer(h, s, b, own);
+                changed = true;
+            }
+        });
+        ui.vertical(|ui| {
+            // Before and now, one above the other.
+            let (r, _) = ui.allocate_exact_size(Vec2::new(64.0, 64.0), Sense::hover());
+            let top = Rect::from_min_size(r.min, Vec2::new(64.0, 32.0));
+            let bottom = Rect::from_min_size(r.min + Vec2::new(0.0, 32.0), Vec2::new(64.0, 32.0));
+            paint_swatch(ui.painter(), top, c.to_rgb8());
+            paint_swatch(ui.painter(), bottom, before.to_rgb8());
+            ui.label(egui::RichText::new(tr("dialog.color_new_old")).size(10.5).color(Tokens::text_dim()));
+            ui.add_space(4.0);
+            changed |= model_list(ui, id.with("model"), c);
+            changed |= eyedropper(ui, id, c);
+            if hex_field(ui, id, c) {
+                hue = viewer_point(*c).0;
+                changed = true;
+            }
+        });
+    });
+    ui.add_space(6.0);
+    egui::Grid::new(id.with("channels"))
+        .num_columns(8)
+        .spacing([6.0, 4.0])
+        .show(ui, |ui| {
+            for model in ["RGB", "CMYK", "HSB", "Lab"] {
+                let mut vals = channel_values(*c, model);
+                let label = egui::RichText::new(model).strong();
+                ui.label(if model == own { label.color(Tokens::ACCENT) } else { label });
+                let mut edited = false;
+                for (k, ch) in CHANNELS.iter().filter(|ch| ch.model == model).enumerate() {
+                    ui.label(egui::RichText::new(ch.name).color(Tokens::text_dim()));
+                    if let Some(v) = vals.get_mut(k) {
+                        let r = ui.add(
+                            crate::ui::field::NumField::new(v)
+                                .range(ch.lo..=ch.max)
+                                .fixed_decimals(ch.decimals)
+                                .width(56.0),
+                        );
+                        edited |= r.changed();
+                    }
+                }
+                ui.end_row();
+                if edited {
+                    if let Some(n) = from_channel_values(model, &vals) {
+                        // The colour keeps its own model.
+                        *c = if model == own { n } else { n.convert_to(own) };
+                        hue = viewer_point(*c).0;
+                        changed = true;
+                    }
+                }
+            }
+        });
+    ui.data_mut(|d| d.insert_temp(hue_id, hue));
+    changed
+}
+
 /// The colour's hexadecimal code, typed or pasted: "#364C9F", "364c9f"
 /// or "#36f" sets the colour when Enter is pressed or the field is left;
 /// anything else leaves it. While the field has the focus it keeps what
@@ -652,6 +818,10 @@ fn picker_popup(ui: &mut Ui, id: Id, swatch: Rect, c: &mut Color, clicked: bool)
 /// another model than RGB takes the typed colour in its own model
 /// (#2606). True when the colour changed.
 pub fn hex_field(ui: &mut Ui, id: Id, c: &mut Color) -> bool {
+    hex_field_sized(ui, id, c, 70.0)
+}
+
+pub(crate) fn hex_field_sized(ui: &mut Ui, id: Id, c: &mut Color, width: f32) -> bool {
     let edit_id = id.with("hex");
     let buffer_id = edit_id.with("text");
     let focused = ui.memory(|m| m.has_focus(edit_id));
@@ -671,13 +841,27 @@ pub fn hex_field(ui: &mut Ui, id: Id, c: &mut Color) -> bool {
             ui.add(
                 egui::TextEdit::singleline(&mut text)
                     .id(edit_id)
-                    .desired_width(70.0)
+                    .desired_width(width)
                     .char_limit(9)
                     .font(egui::TextStyle::Monospace),
             )
             .rich_tip(crate::ui::tips::keyed("docker.hex_color"))
         })
         .inner;
+    // Clicked or tabbed into, the whole code is selected, as in the
+    // number fields beside it, so a new code types over it (#6252).
+    if r.gained_focus() {
+        if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), edit_id) {
+            let n = text.chars().count();
+            state
+                .cursor
+                .set_char_range(Some(egui::text::CCursorRange::two(
+                    egui::text::CCursor::new(0),
+                    egui::text::CCursor::new(n),
+                )));
+            state.store(ui.ctx(), edit_id);
+        }
+    }
     let mut changed = false;
     if r.lost_focus() {
         ui.data_mut(|d| d.remove::<String>(buffer_id));
@@ -702,6 +886,31 @@ pub fn hex_field(ui: &mut Ui, id: Id, c: &mut Color) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #5542: a black box on the dark theme, a white one on the light
+    /// theme, has a frame that stands out from it and from the bar.
+    #[test]
+    fn colour_boxes_keep_a_frame_that_shows_in_every_theme() {
+        use crate::theme::{set_theme, Theme};
+        let light = |c: Color32| {
+            (0.2126 * f32::from(c.r()) + 0.7152 * f32::from(c.g()) + 0.0722 * f32::from(c.b()))
+                / 255.0
+        };
+        for theme in [Theme::Light, Theme::MediumLight, Theme::MediumDark, Theme::Dark] {
+            set_theme(theme);
+            for rgb in [[0u8, 0, 0], [255, 255, 255], [128, 128, 128]] {
+                let frame = swatch_border(rgb, Tokens::panel());
+                let swatch = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
+                let bar = Tokens::panel();
+                let shows = (light(frame) - light(swatch)).abs() >= 0.2
+                    || (light(bar) - light(swatch)).abs() >= 0.2;
+                assert!(shows, "{theme:?} {rgb:?}: frame {frame:?} on bar {bar:?}");
+            }
+        }
+        set_theme(Theme::Dark);
+        assert_eq!(swatch_border([0, 0, 0], Tokens::panel()), Tokens::text_dim());
+        set_theme(Theme::Light);
+    }
 
     fn screen() -> Rect {
         Rect::from_min_size(Pos2::ZERO, Vec2::new(1400.0, 900.0))
@@ -768,6 +977,56 @@ mod tests {
         let before = c;
         assert!(!type_code(&mut c, "#zz12"));
         assert_eq!(c, before);
+    }
+
+    /// #6252: a click in the hexadecimal field selects the whole code,
+    /// as in the number fields, so the code typed next replaces it.
+    #[test]
+    fn a_click_in_the_hexadecimal_field_selects_the_code() {
+        let ctx = crate::theme::ui_context();
+        let id = Id::new("hex_click_test");
+        let edit = id.with("hex");
+        let frame = |c: &mut Color, events: Vec<egui::Event>| -> bool {
+            let input = egui::RawInput {
+                screen_rect: Some(screen()),
+                events,
+                ..Default::default()
+            };
+            let mut changed = false;
+            let mut out = ctx.run_ui(input, |ui| {
+                changed |= hex_field(ui, id, c);
+            });
+            out.textures_delta.clear();
+            changed
+        };
+        let mut c = Color::rgb8(255, 255, 255);
+        frame(&mut c, Vec::new());
+        let rect = ctx.read_response(edit).expect("the field").rect;
+        // Well inside the code, not at its start or end.
+        let at = Pos2::new(rect.left() + rect.width() * 0.4, rect.center().y);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(&mut c, vec![egui::Event::PointerMoved(at)]);
+        frame(&mut c, vec![button(true)]);
+        frame(&mut c, vec![button(false)]);
+        frame(&mut c, Vec::new());
+        assert!(ctx.memory(|m| m.has_focus(edit)), "the field has the focus");
+        frame(&mut c, vec![egui::Event::Text("#364C9F".into())]);
+        let enter = egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let changed = frame(&mut c, vec![enter]);
+        frame(&mut c, Vec::new());
+        assert!(changed, "the typed code replaced the old one");
+        assert_eq!(c.to_rgb8(), [54, 76, 159]);
     }
 
     #[test]
@@ -934,66 +1193,6 @@ mod tests {
         assert!(closes(None, true, popup, swatch, true), "Esc always closes");
     }
 
-    /// The harmony swatches keep the colour's model, and a click on one in
-    /// the open picker picks it (#1498).
-    #[test]
-    fn a_harmony_swatch_picks_its_colour() {
-        use crate::palette::Harmony;
-        let red = Color::rgb8(255, 0, 0);
-        let comp = harmony_swatches(red, Harmony::Complementary);
-        assert_eq!(comp.len(), 2);
-        assert_eq!(comp[1].to_rgb8(), [0, 255, 255]);
-        assert!(comp.iter().all(|c| matches!(c, Color::Rgb { .. })));
-        let cmyk = Color::cmyk_pct(0.0, 100.0, 100.0, 0.0);
-        for h in Harmony::ALL {
-            let swatches = harmony_swatches(cmyk, h);
-            assert!(swatches.len() >= 2, "{h:?}");
-            assert!(
-                swatches.iter().all(|c| matches!(c, Color::Cmyk { .. })),
-                "{h:?} keeps CMYK"
-            );
-        }
-
-        let ctx = crate::theme::ui_context();
-        let id = Id::new("harmony_test_picker");
-        let mut c = red;
-        let anchor = Rect::from_min_size(Pos2::new(100.0, 100.0), Vec2::new(40.0, 18.0));
-        open_picker(&ctx, id, c);
-        let run = |c: &mut Color, events: Vec<egui::Event>| {
-            let input = egui::RawInput {
-                screen_rect: Some(screen()),
-                events,
-                ..Default::default()
-            };
-            let mut changed = false;
-            let mut out = ctx.run_ui(input, |ui| {
-                changed = picker_beside(ui, id, anchor, c);
-            });
-            out.textures_delta.clear();
-            changed
-        };
-        run(&mut c, Vec::new());
-        run(&mut c, Vec::new());
-        let at = ctx
-            .read_response(harmony_swatch_id(id, 1))
-            .expect("the second swatch")
-            .rect
-            .center();
-        let button = |pressed| egui::Event::PointerButton {
-            pos: at,
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        };
-        run(&mut c, vec![egui::Event::PointerMoved(at)]);
-        run(&mut c, vec![button(true)]);
-        let changed = run(&mut c, vec![button(false)]);
-        assert!(changed, "the click picks the swatch");
-        assert_eq!(c.to_rgb8(), [0, 255, 255]);
-        assert!(matches!(c, Color::Rgb { .. }));
-        assert!(picker_open(&ctx, id), "the picker stays open");
-    }
-
     /// A click on a swatch near the window's right edge opens the popup
     /// on its left, inside the window, and the swatch's colour stays CMYK.
     #[test]
@@ -1055,5 +1254,21 @@ mod tests {
             "{d:?}"
         );
         assert!(screen().contains_rect(moved.popup));
+    }
+
+    /// #5601: every model's values read and write back.
+    #[test]
+    fn channel_values_go_both_ways() {
+        let red = Color::rgb8(255, 0, 0);
+        let v = channel_values(red, "RGB");
+        assert_eq!(v, vec![255.0, 0.0, 0.0]);
+        assert_eq!(from_channel_values("RGB", &v), Some(red));
+        let k = Color::Cmyk { c: 0.125, m: 0.5, y: 0.0, k: 0.0 };
+        let v = channel_values(k, "CMYK");
+        assert!((v[0] - 12.5).abs() < 1e-4, "decimals kept: {v:?}");
+        assert_eq!(from_channel_values("CMYK", &v), Some(k));
+        assert_eq!(channel_values(red, "HSB").len(), 3);
+        assert_eq!(channel_values(red, "Lab").len(), 3);
+        assert_eq!(from_channel_values("nothing", &[1.0]), None);
     }
 }

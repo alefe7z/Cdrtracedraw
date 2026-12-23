@@ -36,22 +36,10 @@ body:
   - type: input
     id: version
     attributes:
-      label: TraceDraw version
-      description: Help > About, or the name of the file you downloaded (for example 0.19.10). Check the problem still happens in the latest release.
-      placeholder: "0.19.10"
-    validations:
-      required: true
+      label: CD Draw version
+      description: Help > About, or the name of the file you downloaded.
   - type: textarea
     id: files
     attributes:
       label: Files and screenshots
-      description: A drawing that shows the problem (zipped, as GitHub takes no .tdraw or .cdr files), a screenshot or short video, or the last lines of tracedraw.log if TraceDraw stopped. A problem we can repeat on our side gets fixed first.
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Before sending
-      options:
-        - label: This issue is about one problem only.
-          required: true
-        - label: It still happens in the latest release.
-          required: true
+      description: A drawing that shows the problem (zipped), a screenshot, or the last lines of the log if CD Draw stopped.

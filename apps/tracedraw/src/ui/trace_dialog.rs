@@ -43,6 +43,9 @@ pub struct TraceState {
     pub cursor: usize,
     /// The colours ticked in the Colors tab.
     pub selected_colors: Vec<[u8; 3]>,
+    /// When the trace being made now was started (the context's time,
+    /// seconds), for the time shown while it runs (#5588).
+    pub busy_since: Option<f64>,
 }
 
 impl TraceState {
@@ -63,6 +66,7 @@ impl TraceState {
             picking: false,
             cursor: 0,
             selected_colors: Vec::new(),
+            busy_since: None,
         }
     }
 
@@ -299,6 +303,41 @@ fn combo<T: PartialEq + Copy>(
     changed
 }
 
+/// The image types of one trace type: each row with its picture and a
+/// tip saying what it is for (#5085).
+fn preset_combo(ui: &mut Ui, width: f32, value: &mut Preset, all: &[Preset]) -> bool {
+    use crate::ui::tips::RichTip;
+    let id = "image_type";
+    let mut changed = false;
+    let resp = crate::ui::keynav::ComboBox::from_id_salt(id)
+        .selected_text(preset_name(*value))
+        .width(width)
+        .show_ui(ui, |ui| {
+            for v in all {
+                let row = ui
+                    .add(
+                        crate::ui::btn_icons::Ib::selectable_text(
+                            *value == *v,
+                            v.key(),
+                            preset_name(*v),
+                        ),
+                    )
+                    .rich_tip(format!(
+                        "{}\n{}",
+                        preset_name(*v),
+                        tr(&format!("{}_desc", v.key()))
+                    ));
+                if row.clicked() && *value != *v {
+                    *value = *v;
+                    changed = true;
+                }
+            }
+        })
+        .response;
+    mark(ui, id, resp.rect);
+    changed
+}
+
 /// The Trace Bitmap dialog.
 pub fn trace_dialog(app: &mut App, ctx: &Context, st: &mut TraceState, close: &mut bool) {
     let before = st.settings.clone();
@@ -309,7 +348,6 @@ pub fn trace_dialog(app: &mut App, ctx: &Context, st: &mut TraceState, close: &m
     let mut help = false;
     let mut options = false;
     let mut best = false;
-    let mut with_ai = false;
     let dragging = ctx.input(|i| i.pointer.any_down());
     // Best optimization's settings, once found: the detail it chose, as
     // a step of its own the arrows undo. Only while the picture and the
@@ -360,18 +398,6 @@ pub fn trace_dialog(app: &mut App, ctx: &Context, st: &mut TraceState, close: &m
                 if optimizing {
                     ui.spinner();
                 }
-                // The vectorization service, from here too (set up in
-                // Options > AI > Service; until then the button opens
-                // that page).
-                let r = ui
-                    .add_enabled(
-                        selected_bitmap(app).is_some() && !app.ai_vectorize.busy(),
-                        crate::ui::btn_icons::Ib::new("dialog.trace_with_ai")
-                            .min_size(Vec2::new(120.0, 27.0)),
-                    )
-                    .rich_tip(crate::ui::tips::keyed("dialog.trace_with_ai"));
-                mark(ui, "trace_with_ai", r.rect);
-                with_ai = r.clicked();
                 ok = super::dialogs::ok_cancel_at_right(ui, close);
             });
         });
@@ -387,6 +413,7 @@ pub fn trace_dialog(app: &mut App, ctx: &Context, st: &mut TraceState, close: &m
             a.mode,
             a.centerline,
             a.optimize,
+            a.noise.to_bits(),
         ) != (
             b.detail,
             b.smoothing,
@@ -395,6 +422,7 @@ pub fn trace_dialog(app: &mut App, ctx: &Context, st: &mut TraceState, close: &m
             b.mode,
             b.centerline,
             b.optimize,
+            b.noise.to_bits(),
         )
     };
     let arrowed = st.cursor != cursor;
@@ -424,20 +452,6 @@ pub fn trace_dialog(app: &mut App, ctx: &Context, st: &mut TraceState, close: &m
     }
     if help {
         app.open_dialog_help();
-    }
-    if with_ai {
-        if app.ai_vectorize_ready() {
-            // The service's curves are placed as they come in.
-            *close = true;
-            app.ai_vectorize();
-        } else {
-            // Options > AI > Service, then back here.
-            app.options_page = crate::ui::options::OptionsPage::AiService;
-            app.dialog_return = Some(Box::new(super::dialogs::Dialog::Trace(st.clone())));
-            app.dialog = super::dialogs::Dialog::Options;
-            *close = true;
-        }
-        return;
     }
     if options {
         // Options > Global > Bitmap Tracing, then back here.
@@ -521,6 +535,31 @@ fn preview_column(app: &mut App, ui: &mut Ui, st: &mut TraceState, dragging: boo
         sharp: sharp_result(&ctx, &st.view, area, size, shown.as_ref()),
     };
     let out = before_after::view(ui, id, &mut st.view, area, &pics, st.picking);
+    // While a trace is made the preview dims and says so in its middle,
+    // with the time it has taken: the small turning wheel alone was easy
+    // to miss (#5588).
+    let busy = app.trace_live.busy();
+    let now = ctx.input(|i| i.time);
+    let elapsed = if busy {
+        Some(now - *st.busy_since.get_or_insert(now))
+    } else {
+        st.busy_since = None;
+        None
+    };
+    if let Some(secs) = elapsed {
+        let painter = ui.painter_at(area);
+        painter.rect_filled(area, 0.0, egui::Color32::from_black_alpha(90));
+        let wheel = Rect::from_center_size(area.center() - Vec2::new(0.0, 16.0), Vec2::splat(28.0));
+        egui::Spinner::new().size(28.0).color(egui::Color32::WHITE).paint_at(ui, wheel);
+        painter.text(
+            area.center() + Vec2::new(0.0, 16.0),
+            egui::Align2::CENTER_CENTER,
+            busy_label(secs),
+            egui::FontId::proportional(16.0),
+            egui::Color32::WHITE,
+        );
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
     if let Some(at) = out.picked {
         let (w, h) = copy.img.dimensions();
         let x = ((at.x * w as f32) as u32).min(w.saturating_sub(1));
@@ -535,6 +574,11 @@ fn preview_column(app: &mut App, ui: &mut Ui, st: &mut TraceState, dragging: boo
     // The counts, of the whole picture's trace; the quick look's while it
     // is being made.
     ui.horizontal(|ui| match &shown {
+        Some(s) if elapsed.is_some() => {
+            ui.spinner();
+            ui.label(egui::RichText::new(busy_label(elapsed.unwrap_or(0.0))).strong());
+            let _ = s;
+        }
         Some(s) => {
             let text = trf(
                 "dialog.trace_stats",
@@ -573,6 +617,12 @@ fn preview_column(app: &mut App, ui: &mut Ui, st: &mut TraceState, dragging: boo
             ui.label(tr("dialog.trace_tracing"));
         }
     });
+}
+
+/// "Tracing... 3 s": what the preview says while a trace is made.
+fn busy_label(secs: f64) -> String {
+    let secs = if secs.is_finite() { secs.max(0.0) } else { 0.0 };
+    format!("{} {:.0} s", tr("dialog.trace_tracing"), secs.floor())
 }
 
 /// The Settings and Colors tabs, and Reset with the undo and redo arrows.
@@ -720,14 +770,8 @@ fn settings_tab(app: &mut App, ui: &mut Ui, st: &mut TraceState) {
                 ui,
                 crate::ui::tips::keyed("dialog.trace_image_type"),
                 |ui| {
-                    if combo(
-                        ui,
-                        "image_type",
-                        w,
-                        &mut preset,
-                        Preset::of_type(st.settings.centerline),
-                        preset_name,
-                    ) && preset != st.preset
+                    if preset_combo(ui, w, &mut preset, Preset::of_type(st.settings.centerline))
+                        && preset != st.preset
                     {
                         st.choose_preset(preset, &prefs);
                     }
@@ -765,6 +809,11 @@ fn settings_tab(app: &mut App, ui: &mut Ui, st: &mut TraceState) {
             "dialog.corner_smoothness",
             &mut st.settings.corner_smoothness,
         );
+        // Noise (#5448, Options > Tools > Trace Bitmap, off at first):
+        // the smallest spot kept, in pixels; 0 leaves it to the detail.
+        if app.settings.trace_noise {
+            slider(ui, "noise", "dialog.trace_noise", &mut st.settings.noise);
+        }
     });
     before_after::rule(ui);
     ui.add_enabled_ui(outline, |ui| {
@@ -882,33 +931,6 @@ fn settings_tab(app: &mut App, ui: &mut Ui, st: &mut TraceState) {
             .rich_tip(crate::ui::tips::keyed("dialog.trace_geometric"));
         mark(ui, "geometric", r.rect);
     });
-    // With AI turned on and a service that makes pictures, the sketch can
-    // be redrawn by the AI service from words instead, then traced (Sketch
-    // to Curves); hidden while AI is off.
-    if outline && st.settings.clean_sketch && app.ai_image_ready() {
-        ui.horizontal(|ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut app.ai_image.sketch.words)
-                    .hint_text(tr("aiphoto.sketch_words_hint"))
-                    .desired_width(220.0),
-            )
-            .rich_tip(crate::ui::tips::pair(
-                "dialog.trace_clean_sketch_ai",
-                "aiphoto.sketch_words_desc",
-            ));
-            if ui
-                .add_enabled(
-                    app.ai_photo_enabled(),
-                    crate::ui::btn_icons::Ib::new("dialog.trace_clean_sketch_ai"),
-                )
-                .rich_tip(crate::ui::tips::keyed("dialog.trace_clean_sketch_ai"))
-                .clicked()
-            {
-                let words = app.ai_image.sketch.clone();
-                app.ai_sketch_to_curves(&words);
-            }
-        });
-    }
     let r = ui
         .checkbox(
             &mut st.settings.delete_original,
@@ -953,10 +975,33 @@ fn colors_tab(app: &mut App, ui: &mut Ui, st: &mut TraceState) {
                         "dialog.trace_colors_desc",
                     ),
                     |ui| {
+                        // The wheel steps it only once it is clicked: the
+                        // dialog scrolled over it changed the count and
+                        // traced again (#5221).
                         let r = ui.add(
-                            crate::ui::field::NumField::new(&mut st.settings.colors).range(2..=256),
+                            crate::ui::field::NumField::new(&mut st.settings.colors)
+                                .range(2..=256)
+                                .wheel_on_hover(false),
                         );
                         mark(ui, "number_of_colors", r.rect);
+                    },
+                );
+                ui.end_row();
+                // Near colours joined into one (#4661); 0: as before.
+                ui.label(tr("dialog.trace_color_tolerance"));
+                crate::ui::tips::tip_over(
+                    ui,
+                    crate::ui::tips::pair(
+                        "dialog.trace_color_tolerance",
+                        "dialog.trace_color_tolerance_desc",
+                    ),
+                    |ui| {
+                        let r = ui.add(
+                            crate::ui::field::NumField::new(&mut st.settings.color_tolerance)
+                                .range(0.0..=50.0)
+                                .suffix("%"),
+                        );
+                        mark(ui, "color_tolerance", r.rect);
                     },
                 );
                 ui.end_row();
@@ -1062,6 +1107,15 @@ fn colors_tab(app: &mut App, ui: &mut Ui, st: &mut TraceState) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #5588: the time shown while tracing, in whole seconds.
+    #[test]
+    fn the_busy_label_counts_whole_seconds() {
+        crate::i18n::set_language("en");
+        assert_eq!(busy_label(3.7), "Tracing... 3 s");
+        assert_eq!(busy_label(-1.0), "Tracing... 0 s");
+        assert_eq!(busy_label(f64::NAN), "Tracing... 0 s");
+    }
 
     /// A black triangle on a 10 x 10 trace: its slanted edge crosses
     /// every row.

@@ -157,7 +157,13 @@ the dialog keeps what was read until OK or Cancel.
   (WinAnsi, MacRoman, Standard, Differences with glyph names), then
   Latin-1. Advances use Widths, W/DW for CID fonts, and Helvetica metrics
   for the standard 14. Render modes 3 and 7 (invisible) are skipped.
-  Type 3 glyph procedures are not run.
+  A Type 3 font's glyph procedures (`CharProcs`, by the names its
+  `Encoding` gives the codes) are run with text as curves, each glyph
+  under the text matrix, the font size and the font's `FontMatrix`; as
+  text a Type 3 string stays text, but one that repeats, in the same
+  place, the text another font has just shown is that text's outline or
+  shadow and comes in as the curves its procedures draw (#5685,
+  `pdf_import::tests::a_type3_outline_under_a_text_comes_in_as_curves`).
 - Text as curves (#386, `ImportOptions::text_as_curves`): each string
   (`Tj`, each part of `TJ`) becomes one filled curve of its glyphs'
   outlines, read from the embedded font program: `FontFile2` (TrueType)
@@ -173,9 +179,17 @@ the dialog keeps what was read until OK or Cancel.
   text's, clipping as for text. The curve fills by the nonzero rule, as
   the font does, so letters that touch or overlap, and a letter whose own
   contours cross, stay filled there instead of showing a hole (#3525).
-  Text whose font is not embedded (or a
-  Type 3 font) stays text, and the app turns it into curves with the
-  installed font that stands in (`remaining_text_to_curves`).
+  Text whose file does not say which characters its glyphs are is drawn
+  this way even when text is kept: a two-byte font with an identity
+  encoding and no (or an empty) ToUnicode map, and a symbolic simple
+  TrueType font embedded with neither a map nor an `/Encoding`. As text
+  the first came in empty and the second as the wrong letters; Hebrew
+  text of such a file was missing (#4645,
+  `pdf_import::tests::glyphs_without_characters_come_in_as_curves`).
+  Text whose font is not embedded stays text, and the app turns it
+  into curves with the installed font that stands in
+  (`remaining_text_to_curves`); a Type 3 font's glyphs are drawn by
+  their own procedures (#5685).
 - Paragraph text (#2323, `ImportOptions::text_as_paragraphs`, the Join
   lines into paragraph text box under Text in the Import PDF dialog and
   Options > File Formats, `pdf_text_paragraphs`, on at first): a PDF
@@ -455,8 +469,10 @@ their own crypt filter and signature contents are left alone.
   order. The installed font is asked only when it is the embedded one:
   the same number of glyphs and units per em, and the same advance and
   bounding box for the glyphs the file uses (up to 64 of them); what a
-  font taught is kept while the program runs. Without the font
-  installed the file opens as before.
+  font taught is kept while the program runs. When the embedded font keeps
+  its Devanagari substitutions and consonants, it can supply the glyph texts
+  itself if there is no matching installed face. Another version of the same
+  font family may assign different numbers to those glyphs.
 
   The 44 words the reporter listed as still wrong, and all 67 words of
   the reporter's file with the 12 the map holds nowhere, then come in as
@@ -464,7 +480,8 @@ their own crypt filter and signature contents are left alone.
   `the_words_reported_as_wrong_import_as_typed_with_the_font_installed`,
   `every_word_of_a_scrambled_file_imports_as_typed_with_the_font_installed`;
   `pdf_indic::tests`). These tests write the file with the test's
-  Devanagari font, which the tests also install; the reporter's own file
+  Devanagari font in an isolated font system, so the embedded bytes and the
+  glyph numbers always come from the same face. The reporter's own file
   uses a system font we cannot ship or install here, so it was not
   opened with its font.
 

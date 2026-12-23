@@ -1,12 +1,11 @@
-# Welkom bij de Help van TraceDraw
+# Welkom bij de Help van CD Draw
 
-TraceDraw is een vrij, opensource vectortekenprogramma. U tekent er
+CD Draw is een vrij, opensource vectortekenprogramma. U tekent er
 illustraties, logo's, diagrammen, lay-outs en drukwerk mee, opgebouwd uit
 vormen, lijnen en tekst die op elk formaat scherp blijven, en combineert die
-met bitmaps. Hetzelfde programma werkt op Windows, macOS en Linux en in een
-webbrowser.
+met bitmaps. Het programma werkt op Windows, macOS en Linux, volledig offline.
 
-Deze Help legt stap voor stap uit hoe u dingen doet in TraceDraw, en wat elk
+Deze Help legt stap voor stap uit hoe u dingen doet in CD Draw, en wat elk
 dialoogvenster, elk paneel en elk gereedschap doet.
 
 ## Hoe deze Help is ingedeeld {#organization}
@@ -22,15 +21,14 @@ De inhoud links volgt de manier waarop u werkt:
   lay-out** en **Bitmaps** behandelen de rest van het tekenwerk.
 - **Afdrukken**, **Webafbeeldingen** en **Bestandsindelingen** gaan over het
   naar buiten brengen van uw werk.
-- **Aanpassen en automatiseren** behandelt de opties, werkruimten, scripts en
-  AI-functies, en **Naslag** somt elke menuopdracht, elk gereedschap, elk
+- **Aanpassen en automatiseren** behandelt de opties, werkruimten en scripts, en **Naslag** somt elke menuopdracht, elk gereedschap, elk
   paneel en elke sneltoets op.
 
 Gebruik het tabblad **Zoeken** om een pagina te vinden op elk woord dat erin
 staat, en de taallijst bovenaan om dezelfde pagina in een andere taal te
 lezen.
 
-## Hulp binnen TraceDraw {#in-the-app}
+## Hulp binnen CD Draw {#in-the-app}
 
 - Druk op <kbd>F1</kbd> om de pagina te openen over wat voor u ligt: het
   geopende dialoogvenster, anders het getoonde paneel, anders het actieve
@@ -42,10 +40,10 @@ lezen.
   werkt; de koppeling [[hint.learn_more]] opent hier de pagina van het
   gereedschap. Zie [Tips](get-started/hints.md).
 
-De pagina's openen in uw webbrowser, in de taal waarop TraceDraw is ingesteld.
+De pagina's openen in uw webbrowser, in de taal waarop CD Draw is ingesteld.
 
 ## Waar u begint {#begin}
 
-Is TraceDraw nieuw voor u, lees dan [De werkruimte](get-started/workspace.md),
+Is CD Draw nieuw voor u, lees dan [De werkruimte](get-started/workspace.md),
 daarna [Een tekening maken](get-started/new-document.md) en
 [Lijnen en curven tekenen](lines-shapes/lines.md).

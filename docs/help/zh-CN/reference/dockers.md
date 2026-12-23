@@ -20,7 +20,6 @@
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -52,5 +51,5 @@
 
 - 单击选项卡可将其面板置于前面；单击前面的选项卡可折叠面板。
 - 面板标题栏中的关闭按钮将它从选项卡中移除；折叠按钮折叠面板区域，其箭头指向面板折向的窗口一侧（停靠在左侧的面板指向左）。
-- 保持打开的面板会在下次启动 TraceDraw 时恢复。
+- 保持打开的面板会在下次启动 CD Draw 时恢复。
 - 面板快捷键可切换：在其面板位于前面时按下会隐藏面板。

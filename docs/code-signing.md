@@ -28,7 +28,7 @@ SimplySign cloud with a code from a phone app, which is awkward to
 automate). EV certificates no longer skip the SmartScreen reputation
 (since 2024), so they buy nothing over OV for this.
 
-For TraceDraw, a project by one person in the EU, the free routes are the
+For CD Draw, a project by one person in the EU, the free routes are the
 ones to take: apply to the SignPath Foundation for the installer and the
 portable zip, and publish the MSIX in the Microsoft Store.
 
@@ -54,8 +54,13 @@ time of writing).
   `tracedraw-*-windows-*-setup.exe`, as
   `packaging/windows/signpath/installer.xml` does.
 - Not signed: the uninstaller the installer writes (it is never
-  downloaded, so SmartScreen does not check it) and the macOS and Linux
-  packages.
+  downloaded, so SmartScreen does not check it) and the Linux packages.
+- The macOS app is signed ad hoc by `packaging/macos/build-dmg.sh`
+  (`codesign --sign -`: the helper and the Quick Look extension first, then
+  the bundle), which needs no developer account. Apple silicon then runs
+  it and the bundle verifies, but without a paid developer account it
+  cannot be notarized: the first launch still asks, right-click > Open
+  (macOS 15 or later: System Settings > Privacy & Security > Open Anyway).
 
 Signing runs for version tags (`v*`). Builds of `main` (the nightly) are
 signed too when the repository variable `SIGN_NIGHTLY` is `true`; with
@@ -64,7 +69,7 @@ SignPath that means approving every push, so leave it off there.
 ## SignPath Foundation
 
 1. Make sure the project meets the terms at <https://signpath.org/terms>:
-   an OSI license for everything (TraceDraw is MIT or Apache-2.0), no
+   an OSI license for everything (CD Draw is MIT or Apache-2.0), no
    malware, released, described on its download page, the "Code signing
    policy" section in the README (already there) and multi-factor
    authentication on GitHub and SignPath for everyone in the team roles.
@@ -104,7 +109,7 @@ SignPath that means approving every push, so leave it off there.
 1. Register as an individual developer in Partner Center
    (<https://developer.microsoft.com/microsoft-store/register>, no fee for
    individuals).
-2. Create the app and reserve the name "TraceDraw".
+2. Create the app and reserve the name "CD Draw".
 3. Open the app's Product management > Product identity page and copy
    three values into GitHub variables:
    - `MSIX_IDENTITY_NAME`: Package/Identity/Name (like

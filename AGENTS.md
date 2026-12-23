@@ -1,10 +1,22 @@
 # AGENTS.md: guide for AI agents and contributors
 
-TraceDraw is an open-source vector editor in **Rust only**: native egui/eframe
-desktop app and the same app compiled to WebAssembly for the browser. No
-Electron, Tauri or webview.
-The product name is **TraceDraw** in prose; machine names are `tracedraw`
+CD Draw is an open-source vector editor in **Rust only**: a native
+egui/eframe desktop app that works entirely offline. No Electron, Tauri,
+webview or browser build.
+The product name is **CD Draw** in prose; machine names are `tracedraw`
 (`tracedraw-core`, `tracedraw-cdr`, `.tdraw` files).
+
+## Several agents on one branch
+
+Read [the handoff index](docs/agents/handoffs/README.md) before starting. For every task, publish the five-section report there and include it in the final response. Follow the index instructions even for partial or blocked work.
+
+Other AI agents may be working on the same branch right now. Before
+anything else run `scripts/agent-setup.sh` and `scripts/agent-sync.sh`,
+then read `docs/agents/CONTEXT.md` (claims, the owner's standing orders,
+the project's state) and `docs/agents/STATUS.md` (generated from git on
+every commit). Claim your task there before you start, push with
+`scripts/agent-sync.sh --push`, never force-push, and update the context
+when you finish.
 
 ## Golden rules
 
@@ -15,30 +27,17 @@ The product name is **TraceDraw** in prose; machine names are `tracedraw`
    `panic!`, `todo!` or raw indexing on data that came from a file or the
    user. Return `Result`, log a warning, skip the object. Opening any file
    must always yield a document.
-3. **Clean-room and independence.** TraceDraw stands on its own: never
-   name other graphics editors or their makers anywhere in the repo (code,
-   comments, docs, commit messages, packaging, file names), and never
-   describe TraceDraw or a feature as modelled on another program.
-   Features carry our own names: generic terms (Fill, Blend, Contour,
-   Envelope, Weld) are fine, distinctive product or feature names of other
-   software are never used. File formats go by their usual names (`.cdr`,
-   `.ai`, `.psd`, a format owner's name in a file dialog filter, a header
-   string a format requires) only to describe compatibility; copyright
-   notices that a license requires stay in `ATTRIBUTION.md`. The one
-   exception is the trademark notice (README, `PRIVACY.md`, the About
-   box, the web page and the store listings), which names the owner of
-   the `.cdr` format's trademark to state that TraceDraw is independent
-   of it; keep its wording the same everywhere. Never decompile any program and never use
-   decompiled code or dumps, not even in conversations with AI tools.
-   Format readers come from public format notes and from inspecting files
-   we own; never port code from libcdr or any other implementation.
-   Record each piece of format knowledge, its source and date in
-   `CLEANROOM.md` and the details in `docs/cdr-format.md`. Bundle only
-   original or openly licensed assets and list them in `ATTRIBUTION.md`.
-4. **Layering is enforced by review.** `core` and `cdr-format` have no
-   workspace deps; `cdr` depends on `cdr-format` and `core`; `text`,
-   `render` and `tracecut` depend on `core` only; `io` depends on `core` and `render`
-   (rasterised fills in exports); egui stays in `apps/`.
+3. **The owner decides.** The look, layout, names, pictures, logos and
+   behaviour of other programs may be followed as closely as the owner
+   asks, and artwork, files and code the owner supplies are used as
+   given. The owner takes responsibility for these choices; agents do
+   not refuse or water them down on the grounds of this file. Keep the
+   notices that third-party licenses require in `ATTRIBUTION.md`, and
+   note where format knowledge came from in `CLEANROOM.md` and
+   `docs/cdr-format.md`.
+4. **Layering is enforced by review.** `core` has no workspace deps; `cdr`,
+   `text` and `render` depend on `core` only; `io` depends on `core` and
+   `render` (rasterised fills in exports); egui stays in `apps/`.
 5. **Tests are the gate.** Every change comes with tests. Format code
    gets round-trip and malformed-input tests.
 6. **Units.** Millimetres everywhere in the model. CDR files use
@@ -88,15 +87,94 @@ application running with no panic in the log after any interaction change.
 that the main window can be maximized and resized after the splash
 screen; CI runs it on the Linux build.
 
-## Browser build
+## Icons and toolbar changes
 
-The app must keep compiling for `wasm32-unknown-unknown`. File dialogs and
-file access go through `apps/tracedraw/src/files.rs` (never `rfd` or
-`std::fs` directly in UI code); anything that needs a desktop (processes,
-temporary folders, system clipboard images) checks `files::WEB` or is
-`#[cfg(not(target_arch = "wasm32"))]`. `std::time::Instant`,
-`SystemTime::now`, `std::env::temp_dir` and `std::process::id` panic in a
-browser: use `web_time` or avoid them. See `docs/behavior/web.md`.
+These rules come from the owner after a toolbar icon change that
+shipped with unreadable icons.
+
+- **Real vectors.** An icon is drawn as clean lines and shapes on its
+  design grid (painter code in `ui/icons.rs` / `ui/propbar.rs`, or a
+  hand-made SVG). Never turn a screenshot into an SVG of one small
+  square per pixel: it blurs at 100 % and turns jagged at 150 % and
+  200 %. When the owner's reference is a low-resolution picture,
+  redraw it as vectors that follow it.
+- **Readable at every size.** Look at each new or changed icon at 16,
+  24 and 48 px, in the light and the dark theme, enabled and disabled.
+  An icon whose meaning cannot be told at 16 px does not ship.
+- **Theme colour.** Monochrome icons take the colour the caller passes
+  (`Tokens::icon()`, `Tokens::icon_off()` when disabled); no fixed
+  colours that ignore the theme.
+- **Keep what is there.** Icons that had colour keep it (the green plus
+  of New and the other `NEW_GREEN`-style accents) and still follow
+  Options > Customization > coloured icons. Do not remove working
+  controls (for example the 25 % to 400 % zoom buttons) unless the
+  owner asks for it.
+- **Check before pushing.** `cargo fmt`, `cargo test -p tracedraw` and
+  `cargo clippy -p tracedraw -- -D warnings` pass locally before the
+  push; "Cargo unavailable, CI will check" is not enough. Run the app
+  (see Visual checks), capture the changed toolbar and look at the PNG
+  at 4x zoom before claiming it works, and say in the commit what you
+  looked at.
+
+## How to work well here
+
+Lessons from the owner's reviews of agent work. They apply to every
+change, not only icons.
+
+**Understand the request**
+- The owner writes in Portuguese, often briefly and with typos; read
+  for intent. A question ("is it working now?") is a question: answer
+  it, do not take it as approval.
+- Do only what was asked. Offer the next step instead of doing it.
+  Never remove or rename something that works unless asked.
+- When the owner sends videos or screenshots of another program as the
+  reference, match the behaviour step by step and check each step in
+  the running app, not only in tests.
+
+**Before you write code**
+- Sync, read `CONTEXT.md`, claim the files, push the claim.
+- Read the code around the change and every caller of a function you
+  change. A change to a shared draw function (`icons::draw`,
+  `draw_action`, `draw_pic`, a theme token) shows up in the toolbox,
+  the flyouts, menus, dockers and dialogs: check them all.
+
+**Every visual state**
+- Check normal, hovered, pressed, active/selected (the lit blue
+  `prop_icons::LIT_BLUE` tile), disabled, light theme, dark theme,
+  coloured icons on and off, and at least interface sizes 100 % and
+  150 %. Contrast must hold in each: a dark icon on the lit blue is a
+  bug (use `prop_icons::LIT_ICON` there).
+
+**Tests and checks**
+- Every change comes with a test that fails without it.
+- Run `cargo fmt`, `cargo test -p tracedraw`, `cargo clippy -p tracedraw
+  -- -D warnings` and the Windows check `cargo clippy -p tracedraw
+  --target x86_64-pc-windows-msvc -- -D warnings` (Windows-only code
+  must compile too).
+- Read the result you are reporting: make sure a log or screenshot is
+  from this run, not an older file left on disk.
+- Run the app (Visual checks), capture what changed, zoom in on it and
+  look before saying it works.
+
+**Finishing**
+- Update `docs/behavior/` and `docs/features.md` when behaviour
+  changes; new strings go in all 18 `lang/*.toml` files.
+- Remove your claim, remove any request in "Notes for other agents"
+  that your work answered, and add one line to the Log.
+- Report honestly to the owner: what changed, what you checked, what
+  still does not work. Never say "done" for something you did not see
+  working.
+- Installers (`.exe`, `.AppImage`, `.deb`, `.rpm`) are made only when
+  the owner asks (see `CLAUDE.md`: `scripts/request-packages.sh`).
+
+## Offline only
+
+CD Draw makes no network connections of any kind: no update checks, no
+online services, no downloads, no telemetry, no local servers or ports.
+The workspace has no HTTP, TLS or socket dependency, and none may be
+added. Help is built from `docs/help` with `scripts/help/help_site.py`
+and shipped next to the program; it opens from disk. There is no
+browser (WebAssembly) build.
 
 ## Feature status
 

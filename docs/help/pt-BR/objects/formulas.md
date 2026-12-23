@@ -2,7 +2,7 @@
 
 > *Tradução automática: esta página pode estar atrasada em relação à versão em inglês.*
 
-O TraceDraw monta fórmulas matemáticas: frações, raízes, potências e
+O CD Draw monta fórmulas matemáticas: frações, raízes, potências e
 índices, letras gregas, somatórios e integrais com os seus limites, e
 parênteses que crescem com o que contêm. A fórmula entra como um único objeto
 de curva, por isso imprime nítida em qualquer tamanho e aceita qualquer

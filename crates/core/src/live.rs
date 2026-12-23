@@ -173,6 +173,11 @@ pub enum Effect {
         color: Color,
         /// Keep a gap between the object and the shadow (overprint trick).
         gap: f64,
+        /// The shadow grown this far, millimetres, all round: it shows
+        /// round the object as well as behind it (#4378); not in older
+        /// files.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        expand: f64,
     },
     /// Inner shadow: a soft shadow cast inside the object, as if the
     /// object were a hole in the page lit from the other side of
@@ -274,6 +279,25 @@ pub enum Effect {
         shift_x: f64,
         #[serde(default, skip_serializing_if = "is_zero")]
         shift_y: f64,
+        /// The mosaic's further options (#4624): random gaps, a shift in
+        /// percent, mirrored copies, scale and turn changing across the
+        /// grid, packed gaps and one fill over all the cells. Older files
+        /// have none.
+        #[serde(default, skip_serializing_if = "GridMore::is_default")]
+        more: GridMore,
+    },
+    /// Pattern Along Path, live (#4586): `pattern` (a copy of the pattern
+    /// object in the space this object lives in) laid along this
+    /// object's outline and bent with it, in place of the outline (see
+    /// [`crate::path_pattern`]). `pattern_id` names the pattern object
+    /// while the copy follows it; None, the copy is the effect's own.
+    #[serde(rename = "pathpattern")]
+    PathPattern {
+        pattern: Box<Shape>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pattern_id: Option<crate::ShapeId>,
+        #[serde(default)]
+        options: crate::path_pattern::PathPatternOptions,
     },
     /// Combine, live, on a group: its objects drawn as one curve, welded,
     /// cut, intersected or excluded as `mode` says, in the paint of the
@@ -407,8 +431,18 @@ pub enum Effect {
     /// each fill a point in the group's own space with its colour; the
     /// area the group's lines close around each point is drawn filled
     /// under its objects, following the lines as they change (see
-    /// [`crate::live_paint`]).
-    LivePaint { fills: Vec<(f64, f64, Color)> },
+    /// [`crate::live_paint`]). `outline`: the outline each filled area
+    /// is drawn with (the Area Fill bar's outline when the fill was
+    /// made, #4298). `edges`: each line counts as wide as it is drawn,
+    /// the areas stopping at its inner edge, so a thicker line makes
+    /// them smaller (the bar's "Up to outline edges", #4298).
+    LivePaint {
+        fills: Vec<(f64, f64, Color)>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        outline: Option<crate::style::Stroke>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        edges: bool,
+    },
     /// Halftone: the object as drawn with its other effects (shadows,
     /// glows, overlays) turned into a screen of dots, live. Drawn by the
     /// renderer.
@@ -418,7 +452,9 @@ pub enum Effect {
         /// 0 RGB (red, green and blue light dots, each as large as its
         /// channel), 1 CMYK (cyan, magenta, yellow and black ink dots on
         /// white, screens at 15, 75, 0 and 45 degrees), 2 one colour
-        /// (dots of `color` as large as the darkness).
+        /// (dots of `color` as large as the darkness), 3 the garment's
+        /// colour `color` shows through (dots in the picture's colours, as
+        /// large as they are far from it, none where they match, #4562).
         mode: u8,
         /// Distance between dots, millimetres.
         size: f64,
@@ -434,7 +470,7 @@ pub enum Effect {
         /// Cut the dots by the object's own edge (else whole dots sized by
         /// how much of their cell the object covers).
         clip: bool,
-        /// One colour mode: the dots' colour.
+        /// One colour mode: the dots' colour; garment mode: the garment's.
         color: Color,
     },
     /// Gaussian blur (#1141): the object drawn blurred by `radius` mm.
@@ -1553,6 +1589,16 @@ impl Shape {
     /// warp it to and the objects they add (contours, blends, extrusions)
     /// included. The same as [`Shape::bounds`] without live effects.
     pub fn visual_bounds(&self) -> Rect {
+        // A clip frame draws its frame and what lies inside it: a frame
+        // with live effects of its own (an envelope, an extrusion, #5999)
+        // reaches as far as they draw.
+        if let (true, ShapeKind::ClipFrame { frame, .. }) = (self.effects.is_empty(), &self.kind) {
+            if !frame.effects.is_empty() {
+                let mut f = (**frame).clone();
+                f.transform_by(self.transform);
+                return f.visual_bounds();
+            }
+        }
         if !self.has_live_effects() {
             return self.bounds();
         }
@@ -1562,8 +1608,10 @@ impl Shape {
                     .iter()
                     .filter(|c| !c.is_empty_path())
                     .map(|c| {
+                        // Into the group's parent space, a blend's end and
+                        // path with it (#6650).
                         let mut c = c.clone();
-                        c.transform_by(self.transform);
+                        c.absorb(self.transform);
                         c.visual_bounds()
                     })
                     .reduce(|a, b| a.union(b))
@@ -1935,6 +1983,27 @@ impl Evaluations {
 static EVALUATED: std::sync::LazyLock<std::sync::Mutex<Evaluations>> =
     std::sync::LazyLock::new(Default::default);
 
+mod contour_cache;
+pub use contour_cache::{ContourCache, ContourScope};
+
+/// [`evaluate`] with `symbols` resolving the symbol instances a group
+/// with a live fill holds: the instances' objects close the areas as the
+/// symbol draws them (#5162). A bare instance only knows a placeholder
+/// box, so a live fill beside it spilled past it.
+pub fn evaluate_with(shape: &Shape, symbols: &[crate::document::Symbol]) -> Evaluated {
+    let mut ev = evaluate(shape);
+    let live_paint = shape
+        .effects
+        .iter()
+        .any(|e| matches!(e, Effect::LivePaint { .. }));
+    if live_paint && !symbols.is_empty() && shape.holds_symbol_instance() {
+        if let Some(drawn) = shape.with_symbols_drawn(symbols) {
+            ev.below = evaluate(&drawn).below;
+        }
+    }
+    ev
+}
+
 /// Evaluate every effect of `shape` in order. Geometry effects replace the
 /// main shape's kind with a path; object effects add shapes.
 ///
@@ -1942,7 +2011,21 @@ static EVALUATED: std::sync::LazyLock<std::sync::Mutex<Evaluations>> =
 /// it to draw, to measure and to pick: the evaluations of the latest
 /// shapes are kept, so the same shape is worked out once (#897).
 pub fn evaluate(shape: &Shape) -> Evaluated {
-    if !shape.effects.iter().any(|e| e.draws_from_outline() || e.costly_warp()) {
+    if matches!(shape.effects.as_slice(), [Effect::Contour { .. }]) {
+        if let Some(ev) = contour_cache::evaluate(shape) {
+            return ev;
+        }
+    }
+    // A warp of a group or clip frame bends every object inside it, each
+    // path of each nested level: an envelope on a clip frame holding
+    // layers of groups was worked out again for every band of every frame
+    // (#4799). Kept too.
+    let container = matches!(shape.kind, ShapeKind::Group { .. } | ShapeKind::ClipFrame { .. });
+    if !shape
+        .effects
+        .iter()
+        .any(|e| e.draws_from_outline() || e.costly_warp() || (container && e.warps_outline()))
+    {
         return evaluate_now(shape);
     }
     if let Some(ev) = EVALUATED.lock().ok().and_then(|mut k| k.get(shape)) {
@@ -2188,9 +2271,67 @@ fn warp_pictures(
         }
         _ => {}
     }
+    // An object of a group drawn as the picture its bitmap effects make
+    // (a blurred curve): its outline bends below, and the picture drawn
+    // in its place, made before, goes through the same warp, or the
+    // object is drawn as it was, out of the perspective (#6572). The
+    // picture lies in the object's own space; it is brought back there,
+    // directly while the object's transform keeps straight lines straight
+    // along the axes (a scale and a move), else resampled through the
+    // inverse of its transform: a turned or slanted object (a tilted
+    // oval ring) kept its picture as it was, out of the perspective
+    // (#6572). A picture warped above has its transform anew.
+    let t = parent.map(|p| p * shape.transform);
+    if let (Some(t), Some(fx)) = (t, shape.raster_fx.as_mut()) {
+        let c = t.as_coeffs();
+        let axes = c[1].abs() < 1e-9 && c[2].abs() < 1e-9;
+        if t.determinant().abs() > 1e-12
+            && !fx.png.is_empty()
+            && fx.effects.iter().any(|e| e.visible)
+        {
+            let pic = crate::bitmap_warp::Picture {
+                rect: fx.rect,
+                width_px: fx.width_px,
+                height_px: fx.height_px,
+                png: fx.png.clone(),
+            };
+            let local = f(&pic, t).and_then(|out| {
+                if axes {
+                    Some(crate::bitmap_warp::Picture {
+                        rect: t.inverse().transform_rect_bbox(out.rect),
+                        ..out
+                    })
+                } else {
+                    crate::bitmap_warp::transformed(&out, t.inverse())
+                }
+            });
+            if let Some(out) = local {
+                fx.rect = out.rect;
+                fx.width_px = out.width_px;
+                fx.height_px = out.height_px;
+                fx.png = out.png;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    // How many evaluations this thread worked out (not taken from those
+    // kept).
+    static WORKED_OUT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 fn evaluate_now(shape: &Shape) -> Evaluated {
+    evaluate_now_with_contour(shape, None)
+}
+
+fn evaluate_now_with_contour(
+    shape: &Shape,
+    prepared_contour: Option<contour_cache::PreparedContour<'_>>,
+) -> Evaluated {
+    #[cfg(test)]
+    WORKED_OUT.with(|n| n.set(n.get() + 1));
     let mut main = shape.clone();
     let mut below: Vec<Shape> = Vec::new();
     let mut above: Vec<Shape> = Vec::new();
@@ -2250,9 +2391,15 @@ fn evaluate_now(shape: &Shape) -> Evaluated {
                 } else {
                     std::slice::from_ref(outside)
                 };
+                let rule = area_rule(shape);
                 for &out in sides {
-                    let shapes =
-                        contour(&main, area_rule(shape), &params(out, *to_center && !*both));
+                    let p = params(out, *to_center && !*both);
+                    let shapes = if let Some(prepared) = &prepared_contour {
+                        let paths = prepared.paths(out, || contour_paths(&main, rule, &p));
+                        contour_steps(&main, &p, paths.iter().cloned())
+                    } else {
+                        contour_steps(&main, &p, contour_paths(&main, rule, &p).into_iter())
+                    };
                     if out {
                         // Outermost first so the object stays on top.
                         below.extend(shapes.into_iter().rev());
@@ -2338,7 +2485,52 @@ fn evaluate_now(shape: &Shape) -> Evaluated {
                 bevel,
                 space,
             } => {
-                if let Some(mut body) = extrude_body(
+                // A group: each object in it gets its own body, all toward
+                // the same vanishing point (or along the same vector), the
+                // bodies behind every object of the group (#5206).
+                if let ShapeKind::Group { children } = &main.kind {
+                    let mut leaves = Vec::new();
+                    extrude_leaves(children, main.transform, &mut leaves);
+                    let mut mains = Vec::with_capacity(leaves.len());
+                    let mut turned = false;
+                    for leaf in leaves {
+                        // The vanishing point is kept in the group's space;
+                        // the colour is the object's own.
+                        let mut probe = leaf.clone();
+                        probe.transform = main.transform;
+                        let Some(mut body) = extrude_body(
+                            &probe,
+                            *depth,
+                            *vanishing,
+                            *amount,
+                            (*shade_from, *shade_to, *solid),
+                            (*light_angle, *light_intensity),
+                            *kind,
+                            *on_object,
+                        ) else {
+                            mains.push(leaf);
+                            continue;
+                        };
+                        body.bevel = *bevel;
+                        body.solid = space.clone();
+                        let faces = body.faces(&leaf);
+                        below.extend(faces.below);
+                        above.extend(faces.above);
+                        match faces.main {
+                            Some(m) => {
+                                turned = true;
+                                mains.push(m);
+                            }
+                            None => mains.push(leaf),
+                        }
+                    }
+                    // Turned in space or bevelled: the objects are drawn
+                    // as their bodies place them.
+                    if turned {
+                        main.kind = ShapeKind::Group { children: mains };
+                        main.transform = Affine::IDENTITY;
+                    }
+                } else if let Some(mut body) = extrude_body(
                     &main,
                     *depth,
                     *vanishing,
@@ -2388,11 +2580,16 @@ fn evaluate_now(shape: &Shape) -> Evaluated {
             e @ Effect::Bevel { .. } => {
                 above.extend(bevel(&main, e));
             }
-            Effect::BlockShadow { offset, color, gap } => {
+            Effect::BlockShadow {
+                offset,
+                color,
+                gap,
+                expand,
+            } => {
                 // Cast by all the object draws, and beneath all of it
                 // (#2218).
                 let cast = cast_area(&main, area_rule(shape), below.iter().chain(&above));
-                let shadow = block_shadow(&main, cast, *offset, *color, *gap);
+                let shadow = block_shadow(&main, cast, *offset, *color, *gap, *expand);
                 below.splice(0..0, shadow);
             }
             // Mirrored last, whatever its place in the list: the copies
@@ -2401,6 +2598,16 @@ fn evaluate_now(shape: &Shape) -> Evaluated {
             // Copied after the others too, so each copy carries them.
             Effect::Transform { .. } => {}
             Effect::Grid { .. } => {}
+            Effect::PathPattern {
+                pattern, options, ..
+            } => {
+                if let Some(laid) = crate::path_pattern::apply(&main, pattern, options) {
+                    if options.show_path {
+                        below.push(main.clone());
+                    }
+                    main = laid;
+                }
+            }
             Effect::ColorOverlay { color, opacity } => {
                 above.extend(overlay(&main, Fill::Solid(*color), *color, *opacity));
             }
@@ -2433,8 +2640,17 @@ fn evaluate_now(shape: &Shape) -> Evaluated {
             } => {
                 above.extend(crate::tiles::tiles_group(&main, *preset, *width, *color));
             }
-            Effect::LivePaint { fills } => {
-                below.extend(crate::live_paint::paint_shapes(&main, fills));
+            Effect::LivePaint {
+                fills,
+                outline,
+                edges,
+            } => {
+                below.extend(crate::live_paint::paint_shapes_with(
+                    &main,
+                    fills,
+                    outline.as_ref(),
+                    *edges,
+                ));
             }
             Effect::Scribble {
                 angle,
@@ -2517,7 +2733,18 @@ fn evaluate_now(shape: &Shape) -> Evaluated {
                 .chain(&above)
                 .fold(main.bounds(), |r, s| r.union(s.bounds()));
             let maps = grid_maps(effect, cell);
+            let before = below.len();
+            let original = main.clone();
             copy_under(&maps, false, &mut below, &main, &mut above);
+            if let Effect::Grid { more, .. } = effect {
+                if more.link_styles && !maps.is_empty() {
+                    let whole = below.iter().fold(main.bounds(), |r, s| r.union(s.bounds()));
+                    let own = original.bounds();
+                    let added = below.len() - before;
+                    link_grid_fills(&original, own, whole, &mut below[..added]);
+                    link_grid_fills(&original, own, whole, std::slice::from_mut(&mut main));
+                }
+            }
         }
     }
     for effect in &shape.effects {
@@ -2943,7 +3170,7 @@ pub fn break_apart(shape: &Shape, mut next_id: impl FnMut() -> crate::ShapeId) -
     let ev = evaluate(shape);
     let mut out = Vec::new();
     for mut s in ev.below {
-        s.id = next_id();
+        fresh_ids(&mut s, &mut next_id);
         s.effects.clear();
         out.push(s);
     }
@@ -2951,11 +3178,41 @@ pub fn break_apart(shape: &Shape, mut next_id: impl FnMut() -> crate::ShapeId) -
     m.effects.clear();
     out.push(m);
     for mut s in ev.above {
-        s.id = next_id();
+        fresh_ids(&mut s, &mut next_id);
         s.effects.clear();
         out.push(s);
     }
     out
+}
+
+/// A new id for a copy and for every object inside it (group members, a
+/// clip frame's frame and contents): the copies of a symmetry or a
+/// transform of a group held the original's members under their ids, so
+/// after Break Symmetry Link every copy's member was the same object to
+/// picking and to the boxes measured for drawing, and all but one could
+/// not be picked or vanished when the view moved (#5250).
+fn fresh_ids(s: &mut Shape, next_id: &mut impl FnMut() -> crate::ShapeId) {
+    let old = s.id;
+    s.id = next_id();
+    match &mut s.kind {
+        ShapeKind::Group { children } => {
+            for c in children {
+                fresh_ids(c, next_id);
+            }
+        }
+        ShapeKind::ClipFrame { frame, contents } => {
+            // An old file's frame shares the clip frame's id: kept so.
+            if frame.id == old {
+                frame.id = s.id;
+            } else {
+                fresh_ids(frame, next_id);
+            }
+            for c in contents {
+                fresh_ids(c, next_id);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn mix(a: Color, b: Color, t: f64, mode: u8) -> Color {
@@ -3149,6 +3406,161 @@ fn place_copy(s: &Shape, m: Affine, scale_strokes: bool) -> Shape {
     s
 }
 
+/// How a Grid's scale or turn changes across its cells (#4624): every
+/// copy the same (`Uniform`), growing from the first row to the last,
+/// from the first column to the last, along the diagonal from the top
+/// left cell, or at random. The object's own cell never changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GridRamp {
+    #[default]
+    Uniform,
+    TopToBottom,
+    LeftToRight,
+    Diagonal,
+    Random,
+}
+
+impl GridRamp {
+    pub const ALL: [GridRamp; 5] = [
+        GridRamp::Uniform,
+        GridRamp::TopToBottom,
+        GridRamp::LeftToRight,
+        GridRamp::Diagonal,
+        GridRamp::Random,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            GridRamp::Uniform => "layer_fx.ramp_uniform",
+            GridRamp::TopToBottom => "layer_fx.ramp_top_bottom",
+            GridRamp::LeftToRight => "layer_fx.ramp_left_right",
+            GridRamp::Diagonal => "layer_fx.ramp_diagonal",
+            GridRamp::Random => "layer_fx.ramp_random",
+        }
+    }
+}
+
+/// Mirror bits of [`GridMore::mirror`]: every other column turned over
+/// left to right, every other row top to bottom, every other column top
+/// to bottom, every other row left to right. The four make sixteen ways.
+pub const GRID_MIRROR_COLS_X: u8 = 1;
+pub const GRID_MIRROR_ROWS_Y: u8 = 2;
+pub const GRID_MIRROR_COLS_Y: u8 = 4;
+pub const GRID_MIRROR_ROWS_X: u8 = 8;
+
+/// A Grid effect's further options (#4624).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GridMore {
+    /// Each gap between two columns, and between two rows, grows by a
+    /// random share of this many mm (the same for one `seed`).
+    pub gap_random: f64,
+    /// The shifts of every other row and column are percent of the
+    /// cell's width and height instead of mm.
+    pub shift_relative: bool,
+    /// Which copies are mirrored (the `GRID_MIRROR_*` bits).
+    pub mirror: u8,
+    /// How the copies' scale changes across the grid, up to `scale_to`
+    /// percent.
+    pub scale_mode: GridRamp,
+    pub scale_to: f64,
+    /// How the copies turn across the grid, up to `rotate_to` degrees.
+    pub rotate_mode: GridRamp,
+    pub rotate_to: f64,
+    /// The seed of the random gaps, scales and turns.
+    pub seed: u32,
+    /// Smaller copies close up to their neighbours: the columns (scale
+    /// left to right) or rows (top to bottom) take the copies' scaled
+    /// size. Not with a turn, nor with the other scale ways.
+    pub minimize_gaps: bool,
+    /// A fountain fill runs once over the whole mosaic instead of again
+    /// in every cell.
+    pub link_styles: bool,
+}
+
+impl Default for GridMore {
+    fn default() -> Self {
+        GridMore {
+            gap_random: 0.0,
+            shift_relative: false,
+            mirror: 0,
+            scale_mode: GridRamp::Uniform,
+            scale_to: 100.0,
+            rotate_mode: GridRamp::Uniform,
+            rotate_to: 0.0,
+            seed: 0,
+            minimize_gaps: false,
+            link_styles: false,
+        }
+    }
+}
+
+impl GridMore {
+    pub fn is_default(&self) -> bool {
+        *self == GridMore::default()
+    }
+}
+
+/// A number from 0 to 1 for cell (`a`, `b`), the same for one seed and
+/// salt.
+fn grid_random(seed: u32, a: u32, b: u32, salt: u32) -> f64 {
+    let mut z = (u64::from(seed) << 32 | u64::from(a) << 16 | u64::from(b))
+        ^ (u64::from(salt).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+    (z >> 11) as f64 / (1u64 << 53) as f64
+}
+
+/// How far along `mode` cell (`col`, `row`) of a `cols` × `rows` grid
+/// is: 0 at the start, 1 at the end.
+fn ramp_share(mode: GridRamp, col: u32, row: u32, cols: u32, rows: u32, rnd: f64) -> f64 {
+    let part = |i: u32, n: u32| if n > 1 { f64::from(i) / f64::from(n - 1) } else { 0.0 };
+    match mode {
+        GridRamp::Uniform => 1.0,
+        GridRamp::TopToBottom => part(row, rows),
+        GridRamp::LeftToRight => part(col, cols),
+        GridRamp::Diagonal => part(col + row, cols + rows - 1),
+        GridRamp::Random => rnd,
+    }
+}
+
+/// The scale (a factor) and turn (degrees) of cell (`col`, `row`) of a
+/// Grid effect; the object's own cell keeps 1 and 0.
+pub fn grid_cell_scale_turn(e: &Effect, col: u32, row: u32) -> (f64, f64) {
+    let Effect::Grid { more, .. } = e else {
+        return (1.0, 0.0);
+    };
+    if col == 0 && row == 0 {
+        return (1.0, 0.0);
+    }
+    let (cols, rows) = grid_size(e);
+    let fin = |v: f64, d: f64| if v.is_finite() { v } else { d };
+    let to = fin(more.scale_to, 100.0).clamp(1.0, 1000.0) / 100.0;
+    let rs = grid_random(more.seed, col, row, 1);
+    let scale = 1.0 + (to - 1.0) * ramp_share(more.scale_mode, col, row, cols, rows, rs);
+    let rr = grid_random(more.seed, col, row, 2);
+    let turn = fin(more.rotate_to, 0.0).clamp(-3600.0, 3600.0)
+        * ramp_share(more.rotate_mode, col, row, cols, rows, rr);
+    (scale, turn)
+}
+
+/// Whether cell (`col`, `row`) is turned over left to right and top to
+/// bottom.
+pub fn grid_cell_mirror(e: &Effect, col: u32, row: u32) -> (bool, bool) {
+    let Effect::Grid { more, .. } = e else {
+        return (false, false);
+    };
+    let m = more.mirror;
+    let odd_c = col % 2 == 1;
+    let odd_r = row % 2 == 1;
+    let fx = (m & GRID_MIRROR_COLS_X != 0 && odd_c) ^ (m & GRID_MIRROR_ROWS_X != 0 && odd_r);
+    let fy = (m & GRID_MIRROR_ROWS_Y != 0 && odd_r) ^ (m & GRID_MIRROR_COLS_Y != 0 && odd_c);
+    (fx, fy)
+}
+
 /// The most cells a Grid effect has on a side.
 pub const MAX_GRID_SIDE: u32 = 100;
 /// The most cells a Grid effect has in all.
@@ -3168,23 +3580,65 @@ pub fn grid_size(e: &Effect) -> (u32, u32) {
 
 /// Where cell (`col`, `row`) of a Grid effect is moved from the object's
 /// own place, for an object whose box is `cell` (page space, y up: rows
-/// go down).
+/// go down): the move of the cell's centre.
 pub fn grid_offset(e: &Effect, cell: Rect, col: u32, row: u32) -> Vec2 {
     let Effect::Grid {
         gap_x,
         gap_y,
         shift_x,
         shift_y,
+        more,
         ..
-    } = *e
+    } = e
     else {
         return Vec2::ZERO;
     };
     let fin = |v: f64| if v.is_finite() { v } else { 0.0 };
-    let step_x = cell.width() + fin(gap_x);
-    let step_y = cell.height() + fin(gap_y);
-    let dx = f64::from(col) * step_x + if row % 2 == 1 { fin(shift_x) } else { 0.0 };
-    let dy = f64::from(row) * step_y + if col % 2 == 1 { fin(shift_y) } else { 0.0 };
+    let (w, h) = (cell.width(), cell.height());
+    let rnd = fin(more.gap_random).max(0.0);
+    // Smaller copies close up: a column (or row) takes the scaled size.
+    let packed = more.minimize_gaps && fin(more.rotate_to) == 0.0;
+    let col_size = |c: u32| {
+        if packed && more.scale_mode == GridRamp::LeftToRight {
+            grid_cell_scale_turn(e, c, 0).0
+        } else {
+            1.0
+        }
+    };
+    let row_size = |r: u32| {
+        if packed && more.scale_mode == GridRamp::TopToBottom {
+            grid_cell_scale_turn(e, 0, r).0
+        } else {
+            1.0
+        }
+    };
+    let col_scale = |c: u32| if c == 0 { 1.0 } else { col_size(c) };
+    let row_scale = |r: u32| if r == 0 { 1.0 } else { row_size(r) };
+    let mut dx = 0.0;
+    for k in 0..col {
+        dx += w * (col_scale(k) + col_scale(k + 1)) / 2.0 + fin(*gap_x);
+        if rnd > 0.0 {
+            dx += rnd * grid_random(more.seed, k + 1, 0, 3);
+        }
+    }
+    let mut dy = 0.0;
+    for k in 0..row {
+        dy += h * (row_scale(k) + row_scale(k + 1)) / 2.0 + fin(*gap_y);
+        if rnd > 0.0 {
+            dy += rnd * grid_random(more.seed, 0, k + 1, 4);
+        }
+    }
+    let (sx, sy) = if more.shift_relative {
+        (fin(*shift_x) / 100.0 * w, fin(*shift_y) / 100.0 * h)
+    } else {
+        (fin(*shift_x), fin(*shift_y))
+    };
+    if row % 2 == 1 {
+        dx += sx;
+    }
+    if col % 2 == 1 {
+        dy += sy;
+    }
     Vec2::new(dx, -dy)
 }
 
@@ -3206,8 +3660,9 @@ pub fn grid_cell(shape: &Shape) -> Option<Rect> {
         .then_some(r)
 }
 
-/// The page moves of a Grid effect's copies (every cell but the object's
-/// own), row by row, for an object whose box is `cell`.
+/// The page maps of a Grid effect's copies (every cell but the object's
+/// own), row by row, for an object whose box is `cell`: each cell moved,
+/// and turned, scaled and mirrored about its centre (#4624).
 pub fn grid_maps(e: &Effect, cell: Rect) -> Vec<Affine> {
     let ok = [cell.x0, cell.y0, cell.x1, cell.y1]
         .iter()
@@ -3216,16 +3671,45 @@ pub fn grid_maps(e: &Effect, cell: Rect) -> Vec<Affine> {
         return Vec::new();
     }
     let (cols, rows) = grid_size(e);
+    let c0 = cell.center().to_vec2();
     let mut out = Vec::with_capacity((cols * rows) as usize);
     for r in 0..rows {
         for c in 0..cols {
             if r == 0 && c == 0 {
                 continue;
             }
-            out.push(Affine::translate(grid_offset(e, cell, c, r)));
+            let (scale, turn) = grid_cell_scale_turn(e, c, r);
+            let (fx, fy) = grid_cell_mirror(e, c, r);
+            let mirror = Affine::scale_non_uniform(
+                if fx { -1.0 } else { 1.0 },
+                if fy { -1.0 } else { 1.0 },
+            );
+            let local = Affine::rotate(turn.to_radians()) * Affine::scale(scale) * mirror;
+            let m = Affine::translate(c0 + grid_offset(e, cell, c, r))
+                * local
+                * Affine::translate(-c0);
+            out.push(m);
         }
     }
     out
+}
+
+/// Linked styles (#4624): the fountain fill of `original` (whose page
+/// box is `own`) laid once over `whole`, the mosaic's box, and each
+/// shape of `copies` given the part of it under it.
+fn link_grid_fills(original: &Shape, own: Rect, whole: Rect, copies: &mut [Shape]) {
+    if !matches!(original.fill, Fill::Fountain(_)) || own == whole {
+        return;
+    }
+    for s in copies.iter_mut() {
+        if !matches!(s.kind, ShapeKind::Group { .. } | ShapeKind::ClipFrame { .. })
+            && matches!(s.fill, Fill::Fountain(_))
+        {
+            let mut f = original.fill.clone();
+            f.keep_in_place(whole, s.bounds());
+            s.fill = f;
+        }
+    }
 }
 
 fn is_false(v: &bool) -> bool {
@@ -3374,17 +3858,9 @@ fn group_area(shape: &Shape) -> BezPath {
     let ShapeKind::Group { children } = &shape.kind else {
         return shape.local_path();
     };
-    let mut acc = BezPath::new();
-    for c in children {
-        let part = crate::shaping::overlay_with(
-            &opaque_or_page_path(c),
-            &BezPath::new(),
-            crate::shaping::Op::Weld,
-            area_rule(c),
-        );
-        acc = crate::shaping::overlay(&acc, &part, crate::shaping::Op::Weld);
-    }
-    acc
+    let parts: Vec<(BezPath, crate::shaping::FillRule)> =
+        children.iter().map(|c| (opaque_or_page_path(c), area_rule(c))).collect();
+    crate::shaping::weld_all(&parts)
 }
 
 /// The outline of a picture with transparency: round its opaque pixels
@@ -3406,17 +3882,15 @@ fn opaque_or_page_path(shape: &Shape) -> BezPath {
     }
 }
 
-fn contour(shape: &Shape, rule: crate::shaping::FillRule, p: &ContourParams) -> Vec<Shape> {
+fn contour_paths(shape: &Shape, rule: crate::shaping::FillRule, p: &ContourParams) -> Vec<BezPath> {
     let to_page = shape.transform;
     let to_local = if to_page.determinant().abs() > 1e-12 {
         to_page.inverse()
     } else {
         return Vec::new();
     };
-    // A group: its objects' area as one, read even-odd as the union is,
-    // and the look of the first object in it (#3245).
+    // A group's objects supply one even-odd area (#3245).
     let group = matches!(shape.kind, ShapeKind::Group { .. });
-    let picture = matches!(shape.kind, ShapeKind::Bitmap { .. });
     let alpha = opaque_area(shape);
     let (base, rule) = if group {
         (to_page * group_area(shape), crate::shaping::FillRule::EvenOdd)
@@ -3425,13 +3899,6 @@ fn contour(shape: &Shape, rule: crate::shaping::FillRule, p: &ContourParams) -> 
     } else {
         (to_page * shape.local_path(), rule)
     };
-    let style = if group {
-        group_style(shape).unwrap_or(shape)
-    } else {
-        shape
-    };
-    let from_fill = style.fill.preview_color().unwrap_or(Color::WHITE);
-    let from_outline = style.stroke.as_ref().map(|s| s.color);
     let sign = if p.outside && !p.to_center { 1.0 } else { -1.0 };
     let offset = if p.offset.is_finite() {
         p.offset.abs().max(1e-3)
@@ -3450,17 +3917,25 @@ fn contour(shape: &Shape, rule: crate::shaping::FillRule, p: &ContourParams) -> 
             .iter()
             .any(|e| matches!(e, PathEl::ClosePath))
         && has_loose_end(&base);
-    let step_path = |d: f64| {
+    // Each step is kept within a tenth of its distance from the step
+    // before it, so close steps don't waver into each other (#5351).
+    let step_path = |d: f64, gap: f64| {
         if open {
             crate::shaping::open_offset_band(&base, d, p.corners)
         } else {
-            crate::shaping::offset_filled(&base, sign * d, p.corners, rule)
+            crate::shaping::offset_step(&base, sign * d, gap, p.corners, rule)
         }
     };
     let mut paths = Vec::new();
     if p.to_center && !open {
         for i in 1..=MAX_CONTOUR_STEPS {
-            let q = crate::shaping::offset_filled(&base, sign * offset * i as f64, p.corners, rule);
+            let q = crate::shaping::offset_step(
+                &base,
+                sign * offset * i as f64,
+                offset,
+                p.corners,
+                rule,
+            );
             if q.elements().is_empty() {
                 break;
             }
@@ -3469,18 +3944,36 @@ fn contour(shape: &Shape, rule: crate::shaping::FillRule, p: &ContourParams) -> 
     } else {
         let n = p.steps.clamp(1, MAX_CONTOUR_STEPS);
         let total = offset * n as f64;
+        let mut before = 0.0;
         for i in 1..=n {
             let d = total * accelerate(i as f64 / n as f64, p.accel_objects);
-            let q = step_path(d);
+            let q = step_path(d, d - before);
+            before = d;
             if q.elements().is_empty() {
                 break;
             }
             paths.push(to_local * q);
         }
     }
+    paths
+}
+
+fn contour_steps(
+    shape: &Shape,
+    p: &ContourParams,
+    paths: impl ExactSizeIterator<Item = BezPath>,
+) -> Vec<Shape> {
+    let group = matches!(shape.kind, ShapeKind::Group { .. });
+    let picture = matches!(shape.kind, ShapeKind::Bitmap { .. });
+    let style = if group {
+        group_style(shape).unwrap_or(shape)
+    } else {
+        shape
+    };
+    let from_fill = style.fill.preview_color().unwrap_or(Color::WHITE);
+    let from_outline = style.stroke.as_ref().map(|s| s.color);
     let n = paths.len().max(1) as f64;
     paths
-        .into_iter()
         .enumerate()
         .map(|(i, path)| {
             let t = accelerate((i + 1) as f64 / n, p.accel_colors);
@@ -3609,35 +4102,42 @@ fn blend(
     // by an even share and keeps its shape. Mixed point by point, as two
     // different outlines are, the steps shrank toward the middle and
     // turned unevenly, the first and last most of all (#1260).
+    // Nodes given in each object's own space that pair the copies node
+    // for node (the same nodes of the one outline) change nothing: two
+    // copies of one outline so paired, the second turned, shrank toward
+    // the middle of a blend along a path (#5111). Other pairings twist
+    // the steps (#597).
     let local = start.local_path();
+    let same_nodes = options.map_nodes.is_none_or(|m| {
+        m.start
+            .iter()
+            .zip(&m.end)
+            .all(|(p, q)| (*p - *q).hypot() < 1e-6)
+    });
     let turned =
-        (nodes.is_none() && local == end.local_path()).then(|| local.bounding_box().center());
-    let fa = start.fill.preview_color();
-    let fb = end.fill.preview_color();
+        (same_nodes && local == end.local_path()).then(|| local.bounding_box().center());
+    // A group blended as one outline is coloured as its objects are:
+    // the group itself has no fill or outline, so its steps drew nothing
+    // and the blend showed only in Wireframe (#6617).
+    let (sa, sb) = (blend_style(start), blend_style(end));
+    let fa = sa.fill.preview_color();
+    let fb = sb.fill.preview_color();
     // An outline on one object only: the steps take it, so a blend from
     // an object without an outline to an outlined one draws every step
     // outlined (they drew none when the start had none).
-    let stroke = start.stroke.clone().or_else(|| end.stroke.clone());
-    let ca = start
+    let stroke = sa.stroke.clone().or_else(|| sb.stroke.clone());
+    let ca = sa.stroke.as_ref().or(sb.stroke.as_ref()).map(|s| s.color);
+    let cb = sb.stroke.as_ref().or(sa.stroke.as_ref()).map(|s| s.color);
+    let wa = sa
         .stroke
         .as_ref()
-        .or(end.stroke.as_ref())
-        .map(|s| s.color);
-    let cb = end
-        .stroke
-        .as_ref()
-        .or(start.stroke.as_ref())
-        .map(|s| s.color);
-    let wa = start
-        .stroke
-        .as_ref()
-        .or(end.stroke.as_ref())
+        .or(sb.stroke.as_ref())
         .map(|s| s.width)
         .unwrap_or(0.0);
-    let wb = end
+    let wb = sb
         .stroke
         .as_ref()
-        .or(start.stroke.as_ref())
+        .or(sa.stroke.as_ref())
         .map(|s| s.width)
         .unwrap_or(0.0);
     let ba = a.bounding_box();
@@ -3716,7 +4216,13 @@ fn blend(
             .iter()
             .any(|e| matches!(e, PathEl::ClosePath));
         s.kind = ShapeKind::Path { path: geo, closed };
-        if let (Some(x), Some(y)) = (fa, fb) {
+        s.fill = sa.fill.clone();
+        if let Some(f) = blend_fountains(&sa.fill, &sb.fill, tc as f32, options.color_blend) {
+            // Two fountain fills: each step a fountain between them, not
+            // one flat colour (#5111: steps between two balls shaded by
+            // radial fountains drew as flat discs).
+            s.fill = Fill::Fountain(f);
+        } else if let (Some(x), Some(y)) = (fa, fb) {
             s.fill = Fill::Solid(blend_color(x, y, tc as f32, options.color_blend));
         }
         if let (Some(st), Some(x), Some(y)) = (&mut s.stroke, ca, cb) {
@@ -3731,6 +4237,135 @@ fn blend(
         out.push(s);
     }
     out
+}
+
+/// The fill of a blend step `t` of the way from a fountain fill `a` to
+/// a fountain fill `b` of the same kind and number of colours: each
+/// colour, its place and opacity mixed, the angle, centre and edge pad
+/// too (#5111). Other pairs with a fountain: [`blend_fountain_mixed`].
+fn blend_fountains(
+    a: &Fill,
+    b: &Fill,
+    t: f32,
+    how: ColorBlend,
+) -> Option<crate::style::Fountain> {
+    let (Fill::Fountain(fa), Fill::Fountain(fb)) = (a, b) else {
+        return blend_fountain_mixed(a, b, t, how);
+    };
+    if fa.kind != fb.kind
+        || fa.stops.len() != fb.stops.len()
+        || fa.stops.is_empty()
+        || fa.handles.is_some() != fb.handles.is_some()
+    {
+        return blend_fountain_mixed(a, b, t, how);
+    }
+    let tf = f64::from(t);
+    let mix = |x: f64, y: f64| x + (y - x) * tf;
+    let mut f = fa.clone();
+    for (s, e) in f.stops.iter_mut().zip(&fb.stops) {
+        s.color = blend_color(s.color, e.color, t, how);
+        s.pos = mix(s.pos, e.pos);
+        s.opacity += (e.opacity - s.opacity) * t;
+    }
+    f.angle = mix(fa.angle, fb.angle);
+    f.offset = Point::new(mix(fa.offset.x, fb.offset.x), mix(fa.offset.y, fb.offset.y));
+    f.edge_pad = mix(fa.edge_pad, fb.edge_pad);
+    if let (Some(ha), Some(hb)) = (fa.handles, fb.handles) {
+        let lp = |p: Point, q: Point| Point::new(mix(p.x, q.x), mix(p.y, q.y));
+        f.handles = Some(crate::style::FountainHandles {
+            start: lp(ha.start, hb.start),
+            end: lp(ha.end, hb.end),
+            skew: lp(ha.skew, hb.skew),
+        });
+    }
+    Some(f)
+}
+
+/// [`blend_fountains`] for the other pairs with a fountain in them
+/// (#5039): two fountains of different kinds or numbers of colours, or a
+/// fountain and a flat colour. Each is taken as plain stops run once
+/// (a flat colour as the fountain's stops all in that colour), the stops
+/// of both are read at every place either has one and mixed, and the
+/// steps take the shape of the fill (kind, angle, centre, handles) of
+/// the nearer end, mixed when the two are of one kind. A fill of colour
+/// points, or no fountain at all: `None`.
+fn blend_fountain_mixed(
+    a: &Fill,
+    b: &Fill,
+    t: f32,
+    how: ColorBlend,
+) -> Option<crate::style::Fountain> {
+    use crate::style::{Fountain, FountainKind, Stop};
+    let plain = |f: &Fill| match f {
+        Fill::Fountain(x) if x.kind != FountainKind::Points && !x.stops.is_empty() => {
+            Some(x.to_plain(64))
+        }
+        _ => None,
+    };
+    let flat = |f: &Fill, like: &Fountain| match f {
+        Fill::Solid(c) => {
+            let mut x = like.clone();
+            for s in &mut x.stops {
+                s.color = *c;
+                s.opacity = 1.0;
+            }
+            Some(x)
+        }
+        _ => None,
+    };
+    let (pa, pb) = match (plain(a), plain(b)) {
+        (Some(x), Some(y)) => (x, y),
+        (Some(x), None) => {
+            let y = flat(b, &x)?;
+            (x, y)
+        }
+        (None, Some(y)) => {
+            let x = flat(a, &y)?;
+            (x, y)
+        }
+        (None, None) => return None,
+    };
+    let tf = f64::from(t.clamp(0.0, 1.0));
+    let mix = |x: f64, y: f64| x + (y - x) * tf;
+    let mut places: Vec<f64> = pa
+        .stops
+        .iter()
+        .chain(&pb.stops)
+        .map(|s| s.pos.clamp(0.0, 1.0))
+        .filter(|p| p.is_finite())
+        .collect();
+    places.push(0.0);
+    places.push(1.0);
+    places.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
+    places.dedup_by(|x, y| (*x - *y).abs() < 1e-6);
+    let (sa, sb) = (pa.blended_stops(), pb.blended_stops());
+    let stops: Vec<Stop> = places
+        .iter()
+        .map(|p| {
+            let (x, y) = (pa.sample_blended(&sa, *p), pb.sample_blended(&sb, *p));
+            Stop {
+                pos: *p,
+                color: blend_color(x.color, y.color, t, how),
+                mid: 0.5,
+                opacity: x.opacity + (y.opacity - x.opacity) * t,
+            }
+        })
+        .collect();
+    let mut f = if tf < 0.5 { pa.clone() } else { pb.clone() };
+    if pa.kind == pb.kind {
+        f.angle = mix(pa.angle, pb.angle);
+        f.offset = Point::new(mix(pa.offset.x, pb.offset.x), mix(pa.offset.y, pb.offset.y));
+        if let (Some(ha), Some(hb)) = (pa.handles, pb.handles) {
+            let lp = |p: Point, q: Point| Point::new(mix(p.x, q.x), mix(p.y, q.y));
+            f.handles = Some(crate::style::FountainHandles {
+                start: lp(ha.start, hb.start),
+                end: lp(ha.end, hb.end),
+                skew: lp(ha.skew, hb.skew),
+            });
+        }
+    }
+    f.stops = stops;
+    Some(f)
 }
 
 /// Where a step `to` of the way along a blend's path goes: the
@@ -3760,6 +4395,25 @@ fn spine_place(
         }
     }
     Some(Affine::translate(pos.to_vec2()) * Affine::rotate(ang))
+}
+
+/// Where a blend's step takes its fill and outline from: the object
+/// itself, or for a group (which has neither) its first object with a
+/// fill, else its first object.
+fn blend_style(s: &Shape) -> std::borrow::Cow<'_, Shape> {
+    if !matches!(s.kind, ShapeKind::Group { .. }) {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let mut leaves = Vec::new();
+    page_leaves(s, Affine::IDENTITY, &mut leaves);
+    let pick = leaves
+        .iter()
+        .position(|l| !matches!(l.fill, Fill::None))
+        .unwrap_or(0);
+    match leaves.into_iter().nth(pick) {
+        Some(l) => std::borrow::Cow::Owned(l),
+        None => std::borrow::Cow::Borrowed(s),
+    }
 }
 
 /// The objects of `s` that draw, in page space: a group's at any depth
@@ -4116,6 +4770,25 @@ impl BlendOptions {
     }
 }
 
+/// The objects of a group an extrusion of the group builds bodies for,
+/// each with its transform to the group's parent: the objects of nested
+/// groups too; pictures and clip frames are left out (#5206).
+fn extrude_leaves(children: &[Shape], to: Affine, out: &mut Vec<Shape>) {
+    for c in children {
+        let t = to * c.transform;
+        match &c.kind {
+            ShapeKind::Group { children } => extrude_leaves(children, t, out),
+            ShapeKind::Bitmap { .. } | ShapeKind::ClipFrame { .. } => {}
+            _ => {
+                let mut leaf = c.clone();
+                leaf.transform = t;
+                leaf.effects.clear();
+                out.push(leaf);
+            }
+        }
+    }
+}
+
 /// The body an extrude effect on `main` describes (older files: Back
 /// parallel, or Small back with a vanishing point). `None` for a body
 /// that needs a vanishing point and has none.
@@ -4178,6 +4851,75 @@ fn one_level() -> u8 {
     1
 }
 
+/// A piece's part of a bevel's band (`None`: the whole band), its lit
+/// half-plane and its toned wedges (see [`bevel`]).
+type BevelLight = (Option<BezPath>, BezPath, Vec<(BezPath, f64)>);
+
+/// The pieces a bevel lights one by one: each outline of `path` not
+/// lying inside another (a letter, with its holes), the part of the
+/// band it takes (`None` for an object of one piece, which takes the
+/// whole band) and the box it is lit round. The band of a piece reaches
+/// `width` past its outline for the emboss and centre styles; a piece
+/// takes no part of the band an earlier one took.
+fn bevel_pieces(path: &BezPath, style: u8, width: f64) -> Vec<(Option<BezPath>, Rect)> {
+    let subs: Vec<BezPath> = crate::effects::subpaths(path)
+        .into_iter()
+        .filter(|(p, _)| p.elements().len() > 1)
+        .map(|(p, _)| p)
+        .collect();
+    let start = |p: &BezPath| match p.elements().first() {
+        Some(PathEl::MoveTo(q)) => Some(*q),
+        _ => None,
+    };
+    let outlines: Vec<&BezPath> = subs
+        .iter()
+        .enumerate()
+        .filter(|(i, p)| {
+            let Some(q) = start(p) else {
+                return false;
+            };
+            !subs
+                .iter()
+                .enumerate()
+                .any(|(j, o)| {
+                    j != *i
+                        && o.winding(q) != 0
+                        && o.bounding_box().area() > p.bounding_box().area()
+                })
+        })
+        .map(|(_, p)| p)
+        .collect();
+    if outlines.len() <= 1 {
+        let b = path.bounding_box();
+        let b = if style == 0 { b } else { b.inflate(width, width) };
+        return vec![(None, b)];
+    }
+    let mut taken: Option<BezPath> = None;
+    let mut out = Vec::new();
+    for o in outlines {
+        let reach = if style == 0 { 0.0 } else { width * 1.01 + 1e-3 };
+        let mut region = if reach > 0.0 {
+            crate::shaping::offset(o, reach)
+        } else {
+            o.clone()
+        };
+        if let Some(t) = &taken {
+            region = crate::shaping::overlay(&region, t, crate::shaping::Op::Trim);
+        }
+        if region.elements().is_empty() {
+            continue;
+        }
+        taken = Some(match taken {
+            Some(t) => crate::shaping::overlay(&t, &region, crate::shaping::Op::Weld),
+            None => region.clone(),
+        });
+        let b = o.bounding_box();
+        let b = if style == 0 { b } else { b.inflate(width, width) };
+        out.push((Some(region), b));
+    }
+    out
+}
+
 /// The shapes a [`Effect::Bevel`] draws over `shape`: the band cut into
 /// `level` steps, each split into a lit and a shaded half by the light
 /// direction. Soft edge puts the band inside the outline, emboss around it.
@@ -4229,47 +4971,64 @@ fn bevel(shape: &Shape, effect: &Effect) -> Vec<Shape> {
         light_angle.to_radians().sin(),
     );
     let mut outer = edge(0);
-    let b = outer.bounding_box();
-    let c = b.center();
-    // Lit half: the part of the band on the light side of the centre line.
-    let big = b.inflate(b.width(), b.height());
-    let half = crate::effects::polygon(&[
-        c + Vec2::new(-ldir.y, ldir.x) * big.width() * 2.0,
-        c + Vec2::new(ldir.y, -ldir.x) * big.width() * 2.0,
-        c + Vec2::new(ldir.y, -ldir.x) * big.width() * 2.0 + ldir * big.width() * 2.0,
-        c + Vec2::new(-ldir.y, ldir.x) * big.width() * 2.0 + ldir * big.width() * 2.0,
-    ]);
-    // Directional light: wedges round the centre, each toned by how
-    // squarely it faces the light (1 facing it, -1 facing away).
-    let wedges: Vec<(BezPath, f64)> = if *directional {
-        let reach = big.width().max(big.height()) * 2.0;
-        (0..BEVEL_WEDGES)
-            .map(|w| {
-                let step = std::f64::consts::TAU / BEVEL_WEDGES as f64;
-                let a0 = step * w as f64;
-                let a1 = a0 + step;
-                let at = |a: f64| c + Vec2::new(a.cos(), a.sin()) * reach;
-                let mid = a0 + step / 2.0;
-                let facing = mid.cos() * ldir.x + mid.sin() * ldir.y;
-                (crate::effects::polygon(&[c, at(a0), at(a1)]), facing)
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
+    // Each piece of the object (an outline with the holes inside it, as
+    // a letter of a word) is lit round its own middle: lit round the
+    // middle of the whole object, the band of a word took the light on
+    // its first letters only and lay in shade on the last ones, as if
+    // fading out across the word (#6628).
+    let pieces = bevel_pieces(&path, *style, width);
+    let lights: Vec<BevelLight> = pieces
+        .iter()
+        .map(|(region, b)| {
+            let c = b.center();
+            // Lit half: the part of the band on the light side of the
+            // centre line.
+            let big = b.inflate(b.width(), b.height());
+            let half = crate::effects::polygon(&[
+                c + Vec2::new(-ldir.y, ldir.x) * big.width() * 2.0,
+                c + Vec2::new(ldir.y, -ldir.x) * big.width() * 2.0,
+                c + Vec2::new(ldir.y, -ldir.x) * big.width() * 2.0 + ldir * big.width() * 2.0,
+                c + Vec2::new(-ldir.y, ldir.x) * big.width() * 2.0 + ldir * big.width() * 2.0,
+            ]);
+            // Directional light: wedges round the centre, each toned by
+            // how squarely it faces the light (1 facing it, -1 facing
+            // away).
+            let wedges: Vec<(BezPath, f64)> = if *directional {
+                let reach = big.width().max(big.height()) * 2.0;
+                (0..BEVEL_WEDGES)
+                    .map(|w| {
+                        let step = std::f64::consts::TAU / BEVEL_WEDGES as f64;
+                        let a0 = step * w as f64;
+                        let a1 = a0 + step;
+                        let at = |a: f64| c + Vec2::new(a.cos(), a.sin()) * reach;
+                        let mid = a0 + step / 2.0;
+                        let facing = mid.cos() * ldir.x + mid.sin() * ldir.y;
+                        (crate::effects::polygon(&[c, at(a0), at(a1)]), facing)
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            (region.clone(), half, wedges)
+        })
+        .collect();
     let mut out = Vec::new();
     for i in 0..steps {
         let inner = edge(i + 1);
         if outer.elements().is_empty() || inner.elements().is_empty() {
             break;
         }
-        let band = crate::shaping::overlay(&outer, &inner, crate::shaping::Op::Trim);
+        let whole_band = crate::shaping::overlay(&outer, &inner, crate::shaping::Op::Trim);
         // The light fades from the band's outer edge inwards.
         let strength = (k * (steps - i) as f64 / steps as f64) as f32;
-        let parts: Vec<(BezPath, Color)> = if *directional {
-            wedges
-                .iter()
-                .map(|(wedge, facing)| {
+        let mut parts: Vec<(BezPath, Color)> = Vec::new();
+        for (region, half, wedges) in &lights {
+            let band = match region {
+                Some(r) => crate::shaping::overlay(&whole_band, r, crate::shaping::Op::Intersect),
+                None => whole_band.clone(),
+            };
+            if *directional {
+                parts.extend(wedges.iter().map(|(wedge, facing)| {
                     let p = crate::shaping::overlay(&band, wedge, crate::shaping::Op::Intersect);
                     let f = (*facing as f32 * strength).clamp(-1.0, 1.0);
                     let col = if f >= 0.0 {
@@ -4278,16 +5037,14 @@ fn bevel(shape: &Shape, effect: &Effect) -> Vec<Shape> {
                         lerp_color(base, *shadow_color, -f)
                     };
                     (p, col)
-                })
-                .collect()
-        } else {
-            let lit = crate::shaping::overlay(&band, &half, crate::shaping::Op::Intersect);
-            let dark = crate::shaping::overlay(&band, &half, crate::shaping::Op::Trim);
-            vec![
-                (lit, lerp_color(base, *light_color, strength)),
-                (dark, lerp_color(base, *shadow_color, strength)),
-            ]
-        };
+                }));
+            } else {
+                let lit = crate::shaping::overlay(&band, half, crate::shaping::Op::Intersect);
+                let dark = crate::shaping::overlay(&band, half, crate::shaping::Op::Trim);
+                parts.push((lit, lerp_color(base, *light_color, strength)));
+                parts.push((dark, lerp_color(base, *shadow_color, strength)));
+            }
+        }
         for (p, col) in parts {
             if p.elements().is_empty() {
                 continue;
@@ -4347,6 +5104,34 @@ pub fn carry_effects<'a>(effects: impl IntoIterator<Item = &'a mut Effect>, t: A
     }
 }
 
+/// Carry what a blend holds in the space its object lives in (the copy
+/// of its end object, its path, its bend) into another space, `t` mapping
+/// the old space into the new: as an object leaves its group for the
+/// group's parent (Ungroup), or is placed on the page to be picked or
+/// measured. Left in the group's space, a copied group of a blend along a
+/// path moved off the original had its steps picked and boxed where the
+/// original lies, and ungrouped it drew them there (#6650, #6633).
+pub fn carry_effect_space<'a>(effects: impl IntoIterator<Item = &'a mut Effect>, t: Affine) {
+    if t == Affine::IDENTITY {
+        return;
+    }
+    for e in effects {
+        if let Effect::Blend {
+            end, path, options, ..
+        } = e
+        {
+            end.absorb(t);
+            if let Some(p) = path {
+                *p = t * p.clone();
+            }
+            if let Some(b) = &mut options.bend {
+                let [a, bb, c, d, _, _] = t.as_coeffs();
+                *b = Vec2::new(a * b.x + c * b.y, bb * b.x + d * b.y);
+            }
+        }
+    }
+}
+
 /// Mirror copies for the Symmetry effect. With `n` lines through `center`
 /// the result is the dihedral orbit of the shape: reflections across each
 /// line and the rotations they generate (2n - 1 copies).
@@ -4396,7 +5181,7 @@ pub fn symmetry_back_to_turned(
 /// The most mirror lines a symmetry takes (#4272).
 pub const SYMMETRY_MAX_LINES: u8 = 32;
 
-fn symmetry_mirrors(center: Point, angle: f64, lines: u8, rotate: bool) -> Vec<Affine> {
+pub fn symmetry_mirrors(center: Point, angle: f64, lines: u8, rotate: bool) -> Vec<Affine> {
     let n = lines.clamp(1, SYMMETRY_MAX_LINES) as usize;
     let mut out = Vec::with_capacity(2 * n);
     let to_center = Affine::translate(center.to_vec2());
@@ -4472,6 +5257,11 @@ fn cast_parts(
 type CastKept = (Shape, crate::shaping::FillRule, Vec<Shape>, BezPath);
 static CAST: std::sync::Mutex<Option<CastKept>> = std::sync::Mutex::new(None);
 
+/// Forget the kept cast area (when the last drawing closes, #5513).
+pub fn forget_kept_cast() {
+    *CAST.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 /// What a block shadow is cast from, with the rule to read it by: the
 /// object's own outline, or, for a group and for an object whose effects
 /// have drawn objects of their own (`drawn`: the body of an extrusion,
@@ -4527,10 +5317,23 @@ fn block_shadow(
     offset: Vec2,
     color: Color,
     gap: f64,
+    expand: f64,
 ) -> Vec<Shape> {
     let mut solid = crate::shaping::sweep(&front, offset, rule);
     if solid.elements().is_empty() {
         return Vec::new();
+    }
+    // Expanded: the whole block grown round, rounded at its corners.
+    if expand.is_finite() && expand > 1e-6 {
+        let grown = crate::shaping::offset_filled(
+            &solid,
+            expand.min(500.0),
+            crate::shaping::Join::Round,
+            crate::shaping::FillRule::NonZero,
+        );
+        if !grown.elements().is_empty() {
+            solid = grown;
+        }
     }
     if gap > 0.0 {
         let grown = crate::shaping::offset_filled(&front, gap, crate::shaping::Join::Round, rule);
@@ -5109,6 +5912,7 @@ mod tests {
             gap_y: -1.0,
             shift_x: 4.0,
             shift_y: 0.0,
+            more: GridMore::default(),
         }];
         let ev = evaluate(&s);
         assert_eq!(ev.below.len(), 5);
@@ -5141,9 +5945,132 @@ mod tests {
             gap_y: 0.0,
             shift_x: 0.0,
             shift_y: 0.0,
+            more: GridMore::default(),
         };
         let (c, r) = grid_size(&big);
         assert!(c * r <= MAX_GRID_CELLS && c == MAX_GRID_SIDE);
+    }
+
+    /// The mosaic's options (#4624): mirrored copies, scale and turn
+    /// changing across the grid, packed gaps, random gaps from a seed, a
+    /// shift in percent and one fountain fill over the whole mosaic.
+    #[test]
+    fn grid_mosaic_options_mirror_scale_turn_and_link() {
+        let base = |more: GridMore| {
+            let mut s = Shape::new(
+                crate::ShapeId(1),
+                ShapeKind::Rect {
+                    rect: Rect::new(0.0, 0.0, 10.0, 10.0),
+                    radius: 0.0,
+                    corners: None,
+                },
+            );
+            s.effects = vec![Effect::Grid {
+                columns: 3,
+                rows: 2,
+                gap_x: 0.0,
+                gap_y: 0.0,
+                shift_x: 0.0,
+                shift_y: 0.0,
+                more,
+            }];
+            s
+        };
+        let e = |s: &Shape| s.effects[0].clone();
+        // Every other column turned over left to right.
+        let s = base(GridMore {
+            mirror: GRID_MIRROR_COLS_X,
+            ..Default::default()
+        });
+        assert_eq!(grid_cell_mirror(&e(&s), 1, 0), (true, false));
+        assert_eq!(grid_cell_mirror(&e(&s), 2, 0), (false, false));
+        let maps = grid_maps(&e(&s), Rect::new(0.0, 0.0, 10.0, 10.0));
+        assert!(maps[0].determinant() < 0.0, "mirrored");
+        // Scale left to right up to 50 %: the last column half size, the
+        // first unchanged; packed gaps close up to the smaller copies.
+        let more = GridMore {
+            scale_mode: GridRamp::LeftToRight,
+            scale_to: 50.0,
+            ..Default::default()
+        };
+        let s = base(more);
+        assert!((grid_cell_scale_turn(&e(&s), 2, 0).0 - 0.5).abs() < 1e-9);
+        assert!((grid_cell_scale_turn(&e(&s), 1, 0).0 - 0.75).abs() < 1e-9);
+        let ev = evaluate(&s);
+        assert_eq!(ev.below.len(), 5);
+        let narrowest = ev.below.iter().map(|c| c.bounds().width()).fold(f64::MAX, f64::min);
+        assert!((narrowest - 5.0).abs() < 1e-9, "{narrowest}");
+        let loose = grid_offset(&e(&s), Rect::new(0.0, 0.0, 10.0, 10.0), 2, 0).x;
+        let packed = base(GridMore {
+            minimize_gaps: true,
+            ..more
+        });
+        let tight = grid_offset(&e(&packed), Rect::new(0.0, 0.0, 10.0, 10.0), 2, 0).x;
+        assert!((loose - 20.0).abs() < 1e-9);
+        // 5 + 7.5 + 7.5/2 + 5/2 ... centre to centre: (10+7.5)/2 + (7.5+5)/2.
+        assert!((tight - 15.0).abs() < 1e-9, "{tight}");
+        // A turn growing along the diagonal: the far corner turned fully.
+        let s = base(GridMore {
+            rotate_mode: GridRamp::Diagonal,
+            rotate_to: 90.0,
+            ..Default::default()
+        });
+        assert!((grid_cell_scale_turn(&e(&s), 2, 1).1 - 90.0).abs() < 1e-9);
+        assert_eq!(grid_cell_scale_turn(&e(&s), 0, 0), (1.0, 0.0));
+        // Random gaps: the same for one seed, another for the next.
+        let r = |seed| {
+            let s = base(GridMore {
+                gap_random: 5.0,
+                seed,
+                ..Default::default()
+            });
+            grid_offset(&e(&s), Rect::new(0.0, 0.0, 10.0, 10.0), 2, 1)
+        };
+        assert_eq!(r(3), r(3));
+        assert_ne!(r(3), r(4));
+        assert!(r(3).x >= 20.0 && r(3).x <= 30.0);
+        // A shift of 50 % moves the second row half a cell.
+        let mut s = base(GridMore {
+            shift_relative: true,
+            ..Default::default()
+        });
+        if let Effect::Grid { shift_x, .. } = &mut s.effects[0] {
+            *shift_x = 50.0;
+        }
+        assert!((grid_offset(&e(&s), Rect::new(0.0, 0.0, 10.0, 10.0), 0, 1).x - 5.0).abs() < 1e-9);
+        // Linked styles: the fill differs from cell to cell (one fill
+        // over the whole), unlinked every cell has the same.
+        let fills = |link: bool| {
+            let mut s = base(GridMore {
+                link_styles: link,
+                ..Default::default()
+            });
+            s.fill = Fill::Fountain(crate::style::Fountain::two(
+                crate::style::FountainKind::Linear,
+                Color::BLACK,
+                Color::WHITE,
+                0.0,
+            ));
+            let ev = evaluate(&s);
+            let mut f: Vec<Fill> = ev.below.iter().map(|c| c.fill.clone()).collect();
+            f.push(ev.main.fill.clone());
+            f
+        };
+        let same = fills(false);
+        assert!(same.windows(2).all(|w| w[0] == w[1]));
+        let linked = fills(true);
+        assert!(linked.windows(2).any(|w| w[0] != w[1]));
+        // Read back from JSON; the old form (no options) still reads.
+        let s = base(GridMore {
+            mirror: 5,
+            ..Default::default()
+        });
+        let json = serde_json::to_string(&s.effects).expect("json");
+        let back: Vec<Effect> = serde_json::from_str(&json).expect("read");
+        assert_eq!(back, s.effects);
+        let old = r#"[{"effect":"grid","columns":2,"rows":2}]"#;
+        let back: Vec<Effect> = serde_json::from_str(old).expect("old");
+        assert!(matches!(&back[0], Effect::Grid { more, .. } if more.is_default()));
     }
 
     /// Transform: copies under the object, each the one before it scaled
@@ -5766,6 +6693,51 @@ mod tests {
         evaluate(&s)
     }
 
+    /// #6628: a bevel on an object of several pieces, as the letters of
+    /// a word, lights each piece round its own middle: every letter has
+    /// its lit and its shaded side. Lit round the middle of the whole
+    /// word, the last letters lay wholly in the shade and the bevel
+    /// seemed to fade out across the word.
+    #[test]
+    fn a_bevel_lights_each_piece_of_a_word_on_its_own() {
+        for directional in [false, true] {
+            let mut path = BezPath::new();
+            for x in [0.0, 20.0, 40.0] {
+                path.extend(Rect::new(x, 0.0, x + 10.0, 10.0).to_path(0.1));
+            }
+            let mut s = Shape::new(
+                crate::ShapeId(1),
+                ShapeKind::Path { path, closed: true },
+            );
+            s.fill = Fill::Solid(Color::rgb8(255, 0, 0));
+            s.effects.push(Effect::Bevel {
+                distance: 2.0,
+                light_angle: 135.0,
+                intensity: 80.0,
+                style: 0,
+                shadow_color: Color::BLACK,
+                light_color: Color::WHITE,
+                level: 1,
+                emboss_color: None,
+                directional,
+            });
+            let ev = evaluate(&s);
+            for x in [0.0, 20.0, 40.0] {
+                let piece = Rect::new(x - 1.0, -1.0, x + 11.0, 11.0);
+                let tones: Vec<Color> = ev
+                    .above
+                    .iter()
+                    .filter(|p| piece.contains(p.bounds().center()))
+                    .filter_map(|p| p.fill.preview_color())
+                    .collect();
+                // Lit toward white (green up), shaded toward black.
+                let lit = tones.iter().any(|c| c.to_rgb8()[1] > 50);
+                let shaded = tones.iter().any(|c| c.to_rgb8()[0] < 200);
+                assert!(lit && shaded, "{directional} {x}: {tones:?}");
+            }
+        }
+    }
+
     /// #1144: the centre style puts the band half inside and half
     /// outside the outline; directional light tones it round the object,
     /// brightest where it faces the light and darkest opposite.
@@ -5978,6 +6950,7 @@ mod tests {
             offset: Vec2::new(4.0, -4.0),
             color: Color::BLACK,
             gap: 0.0,
+            expand: 0.0,
         };
         let square = |id: u64, x: f64| {
             let mut s = Shape::new(
@@ -6044,6 +7017,41 @@ mod tests {
         assert!((cast.area().abs() - 1040.0).abs() < 1e-3, "{}", cast.area());
     }
 
+    /// #4378: Expand grows the block shadow all round, so it shows round
+    /// the object too; old files without it read as 0.
+    #[test]
+    fn block_shadow_expands_all_round() {
+        let mut s = rect_shape();
+        s.effects.push(Effect::BlockShadow {
+            offset: Vec2::new(5.0, -5.0),
+            color: Color::BLACK,
+            gap: 0.0,
+            expand: 2.0,
+        });
+        let ev = evaluate(&s);
+        assert_eq!(ev.below.len(), 1);
+        let b = ev.below[0].bounds();
+        assert!(
+            (b.x0 + 2.0).abs() < 0.05 && (b.x1 - 27.0).abs() < 0.05,
+            "{b:?}"
+        );
+        assert!(
+            (b.y0 + 7.0).abs() < 0.05 && (b.y1 - 22.0).abs() < 0.05,
+            "{b:?}"
+        );
+        // Written without it when 0, and read back as 0 when missing.
+        let plain = Effect::BlockShadow {
+            offset: Vec2::new(1.0, 1.0),
+            color: Color::BLACK,
+            gap: 0.0,
+            expand: 0.0,
+        };
+        let json = serde_json::to_string(&plain).unwrap();
+        assert!(!json.contains("expand"), "{json}");
+        let old: Effect = serde_json::from_str(&json).unwrap();
+        assert!(matches!(old, Effect::BlockShadow { expand, .. } if expand == 0.0));
+    }
+
     #[test]
     fn block_shadow_keeps_corners_sharp() {
         let mut s = rect_shape();
@@ -6051,6 +7059,7 @@ mod tests {
             offset: Vec2::new(5.0, -5.0),
             color: Color::BLACK,
             gap: 0.0,
+            expand: 0.0,
         });
         let ev = evaluate(&s);
         assert_eq!(ev.below.len(), 1);
@@ -6096,6 +7105,7 @@ mod tests {
             offset,
             color: Color::BLACK,
             gap: 0.0,
+            expand: 0.0,
         });
         let ev = evaluate(&s);
         assert_eq!(ev.below.len(), 1);
@@ -6223,6 +7233,7 @@ mod tests {
             offset: Vec2::new(1.0, 0.0),
             color: Color::BLACK,
             gap: 0.0,
+            expand: 0.0,
         }];
         let shadow = evaluate(&s).below[0].page_path();
         assert_eq!(parts(&shadow), 1);
@@ -6387,6 +7398,48 @@ mod tests {
             evaluate(&s);
         }
         assert_eq!(evaluate(&first).below[0].bounds(), made.below[0].bounds());
+    }
+
+    /// #4799: an envelope on a clip frame holding nested groups is worked
+    /// out once and then taken from those kept, as the bands and frames
+    /// of a render ask for it again; a changed clip frame is worked out
+    /// anew.
+    #[test]
+    fn an_envelope_on_a_clip_frame_is_worked_out_once() {
+        let nested = |id: u64| {
+            let mut inner = rect_shape();
+            inner.id = crate::ShapeId(id);
+            let mut g = Shape::new(
+                crate::ShapeId(id + 1),
+                ShapeKind::Group {
+                    children: vec![inner],
+                },
+            );
+            g = Shape::new(crate::ShapeId(id + 2), ShapeKind::Group { children: vec![g] });
+            g
+        };
+        let mut frame = rect_shape();
+        frame.id = crate::ShapeId(48_000);
+        let mut clip = Shape::new(
+            crate::ShapeId(48_010),
+            ShapeKind::ClipFrame {
+                frame: Box::new(frame),
+                contents: vec![nested(48_020), nested(48_030)],
+            },
+        );
+        let mut env = crate::envelope::Frame::around(Rect::new(0.0, 0.0, 20.0, 20.0));
+        env.move_node(1, Vec2::new(0.0, 6.0), crate::envelope::Mode::default());
+        clip.effects
+            .push(Effect::from_envelope(&env, false, crate::envelope::Mapping::default()));
+        WORKED_OUT.with(|n| n.set(0));
+        let first = evaluate(&clip);
+        let again = evaluate(&clip);
+        assert_eq!(WORKED_OUT.with(|n| n.get()), 1, "taken from those kept");
+        assert_eq!(first.main.bounds(), again.main.bounds());
+        let mut moved = clip.clone();
+        moved.transform = Affine::translate((5.0, 0.0));
+        evaluate(&moved);
+        assert_eq!(WORKED_OUT.with(|n| n.get()), 2, "a changed one anew");
     }
 
     /// #4193: hundreds of objects keep their evaluations; past the limit
@@ -7192,6 +8245,7 @@ mod tests {
             offset: Vec2::new(2.0, -2.0),
             color: Color::BLACK,
             gap: 0.0,
+            expand: 0.0,
         }
     }
 
@@ -7531,6 +8585,126 @@ mod tests {
         assert!((b.y1 - 20.0).abs() < 1e-6);
     }
 
+    /// A blurred object in a group put in perspective follows it: the
+    /// picture its blur makes goes through the warp with its outline. It
+    /// stayed where the object was before, drawn out of the perspective
+    /// while the plain objects beside it bent (#6572).
+    #[test]
+    fn a_blurred_object_in_a_group_follows_the_groups_perspective() {
+        let rect = |id: u64, r: Rect| {
+            let mut s = Shape::new(crate::ShapeId(id), ShapeKind::Rect { rect: r, radius: 0.0, corners: None });
+            s.fill = Fill::Solid(crate::Color::rgb8(200, 30, 30));
+            s
+        };
+        let mut blurred = rect(2, Rect::new(80.0, 0.0, 100.0, 20.0));
+        blurred.transform = Affine::translate((-40.0, 0.0)) * Affine::scale_non_uniform(1.5, 1.0);
+        let px = vec![200u8; 30 * 20 * 4];
+        blurred.raster_fx = Some(Box::new(crate::document::RasterFx {
+            effects: vec![crate::document::BitmapEffect {
+                id: "gaussian_blur".into(),
+                params: Default::default(),
+                visible: true,
+            }],
+            rect: Rect::new(79.0, -1.0, 101.0, 21.0),
+            width_px: 30,
+            height_px: 20,
+            png: crate::bitmap_warp::encode_rgba(30, 20, &px).expect("png").into(),
+            source: 0,
+        }));
+        let mut g = Shape::new(
+            crate::ShapeId(1),
+            ShapeKind::Group {
+                children: vec![rect(3, Rect::new(0.0, 0.0, 110.0, 100.0)), blurred],
+            },
+        );
+        g.effects = vec![Effect::Perspective {
+            corners: [
+                Point::new(0.0, 0.0),
+                Point::new(110.0, 50.0),
+                Point::new(110.0, 150.0),
+                Point::new(0.0, 100.0),
+            ],
+        }];
+        let ev = evaluate(&g);
+        let ShapeKind::Group { children } = &ev.main.kind else {
+            panic!("a group")
+        };
+        let c = &children[1];
+        let outline = (c.transform * c.local_path()).bounding_box();
+        let fx = c.raster_fx.as_ref().expect("still blurred");
+        let picture = c.transform.transform_rect_bbox(fx.rect);
+        // The outline rose with the right side of the box...
+        assert!(outline.y0 > 20.0, "{outline:?}");
+        // ...and the picture with it, round the outline, not where it was.
+        assert!(picture.y0 < outline.y0 && picture.y1 > outline.y1, "{picture:?} {outline:?}");
+        assert!(picture.y0 > outline.y0 - 3.0 && picture.y1 < outline.y1 + 3.0, "{picture:?} {outline:?}");
+        assert!(picture.x0 < outline.x0 && picture.x1 > outline.x1, "{picture:?} {outline:?}");
+    }
+
+    /// A turned blurred object in a group put in perspective follows it
+    /// too: the warped picture is taken back into the object's own space
+    /// through the inverse of its transform. Only objects scaled and moved
+    /// along the axes followed; a tilted ring kept its picture where it
+    /// was (#6572).
+    #[test]
+    fn a_turned_blurred_object_in_a_group_follows_the_groups_perspective() {
+        let rect = |id: u64, r: Rect| {
+            let mut s = Shape::new(crate::ShapeId(id), ShapeKind::Rect { rect: r, radius: 0.0, corners: None });
+            s.fill = Fill::Solid(crate::Color::rgb8(200, 30, 30));
+            s
+        };
+        let mut blurred = rect(2, Rect::new(-10.0, -10.0, 10.0, 10.0));
+        blurred.transform = Affine::translate((90.0, 10.0)) * Affine::rotate(0.3);
+        let px = vec![200u8; 22 * 22 * 4];
+        blurred.raster_fx = Some(Box::new(crate::document::RasterFx {
+            effects: vec![crate::document::BitmapEffect {
+                id: "gaussian_blur".into(),
+                params: Default::default(),
+                visible: true,
+            }],
+            rect: Rect::new(-11.0, -11.0, 11.0, 11.0),
+            width_px: 22,
+            height_px: 22,
+            png: crate::bitmap_warp::encode_rgba(22, 22, &px).expect("png").into(),
+            source: 0,
+        }));
+        let before = blurred.transform.transform_rect_bbox(Rect::new(-11.0, -11.0, 11.0, 11.0));
+        let mut g = Shape::new(
+            crate::ShapeId(1),
+            ShapeKind::Group {
+                children: vec![rect(3, Rect::new(0.0, -5.0, 110.0, 100.0)), blurred],
+            },
+        );
+        g.effects = vec![Effect::Perspective {
+            corners: [
+                Point::new(0.0, -5.0),
+                Point::new(110.0, 45.0),
+                Point::new(110.0, 145.0),
+                Point::new(0.0, 100.0),
+            ],
+        }];
+        let ev = evaluate(&g);
+        let ShapeKind::Group { children } = &ev.main.kind else {
+            panic!("a group")
+        };
+        let c = &children[1];
+        let outline = (c.transform * c.local_path()).bounding_box();
+        let fx = c.raster_fx.as_ref().expect("still blurred");
+        let picture = c.transform.transform_rect_bbox(fx.rect);
+        // The outline rose with the right side of the box...
+        assert!(outline.y0 > before.y0 + 20.0, "{outline:?} {before:?}");
+        // ...and the picture with it, round the outline.
+        assert!(picture.y0 <= outline.y0 && picture.y1 >= outline.y1, "{picture:?} {outline:?}");
+        assert!(picture.x0 <= outline.x0 && picture.x1 >= outline.x1, "{picture:?} {outline:?}");
+        assert!(picture.y0 > before.y0 + 15.0, "{picture:?} {before:?}");
+        // The picture is not empty where the outline is.
+        let (w, h, rgba) = crate::bitmap_warp::decode_rgba(&fx.png).expect("decodes");
+        let centre = c.transform.inverse() * outline.center();
+        let u = ((centre.x - fx.rect.x0) / fx.rect.width() * f64::from(w)) as usize;
+        let v = ((fx.rect.y1 - centre.y) / fx.rect.height() * f64::from(h)) as usize;
+        assert!(rgba[(v * w as usize + u) * 4 + 3] > 0, "transparent at the centre");
+    }
+
     /// A perspective whose top corners meet (the frame a triangle) still
     /// warps the outline, and an ellipse comes to a tip there, a drop:
     /// its top node and the handles beside it all go to the point where
@@ -7711,6 +8885,113 @@ mod tests {
         assert!((mid - want).hypot() < 0.5, "{mid:?} not {want:?}");
     }
 
+    /// #5111: steps between two objects shaded by fountain fills are
+    /// fountains between the two (they were one flat colour), and two
+    /// copies of one outline paired by given nodes keep their size.
+    #[test]
+    fn steps_between_fountains_are_fountains() {
+        use crate::style::{Fountain, FountainKind};
+        let mut a = rect_shape();
+        let white = Color::rgb8(255, 255, 255);
+        let red = Color::rgb8(255, 0, 0);
+        let blue = Color::rgb8(0, 0, 255);
+        a.fill = Fill::Fountain(Fountain::two(FountainKind::Radial, white, red, 0.0));
+        let mut b = a.clone();
+        b.id = crate::ShapeId(2);
+        b.fill = Fill::Fountain(Fountain::two(FountainKind::Radial, white, blue, 0.0));
+        b.transform = Affine::translate((100.0, 0.0));
+        let mut start = a.clone();
+        let size = a.page_path().bounding_box().width();
+        start.effects.push(Effect::Blend {
+            end: Box::new(b.clone()),
+            steps: 1,
+            accel_objects: 0.0,
+            accel_colors: 0.0,
+            rotation: 0.0,
+            path: None,
+            rotate_on_path: false,
+            end_id: Some(b.id),
+            options: BlendOptions {
+                map_nodes: Some(BlendNodes {
+                    start: [Point::new(0.0, 0.0), Point::new(20.0, 0.0)],
+                    end: [Point::new(0.0, 0.0), Point::new(20.0, 0.0)],
+                }),
+                ..Default::default()
+            },
+        });
+        let ev = evaluate(&start);
+        let step = ev.above.first().expect("a step");
+        let Fill::Fountain(f) = &step.fill else {
+            panic!("{:?}", step.fill);
+        };
+        assert_eq!(f.kind, FountainKind::Radial);
+        let [r, _, bl] = f.stops[1].color.to_rgb8();
+        assert!(r > 100 && bl > 100, "half way: {:?}", f.stops[1].color);
+        let w = step.page_path().bounding_box().width();
+        assert!((w - size).abs() < 0.5, "{w} not {size}");
+    }
+
+    /// #5039: a fountain fill blended into a flat colour, or into a
+    /// fountain of another kind or number of colours, gives steps shaded
+    /// by fountains part way between the two; they were flat colours.
+    #[test]
+    fn steps_between_unlike_fills_carry_the_fountain() {
+        use crate::style::{Fountain, FountainKind, Stop};
+        let white = Color::rgb8(255, 255, 255);
+        let red = Color::rgb8(255, 0, 0);
+        let blue = Color::rgb8(0, 0, 255);
+        let step_fill = |fa: Fill, fb: Fill| {
+            let mut a = rect_shape();
+            a.fill = fa;
+            let mut b = a.clone();
+            b.id = crate::ShapeId(2);
+            b.fill = fb;
+            b.transform = Affine::translate((100.0, 0.0));
+            let mut start = a.clone();
+            start.effects.push(Effect::Blend {
+                end: Box::new(b),
+                steps: 1,
+                accel_objects: 0.0,
+                accel_colors: 0.0,
+                rotation: 0.0,
+                path: None,
+                rotate_on_path: false,
+                end_id: Some(crate::ShapeId(2)),
+                options: BlendOptions::default(),
+            });
+            evaluate(&start).above.first().expect("a step").fill.clone()
+        };
+        // A fountain into a flat colour: still a fountain, its first
+        // colour half way to the flat one.
+        let f = step_fill(
+            Fill::Fountain(Fountain::two(FountainKind::Linear, white, red, 0.0)),
+            Fill::Solid(blue),
+        );
+        let Fill::Fountain(f) = f else {
+            panic!("{f:?}");
+        };
+        assert_eq!(f.kind, FountainKind::Linear);
+        let [r, g, b] = f.color_at(0.0).to_rgb8();
+        assert!((r as i32 - 128).abs() < 3 && (g as i32 - 128).abs() < 3 && b > 250, "{r} {g} {b}");
+        let [r, _, b] = f.color_at(1.0).to_rgb8();
+        assert!((r as i32 - 128).abs() < 3 && (b as i32 - 128).abs() < 3, "{r} {b}");
+        // A linear fountain of two colours into a radial one of three.
+        let mut three = Fountain::two(FountainKind::Radial, white, blue, 0.0);
+        three.stops.insert(1, Stop::new(0.5, red));
+        let f = step_fill(
+            Fill::Fountain(Fountain::two(FountainKind::Linear, white, white, 0.0)),
+            Fill::Fountain(three),
+        );
+        let Fill::Fountain(f) = f else {
+            panic!("{f:?}");
+        };
+        assert!(f.stops.len() >= 3, "{:?}", f.stops);
+        let [r, g, b] = f.color_at(0.5).to_rgb8();
+        assert!(r > 250 && (g as i32 - 128).abs() < 3 && (b as i32 - 128).abs() < 3, "{r} {g} {b}");
+        // Two flat colours stay a flat colour.
+        assert!(matches!(step_fill(Fill::Solid(red), Fill::Solid(blue)), Fill::Solid(_)));
+    }
+
     /// A blend asking for more steps than the Blend tool offers draws
     /// that most, so a misread or edited value cannot fill the memory
     /// (#980).
@@ -7812,6 +9093,49 @@ mod tests {
         assert_eq!(evaluate(&linked).above.len(), 9);
         let mid = ev.above[4].bounds().center();
         assert!((mid.x - 60.0).abs() < 1.0, "{mid:?}");
+    }
+
+    /// Two groups blended as one outline (Blend by objects off): the
+    /// steps are filled between the groups' colours. They had no fill, the
+    /// group's own, so the blend showed only in Wireframe (#6617).
+    #[test]
+    fn groups_blended_as_one_outline_draw_filled_steps() {
+        let part = |x: f64, y: f64, c: Color| {
+            let mut r = rect_shape();
+            r.transform = Affine::translate((x, y));
+            r.fill = Fill::Solid(c);
+            r
+        };
+        let red = Color::rgb8(255, 0, 0);
+        let blue = Color::rgb8(0, 0, 255);
+        let a = Shape::new(
+            crate::ShapeId(1),
+            ShapeKind::Group {
+                children: vec![part(0.0, 0.0, red), part(0.0, 30.0, red)],
+            },
+        );
+        let b = Shape::new(
+            crate::ShapeId(2),
+            ShapeKind::Group {
+                children: vec![part(200.0, 0.0, blue), part(200.0, 30.0, blue)],
+            },
+        );
+        let mut s = a.clone();
+        s.effects.push(Effect::Blend {
+            end: Box::new(b.clone()),
+            steps: 3,
+            accel_objects: 0.0,
+            accel_colors: 0.0,
+            rotation: 0.0,
+            path: None,
+            rotate_on_path: false,
+            end_id: Some(b.id),
+            options: BlendOptions::default(),
+        });
+        let steps = evaluate(&s).above;
+        assert_eq!(steps.len(), 3);
+        let mid = steps[1].fill.preview_color().expect("a filled step").to_rgb8();
+        assert!(mid[0] > 60 && mid[2] > 60, "between red and blue: {mid:?}");
     }
 
     /// Two groups blended part by part: each step is a group with an

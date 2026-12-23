@@ -58,6 +58,15 @@ pub enum Preset {
     Flag,
     Perspective,
     Circle,
+    // The more shapes of Options > Edit `more_envelope_presets` (#5535).
+    Arc,
+    ArcLower,
+    ShellUpper,
+    ShellLower,
+    Wave,
+    Fish,
+    Rise,
+    Inflate,
 }
 
 impl Preset {
@@ -70,6 +79,19 @@ impl Preset {
         Preset::Circle,
     ];
 
+    /// The more shapes the list offers with Options > Edit "More envelope
+    /// shapes" (#5535).
+    pub const MORE: [Preset; 8] = [
+        Preset::Arc,
+        Preset::ArcLower,
+        Preset::ShellUpper,
+        Preset::ShellLower,
+        Preset::Wave,
+        Preset::Fish,
+        Preset::Rise,
+        Preset::Inflate,
+    ];
+
     pub fn key(self) -> &'static str {
         match self {
             Preset::Arch => "docker.preset_arch",
@@ -78,6 +100,14 @@ impl Preset {
             Preset::Flag => "docker.preset_flag",
             Preset::Perspective => "docker.preset_perspective",
             Preset::Circle => "docker.preset_circle",
+            Preset::Arc => "docker.preset_arc",
+            Preset::ArcLower => "docker.preset_arc_lower",
+            Preset::ShellUpper => "docker.preset_shell_upper",
+            Preset::ShellLower => "docker.preset_shell_lower",
+            Preset::Wave => "docker.preset_wave",
+            Preset::Fish => "docker.preset_fish",
+            Preset::Rise => "docker.preset_rise",
+            Preset::Inflate => "docker.preset_inflate",
         }
     }
 
@@ -114,11 +144,51 @@ impl Preset {
                     (7, Vec2::new(-w * k, 0.0)),
                 ]
             }
+            // Top and bottom bent up together.
+            Preset::Arc => vec![(5, Vec2::new(0.0, h * 0.3)), (1, Vec2::new(0.0, h * 0.3))],
+            Preset::ArcLower => vec![(1, Vec2::new(0.0, -h * 0.3))],
+            // One side bowed out, the corners of the other drawn in.
+            Preset::ShellUpper => vec![
+                (5, Vec2::new(0.0, h * 0.3)),
+                (6, Vec2::new(0.0, -h * 0.15)),
+                (4, Vec2::new(0.0, -h * 0.15)),
+            ],
+            Preset::ShellLower => vec![
+                (1, Vec2::new(0.0, -h * 0.3)),
+                (0, Vec2::new(0.0, h * 0.15)),
+                (2, Vec2::new(0.0, h * 0.15)),
+            ],
+            // The flag's moves, each segment an S.
+            Preset::Wave => vec![
+                (1, Vec2::new(0.0, -h * 0.2)),
+                (5, Vec2::new(0.0, -h * 0.2)),
+                (0, Vec2::new(0.0, h * 0.1)),
+                (6, Vec2::new(0.0, h * 0.1)),
+            ],
+            // A full body narrowing to the right end.
+            Preset::Fish => vec![
+                (5, Vec2::new(0.0, h * 0.2)),
+                (1, Vec2::new(0.0, -h * 0.2)),
+                (4, Vec2::new(0.0, -h * 0.15)),
+                (2, Vec2::new(0.0, h * 0.15)),
+            ],
+            // The right end raised.
+            Preset::Rise => vec![
+                (2, Vec2::new(0.0, h * 0.25)),
+                (3, Vec2::new(0.0, h * 0.25)),
+                (4, Vec2::new(0.0, h * 0.25)),
+            ],
+            Preset::Inflate => vec![
+                (1, Vec2::new(0.0, -h * 0.3)),
+                (5, Vec2::new(0.0, h * 0.3)),
+                (3, Vec2::new(w * 0.3, 0.0)),
+                (7, Vec2::new(-w * 0.3, 0.0)),
+            ],
         };
-        let mode = if self == Preset::Perspective {
-            Mode::StraightLine
-        } else {
-            Mode::SingleArc
+        let mode = match self {
+            Preset::Perspective => Mode::StraightLine,
+            Preset::Wave => Mode::DoubleArc,
+            _ => Mode::SingleArc,
         };
         for (i, d) in moves {
             f.move_node(i, d, mode);
@@ -268,7 +338,7 @@ impl App {
 
     /// The envelope part under `p` (page space): handles first, then nodes.
     pub fn envelope_part_at(&self, p: Point) -> Option<(ShapeId, Part)> {
-        let tol = 5.0 / self.view.zoom as f64;
+        let tol = 5.0 / self.view.zoom() as f64;
         let shapes = self.enveloped_selection();
         for (s, f) in &shapes {
             for (seg, end, h, _) in self.envelope_handles(s.id, f) {
@@ -289,7 +359,7 @@ impl App {
 
     /// The frame segment under `p`: (object, segment, parameter).
     pub fn envelope_segment_at(&self, p: Point) -> Option<(ShapeId, usize, f64)> {
-        let tol = 4.0 / self.view.zoom as f64;
+        let tol = 4.0 / self.view.zoom() as f64;
         for (s, f) in self.enveloped_selection() {
             // Measure on the page: the frame moved there.
             let page = f.transformed(s.transform);
@@ -1322,7 +1392,7 @@ mod tests {
         assert!(app.envelope_handles(id, &f2).is_empty());
         // A double-click on the bottom adds a node; on it, removes it; a
         // corner stays.
-        app.view.zoom = 1.0;
+        app.view.set_zoom(1.0);
         assert!(app.envelope_double_click(Point::new(10.0, 0.0)));
         assert_eq!(app.envelope_of(id).expect("e").1.len(), 9);
         assert!(app.envelope_double_click(Point::new(10.0, 0.0)));
@@ -1341,7 +1411,7 @@ mod tests {
         app.select(vec![id]);
         app.apply_envelope_preset(Preset::Arch);
         app.select(Vec::new());
-        app.view.zoom = 1.0;
+        app.view.set_zoom(1.0);
         // Above the rectangle, inside the arch (rectangles are filled).
         let fill = tracedraw_core::Fill::Solid(tracedraw_core::Color::BLACK);
         app.run(Command::SetFill {
@@ -1421,6 +1491,26 @@ mod tests {
             let f = p.frame(Rect::new(0.0, 0.0, 10.0, 10.0));
             assert_eq!(f.len(), 8, "{p:?}");
         }
+    }
+
+    /// #5535: the more envelope shapes each bend the object their own
+    /// way, and each is one undo step like the others.
+    #[test]
+    fn the_more_envelope_shapes_bend_the_object() {
+        let mut app = App::headless();
+        let a = rect(&mut app, 0.0, 0.0, 40.0, 20.0);
+        app.select(vec![a]);
+        let flat = bounds(&app, a);
+        for p in Preset::MORE {
+            let f = p.frame(Rect::new(0.0, 0.0, 10.0, 10.0));
+            assert_eq!(f.len(), 8, "{p:?}");
+            app.apply_envelope_preset(p);
+            let b = bounds(&app, a);
+            assert!((b.y0 - flat.y0).abs() > 0.5 || (b.y1 - flat.y1).abs() > 0.5 || (b.x1 - flat.x1).abs() > 0.5, "{p:?} bends it: {b:?}");
+            app.undo();
+            assert_eq!(bounds(&app, a), flat, "{p:?}: one undo");
+        }
+        assert!(!crate::settings::Settings::default().more_envelope_presets);
     }
 
     /// Copy Envelope Properties from a band with no envelope: as in

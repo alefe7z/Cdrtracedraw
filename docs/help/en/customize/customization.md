@@ -52,6 +52,12 @@ command, and so do rows the menus show only at times (such as Finish Editing
 Contents). A **Toolbar buttons** list holds every button of the Standard and
 Zoom toolbars: drag a button you removed from a bar back onto it from there.
 
+The **Property bar buttons** list holds the property bar's buttons the bars
+have shown (the Shape tool's node buttons, the page buttons and the rest),
+by the name their tip gives. A shortcut given to one clicks that button on
+the property bar, when the bar shows it and it can be used; otherwise the
+status bar says the command cannot run now.
+
 A command dragged onto a toolbar shows its picture there, or its name when
 it has none. On the **General** tab, **Icon** shows the command's picture:
 **Choose...** opens the pictures of the other commands and of the tools, and
@@ -68,7 +74,9 @@ a click gives the command that one, in the menus and on the toolbars;
 [[bars.palette]], and the [[menu.window.toolbar_text]],
 [[menu.window.toolbar_zoom]] and [[menu.window.toolbar_transform]] toolbars.
 [[options.reset]] puts the bars back. Under [[options.other]]:
-[[bars.lock]] and [[options.show_outline_flyout]].
+[[bars.lock]], [[bars.property_wrap]], [[bars.property_icons]] (a property bar longer than the
+window goes on to a second and a third row; off, it slides on one row)
+and [[options.show_outline_flyout]].
 
 [[options.toolbar_drag_hint]]
 

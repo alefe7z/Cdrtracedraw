@@ -1,6 +1,6 @@
 # Novità
 
-Ogni versione di TraceDraw aggiunge funzioni e correzioni. Questa pagina spiega
+Ogni versione di CD Draw aggiunge funzioni e correzioni. Questa pagina spiega
 come scoprire cosa è cambiato ed elenca i punti salienti delle ultime versioni.
 
 ## Vedere le novità nel programma {#in-the-program}
@@ -16,7 +16,7 @@ come scoprire cosa è cambiato ed elenca i punti salienti delle ultime versioni.
   ogni nuovo comando, accanto alla freccia di un sottomenu che porta a uno, e
   sopra il titolo di un menu che ne contiene uno. I segni spariscono quando
   disattivate il comando, e il comando torna disattivato al prossimo avvio di
-  TraceDraw.
+  CD Draw.
 - L'elenco completo delle modifiche di ogni versione si trova nel
   [registro delle modifiche](https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md)
   del progetto.
@@ -24,7 +24,7 @@ come scoprire cosa è cambiato ed elenca i punti salienti delle ultime versioni.
 ## Punti salienti delle ultime versioni {#highlights}
 
 - **Estrusione, ombre e una serie di correzioni.** [[menu.effects > menu.effects.extrude]] tiene al suo posto un corpo ruotato nello spazio, e gli smussi sul testo non si ripiegano più; le ombre mantengono i fori degli anelli e cadono da un oggetto estruso insieme al suo corpo; [[menu.edit > menu.edit.select_similar]] guarda dentro i gruppi; [[menu.bitmaps > menu.bitmaps.convert_to_bitmap]] mantiene il posto dell'immagine nella pila; [[menu.view > menu.view.navigator]] è un comando di menu con il tasto N; i file .cdr si aprono con le loro tabelle e i nomi dei file in tailandese mostrano le loro lettere.
-- **Percorsi CNC, esportazione e selezione.** [[menu.tools > menu.tools.tracecut]] genera G-code per una fresatrice CNC e disegna occhielli, scatole a incastro e vassoi piegati; [[menu.file > menu.file.export]] chiede prima il file e poi mostra le opzioni del formato, e [[menu.file > menu.file.export_with_options]] le mostra sempre; [[menu.edit > menu.edit.select_similar]] e [[menu.edit > menu.edit.invert_selection]] cambiano la selezione; [[menu.object > menu.object.insert > menu.object.add_dimensions]] quota la selezione; i riempimenti procedurali, i pulsanti OpenType e l'interfaccia in lao sono nuovi.
+- **Percorsi CNC, esportazione e selezione.** [[menu.tools > menu.tools.tracecut]] genera G-code per una fresatrice CNC e disegna occhielli, scatole a incastro e vassoi piegati; [[menu.file > menu.file.export_group > menu.file.export]] chiede prima il file e poi mostra le opzioni del formato, e [[menu.file > menu.file.export_group > menu.file.export_with_options]] le mostra sempre; [[menu.edit > menu.edit.select_similar]] e [[menu.edit > menu.edit.invert_selection]] cambiano la selezione; [[menu.object > menu.object.insert > menu.object.add_dimensions]] quota la selezione; i riempimenti procedurali, i pulsanti OpenType e l'interfaccia in lao sono nuovi.
 - **Pagine affiancate e testo collegato.** [[menu.layout > menu.layout.facing_pages]] mostra le pagine affiancate in doppie pagine; [[menu.text > menu.text.link_content]] collega i testi così che scrivere in uno cambi gli altri; un PDF di più pagine chiede quali pagine importare; [[menu.edit > menu.edit.step_and_repeat]] può riempire una pagina di copie.
 - **Touch e telefoni.** I pulsanti Maiusc, Ctrl e Alt della barra standard
   restano premuti per un dito; su Android l'interfaccia evita il foro della
@@ -54,7 +54,7 @@ come scoprire cosa è cambiato ed elenca i punti salienti delle ultime versioni.
   [Organizzare oggetti e livelli](../objects/objects-and-layers.md#objects-docker).
 - **La Guida nella vostra lingua.** Ogni pulsante **?** e <kbd>F1</kbd> aprono
   la pagina di questa Guida sulla finestra di dialogo, il pannello o lo
-  strumento che avete davanti, nella lingua impostata in TraceDraw.
+  strumento che avete davanti, nella lingua impostata in CD Draw.
 - **Proprietà del documento.**
   [[menu.file > menu.file.document_properties]] conserva lingua, titolo,
   oggetto, autore, copyright, parole chiave, note e valutazione di un disegno,

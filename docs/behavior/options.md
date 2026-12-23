@@ -1,5 +1,41 @@
 # Options dialogs
 
+Tools > Options (Ctrl+J) is one dialog, "Options", with six categories:
+Document, CD Draw, Customization, Tools, Global and Workspaces. The
+Tools > Options submenu opens it at a category; Layout > Document
+Options (also a double-click on a ruler, the page border or its shadow)
+opens it at Document. The layout follows the owner's third reference
+video (`docs/reference/ui-reference.md`, "Options").
+
+## Layout
+
+- 802 x 676 px at 100 % interface size, centred, framed like every
+  dialog (title bar with the title and the close button).
+- Header row: the category's name in bold at the left; at the right the
+  six category buttons (26 px, 6 px apart: a page, the program's mark,
+  sliders, the pointer, a bulb, a screen), the current one filled with
+  the accent colour, each with its name as tip. A click shows that
+  category at its first page.
+- The page list on the left (180 px; rows 25 px; the current page a grey
+  bar, a lighter one under the pointer). The Tools list shows each
+  tool's picture before its name. Document has Save as Default... under
+  the list; Workspaces lists the workspaces instead of pages (a green
+  check at the one in use) with Import... under the list.
+- The page at the right in a framed panel; a page longer (or wider)
+  than the panel scrolls, the dialog never grows.
+- Sections: a bold title, a thin line between sections. Controls the
+  reference shows that CD Draw has no feature for are greyed.
+- Bottom row: the help button (24 x 24) at the left, OK (accent colour)
+  and Cancel (80 x 24) at the right.
+A search field sits above the page list. Text typed in it replaces the
+list with every setting, of every tab and page, whose name has that text
+(the same list the command search uses, `settings_index`); a click on one
+opens its page with the setting framed for a moment and empties the
+field. With nothing found the list says so. The mouse wheel's action
+(Zoom or Scroll) is set in one place, Tools > Zoom/Pan, with the options
+that depend on it; it used to be on the Display page as well (#4565,
+`ui::options::tests::the_search_lists_settings_of_every_page`).
+
 Tools > Options is a submenu: TraceDraw
 (Ctrl+J), Customization, Tools, Global, Workspaces and AI each open the
 Options window on their pages, and Document Setup (greyed with no
@@ -14,7 +50,6 @@ shows its set's page list and the page of that set shown last (else its
 first page); the title follows the tab, and OK and Cancel cover what
 was changed on every tab (#633).
 
-## Layout
 
 - 887 x 695 px, centred, framed like every dialog: a 1 px `#B2B2B2` border, a white 31 px title bar with the title
   (13 px) at the left and a close button at the right (red under the
@@ -46,12 +81,27 @@ was changed on every tab (#633).
   the close button and Esc put back everything the dialog changed,
   including document settings (their commands are undone).
 
-## TraceDraw Options
+## CD Draw Options
 
 | Page | Settings (defaults) |
 |---|---|
+| General | Getting started: On start-up (Welcome Screen, Start a new document, Open last edited document); Show New Document dialog box (on); Show the splash screen (on); Undo levels, Regular (150) |
+| Tablet Mode | greyed (CD Draw has no tablet mode) |
+| Display | Proof colors; Other controls in two columns: Show tooltips (on), Hide bounding box for curve tools (off), the rest greyed; Full-screen preview: Show page border (on); Navigation: default action for the mouse wheel (Zoom or Scroll), zoom rates greyed |
+| Edit | Constrain angle (15 degrees); Drawing precision (3 decimal places); Visibility of inactive objects (20 %, Reset) and double-click for Focus mode |
+| Nodes and Handles | Node size; node shape per type with Reset; Show curve direction; Enable node tracking (see `pick-tool.md`); pick distance; Colors: scheme Default or Custom (Default puts both colours back; the colours can be changed under Custom), main and secondary colour; Show highlight (unselected nodes filled, Ctrl+Shift+G) |
+| Clip frames | Drag into a frame (greyed); Auto-center new content: when completely outside (default), always, never; Show lines in empty clip frames (on) |
+| Bitmap Tracing | Quick trace method (one of the eight presets, Clipart); merging colours (greyed); what every trace starts with (below) |
+| Snapping | Snap to objects, Snap to page, snapping radius (10 px), snap location marks and the screen tip; Modes: a framed list, each mode with its mark, Select All, Deselect All. Snapping to guidelines, the grids and pixels is on the Document pages |
+| Save | Backup: make a backup on save, in the same folder or a chosen one; Auto-backup every 1 to 60 minutes (20), in the user's temporary folder or a chosen one (see `recovery.md`); saving older versions (greyed) |
+| Text | Tabs Display (keyboard text increment, 1 pt), Paragraph Text (text frames, hyphenation, non-printing characters), Fonts (default font and size), Spelling (greyed), Quick Correct (correct while typing, capitals, typographic quotes) |
+| Pen Settings, Macros, Plug-ins | greyed: CD Draw reads the pen as the system reports it, runs its own scripts and hosts no plug-ins |
+| Warnings | the messages that show (below) |
+
+Alignment and dynamic guides are set in their dockers (Window >
+Dockers).
 | General | On start-up: Welcome Screen, Start a new document, Open last edited document; Show New Document dialog box (on); Show the splash screen at start-up (on); Use hardware acceleration and the graphics card (from the next start); Undo levels, Regular (150). The splash, hardware acceleration and Global > General's AI agents section are shown on the desktop only: on Android and in the browser they do nothing and are hidden (`ui::options::DesktopOnly`, #1415) |
-| Display | Proof colors; Show tooltips (on); Hide bounding box for curve tools (off); Enable node tracking (off, see `pick-tool.md`); Show objects while transforming (off, see `pick-tool.md`, #3569); Full-screen preview: Show page border (on); Default action for mouse wheel: Zoom or Scroll; View when a drawing opens (below); Ruler calibration (below); Screen margins (Android only, see `android.md`, #1917) |
+| Display | Proof colors; Show tooltips (on); Hide bounding box for curve tools (off); Enable node tracking (off, see `pick-tool.md`); Show objects while transforming (off, see `pick-tool.md`, #3569); Full-screen preview: Show page border (on); View when a drawing opens (below); Ruler calibration (below); Screen margins (Android only, see `android.md`, #1917) |
 | Edit | Constrain angle (15 degrees: Ctrl while rotating); Drawing precision (3 decimal places: at most that many in the property bars' length fields, at least one, trailing zeros dropped; that many in the status bar) |
 | Nodes and Handles | Node size Small, Medium, Large (7, 9, 11 px); Handle size Small, Medium, Large (6, 8, 10 px, Large by default; the Pick tool's selection handles, #1285, see `pick-tool.md`, and the Shape tool's control handle heads: Small 60 %, Medium 80 %, Large their full length, #3003); node shape per type (cusp square, smooth circle, symmetrical diamond); Show curve direction (the first node of each part and the last of an open part are triangles turned along the curve, #3038); main colour (selected nodes and handles, blue) and secondary colour (red); Show unselected nodes with fill (on, Ctrl+Shift+G); Pick distance (6 px, nodes and handles) and, on the same row, Object click distance (3 px by default, 0 to 20): how far from an object's outline a click still picks it with the Pick tool and the other tools that pick objects by a click (`App::object_pick_tol`, `pick_drag_tests::the_object_click_distance_is_a_setting`, #1679); control handle arrow heads are as long as the node size (#1643) |
 | clip frame | Auto-center new content: when it lies completely outside the frame (default), always, never; Show lines in empty clip frame frames (on, on screen) |
@@ -73,6 +123,24 @@ mouse button; see `color-palettes.md`).
 
 ## Tools
 
+Selection (cross hair cursor; treat all objects as filled, on; marquee
+selects touched objects, off; the Ctrl and Shift choice greyed), Eraser
+(thickness, round or square nib), Zoom, Pan (Zoom tool's secondary
+button: zoom out or context menu; Calibrate Zoom... shows the ruler
+calibration below), Freehand/Bézier (smoothing 0 to 100 with a slider,
+auto-join 1 to 50 px; the Pen's preview, automatic add and delete, the
+constrain key; see `curve-tools.md`), Smart Drawing (greyed),
+Rectangle (corner style buttons, the four sizes with the lock between
+them, Scale corners; see `shape-tools.md`), Ellipse (type, angles),
+Graph Paper (columns, rows), Spiral (type with a picture, revolutions),
+Table (rows, columns, what Tab does, tab order), Dimension and Angular
+Dimension (precision, units, prefix, suffix of new dimensions), Connector
+(rounded corner radius), Mesh Fill (columns, rows of new mesh fills).
+
+## Global and Workspaces
+
+Global > General: user interface language; Reset all settings... (asks
+first, then puts every preference back to how CD Draw comes, keeping
 The page list shows each tool's toolbox icon beside its name, in this
 order: Pick, Eraser, Zoom/Pan, Freehand/Bézier, Shape Recognition,
 Rectangle, Ellipse, Polygon, Graph Paper, Spiral, Table, Dimension,
@@ -82,7 +150,7 @@ tool's property bar edits, so a change on either shows on the other, is
 kept with the tool settings across restarts (`settings.tools`) and is put
 back by Cancel.
 
-Pick (cross hair cursor; treat all objects as filled, on by default:
+Pick (cross hair cursor; treat all objects as filled, off by default; on,
 unfilled objects are picked inside too; marquee selects touched objects,
 off by default: a marquee or freehand selection takes what it touches and
 Alt only what lies wholly inside; Ctrl and Shift keys: Traditional, at
@@ -148,14 +216,17 @@ points as snapping points, off: an object's own nodes, up to 64, are
 anchors too, `settings.connector_geometric_anchors`), Mesh Fill
 (columns and rows of a new mesh, 1 to 50, 2 by 2 by default).
 
-## Global and Workspaces
 
 Global > General: user interface language (System language first, then every language; see `language.md`); check for updates at start (desktop, asked at first start, see `updates.md`); Reset all settings... (asks
 first, then puts every preference back to how TraceDraw comes, keeping
 the recent drawings, the last folder and the window's size; drawings are
-not touched). Global > File Locations: where the preferences and
-auto-backups are kept. Workspaces: the workspace in use, and exporting
-and importing the user's setup to a `.tdws` file (see `workspaces.md`).
+not touched). Global > File Locations: a table of the auto-backup and
+backup folders (Edit picks another, Reset the default) and where the
+preferences are kept. Global > Color: greyed. Workspaces: pick one in the
+list and Set as Current (a double-click does the same); Export... and
+the parts exported and imported (see `workspaces.md`); Import... under
+the list. Account and online pages (user ID, privacy) are left out: CD
+Draw is offline.
 
 ### Printing
 
@@ -174,7 +245,7 @@ rest starts as always: one copy, all pages, 100 %, as in the document.
 
 ### File Formats
 
-What File > Export (Ctrl+E) starts with (`formats`): the format (SVG),
+What File > Export > Export (Ctrl+E) starts with (`formats`): the format (SVG),
 the resolution of bitmap formats (300 dpi, 1 to 2400), the JPEG and
 WebP quality (90, 1 to 100), Transparent background (on), the PDF
 standard (PDF 1.4), the PDF/X output condition (empty: the
@@ -196,13 +267,18 @@ their own presets and never change these
 Export without showing the options (use the last ones)
 (`skip_export_dialog`, off): the Export dialog's "Do not show this
 dialog again", kept here so it can be found and turned off once the
-dialog no longer shows; on, File > Export writes the file right after
+dialog no longer shows; on, File > Export > Export writes the file right after
 the Save dialog with the last options (see `export.md`, "Skipping the
 options"). Until 0.42.1 the dialog's check box was this setting itself,
 so a tick that was then cancelled stayed, and this page did not show it:
 preferences saved before are brought back to off once (upgrade 7,
 `settings::tests::older_preferences_show_the_export_options_again_once`).
 
+Saving .cdr files: the Version new drawings are saved in (`cdr_version`,
+27 by default, 14 to 27; a value out of range from a file is brought
+into it). Saving a `.cdr` file sets it to the version chosen there; a
+drawing opened from a `.cdr` file keeps its own when CD Draw saves
+that version (`files.md`).
 Place imported files with the import cursor (`import_with_cursor`, on):
 after File > Import (Ctrl+I, the toolbar button or Import on the
 drawing's right-click menu) and the file chosen, nothing comes in yet;
@@ -230,7 +306,7 @@ once the last is in, everything the files brought is selected together
 Link imported pictures to their files (`import_link_pictures`, on): a
 picture File > Import brings in remembers its file, so Image > Update
 from Link reads it again and a change to the file is read again by
-itself. Off, the picture is embedded only, as after Image > Break Link,
+itself. Off, the picture is embedded only, as after Image > Embed Linked Image,
 and those two items stay pale for it. The drawing keeps the whole
 picture either way, so it shows and prints at its full resolution with
 no low resolution preview. The choice sits here because the Import
@@ -302,6 +378,13 @@ it), applied when the slider is let go.
   follows the monitor: moving the window to a monitor the system scales
   differently rescales it. 200 % is twice that size.
 - The interface's own measures are 13 px text, 20 px icons and 24 px
+  rows. On Windows 100 % is a zoom of 12 / 13 over the system's scaling,
+  so the text comes out as large as the system's own (Segoe UI 9 pt,
+  12 px at 100 % scaling, 15 px at 125 %); at 0.8 it was 10.4 px at
+  100 %, too small (#229).
+- On Linux 100 % is a zoom of 1 over the system's scaling: one interface
+  point per pixel at the system's scaling (#1). Elsewhere (macOS) it is
+  0.8. The sizes offered and their order are the same.
   rows. 100 % is a zoom of 1 over the system's scaling on every system:
   one interface point per pixel at the system's scaling (`BASE_ZOOM`).
   It was 0.8 on macOS and in the browser and 12 / 13 on Windows, to make
@@ -345,7 +428,7 @@ shows the saved page and keeps the pages fitted.
 
 ## Ruler calibration
 
-Options > Display > Ruler calibration sets the screen resolution in
+Options > Tools > Zoom, Pan > Calibrate Zoom... sets the screen resolution in
 pixels per inch at the system's scaling (96 by default, 48 to 400,
 `screen_ppi` in the preferences) and draws a 100 mm ruler and a 4 inch
 ruler at that resolution: hold a real ruler against the screen and
@@ -358,6 +441,18 @@ so the interface size never changes real sizes. Reset puts
 
 ## Document Setup
 
+General (Preferences: Fill open curves, off: an open curve's fill shows
+only in its closed subpaths, on screen, in hit testing and in vector
+exports; Auto-inflate bitmaps; view mode; page view single or multipage;
+duplicate offset), Page Size (with the rendering resolution and the
+bleed), Layout, Background, Guidelines (tabs Display, Horizontal,
+Vertical, Guidelines, Presets), Grid, Rulers (see
+`rulers-grid-guidelines.md`), Save (greyed). Save as Default keeps the
+grid, ruler and guideline settings for new drawings.
+
+## Checks
+
+- `ui::options::tests::categories_follow_the_reference`
 General (rendering resolution; Fill open curves, off: an open curve's
 fill shows only in its closed subpaths, on screen, in hit testing and in
 vector exports, and an ellipse made an arc (not a pie) is an open curve
@@ -373,7 +468,6 @@ View, a document property saved with the drawing, each change one undo
 step (see `multipage-view.md`,
 `settings::tests::the_page_spacing_is_saved_as_a_default_for_new_drawings`).
 
-## Checks
 
 - `pick_drag_tests::save_as_starts_at_the_cdr_type_and_version_the_options_set`
 - `pick_drag_tests::the_options_dialogs_are_tabs_of_one_window`
@@ -392,8 +486,10 @@ step (see `multipage-view.md`,
 
 ## Theme
 
-Customization > Appearance > Color > Theme: Light (the default), Medium
-Light, Medium Dark, Dark or High Contrast (`theme.rs`, one palette each). Panels, bars,
+Customization > Appearance > Color > Theme: Light, Medium
+Light, Medium Dark, Dark (a new install's, with no settings saved yet:
+`Settings::first_run`; settings saved before keep their theme, none
+picked following the desktop as before) or High Contrast (`theme.rs`, one palette each). Panels, bars,
 menus, dialogs, lists, rulers, tabs and icons take the theme's colours;
 the page, the drawing, the accent blue and the desktop colour (its own
 setting) do not. The desktop colour is the theme's until one is picked;
@@ -431,7 +527,8 @@ variant where they offer one.
 
 ## Coloured tool icons
 
-Customization > Appearance > Coloured tool icons (off by default): the
+Customization > Appearance > Coloured tool icons (on in a new install,
+off in settings saved before it was set): the
 toolbox, its flyouts and the Hints panel draw each tool in its group's
 colour (pick blue, shape editing purple, crop red, zoom teal, curves
 green, drawing orange, shapes light blue, text grey, dimensions slate,
@@ -493,8 +590,7 @@ system within seconds and no frame waits for the system:
   (`settings::tests::the_portable_zip_ships_the_settings_folder`).
 - Otherwise the system's place: `%APPDATA%\TraceDraw` on Windows,
   `~/Library/Application Support/TraceDraw` on macOS,
-  `$XDG_CONFIG_HOME/tracedraw` (or `~/.config/tracedraw`) elsewhere; the
-  browser keeps them in its local storage.
+  `$XDG_CONFIG_HOME/tracedraw` (or `~/.config/tracedraw`) elsewhere.
 
 Menus, lists and dialogs appear at once, without fading in.
 
@@ -510,3 +606,70 @@ left unset follow the theme; Theme default puts everything back. The
 look applies to every page shown, the pages beside the current one in
 the Multipage View too, and is kept with the settings
 (`canvas::tests::the_page_shadow_and_border_look_as_options_set`).
+
+## Edit: last look for new objects, Enter for the tool's options
+
+Two options on the Edit page, off at first:
+
+- "New objects take the outline and fill of the object selected last"
+  (`new_objects_take_last_style`, #5665): a rectangle, ellipse, polygon
+  or curve drawn takes the outline and fill of the last object selected
+  on its own, while that object is still in the drawing; with none, the
+  defaults (`last_style::tests::new_objects_take_the_look_of_the_object_selected_last`).
+- "Enter opens the options of the tool in use" (`enter_opens_tool_options`,
+  #5667): with no curve being drawn and no crop waiting, Enter on the
+  drawing opens the Options page of the tool in use, for the tools that
+  have one (`last_style::tests::enter_opens_the_options_of_the_tool_in_use`).
+- **The Text tool's key edits the selected text** (off,
+  `text_key_edits_selected_text`, #5581): with one text selected and no
+  text being edited, the key of the Text tool (F8 at first) picks the
+  tool and goes into that text, the caret after its last character. With
+  several objects selected, or an object that is no text, it only picks
+  the tool
+  (`the_text_tools_key_goes_into_the_selected_text_when_asked`).
+- **Drag selected characters to move them** (off, `drag_selected_text`,
+  #5609): while a text is edited with the Text tool, a press on its
+  selected characters (without Shift) and a drag moves them to the place
+  under the pointer when the button is let go, each with its own font,
+  size and colours, as one undo step "Move Text"; they stay selected.
+  The caret shows the place while the drag goes on. Let go on the
+  selected characters themselves, nothing moves; a press let go without
+  a drag puts the caret there
+  (`selected_characters_are_dragged_to_another_place_when_asked`).
+- **Alt+arrows scroll the view while typing** (off,
+  `alt_arrows_scroll_typing`, #5954): while a text is edited, Alt with an
+  arrow key scrolls the view as on the page, Alt+Shift four times as far,
+  and the typing cursor stays where it is. Off, the keys move the cursor
+  (`pick_drag_tests::alt_arrows_scroll_the_view_while_typing`).
+- **Macro Manager remembers collapsed projects** (off,
+  `macros_remember_collapsed`, #6471): a project left collapsed in the
+  Macro Manager is collapsed again the next time the app opens, also
+  after a rename. Off, every project starts open
+  (`ui::macros_ui::tests::collapsed_projects_are_remembered_when_asked`).
+
+## Edit: scale effects with the object
+
+(#6501, `effects_scale_with_object`, off at first) "Scale effects with the
+object": resizing an object multiplies the lengths of its effects by the
+factor its area grows by, `sqrt(|det|)`, the factor an outline with Scale
+with object takes, in the same undo step. A move, turn or mirror changes
+nothing; a stretch gives the geometric mean of the two sides.
+
+- Scaled: drop shadow offset and feathering; contour distance; extrusion
+  depth and bevel; bevel distance; block shadow offset, gap and spread;
+  inner and outer shadows, glow, feathering, blur, grain and halftone;
+  copy and grid moves and gaps; offset path, roughen, jitter, scribble,
+  shape frame, trim marks, sprayer, tiles, zipper teeth and a path
+  pattern of the effect's own.
+- Counts, angles, percents and colours stay as they are.
+- A member of a resized group already takes the effects that draw shapes
+  with the group's transform; its shadows, glows, feathering, blur, grain
+  and halftone, measured on the page, are scaled.
+- A pattern that follows an object of the drawing keeps that object's
+  size. Paragraph text takes a resize as a new frame, so its effects keep
+  their measures.
+- While a handle is dragged the effects show their old measures; they
+  take the new ones when the button is let go.
+
+(`effect_scale::tests`,
+`scale_known::tests::effects_scale_with_the_object_when_asked`).

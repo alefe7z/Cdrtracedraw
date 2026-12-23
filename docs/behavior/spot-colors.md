@@ -24,7 +24,14 @@ or leaving the field, renames the ink in one undo step; an empty name or
 one another ink has changes nothing. Objects and swatches refer to the
 ink by its number, so they all take the new name, as do its separation
 in PDF, EPS and PostScript and the plate it prints on (#2187,
-`ui::color_docker::tests::a_spot_ink_is_renamed`). A spot colour's
+`ui::color_docker::tests::a_spot_ink_is_renamed`).
+
+Set color on an ink's row (#6498) gives the ink the colour chosen in the
+panel, in process inks, in one undo step ("Spot Inks"): it keeps its
+name, number and plate, and every object using it (fills, gradient
+stops, outlines, text, inside groups and symbols) and its swatches in
+the document palette show the new colour, each at its own tint
+(`ui::color_docker::tests::a_spot_ink_takes_a_new_colour_everywhere`). A spot colour's
 swatch, in the document palette and elsewhere, is named by its ink, and
 the status bar names a spot fill or outline by its ink and tint (#2186).
 
@@ -110,3 +117,14 @@ is that name's ink.
 - `ui::palette::tests::swatches_carry_the_spot_and_overprint_marks`
 - `ui::palette::tests::the_overprint_ring_and_the_spot_dot_keep_apart`
 - `ui::status::tests::the_status_swatches_carry_the_spot_and_overprint_marks`
+
+## White underbase (#5584)
+
+Object > Shaping > White Underbase draws the outer edge of the selection
+(as Create Boundary), fills it with the spot ink **White** (made with a
+process stand-in of no ink when the drawing has none, reused after),
+with no outline and no overprint, pulled 0.3 mm inside the edge, and
+puts it behind the lowest selected object. One undo step; the new object
+is selected so its edge can be changed with Contour.
+
+Test: `underbase::tests::the_underbase_is_white_ink_behind_and_choked`.

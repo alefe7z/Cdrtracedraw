@@ -150,8 +150,8 @@ fn f9_keeps_the_panned_center_and_zoom_while_the_fullscreen_range_expands() {
         corners: None,
     })
     .expect("a distant object");
-    app.view.zoom = 7.5;
-    app.view.origin = egui::pos2(-480.0, 1720.0);
+    app.view.set_zoom(7.5);
+    app.view.set_origin(egui::pos2(-480.0, 1720.0));
     let view = app.view;
     let canvas = app.canvas_rect;
     let visible = view.visible_page_rect(canvas);
@@ -164,8 +164,8 @@ fn f9_keeps_the_panned_center_and_zoom_while_the_fullscreen_range_expands() {
     assert!(expanded.x0 <= visible.x0 && expanded.x1 >= visible.x1);
     assert!(expanded.y0 <= visible.y0 && expanded.y1 >= visible.y1);
     assert!((expanded.center() - visible.center()).hypot() < 1e-9);
-    assert!((expanded.width() * f64::from(view.zoom) - 1920.0).abs() < 1e-6);
-    assert!((expanded.height() * f64::from(view.zoom) - 1080.0).abs() < 1e-6);
+    assert!((expanded.width() * f64::from(view.zoom()) - 1920.0).abs() < 1e-6);
+    assert!((expanded.height() * f64::from(view.zoom()) - 1080.0).abs() < 1e-6);
 
     // The operating system reports the larger full-screen area one frame later.
     let commands = frame(
@@ -176,8 +176,8 @@ fn f9_keeps_the_panned_center_and_zoom_while_the_fullscreen_range_expands() {
         vec![key(Key::F9, false)],
     );
     assert_eq!(preview_bounds(&app), visible);
-    assert_eq!(app.view.zoom, view.zoom);
-    assert_eq!(app.view.origin, view.origin);
+    assert_eq!(app.view.zoom(), view.zoom());
+    assert_eq!(app.view.origin(), view.origin());
     assert_eq!(app.canvas_rect, canvas);
     assert!(
         !commands
@@ -190,8 +190,8 @@ fn f9_keeps_the_panned_center_and_zoom_while_the_fullscreen_range_expands() {
     assert_fullscreen(&commands, false);
     assert!(!app.fullscreen_preview);
     assert!(app.preview_session.is_none());
-    assert_eq!(app.view.zoom, view.zoom);
-    assert_eq!(app.view.origin, view.origin);
+    assert_eq!(app.view.zoom(), view.zoom());
+    assert_eq!(app.view.origin(), view.origin());
 }
 
 #[test]
@@ -259,8 +259,8 @@ fn editing_and_zoom_shortcuts_cannot_change_a_previewed_drawing() {
         document
     );
     assert_eq!(app.engine.history_labels().0.len(), history);
-    assert_eq!(app.view.zoom, view.zoom);
-    assert_eq!(app.view.origin, view.origin);
+    assert_eq!(app.view.zoom(), view.zoom());
+    assert_eq!(app.view.origin(), view.origin());
 }
 
 #[test]
@@ -464,8 +464,8 @@ fn entering_preview_stops_view_inertia_and_returning_does_not_resume_it() {
     assert!(!app.pan_inertia.sliding());
     frame(&ctx, &mut app, WINDOW, true, vec![key(Key::Escape, true)]);
     frame(&ctx, &mut app, WINDOW, false, vec![key(Key::Escape, false)]);
-    assert_eq!(app.view.zoom, view.zoom);
-    assert_eq!(app.view.origin, view.origin);
+    assert_eq!(app.view.zoom(), view.zoom());
+    assert_eq!(app.view.origin(), view.origin());
 }
 
 #[test]
@@ -489,8 +489,8 @@ fn fullscreen_reveals_nearby_objects_outside_the_editor_without_fitting_distant_
     })
     .expect("a distant object");
     app.canvas_rect = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), egui::vec2(800.0, 500.0));
-    app.view.zoom = 4.0;
-    app.view.origin = egui::pos2(100.0, 1100.0);
+    app.view.set_zoom(4.0);
+    app.view.set_origin(egui::pos2(100.0, 1100.0));
     let source = app.view.visible_page_rect(app.canvas_rect);
     assert!(source.x1 < 220.0, "the nearby object is outside the editor");
     frame(&ctx, &mut app, WINDOW, false, vec![key(Key::F9, true)]);
@@ -590,7 +590,7 @@ fn the_preview_background_follows_the_desktop_until_one_is_picked() {
 fn the_preview_can_fill_the_screen_with_the_page() {
     let (ctx, mut app) = setup();
     app.settings.preview_fit_page = true;
-    app.view.zoom = 9.0;
+    app.view.set_zoom(9.0);
     let screen = egui::vec2(1920.0, 1080.0);
     frame(&ctx, &mut app, WINDOW, false, vec![key(Key::F9, true)]);
     frame(&ctx, &mut app, screen, true, vec![key(Key::F9, false)]);
@@ -610,4 +610,57 @@ fn the_preview_can_fill_the_screen_with_the_page() {
     frame(&ctx, &mut app, screen, true, Vec::new());
     let session = app.preview_session.as_ref().expect("previewing");
     assert!((session.zoom - fit * 2.0).abs() < 1e-9);
+}
+
+fn button(pos: Pos2, button: egui::PointerButton, pressed: bool) -> Event {
+    Event::PointerButton {
+        pos,
+        button,
+        pressed,
+        modifiers: Modifiers::NONE,
+    }
+}
+
+/// Options > Display > Full-screen preview > Move with the middle button
+/// (#6273): a middle-button drag moves the drawing and keeps the preview
+/// open; off, as at first, a click of any button still closes it.
+#[test]
+fn the_middle_button_moves_the_full_screen_preview_when_asked() {
+    use egui::PointerButton::Middle;
+    let (ctx, mut app) = setup();
+    app.settings.preview_middle_pan = true;
+    frame(&ctx, &mut app, WINDOW, false, vec![key(Key::F9, true)]);
+    frame(&ctx, &mut app, WINDOW, true, vec![key(Key::F9, false)]);
+    assert!(app.fullscreen_preview);
+    let before = app.preview_session.as_ref().expect("preview").bounds;
+    let zoom = app.preview_session.as_ref().expect("preview").zoom;
+    let a = egui::pos2(700.0, 450.0);
+    let b = egui::pos2(800.0, 400.0);
+    frame(&ctx, &mut app, WINDOW, true, vec![Event::PointerMoved(a)]);
+    frame(&ctx, &mut app, WINDOW, true, vec![button(a, Middle, true)]);
+    frame(&ctx, &mut app, WINDOW, true, vec![Event::PointerMoved(b)]);
+    frame(&ctx, &mut app, WINDOW, true, vec![button(b, Middle, false)]);
+    assert!(app.fullscreen_preview, "a middle drag keeps the preview open");
+    let after = app.preview_session.as_ref().expect("preview").bounds;
+    // The drawing followed the pointer: 100 points right, 50 up.
+    assert!((after.x0 - (before.x0 - 100.0 / zoom)).abs() < 1e-6, "{before:?} {after:?}");
+    assert!((after.y0 - (before.y0 - 50.0 / zoom)).abs() < 1e-6, "{before:?} {after:?}");
+    // A middle click where it was pressed does not close it either.
+    frame(&ctx, &mut app, WINDOW, true, vec![button(b, Middle, true)]);
+    frame(&ctx, &mut app, WINDOW, true, vec![button(b, Middle, false)]);
+    assert!(app.fullscreen_preview);
+    // A left click still does.
+    frame(&ctx, &mut app, WINDOW, true, vec![button(b, egui::PointerButton::Primary, true)]);
+    frame(&ctx, &mut app, WINDOW, true, vec![button(b, egui::PointerButton::Primary, false)]);
+    assert!(!app.fullscreen_preview);
+
+    // Off: a middle click closes the preview as before, nothing moves.
+    let (ctx, mut app) = setup();
+    assert!(!app.settings.preview_middle_pan);
+    frame(&ctx, &mut app, WINDOW, false, vec![key(Key::F9, true)]);
+    frame(&ctx, &mut app, WINDOW, true, vec![key(Key::F9, false)]);
+    frame(&ctx, &mut app, WINDOW, true, vec![Event::PointerMoved(a)]);
+    frame(&ctx, &mut app, WINDOW, true, vec![button(a, Middle, true)]);
+    frame(&ctx, &mut app, WINDOW, true, vec![button(a, Middle, false)]);
+    assert!(!app.fullscreen_preview);
 }

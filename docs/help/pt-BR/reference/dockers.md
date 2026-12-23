@@ -26,7 +26,6 @@ clique em qualquer das duas abas fecha e abre a coluna sem desfazer a divisão.
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -62,7 +61,7 @@ clique em qualquer das duas abas fecha e abre a coluna sem desfazer a divisão.
   recolher dobra a área dos painéis;
   as setas dele apontam para o lado da janela para onde ela se dobra (para a
   esquerda nos painéis encaixados à esquerda).
-- Os painéis que você deixa abertos voltam na próxima vez que o TraceDraw
+- Os painéis que você deixa abertos voltam na próxima vez que o CD Draw
   inicia.
 - Os atalhos dos painéis alternam: pressionar um quando o painel dele está na
   frente oculta os painéis.

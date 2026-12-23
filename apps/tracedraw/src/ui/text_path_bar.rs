@@ -536,9 +536,9 @@ mod tests {
         app.tool = crate::tools::Tool::Shape;
         app.selection = vec![t];
         let texts = bar_texts(&mut app);
-        for b in ["B", "I", "U"] {
-            assert!(texts.iter().any(|s| s == b), "{b}: {texts:?}");
-        }
+        // Bold, italic and underline are the owner's reference pictures
+        // in CD Draw; strikethrough beside them is in letters.
+        assert!(texts.iter().any(|s| s == "S"), "{texts:?}");
         let r = app
             .new_shape(ShapeKind::Rect {
                 rect: Rect::new(0.0, 0.0, 10.0, 10.0),
@@ -549,7 +549,7 @@ mod tests {
         app.tool = crate::tools::Tool::Shape;
         app.selection = vec![r];
         let texts = bar_texts(&mut app);
-        assert!(!texts.iter().any(|s| s == "B"), "{texts:?}");
+        assert!(!texts.iter().any(|s| s == "S"), "{texts:?}");
     }
 
     /// With the Shape tool, the bar reads the format of the characters
@@ -627,10 +627,10 @@ mod tests {
         assert!(app.fitted_text().is_some());
         let fitted = bar_texts(&mut app);
         assert!(fitted.contains(&straighten), "{fitted:?}");
-        // Follow Path is there, off, for a text fitted to a path that is
-        // in the drawing (#3571).
+        // Follow Path is there, on, for a text fitted to a path that is
+        // in the drawing (#3571, #6809).
         assert!(fitted.contains(&tr("toolbar.path_follow")), "{fitted:?}");
-        assert!(!app.fitted_text_link().expect("link").follow);
+        assert!(app.fitted_text_link().expect("link").follow);
         // The placement list shows where the text is: Top after fitting.
         assert!(fitted.contains(&tr("toolbar.path_place_top")), "{fitted:?}");
         // Bottom from the list: centred there, both mirrors, and the bar

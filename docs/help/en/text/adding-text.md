@@ -43,6 +43,10 @@ not change keep their formatting.
 | <kbd>Shift+F3</kbd> | change case (see [Proofing](writing-tools.md#change-case)) |
 | Double-click | select a word |
 
+With [[options.alt_arrows_scroll_typing]] on in the options (off at first),
+<kbd>Alt</kbd> with an arrow key scrolls the view while you type, with
+<kbd>Shift</kbd> further, and the typing cursor stays where it is.
+
 A new alignment keeps artistic text in place at the reference point of the X
 and Y fields of the property bar; in a frame it applies to the paragraphs at
 the caret.
@@ -153,7 +157,7 @@ With the [[tool.shape]] tool, text shows a node at each character: drag nodes
 to move characters, and drag the arrows at the corners of the text to change
 the character, word and line spacing. The character offsets and angle can also
 be typed in the [[docker.text]] panel.
-[[menu.text > menu.text.straighten_text]] puts characters back in line, and
+[[menu.text > menu.text.baseline > menu.text.straighten_text]] puts characters back in line, and
 [[menu.text.align_to_baseline]] (<kbd>Alt+F12</kbd>) removes their vertical
 offsets.
 
@@ -224,6 +228,6 @@ from it.
 - [[menu.text.make_web_compatible]] prepares text for web pages.
 - [[menu.text > menu.text.convert]] switches between artistic and paragraph
   text.
-- Converting text to curves ([[menu.object > menu.object.convert_to_curves]])
+- Converting text to curves ([[menu.object > menu.object.convert > menu.object.convert_to_curves]])
   keeps its look without the font.
 - Text files can be imported; see [Importing files](../file-formats/import.md).

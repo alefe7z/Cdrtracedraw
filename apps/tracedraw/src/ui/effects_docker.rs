@@ -41,6 +41,7 @@ pub fn effect_key(e: &Effect) -> &'static str {
         Effect::Symmetry { .. } => "effect.symmetry",
         Effect::Transform { .. } => "effect.transform",
         Effect::Grid { .. } => "effect.grid",
+        Effect::PathPattern { .. } => "effect.path_pattern",
         Effect::Spray { .. } => "media.sprayer",
         Effect::Tiles { .. } => "media.tiles",
         Effect::LivePaint { .. } => "effect.live_paint",
@@ -86,9 +87,14 @@ fn changed_stack(s: &Shape, change: Change) -> Option<Vec<(Effect, bool)>> {
 
 pub fn effects_docker(app: &mut App, ui: &mut Ui) {
     // A bitmap effect being set here rather than in its dialog (#4253).
-    if app.fx_panel.is_some() {
+    if app.fx_panel.is_some() && !app.settings.fx_window {
         crate::ui::fx_panel::panel(app, ui);
         ui.add_space(4.0);
+    }
+    // Every kind of effect in one list, with the option (#4983).
+    if app.settings.effects_one_list {
+        all_effects(app, ui);
+        ui.separator();
     }
     // The stackable looks with their values (#1141), then the whole stack.
     crate::ui::layer_effects::layer_effects(app, ui);
@@ -96,6 +102,174 @@ pub fn effects_docker(app: &mut App, ui: &mut Ui) {
     effect_stack(app, ui);
     ui.separator();
     presets(app, ui);
+}
+
+/// An entry of the list of every effect (#4983), whatever family it
+/// belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnyEffect {
+    /// An effect drawn with its tool on the page (a contour, a blend...).
+    Tool(crate::tools::Tool, &'static str),
+    /// An effect set in its own panel (a lens, a bevel...).
+    Panel(crate::app::DockerTab, &'static str),
+    /// One of the stackable looks of Layer Effects.
+    Look(crate::ui::layer_effects::Kind),
+    /// A bitmap effect, by its id.
+    Bitmap(&'static str),
+}
+
+impl AnyEffect {
+    /// The key of the effect's name.
+    pub fn key(self) -> String {
+        match self {
+            AnyEffect::Tool(_, k) | AnyEffect::Panel(_, k) => k.to_string(),
+            AnyEffect::Look(kind) => kind.key().to_string(),
+            AnyEffect::Bitmap(id) => format!("fx.{id}"),
+        }
+    }
+
+    /// The key of the family's name, shown beside it.
+    pub fn family_key(self) -> &'static str {
+        match self {
+            AnyEffect::Tool(..) | AnyEffect::Panel(..) => "effects.family_live",
+            AnyEffect::Look(_) => "effects.family_look",
+            AnyEffect::Bitmap(_) => "effects.family_bitmap",
+        }
+    }
+
+    /// Whether it needs a selection to be added (a tool or a panel opens
+    /// without one).
+    pub fn needs_selection(self) -> bool {
+        matches!(self, AnyEffect::Look(_) | AnyEffect::Bitmap(_))
+    }
+}
+
+/// Every effect of every family (#4983): the tools' live effects, those
+/// set in their own panels, the stackable looks and the bitmap effects.
+pub fn every_effect() -> Vec<AnyEffect> {
+    use crate::app::DockerTab as D;
+    use crate::tools::Tool as T;
+    let mut all = vec![
+        AnyEffect::Tool(T::Contour, "effect.contour"),
+        AnyEffect::Tool(T::Blend, "effect.blend"),
+        AnyEffect::Tool(T::Distort, "effect.distort"),
+        AnyEffect::Tool(T::Envelope, "effect.envelope"),
+        AnyEffect::Tool(T::Extrude, "effect.extrude"),
+        AnyEffect::Tool(T::BlockShadow, "effect.block_shadow"),
+        AnyEffect::Tool(T::DropShadow, "tool.drop_shadow"),
+        AnyEffect::Tool(T::Transparency, "effect.transparency"),
+        AnyEffect::Panel(D::Lens, "effect.lens"),
+        AnyEffect::Panel(D::Bevel, "effect.bevel"),
+        AnyEffect::Panel(D::PathPattern, "effect.path_pattern"),
+    ];
+    all.extend(crate::ui::layer_effects::Kind::ALL.into_iter().map(AnyEffect::Look));
+    all.extend(crate::fx::catalog().map(|f| AnyEffect::Bitmap(f.id)));
+    all
+}
+
+/// The effects of `all` whose name or family holds `search` (case
+/// ignored), sorted by name whatever their family.
+pub fn effects_matching(
+    all: &[AnyEffect],
+    search: &str,
+    name: impl Fn(&str) -> String,
+) -> Vec<(AnyEffect, String)> {
+    let q = search.trim().to_lowercase();
+    let mut out: Vec<(AnyEffect, String)> = all
+        .iter()
+        .map(|e| (*e, name(&e.key())))
+        .filter(|(e, n)| {
+            q.is_empty()
+                || n.to_lowercase().contains(&q)
+                || name(e.family_key()).to_lowercase().contains(&q)
+        })
+        .collect();
+    out.sort_by_key(|(_, n)| n.to_lowercase());
+    out.dedup_by(|a, b| a.0 == b.0);
+    out
+}
+
+fn all_effects_search_id() -> egui::Id {
+    egui::Id::new("effects_one_list_search")
+}
+
+/// The list of every effect (#4983): a search box and one row per
+/// effect, its family at the right; a click adds it to the selection (a
+/// look or a bitmap effect) or takes up its tool or panel.
+fn all_effects(app: &mut App, ui: &mut Ui) {
+    ui.strong(tr("effects.all_title"))
+        .rich_tip(tr("effects.all_title_tip"));
+    let mut search: String = ui
+        .data(|d| d.get_temp(all_effects_search_id()))
+        .unwrap_or_default();
+    ui.add(
+        egui::TextEdit::singleline(&mut search)
+            .hint_text(tr("effect_picker.search"))
+            .desired_width(f32::INFINITY),
+    );
+    ui.data_mut(|d| d.insert_temp(all_effects_search_id(), search.clone()));
+    let has = !app.selection.is_empty();
+    let rows = effects_matching(&every_effect(), &search, tr);
+    let mut chosen = None;
+    egui::ScrollArea::vertical()
+        .id_salt("effects_one_list")
+        .max_height(200.0)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            for (e, name) in &rows {
+                let enabled = has || !e.needs_selection();
+                ui.horizontal(|ui| {
+                    let resp = ui
+                        .add_enabled(enabled, egui::Button::selectable(false, name.as_str()))
+                        .rich_tip(tr(e.family_key()))
+                        .rich_disabled_tip(tr("effect_picker.select_first"));
+                    if resp.clicked() {
+                        chosen = Some(*e);
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        clear_of_scroll_bar(ui);
+                        ui.label(
+                            egui::RichText::new(tr(e.family_key()))
+                                .size(10.0)
+                                .color(Tokens::text_dim()),
+                        );
+                    });
+                });
+            }
+            if rows.is_empty() {
+                ui.label(egui::RichText::new(tr("effect_picker.none")).color(Tokens::text_dim()));
+            }
+        });
+    if let Some(e) = chosen {
+        app.add_any_effect(e);
+    }
+}
+
+impl App {
+    /// An effect picked from the list of every effect (#4983): a look
+    /// goes on the selection with its last values, a bitmap effect opens
+    /// as from the Effects menu, a tool's or a panel's effect takes up the
+    /// tool or opens the panel.
+    pub fn add_any_effect(&mut self, e: AnyEffect) {
+        match e {
+            AnyEffect::Tool(tool, _) => self.set_tool(tool),
+            AnyEffect::Panel(tab, _) => self.open_docker(tab),
+            AnyEffect::Look(kind) => {
+                if self.selection.is_empty() {
+                    return;
+                }
+                let start = self.layer_fx_start(kind);
+                self.set_layer_effect_on(kind, true, &start);
+            }
+            AnyEffect::Bitmap(id) => {
+                if self.selection.is_empty() {
+                    return;
+                }
+                self.effect_picker.used(id);
+                crate::ui::effect_dialog::choose_effect(self, id);
+            }
+        }
+    }
 }
 
 /// The side of a preset's picture, points.
@@ -244,17 +418,19 @@ fn effect_stack(app: &mut App, ui: &mut Ui) {
         ui.label(egui::RichText::new(tr("effects.select_hint")).color(Tokens::text_dim()));
         return;
     };
-    if shape.effect_stack().is_empty() {
+    let shadowed = shape.shadow.is_some() || parked_shadow(&shape).is_some();
+    if shape.effect_stack().is_empty() && !shadowed {
         ui.label(egui::RichText::new(tr("effects.none")).color(Tokens::text_dim()));
         return;
     }
     stack_rows(app, ui, &shape);
+    shadow_row(app, ui, &shape);
     ui.add_space(4.0);
     ui.label(egui::RichText::new(tr("effects.order_hint")).color(Tokens::text_dim()));
 }
 
 /// The side of an eye button.
-const EYE: f32 = 18.0;
+pub(crate) const EYE: f32 = 18.0;
 
 /// An eye that shows whether something is drawn, open when `on`; a
 /// click on it is the response's click.
@@ -278,7 +454,169 @@ pub fn edit_docker(e: &Effect) -> crate::app::DockerTab {
         Effect::Extrude { .. } => D::Extrude,
         Effect::Bevel { .. } => D::Bevel,
         Effect::Lens(_) => D::Lens,
+        Effect::PathPattern { .. } => D::PathPattern,
         _ => D::Effects,
+    }
+}
+
+/// The tool that edits `e` on the page, when it has one (#4536): Edit in
+/// the effects list switches to it, besides opening its panel.
+pub fn edit_tool(e: &Effect) -> Option<crate::tools::Tool> {
+    use crate::tools::Tool as T;
+    match e {
+        Effect::Contour { .. } => Some(T::Contour),
+        Effect::Blend { .. } => Some(T::Blend),
+        Effect::Distort(_) => Some(T::Distort),
+        Effect::Envelope { .. } | Effect::MeshEnvelope { .. } => Some(T::Envelope),
+        Effect::Extrude { .. } => Some(T::Extrude),
+        Effect::BlockShadow { .. } => Some(T::BlockShadow),
+        Effect::InnerShadow { .. } => Some(T::InnerShadow),
+        Effect::Transparency { .. } => Some(T::Transparency),
+        _ => None,
+    }
+}
+
+/// Where a hidden drop shadow is kept (#4454): in the object's own data,
+/// so it comes back as it was, and saved with the drawing.
+pub const PARKED_SHADOW_KEY: &str = "tracedraw.parked_shadow";
+
+/// The drop shadow switched off on `shape` with its eye, if any.
+pub fn parked_shadow(shape: &Shape) -> Option<tracedraw_core::document::Shadow> {
+    shape
+        .data
+        .iter()
+        .find(|(k, _)| k == PARKED_SHADOW_KEY)
+        .and_then(|(_, v)| serde_json::from_str(v).ok())
+}
+
+impl App {
+    /// Switch `shape`'s drop shadow off (kept in its data, not drawn) or
+    /// back on, one undo step (#4454).
+    pub fn set_shadow_shown(&mut self, shape: &Shape, on: bool) {
+        let mut data: Vec<(String, String)> = shape
+            .data
+            .iter()
+            .filter(|(k, _)| k != PARKED_SHADOW_KEY)
+            .cloned()
+            .collect();
+        let cmds = if on {
+            let Some(sh) = parked_shadow(shape) else {
+                return;
+            };
+            vec![
+                Command::SetShadow {
+                    shapes: vec![shape.id],
+                    shadow: Some(sh),
+                },
+                Command::SetObjectData { shape: shape.id, data },
+            ]
+        } else {
+            let Some(sh) = shape.shadow else {
+                return;
+            };
+            let Ok(json) = serde_json::to_string(&sh) else {
+                return;
+            };
+            data.push((PARKED_SHADOW_KEY.to_string(), json));
+            vec![
+                Command::SetShadow {
+                    shapes: vec![shape.id],
+                    shadow: None,
+                },
+                Command::SetObjectData { shape: shape.id, data },
+            ]
+        };
+        if let Err(e) = self.engine.run_batch("Show or Hide Shadow", &cmds) {
+            self.status = e.to_string();
+        }
+    }
+
+    /// Take `shape`'s drop shadow away, a hidden one too, one undo step.
+    pub fn remove_shadow_of(&mut self, shape: &Shape) {
+        let data: Vec<(String, String)> = shape
+            .data
+            .iter()
+            .filter(|(k, _)| k != PARKED_SHADOW_KEY)
+            .cloned()
+            .collect();
+        let mut cmds = vec![Command::SetShadow {
+            shapes: vec![shape.id],
+            shadow: None,
+        }];
+        if data.len() != shape.data.len() {
+            cmds.push(Command::SetObjectData { shape: shape.id, data });
+        }
+        if let Err(e) = self.engine.run_batch("Remove Shadow", &cmds) {
+            self.status = e.to_string();
+        }
+    }
+}
+
+/// The drop shadow's row, under the effect rows and like them (#4454):
+/// its eye, its name, Edit (the Drop Shadow tool on it) and remove. It is
+/// always drawn under the object, below every effect, so it has no place
+/// to move up or down to.
+pub fn shadow_row(app: &mut App, ui: &mut Ui, shape: &Shape) {
+    let parked = parked_shadow(shape);
+    let on = shape.shadow.is_some();
+    if !on && parked.is_none() {
+        return;
+    }
+    let mut toggle = false;
+    let mut edit = false;
+    let mut remove = false;
+    ui.horizontal(|ui| {
+        if eye_button(ui, on)
+            .rich_tip(crate::ui::tips::pair("docker.show_hide_effect", "effects.toggle"))
+            .clicked()
+        {
+            toggle = true;
+        }
+        let name = egui::RichText::new(tr("toolbar.drop_shadow"));
+        let label = ui.label(if on { name } else { name.color(Tokens::text_dim()) });
+        // What the shadow is (flat, 50 % opacity...), which the section
+        // of its own used to say (#4676).
+        if let Some(sh) = &shape.shadow {
+            label.on_hover_text(crate::ui::dockers::shadow_summary(sh));
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            clear_of_scroll_bar(ui);
+            if ui
+                .small_button("\u{00D7}")
+                .rich_tip(tr("effects.remove"))
+                .clicked()
+            {
+                remove = true;
+            }
+            ui.add_enabled(false, egui::Button::new("\u{23F7}").small())
+                .on_disabled_hover_text(tr("effects.shadow_stays_below"));
+            ui.add_enabled(false, egui::Button::new("\u{23F6}").small())
+                .on_disabled_hover_text(tr("effects.shadow_stays_below"));
+            if ui
+                .add_enabled(on, egui::Button::new("\u{270F}").small())
+                .rich_tip(crate::ui::tips::pair("docker.edit_effect", "effects.edit_desc"))
+                .clicked()
+            {
+                edit = true;
+            }
+        });
+    });
+    if toggle {
+        app.set_shadow_shown(shape, !on);
+    } else if remove {
+        app.remove_shadow_of(shape);
+    } else if edit {
+        app.select(vec![shape.id]);
+        app.edit_shadow();
+    }
+}
+
+/// Room at the right of a row for a panel's floating scroll bar, which
+/// is drawn over the content: the remove button sat under it (#5223).
+pub(crate) fn clear_of_scroll_bar(ui: &mut Ui) {
+    let sc = ui.spacing().scroll;
+    if sc.floating {
+        ui.add_space((sc.bar_width + sc.bar_inner_margin - sc.floating_allocated_width).max(0.0));
     }
 }
 
@@ -334,6 +672,7 @@ pub fn stack_rows(app: &mut App, ui: &mut Ui, shape: &Shape) {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                clear_of_scroll_bar(ui);
                 if ui
                     .small_button("\u{00D7}")
                     .rich_tip(tr("effects.remove"))
@@ -360,7 +699,7 @@ pub fn stack_rows(app: &mut App, ui: &mut Ui, shape: &Shape) {
                     .rich_tip(crate::ui::tips::pair("docker.edit_effect", "effects.edit_desc"))
                     .clicked()
                 {
-                    edit = Some(edit_docker(effect));
+                    edit = Some((edit_docker(effect), edit_tool(effect)));
                     // Set in Layer Effects: its entry lights up there (#4350).
                     if let Some(kind) = crate::ui::layer_effects::Kind::ALL
                         .into_iter()
@@ -372,8 +711,14 @@ pub fn stack_rows(app: &mut App, ui: &mut Ui, shape: &Shape) {
             });
         });
     }
-    if let Some(tab) = edit {
+    if let Some((tab, tool)) = edit {
         app.open_docker(tab);
+        // The tool that edits it on the page, the object selected
+        // (#4536).
+        if let Some(tool) = tool {
+            app.select(vec![shape.id]);
+            app.set_tool(tool);
+        }
     }
     // An effect taken away keeps its values for Layer Effects (#4242).
     if let Some(Change::Remove(i)) = &change {
@@ -437,6 +782,61 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+
+    /// #4536: Edit on an effect's row switches to the tool that edits
+    /// it on the page, when there is one.
+    #[test]
+    fn edit_switches_to_the_effects_tool() {
+        use crate::tools::Tool;
+        use tracedraw_core::live::Effect;
+        let transparency = Effect::Transparency {
+            mask: tracedraw_core::Fill::None,
+            merge: Default::default(),
+            target: 2,
+        };
+        assert_eq!(super::edit_tool(&transparency), Some(Tool::Transparency));
+        assert_eq!(super::edit_tool(&Effect::Feather { radius: 1.0 }), None);
+        assert_eq!(super::edit_tool(&Effect::FillOpacity { opacity: 0.5 }), None);
+    }
+
+    /// The drop shadow's row (#4454): its eye switches it off, kept in the
+    /// object, and on again as it was; remove takes it, a hidden one too.
+    #[test]
+    fn the_drop_shadow_hides_and_comes_back() {
+        use tracedraw_core::document::Shadow;
+        let mut app = App::headless();
+        let id = app
+            .new_shape(tracedraw_core::ShapeKind::Rect {
+                rect: tracedraw_core::Rect::new(0.0, 0.0, 10.0, 10.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("rect");
+        let sh = Shadow {
+            offset: tracedraw_core::geometry::Vec2::new(2.0, -2.0),
+            opacity: 0.5,
+            blur: 1.0,
+            color: tracedraw_core::Color::BLACK,
+            merge: Default::default(),
+            feather_direction: Default::default(),
+            feather_edges: Default::default(),
+            perspective: None,
+        };
+        app.run(Command::SetShadow { shapes: vec![id], shadow: Some(sh) });
+        let shape = |app: &App| app.doc().find_shape(id).unwrap().clone();
+        app.set_shadow_shown(&shape(&app), false);
+        assert!(shape(&app).shadow.is_none());
+        assert_eq!(parked_shadow(&shape(&app)), Some(sh));
+        app.set_shadow_shown(&shape(&app), true);
+        assert_eq!(shape(&app).shadow, Some(sh));
+        assert!(parked_shadow(&shape(&app)).is_none());
+        app.set_shadow_shown(&shape(&app), false);
+        app.remove_shadow_of(&shape(&app));
+        assert!(shape(&app).shadow.is_none() && parked_shadow(&shape(&app)).is_none());
+        app.undo();
+        assert_eq!(parked_shadow(&shape(&app)), Some(sh), "undo brings it back hidden");
+    }
+
     use super::*;
     use tracedraw_core::geometry::{Point, Rect, Vec2};
     use tracedraw_core::{Color, ShapeKind};
@@ -467,6 +867,7 @@ mod tests {
             offset: Vec2::new(1.0, -1.0),
             color: Color::BLACK,
             gap: 0.0,
+            expand: 0.0,
         };
         app.run(Command::SetEffects {
             shape: a,
@@ -508,6 +909,7 @@ mod tests {
             offset: Vec2::new(1.0, -1.0),
             color: Color::BLACK,
             gap: 0.0,
+            expand: 0.0,
         };
         let persp = Effect::Perspective {
             corners: [Point::ZERO; 4],

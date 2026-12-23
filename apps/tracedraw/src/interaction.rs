@@ -82,6 +82,10 @@ pub(crate) fn handle_point(b: Rect, h: Handle) -> Point {
 /// How near the centre of rotation the pointer grabs it, screen pixels.
 const PIVOT_PX: f32 = 8.0;
 
+/// How far past the pick distance, in screen pixels, a press beside the
+/// selection still moves it rather than the object behind (#4167).
+const SELECTION_EDGE_PX: f64 = 5.0;
+
 /// `p` turned about `from` onto the nearest multiple of `step_deg`,
 /// keeping how far it reaches along that direction (Ctrl while drawing
 /// lines and curves).
@@ -176,6 +180,35 @@ pub(crate) fn clipboard_events(events: &[egui::Event]) -> (bool, bool, Option<St
     out
 }
 
+/// Shift+Delete cuts and Ctrl+Insert copies everywhere, in a text being
+/// typed as on the drawing. The windowing layer turns them into a cut and
+/// a copy request on Windows only; elsewhere Shift+Delete came as Delete,
+/// so the text or the objects were deleted and nothing reached the
+/// clipboard (#6306). `windows`: the layer already did it.
+pub fn clipboard_keys(raw: &mut egui::RawInput, windows: bool) {
+    if windows {
+        return;
+    }
+    for e in raw.events.iter_mut() {
+        if let egui::Event::Key {
+            key,
+            pressed: true,
+            modifiers: m,
+            ..
+        } = e
+        {
+            let ctrl = m.ctrl || m.command;
+            let cut = *key == egui::Key::Delete && m.shift && !ctrl && !m.alt;
+            let copy = *key == egui::Key::Insert && ctrl && !m.shift && !m.alt;
+            if cut {
+                *e = egui::Event::Cut;
+            } else if copy {
+                *e = egui::Event::Copy;
+            }
+        }
+    }
+}
+
 /// The modifiers when a paste event arrived, before later key releases in
 /// the same frame. Shift+Insert is a normal paste, not a pointer paste.
 fn paste_event_modifiers(events: &[egui::Event], fallback: Modifiers) -> Modifiers {
@@ -193,8 +226,39 @@ fn paste_event_modifiers(events: &[egui::Event], fallback: Modifiers) -> Modifie
 }
 
 /// The paste shortcuts: Ctrl+V (Cmd+V), Shift+Insert and the Paste key.
-fn is_paste_key(key: egui::Key, mods: Modifiers) -> bool {
+pub(crate) fn is_paste_key(key: egui::Key, mods: Modifiers) -> bool {
     key == Key::Paste || (mods.command && key == Key::V) || (mods.shift && key == Key::Insert)
+}
+
+/// The presses of the align and distribute keys (L, R, T, B, E, C, P,
+/// plain or with Shift, and Shift+A) that come after a press or release
+/// of a pointer button among `events` (see D#5149), with their releases.
+fn align_keys_after_click(events: &[egui::Event]) -> Vec<egui::Event> {
+    use egui::{Event, Key};
+    const KEYS: [Key; 8] = [Key::L, Key::R, Key::T, Key::B, Key::E, Key::C, Key::P, Key::A];
+    let mut clicked = false;
+    let mut late: Vec<egui::Event> = Vec::new();
+    for e in events {
+        match e {
+            Event::PointerButton { .. } => clicked = true,
+            Event::Key {
+                key, modifiers, ..
+            } if KEYS.contains(key)
+                && (modifiers.is_none() || *modifiers == egui::Modifiers::SHIFT) =>
+            {
+                // A release goes with its press, so the key is not left
+                // held in the next frame.
+                let pressed_late = matches!(e, Event::Key { pressed: true, .. }) && clicked;
+                let released_late = matches!(e, Event::Key { pressed: false, .. })
+                    && late.iter().any(|l| matches!(l, Event::Key { key: k, .. } if k == key));
+                if pressed_late || released_late {
+                    late.push(e.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+    late
 }
 
 /// Whether a paste shortcut went up without a paste event or a press
@@ -460,7 +524,7 @@ impl App {
                     return true;
                 }
                 let half = outline_reach(leaf, leaf.transform);
-                crate::canvas::distance_to_path(&leaf.page_path(), p) <= (tol * 1.5).max(half + tol)
+                crate::canvas::path_within(&leaf.page_path(), p, (tol * 1.5).max(half + tol))
             })
     }
 
@@ -641,7 +705,32 @@ impl App {
     /// How far from an object's outline a click still picks it, page
     /// units: Options > Nodes and Handles, Object click distance (#1679).
     pub fn object_pick_tol(&self) -> f64 {
-        self.settings.nodes.object_pick_px() / self.view.zoom.max(1e-6) as f64
+        self.settings.nodes.object_pick_px() / self.view.zoom().max(1e-6) as f64
+    }
+
+    /// The object a click of Place Inside Frame takes as the frame
+    /// (#6449): the topmost one at `p` other than the objects going
+    /// inside, else the topmost unfilled closed one whose inside holds
+    /// `p`, as the paint bucket finds it. With Treat all objects as
+    /// filled off (its start since 0.61.0) a click inside an empty frame
+    /// found nothing, and a click where the contents lay over the frame
+    /// took the contents, so Place Inside seemed to do nothing.
+    pub fn clip_frame_target(&self, p: Point) -> Option<ShapeId> {
+        let going = |id: ShapeId| self.selection.contains(&id);
+        if let Some(id) = self.hit_test_where(p, going) {
+            return Some(id);
+        }
+        if self.focus_shape_on_page().is_some() {
+            return None;
+        }
+        self.page_layers()
+            .into_iter()
+            .rev()
+            .filter(|l| l.visible && !l.locked && self.layer_in_reach(l.id))
+            .flat_map(|l| l.shapes.iter().rev())
+            .filter(|s| !s.locked && s.visible && !going(s.id) && s.bounds().contains(p))
+            .find(|s| crate::tools2::point_in_path(&s.page_path(), p))
+            .map(|s| s.id)
     }
 
     /// The topmost object at `p` that `skip` does not rule out.
@@ -694,7 +783,7 @@ impl App {
             // and their boxes are not the group's.
             if members.is_none() {
                 if let Some(b) = self.plain_bounds_cached(s) {
-                    let half = outline_reach(s, s.transform);
+                    let half = self.hit_outline_reach(s, s.transform);
                     if !b.inflate(tol + half, tol + half).contains(p) {
                         continue;
                     }
@@ -789,6 +878,17 @@ impl App {
             .or(hit)
     }
 
+    /// How far past its line an object's outline is picked: its width
+    /// as drawn, or none in Wireframe, where every line is drawn thin and
+    /// the width shows nowhere (#6818).
+    pub(crate) fn hit_outline_reach(&self, s: &tracedraw_core::Shape, to_page: Affine) -> f64 {
+        if self.wireframe {
+            0.0
+        } else {
+            outline_reach(s, to_page)
+        }
+    }
+
     /// `s` (in page space) is under `p` within `tol` page units: text,
     /// tables and bitmaps anywhere in their box; groups and symbols only
     /// where one of their objects is (#885), clip frames on their frame
@@ -811,7 +911,7 @@ impl App {
         // A thick outline is picked anywhere it shows, out to the
         // tolerance beyond its visible edge, not only near its centre
         // line (#1678); a thin one within the tolerance as before.
-        let half = outline_reach(s, s.transform);
+        let half = self.hit_outline_reach(s, s.transform);
         if !self
             .visual_bounds(s)
             .inflate(tol + half, tol + half)
@@ -870,6 +970,12 @@ impl App {
         if crate::dimensions::is_dimension(s) {
             return self.dimension_hit(s, p, tol);
         }
+        // "Pick text only on its letters": on a letter or near its
+        // outline, so what shows through the counter of an O or between
+        // the letters is picked there instead (#4956).
+        if matches!(s.kind, ShapeKind::Text { .. }) && self.settings.text_on_letters {
+            return self.letters_hit(s, p, tol);
+        }
         if matches!(
             s.kind,
             ShapeKind::Text { .. } | ShapeKind::Table(_) | ShapeKind::Bitmap { .. }
@@ -893,8 +999,12 @@ impl App {
         let path = s.page_path();
         // A curve left open, or an ellipse made an arc.
         let open = s.kind.is_open_curve();
-        let filled =
-            !matches!(s.fill, Fill::None) && (!open || self.doc().metadata.fill_open_curves);
+        // In Wireframe no fill shows: a fill is no reason to pick the
+        // object there, so a marquee can start inside a large filled shape
+        // round the objects lying in it (#6561).
+        let filled = !self.wireframe
+            && !matches!(s.fill, Fill::None)
+            && (!open || self.doc().metadata.fill_open_curves);
         // The fill of an open curve shown runs across its open ends, as
         // drawn.
         // The inside of an open curve is that of the curve closed across
@@ -902,17 +1012,48 @@ impl App {
         // of a slanted line's box as inside, so a click in the empty half
         // of that box picked the line over the objects there (#4032). A
         // straight line closed has no inside.
+        // Inside by the shape's own fill rule, as it is drawn: a hole cut
+        // by a contour turning the same way as the outside (even-odd) is
+        // empty, so what shows through it is picked there (#4956).
+        let even_odd = s.fill_rule == tracedraw_core::shaping::FillRule::EvenOdd;
+        let within = |path: &tracedraw_core::geometry::BezPath| {
+            let w = path.winding(p);
+            if even_odd {
+                w % 2 != 0
+            } else {
+                w != 0
+            }
+        };
         let inside = || {
             if open {
-                tracedraw_core::command::close_subpaths(&path).contains(p)
+                within(&tracedraw_core::command::close_subpaths(&path))
             } else {
-                path.contains(p)
+                within(&path)
             }
         };
         if (filled || self.settings.treat_all_filled) && inside() {
             return true;
         }
-        crate::canvas::distance_to_path(&path, p) <= (tol * 1.5).max(half + tol)
+        crate::canvas::path_within(&path, p, (tol * 1.5).max(half + tol))
+    }
+
+    /// The text `s` (in page space) has a letter at `p`, or a letter's
+    /// outline within `tol`. The letters as curves are worked out once per
+    /// change of the drawing.
+    fn letters_hit(&self, s: &tracedraw_core::Shape, p: Point, tol: f64) -> bool {
+        let revision = self.engine.revision();
+        let Ok(mut cache) = self.letters_cache.try_borrow_mut() else {
+            return true;
+        };
+        if cache.0 != revision {
+            cache.0 = revision;
+            cache.1.clear();
+        }
+        let path = cache.1.entry(s.id).or_insert_with(|| letters_path(self, s));
+        if path.elements().is_empty() {
+            return true;
+        }
+        path.contains(p) || crate::canvas::distance_to_path(path, p) <= tol
     }
 
     /// A part of the group, clip frame or symbol `s` (in page space) is
@@ -925,8 +1066,11 @@ impl App {
             if s.transform == Affine::IDENTITY {
                 self.shape_hit_in(c, p, tol, depth)
             } else {
+                // Placed on the page, a blend's end and path with it: left
+                // in the group's space, the steps of a copied blend along a
+                // path were picked where the original lies (#6650).
                 let mut c = c.clone();
-                c.transform_by(s.transform);
+                c.absorb(s.transform);
                 self.shape_hit_in(&c, p, tol, depth)
             }
         };
@@ -969,7 +1113,7 @@ impl App {
             let path = c.page_path();
             let closed = !matches!(c.kind, ShapeKind::Path { closed: false, .. });
             (closed && !matches!(c.fill, Fill::None) && path.contains(p))
-                || crate::canvas::distance_to_path(&path, p) <= tol * 1.5
+                || crate::canvas::path_within(&path, p, tol * 1.5)
         })
     }
 
@@ -977,7 +1121,7 @@ impl App {
     /// first, each in page space; a child group counts only where one of
     /// its own objects is. The children of a clip frame are its contents,
     /// and only where they show: inside the frame.
-    fn children_hit(
+    pub(crate) fn children_hit(
         &self,
         g: &tracedraw_core::Shape,
         p: Point,
@@ -1073,8 +1217,9 @@ impl App {
     /// already, or off a clip frame; then `false` (#982).
     pub fn ctrl_click_edits_clip_frame(&mut self, p: Point) -> bool {
         // While a clip frame's contents are edited, a clip frame among
-        // them is edited inside it (#4110).
-        if self.clip_frame_edit.is_some() && !self.editing_clip_contents() {
+        // them is edited inside it (#4110), as one among a symbol's
+        // objects is (#6916).
+        if self.clip_frame_edit.is_some() && !self.editing_clip_contents() && self.symbol_edit.is_none() {
             return false;
         }
         let chain = self.hit_chain(p);
@@ -1100,6 +1245,22 @@ impl App {
             self.select(vec![id]);
         }
         true
+    }
+
+    /// The object of a clip frame's contents under `p`, when the topmost
+    /// object there is a clip frame and none of what lies inside it there
+    /// is selected yet (#4470).
+    pub fn clip_content_at(&self, p: Point) -> Option<ShapeId> {
+        let chain = self.hit_chain(p);
+        let top = *chain.first()?;
+        let frame = self.doc().find_shape(top)?;
+        if !matches!(frame.kind, ShapeKind::ClipFrame { .. }) {
+            return None;
+        }
+        if chain[1..].iter().any(|id| self.selection.contains(id)) {
+            return None;
+        }
+        chain.get(1).copied()
     }
 
     /// Ctrl+click: one group level further in at `p` than what is selected
@@ -1139,13 +1300,59 @@ impl App {
     /// one over an object that is not selected takes the press, as in
     /// CorelDRAW (#2640: over a picture first, then over any object, a
     /// shape or a group too); over what is selected the press still moves
-    /// the selection. The rotation handles of a guideline in rotate mode
-    /// win over everything.
+    /// the selection. A line or an object with no fill, hit on its
+    /// outline, takes the press too: it lies on the guideline, and the
+    /// guideline can still be taken anywhere else along it (#4651). The
+    /// rotation handles of a guideline in rotate mode win over everything.
     pub fn guide_wins_press(&self, p: Point) -> bool {
-        if self.guide_rotate.is_some() {
+        // Only the rotation handles and centre win: elsewhere a guideline
+        // in rotate mode is picked like any other, so a line lying on it
+        // can still be clicked (#4651: once the guideline showed its
+        // handles, every click went to it).
+        if self.guide_rotate.is_some() && (self.guide_rotate_handle_at(p) || self.guide_pivot_at(p)) {
             return true;
         }
-        self.over_selection(p) != Some(true)
+        if self.over_selection(p) == Some(true) {
+            return false;
+        }
+        let fill_open = self.doc().metadata.fill_open_curves;
+        // As far from the outline as the guideline itself is picked: a
+        // line on a guideline is taken wherever the guideline would be
+        // (#4651: a click just beside a thin line took the guideline).
+        let tol = self.object_pick_tol().max(crate::guides::GUIDE_PICK_PX / self.view.zoom().max(1e-6) as f64);
+        let near = self.hit_chain(p).last().copied().or_else(|| {
+            self.page_layers()
+                .into_iter()
+                .rev()
+                .filter(|l| l.visible && !l.locked && self.layer_in_reach(l.id))
+                .flat_map(|l| l.shapes.iter().rev())
+                .find(|s| {
+                    !s.locked && s.visible && !self.outside_clip_edit(s.id) && self.shape_hit(s, p, tol)
+                })
+                .map(|s| s.id)
+        });
+        let on_outline = near
+            .and_then(|id| self.doc().find_shape(id).map(|s| (id, s)))
+            .is_some_and(|(id, s)| {
+                let unfilled = (s.kind.is_open_curve() && !fill_open)
+                    || (matches!(s.fill, Fill::None)
+                        && matches!(
+                            s.kind,
+                            ShapeKind::Path { .. }
+                                | ShapeKind::Rect { .. }
+                                | ShapeKind::Ellipse { .. }
+                                | ShapeKind::Polygon { .. }
+                        ));
+                if !unfilled {
+                    return false;
+                }
+                use tracedraw_core::geometry::ParamCurveNearest as _;
+                let to_page = self.doc().parent_transform(id).unwrap_or_default();
+                (to_page * s.page_path())
+                    .segments()
+                    .any(|seg| seg.nearest(p, 1e-6).distance_sq.sqrt() <= tol)
+            });
+        !on_outline
     }
 
     /// Whether a Pick press at `p` lands on what is selected: `None`
@@ -1158,6 +1365,18 @@ impl App {
         }
         let chain = self.hit_chain(p);
         (!chain.is_empty()).then(|| chain.iter().any(|id| self.selection.contains(id)))
+    }
+
+    /// Whether every selected object is hidden (its eye off in the
+    /// Objects docker): chosen there, it shows no handles on the drawing
+    /// and no press there moves it (#6826).
+    pub fn selection_all_hidden(&self) -> bool {
+        if self.selection.is_empty() {
+            return false;
+        }
+        self.selection
+            .iter()
+            .all(|&id| self.doc().shape_on_page(id).is_none_or(|s| !s.visible))
     }
 
     /// Whether a selected object lies under `p`, also one hidden behind
@@ -1239,10 +1458,36 @@ impl App {
     /// object chosen inside a group stays chosen, so a drag moves it alone,
     /// #849), else with `ctrl` the object one group level in, else the
     /// topmost object.
+    /// The selected object whose edge `p` lies on or just beside (within
+    /// [`SELECTION_EDGE_PX`] screen pixels past the pick distance), when
+    /// `top`, the object the press hits, is drawn behind it or there is
+    /// none (#4167).
+    fn selection_just_beside(&self, p: Point, top: Option<ShapeId>) -> Option<ShapeId> {
+        if self.selection.is_empty() {
+            return None;
+        }
+        let reach = self.object_pick_tol() + SELECTION_EDGE_PX / self.view.zoom().max(1e-6) as f64;
+        self.selection.iter().copied().find(|&id| {
+            top.is_none_or(|t| t != id && self.stacked_below(t, id))
+                && self
+                    .doc()
+                    .shape_on_page(id)
+                    .is_some_and(|s| !s.locked && s.visible && self.shape_hit(&s, p, reach))
+        })
+    }
+
     pub fn press_target(&self, p: Point, ctrl: bool) -> Option<ShapeId> {
         let chain = self.hit_chain(p);
         if let Some(id) = chain.iter().rev().find(|id| self.selection.contains(id)) {
             return Some(*id);
+        }
+        // A press just beside the selection, on its edge or a few pixels
+        // off it, moves the selection and not the object behind it: the
+        // pointer that missed a picture's edge by a pixel dragged the
+        // background under it away (#4167). An object in front of the
+        // selection still takes the press.
+        if let Some(id) = self.selection_just_beside(p, chain.first().copied()) {
+            return Some(id);
         }
         if ctrl {
             self.hit_test_step(p)
@@ -1313,12 +1558,23 @@ impl App {
         // Editing a symmetry group: its members are taken, not the group.
         let members = self.symmetry_members_on_page();
         let mut candidates: Vec<tracedraw_core::Shape> = Vec::new();
+        // A group in focus (entered with a double click): the box takes
+        // the objects inside it, not the whole group (#4600).
+        let focused = if members.is_none() {
+            self.focus_group_members_on_page()
+        } else {
+            None
+        };
+        if let Some(inside) = &focused {
+            candidates.extend(inside.iter().cloned());
+        }
         for s in self
             .page_layers()
             .into_iter()
             .filter(|l| l.visible && !l.locked && self.layer_in_reach(l.id))
             .flat_map(|l| &l.shapes)
             .filter(|s| s.visible && !s.locked && !self.outside_clip_edit(s.id))
+            .filter(|_| focused.is_none())
         {
             match &members {
                 Some((g, inside)) if s.id == *g => candidates.extend(inside.iter().cloned()),
@@ -1411,6 +1667,9 @@ impl App {
     /// The handles of one side stand at least [`HANDLE_GAP`] points
     /// apart, however thin the box is on screen.
     pub fn handle_positions(&self, b: Rect) -> [(Handle, egui::Pos2); 8] {
+        if let Some((f, lb)) = self.turned_frame() {
+            return self.turned_handle_positions(f, lb);
+        }
         let off = if self.rotate_mode {
             ROTATE_HANDLE_OFFSET
         } else {
@@ -1437,6 +1696,63 @@ impl App {
             (Handle::S, r.center_bottom()),
             (Handle::SE, r.right_bottom()),
         ]
+    }
+
+    /// With Options > Nodes and Handles > "Selection handles turn with a turned object"
+    /// on (#4535), one turned object picked with a Pick tool, outside
+    /// rotate mode: the map from its own space to the page, and its box
+    /// there. Its handles then stand on that turned box and scale it
+    /// along its own axes. `None` for an object square to the page (its
+    /// own box is the page box), several objects, texts (their frames
+    /// resize in their own way) and the other tools.
+    pub fn turned_frame(&self) -> Option<(Affine, Rect)> {
+        if !self.settings.handles_turn_with_object
+            || self.rotate_mode
+            || !matches!(self.tool, Tool::Pick | Tool::FreeformPick)
+            || self.selection.len() != 1
+        {
+            return None;
+        }
+        let shapes = self.selected_rc();
+        let shape = shapes.first()?;
+        if matches!(shape.kind, ShapeKind::Text { .. }) {
+            return None;
+        }
+        // The selected objects come with their groups' transforms.
+        let f = shape.transform;
+        let lb = shape.local_bounds();
+        turned_box(f, lb).then_some((f, lb))
+    }
+
+    /// The handles of a turned object's own box `lb` (in the space `f`
+    /// maps to the page), each pushed out from the box by the handle
+    /// offset along the box's own sides, on the screen (#4535).
+    fn turned_handle_positions(&self, f: Affine, lb: Rect) -> [(Handle, egui::Pos2); 8] {
+        let off = self.handle_offset();
+        let screen = |p: Point| self.view.to_screen(f * p);
+        let c = screen(lb.center());
+        let out = |h: Handle| {
+            let p = screen(handle_point(lb, h));
+            let d = p - c;
+            let len = d.length();
+            let reach = if h.is_corner() { off * std::f32::consts::SQRT_2 } else { off };
+            if len > 1e-3 {
+                p + d / len * reach
+            } else {
+                p
+            }
+        };
+        [
+            Handle::NW,
+            Handle::N,
+            Handle::NE,
+            Handle::W,
+            Handle::E,
+            Handle::SW,
+            Handle::S,
+            Handle::SE,
+        ]
+        .map(|h| (h, out(h)))
     }
 
     /// The centre of rotation of the selection: where it was moved to in
@@ -1531,35 +1847,42 @@ impl App {
     pub fn center_mark_at(&self, screen: egui::Pos2) -> bool {
         !self.rotate_mode
             && matches!(self.tool, Tool::Pick | Tool::FreeformPick)
+            && !self.selection_all_hidden()
             && self
                 .selection_bounds()
                 .is_some_and(|b| self.view.to_screen(b.center()).distance(screen) <= PIVOT_PX)
     }
 
-    /// Start moving the selection from `p` (page).
-    /// The selection's own point under `p` that a drag in rotate mode
-    /// turns the selection by: a node, a segment's midpoint or an
-    /// ellipse's quadrant (as the pointer marks it), away from the centre
-    /// of rotation (#933).
+    /// In rotate mode the whole painted selection is a rotation grip.
+    /// Keep precise landmarks and project near misses onto the contour
+    /// when edge snapping is enabled. A fill hit needs no snapping.
     pub(crate) fn grab_turn_point(&self, p: Point) -> Option<Point> {
         use crate::snap_points::SnapMode;
         if !self.rotate_mode || !matches!(self.tool, Tool::Pick | Tool::FreeformPick) {
             return None;
         }
-        let t = self.selection_hover_target(p)?;
-        if !matches!(
-            t.mode,
-            SnapMode::Node | SnapMode::Midpoint | SnapMode::Quadrant
-        ) {
+        let c = self.rotation_center()?;
+        let outside_pivot = |q| self.view.to_screen(c).distance(self.view.to_screen(q)) > PIVOT_PX;
+        if !outside_pivot(p) {
             return None;
         }
-        let c = self.rotation_center()?;
-        ((t.point - c).hypot() > self.snap_tolerance()).then_some(t.point)
+        let target = self.selection_hover_target(p);
+        if let Some(t) = &target {
+            if matches!(t.mode, SnapMode::Node | SnapMode::Midpoint | SnapMode::Quadrant)
+                && outside_pivot(t.point)
+            {
+                return Some(t.point);
+            }
+        }
+        if self.over_selection(p) != Some(true) {
+            return None;
+        }
+        Some(target
+            .filter(|t| t.mode == SnapMode::Edge && outside_pivot(t.point))
+            .map_or(p, |t| t.point))
     }
 
-    /// Rotate mode: a press on a node of the selection (see
-    /// [`App::grab_turn_point`]) starts turning it about the centre of
-    /// rotation, the node following the pointer round its circle.
+    /// The grabbed point follows the pointer around the fixed pivot.
     fn start_grab_turn(&mut self, p: Point) -> bool {
         let Some(g) = self.grab_turn_point(p) else {
             return false;
@@ -1580,8 +1903,13 @@ impl App {
     }
 
     pub(crate) fn start_move(&mut self, p: Point) {
-        // A text fitted to a path slides along it instead.
-        if self.fitted_text().is_some() {
+        // A text fitted to a path slides along it instead; one bent by
+        // Curve Text has no path object to slide along, so it moves as a
+        // whole (#5438).
+        if self
+            .fitted_text()
+            .is_some_and(|ft| ft.on_path.preset.is_none())
+        {
             self.drag = Drag::AlongPath {
                 start: p,
                 current: p,
@@ -1606,14 +1934,78 @@ impl App {
     /// The constrain key (Options > Tools > Curve tools; Ctrl at first)
     /// is among the modifiers held.
     pub fn constrain_held(&self, mods: &Modifiers) -> bool {
-        self.settings.curves.constrain_key.held(mods)
+        let c = &self.settings.curves;
+        if !c.shift_straight {
+            self.constrain_straight.set(false);
+            return c.constrain_key.held(mods);
+        }
+        // Options > Tools > Curve tools > Shift keeps segments straight
+        // (#5774): Shift holds the segment level, upright or diagonal;
+        // the constrain key steps the angle once a base line exists.
+        let base = self.curve.as_ref().is_some_and(|c| c.nodes.len() >= 2)
+            || self.three_point_base.is_some()
+            || self.three_point_first.is_some();
+        let stepped =
+            c.constrain_key != crate::prefs::ConstrainKey::Shift && c.constrain_key.held(mods) && base;
+        let straight = mods.shift && !stepped;
+        self.constrain_straight.set(straight);
+        straight || stepped
+    }
+
+    /// The angle step the curve tools keep to while constrained: 45
+    /// degrees when Shift alone holds the segment straight (#5774), else
+    /// the constrain angle of Options.
+    pub fn constrain_step(&self) -> f64 {
+        if self.constrain_straight.get() {
+            45.0
+        } else {
+            self.settings.constrain_angle
+        }
     }
 
     pub fn curve_point(&self, p: Point, ctrl: bool) -> Point {
         match self.curve.as_ref().and_then(|c| c.nodes.last()) {
-            Some((last, _)) if ctrl => constrain_from(*last, p, self.settings.constrain_angle),
+            Some((last, _)) if ctrl => {
+                let q = constrain_from(*last, p, self.constrain_step());
+                self.grid_along_line(*last, q)
+            }
             _ => p,
         }
+    }
+
+    /// Options > Snapping > "Snap to the grid along constrained lines"
+    /// (#5401): a point `q` held to an angle from `from` (Ctrl) moves
+    /// along that line to where it meets the grid line nearest it, so
+    /// lines at 0, 45, 90 degrees and every other step end on the grid.
+    /// `q` itself with the option off (the start), the grid snap off or
+    /// an angled grid.
+    pub fn grid_along_line(&self, from: Point, q: Point) -> Point {
+        if !(self.settings.grid_along_constrained && self.snap.grid && self.snap_enabled()) {
+            return q;
+        }
+        let d = q - from;
+        let len = d.hypot();
+        if len < 1e-9 {
+            return q;
+        }
+        let dir = d / len;
+        let geom = self.grid_geom();
+        // Along the axis the line runs more along: its nearest grid line.
+        let t = if dir.x.abs() >= dir.y.abs() {
+            let x = geom
+                .snap_axis_value(q.x, true, f64::INFINITY)
+                .unwrap_or_else(|| geom.nearest_edge(q.x, true));
+            (x - from.x) / dir.x
+        } else {
+            let y = geom
+                .snap_axis_value(q.y, false, f64::INFINITY)
+                .unwrap_or_else(|| geom.nearest_edge(q.y, false));
+            (y - from.y) / dir.y
+        };
+        if !t.is_finite() || t < 0.0 {
+            return q;
+        }
+        from + dir * t
     }
 
     /// The pointer is over the document palette.
@@ -1629,6 +2021,18 @@ impl App {
         self.doc_palette_rect.is_some_and(|r| r.contains(p))
             || self.palette_strip_rects.iter().any(|(_, r)| r.contains(p))
             || self.page_tab_at(p).is_some()
+            // The Objects docker: the drag goes to one of its layer rows
+            // and the drawing stays put; it scrolled away under the
+            // docker while the row was aimed at (#4838).
+            || (matches!(self.drag, Drag::Move { .. })
+                && self.objects_docker_rect.is_some_and(|r| r.contains(p)))
+            // The Color Styles docker the same: objects held there to
+            // become styles left the view scrolling away (#6022).
+            || (matches!(self.drag, Drag::Move { .. })
+                && self.color_styles_rect.is_some_and(|r| r.contains(p)))
+            // The Colour hub, where a picture is taken for its colours.
+            || (matches!(self.drag, Drag::Move { .. })
+                && self.color_hub.drop_rect.is_some_and(|r| r.contains(p)))
     }
 
     /// The modifier keys as the Pick tool reads them. With the Windows
@@ -1671,15 +2075,50 @@ impl App {
             || (matches!(self.drag, Drag::Scale { .. }) && self.tool.resizes_by_handles())
     }
 
+    /// [`App::copy_dimension_label`] when a move from `start` by `total`
+    /// is let go as a copy and began on the selected dimension's label.
+    fn label_copy_on_release(&mut self, start: Point, total: Vec2) -> bool {
+        if !(self.drag_copy || self.ctrl_copy) || total.hypot() <= 1e-6 {
+            return false;
+        }
+        let Some(g) = self.selected_dimension_label_at(start) else {
+            return false;
+        };
+        self.drag_copy = false;
+        self.ctrl_copy = false;
+        self.copy_dimension_label(g, Affine::translate(total))
+    }
+
     /// The end of a move, scale, rotation or skew: on the selection, or on
     /// copies of it (which become the selection) after a right click
     /// during the drag.
-    fn finish_transform(&mut self, t: Affine) {
+    pub(crate) fn finish_transform(&mut self, t: Affine) {
         if std::mem::take(&mut self.drag_copy) {
             self.copy_selection_by(t);
             return;
         }
+        // A handle dragged across mirrors (with Ctrl, Ctrl+Shift about the
+        // middle): texts fitted to a path flip their letters and stay on
+        // their path, and mirrored back they are where they were (#4588).
+        let c = t.as_coeffs();
+        if t.determinant() < 0.0
+            && c[1].abs() < 1e-9
+            && c[2].abs() < 1e-9
+            && self.mirror_with_fitted_letters(t, c[0] < 0.0)
+        {
+            return;
+        }
         self.transform_selection(t);
+    }
+
+    /// The pointer moved in this frame (a move and a release can come in
+    /// one frame when the window is busy, #4462).
+    pub(crate) fn pointer_moved_this_frame(&self, response: &Response) -> bool {
+        response.ctx.input(|i| {
+            i.events
+                .iter()
+                .any(|e| matches!(e, egui::Event::PointerMoved(_)))
+        })
     }
 
     /// Space during a move leaves a copy where the selection is now.
@@ -1702,6 +2141,12 @@ impl App {
             })
         });
         if !pressed {
+            return;
+        }
+        // Guidelines being dragged leave copies where they are now, the
+        // drag going on with the originals (#4421).
+        if matches!(self.drag, Drag::MoveGuide { .. }) {
+            self.stamp_guide_copies();
             return;
         }
         let t = match &self.drag {
@@ -1793,7 +2238,7 @@ impl App {
                 {
                     self.node_lasso_keeps = true;
                 }
-                let step = 0.2 / self.view.zoom as f64;
+                let step = 0.2 / self.view.zoom() as f64;
                 match &mut self.drag {
                     Drag::NodeMarquee { current, .. } => *current = p,
                     Drag::NodeLasso { points } => {
@@ -1811,10 +2256,68 @@ impl App {
         }
     }
 
+    /// Whether a node, segment or handle is being dragged and the right
+    /// button went down during it (#4541). egui takes the right press for
+    /// the start of a new click or drag, so the drag never heard the left
+    /// release when the right button went up first: the node stayed on the
+    /// pointer and the window answered no click until it was closed.
+    fn node_drag_with_right(&mut self, response: &Response) -> bool {
+        let node_drag = matches!(
+            self.drag,
+            Drag::NodeMove { .. }
+                | Drag::KindNode { .. }
+                | Drag::SegmentBend { .. }
+                | Drag::PolygonEdge { .. }
+                | Drag::Handle { .. }
+        );
+        if !node_drag {
+            self.right_in_node_drag = false;
+            return false;
+        }
+        if response.ctx.input(|i| i.pointer.button_pressed(PointerButton::Secondary)) {
+            self.right_in_node_drag = true;
+        }
+        self.right_in_node_drag
+    }
+
+    /// The drag of [`App::node_drag_with_right`]: it follows the pointer
+    /// while the left button is held, whatever the right one does, and
+    /// ends when the left button goes up.
+    fn node_drag_held_input(
+        &mut self,
+        response: &Response,
+        hover: Option<egui::Pos2>,
+        mods: Modifiers,
+    ) {
+        let held = response.ctx.input(|i| i.pointer.primary_down());
+        let at = hover.or(if held { self.pointer_screen } else { None });
+        if held {
+            if let Some(s) = at {
+                let p = self.view.to_page(s);
+                self.pointer_page = Some(p);
+                if matches!(self.drag, Drag::NodeMove { .. }) {
+                    self.node_move_to(p, mods);
+                } else {
+                    self.pick_drag_to(p, mods);
+                }
+            }
+            return;
+        }
+        self.right_in_node_drag = false;
+        self.end_drag();
+    }
+
     /// Whether the drag running scrolls the view when the pointer nears
     /// the window's edge (#2051): moving and sizing objects, drawing,
     /// selecting, dragging nodes and handles, connectors and text frames.
+    /// Options > Display can turn it off (#4479).
     pub(crate) fn scrolls_at_edge(&self) -> bool {
+        self.settings.auto_pan && self.drag_goes_past_edge()
+    }
+
+    /// Whether the drag running goes on with the pointer past the
+    /// window's edge: the drags of [`Self::scrolls_at_edge`].
+    pub(crate) fn drag_goes_past_edge(&self) -> bool {
         matches!(
             self.drag,
             Drag::Box { .. }
@@ -1862,8 +2365,14 @@ impl App {
     /// the edge inside the window, so its far end can be put on a part of
     /// the drawing out of view.
     fn edge_scroll(&mut self, response: &Response) {
+        if !self.settings.auto_pan {
+            return;
+        }
         let dragging = self.scrolls_at_edge() || self.dimension_dragging;
-        if !dragging && !self.placing_dimension() {
+        // A curve drawn click by click (B-spline, Bezier, Pen, Polyline)
+        // waiting for its next point scrolls the same way (#5493).
+        let placing_curve = self.curve.as_ref().is_some_and(|c| !c.nodes.is_empty());
+        if !dragging && !self.placing_dimension() && !placing_curve {
             return;
         }
         let (held, dt) = response
@@ -1892,6 +2401,12 @@ impl App {
     /// A scale of the selection by handle `h` of its box `b`, pressed at
     /// `p`: the opposite side or corner stays put.
     fn start_handle_scale(&mut self, h: Handle, b: Rect, p: Point, mods: Modifiers) {
+        // One turned object: its own box, in its own space (#4535).
+        let frame = self.turned_frame();
+        let (b, p) = match frame {
+            Some((f, lb)) => (lb, f.inverse() * p),
+            None => (b, p),
+        };
         // The point of the box the handle stands for, and how far the
         // pointer is from it.
         let grab = p - handle_point(b, h);
@@ -1913,8 +2428,13 @@ impl App {
             grab,
             mods: crate::app::HandleMods::of(mods),
             snapped: (false, false),
-            flat: self.selection_flat_axes(),
+            flat: if frame.is_some() {
+                (b.width().abs() <= 1e-9, b.height().abs() <= 1e-9)
+            } else {
+                self.selection_flat_axes()
+            },
             start_geometry: None,
+            frame: frame.map(|(f, _)| f),
         };
     }
 
@@ -1937,7 +2457,7 @@ impl App {
     pub(crate) fn handle_at(&self, screen: egui::Pos2) -> Option<Handle> {
         // A drop shadow chosen on its own shows its box, not the object's
         // handles (#2545).
-        if self.picked_shadow().is_some() {
+        if self.picked_shadow().is_some() || self.selection_all_hidden() {
             return None;
         }
         let b = self.selection_bounds()?;
@@ -1953,6 +2473,10 @@ impl App {
     }
 
     pub fn canvas_input(&mut self, response: &Response, mods: Modifiers) {
+        self.watch_zoom(&response.ctx);
+        if self.active_plugin_canvas_tool().is_none() {
+            self.plugin_canvas_tool = None;
+        }
         self.snap_mark.set(None);
         self.clear_live_guides();
         self.pointer_screen = response.ctx.pointer_latest_pos();
@@ -1969,7 +2493,7 @@ impl App {
         let hover = response.hover_pos().or_else(|| {
             let held = response.ctx.input(|i| i.pointer.primary_down());
             let boxing = matches!(self.drag, Drag::Box { .. })
-                || self.scrolls_at_edge()
+                || self.drag_goes_past_edge()
                 || self.dimension_dragging;
             if ((self.transforming() || boxing) && held) || self.curve_drag_running(response) {
                 self.pointer_screen
@@ -2018,11 +2542,14 @@ impl App {
         // A picture edited in place takes the pointer; the middle button
         // still pans there, as everywhere (#3855).
         if self.pixel_edit.is_some() {
-            if response.dragged_by(PointerButton::Middle) {
-                self.pan_drag(response.drag_delta(), &response.ctx);
+            if self.middle_pan(response) {
                 return;
             }
             self.pixel_edit_input(response, pointer, mods);
+            return;
+        }
+        if self.node_drag_with_right(response) {
+            self.node_drag_held_input(response, hover, mods);
             return;
         }
         if self.selecting() {
@@ -2069,14 +2596,21 @@ impl App {
 
         // Middle button always pans. A shape being drawn with the left
         // button held follows the pointer over the moving page (#1923).
-        if response.dragged_by(PointerButton::Middle) {
-            self.pan_drag(response.drag_delta(), &response.ctx);
+        if self.middle_pan(response) {
             if matches!(self.drag, Drag::Box { .. })
                 && response.ctx.input(|i| i.pointer.primary_down())
             {
                 if let Some(s) = response.hover_pos() {
                     let now = self.snap_point(self.view.to_page(s));
                     self.box_follow(now, mods);
+                }
+            }
+            return;
+        }
+        if self.active_plugin_canvas_tool().is_some() {
+            if response.clicked_by(PointerButton::Primary) {
+                if let Some(at) = response.interact_pointer_pos().filter(|p| response.rect.contains(*p)) {
+                    self.plugin_canvas_click(self.view.to_page(at));
                 }
             }
             return;
@@ -2117,6 +2651,12 @@ impl App {
                 self.pick_drag_to(p, mods);
                 self.stamp_on_space(response);
             } else {
+                // The last move can come in the frame of the release: it
+                // counts, or the change ended where the frame before had
+                // it (#4462).
+                if self.pointer_moved_this_frame(response) {
+                    self.pick_drag_to(p, mods);
+                }
                 self.end_drag();
             }
             return;
@@ -2155,7 +2695,7 @@ impl App {
         if response.secondary_clicked() && self.curve.as_ref().is_some_and(|c| c.bspline) {
             // On the first point it closes the curve there with a sharp
             // corner, as a click with C held does (#4313).
-            let reach = self.curve_end_reach_px() / self.view.zoom as f64;
+            let reach = self.curve_end_reach_px() / self.view.zoom() as f64;
             let on_first = self.curve.as_ref().is_some_and(|c| {
                 c.closes_at_first() && c.nodes.first().is_some_and(|n| (n.0 - p).hypot() <= reach)
             });
@@ -2224,7 +2764,7 @@ impl App {
         if self.pending_clip_frame {
             if response.clicked_by(PointerButton::Primary) {
                 self.pending_clip_frame = false;
-                if let Some(frame) = self.hit_test(p) {
+                if let Some(frame) = self.clip_frame_target(p) {
                     let contents: Vec<ShapeId> = self
                         .selection
                         .iter()
@@ -2261,6 +2801,7 @@ impl App {
         if self.tool.resizes_by_handles()
             && matches!(self.drag, Drag::None)
             && self.three_point_base.is_none()
+            && self.three_point_first.is_none()
             && !self.rotate_mode
         {
             if let Some(h) = self.handle_at(screen) {
@@ -2351,8 +2892,8 @@ impl App {
             | Tool::Pen
             | Tool::Polyline
             | Tool::TwoPointLine
-            | Tool::BSpline
             | Tool::CurvaturePen => self.curve_input(response, p, mods),
+            Tool::BSpline => self.bspline_input(response, p),
             Tool::Text => self.text_input(response, p, mods),
             Tool::ColorEyedropper | Tool::AttributesEyedropper => {
                 // A press let go counts as a click also when the pointer
@@ -2361,6 +2902,14 @@ impl App {
                 // a click sampled or applied nothing (#2897).
                 if response.clicked() || response.drag_stopped_by(PointerButton::Primary) {
                     let attrs = self.tool == Tool::AttributesEyedropper;
+                    // Options > Edit: from the object clicked straight
+                    // onto the selection (#5666).
+                    if !attrs
+                        && !mods.ctrl
+                        && self.eyedropper_to_selection_click(p, mods.shift, mods.alt)
+                    {
+                        return;
+                    }
                     let sampling = !self.eyedropper_apply || mods.ctrl;
                     // Alt+click reads the picture under the shapes drawn
                     // over it, as when tracing a photo by hand (#4083).
@@ -2480,6 +3029,30 @@ impl App {
                 }
             }
             Tool::Transparency => {
+                // The on-page slider under the selection (an option,
+                // #6412): a click or a drag on it sets the amount; it wins
+                // over the rest.
+                let at = self.view.to_screen(p);
+                if response.drag_started_by(PointerButton::Primary) {
+                    let press = response.ctx.input(|i| i.pointer.press_origin()).unwrap_or(at);
+                    self.transparency_slider_drag = self.transparency_slider_at(press).is_some();
+                }
+                if self.transparency_slider_drag {
+                    if response.dragged_by(PointerButton::Primary) || response.drag_started() {
+                        let amount = self.transparency_slider_amount(at);
+                        self.set_object_transparency(amount);
+                    }
+                    if response.drag_stopped() {
+                        self.transparency_slider_drag = false;
+                    }
+                    return;
+                }
+                if response.clicked_by(PointerButton::Primary) {
+                    if let Some(amount) = self.transparency_slider_at(at) {
+                        self.set_object_transparency(amount);
+                        return;
+                    }
+                }
                 // The mask's nodes, as the Interactive Fill tool edits a
                 // fill's: a double click on the line adds a node, on a node
                 // removes it; a drag moves the start, the end, the skew, a
@@ -2511,6 +3084,11 @@ impl App {
                     }
                     // The selection takes the mask; an unselected object
                     // pressed outside it is picked and takes it (#1661).
+                    // In the Uniform way a drag lays no gradient, unless
+                    // the tool does both ways (#4809).
+                    if self.transparency_uniform_mode && !self.settings.one_transparency_tool {
+                        return;
+                    }
                     if let Some(shape) = self.transparency_drag_target(p) {
                         // The mask's start snaps (#2004).
                         let start = self.snap_point(p);
@@ -2541,6 +3119,20 @@ impl App {
                         Some(id) => {
                             if !self.selection.contains(&id) {
                                 self.select(vec![id]);
+                            }
+                            // The Uniform way: the click makes the whole
+                            // object (the selection it is in) evenly
+                            // transparent by the bar's amount.
+                            if self.transparency_uniform_mode {
+                                self.tool_uniform_transparency();
+                            } else if self.settings.one_transparency_tool
+                                && !self.has_transparency(id)
+                            {
+                                // The tool doing both ways: a click on an
+                                // object without transparency makes it
+                                // evenly transparent; one that has a mask
+                                // keeps it (#4809).
+                                self.tool_uniform_transparency();
                             }
                         }
                         None => self.select(Vec::new()),
@@ -2591,6 +3183,17 @@ impl App {
     }
 
     fn pick_input(&mut self, response: &Response, p: Point, screen: egui::Pos2, mods: Modifiers) {
+        // Options > Tools > Table (#6359): a click on a table's row or
+        // column pointer, just outside its left or top edge, selects the
+        // row or column with the Table tool.
+        if response.clicked_by(PointerButton::Primary) && self.handle_at(screen).is_none() {
+            if let Some((id, h)) = self.any_table_header_at(p) {
+                self.set_tool(crate::tools::Tool::Table);
+                self.select(vec![id]);
+                self.table_header_select(id, h, mods.shift);
+                return;
+            }
+        }
         // Ctrl+click on a table chooses the cell under the pointer, and
         // with a cell chosen Shift+click adds another; any other click
         // lets the cells go (#2434).
@@ -2608,6 +3211,16 @@ impl App {
                 return;
             }
             self.table_edit = None;
+            // Ctrl+click on a live fill chooses it on its own (#4300);
+            // any other click lets it go.
+            if (mods.command || mods.ctrl)
+                && !mods.shift
+                && self.handle_at(screen).is_none()
+                && self.pick_live_fill(p)
+            {
+                return;
+            }
+            self.live_fill_pick = None;
         }
         // A press on a frame's flow tab: where its text flows on is the
         // next click (#371).
@@ -2656,6 +3269,10 @@ impl App {
             if self.grid_press(p) {
                 return;
             }
+            // The document grid's axis controls (#4395).
+            if self.grid_axis_press(p) {
+                return;
+            }
             // Rotate mode: the centre of rotation moves.
             if self.pivot_at(screen) {
                 self.drag = Drag::Pivot;
@@ -2698,7 +3315,7 @@ impl App {
                 }
                 return;
             }
-            // Rotate mode: a node of the selection (a midpoint, a quadrant)
+            // Rotate mode: a point on the selection
             // turns it about the centre of rotation, carried onto other
             // objects' points and edges (#933).
             if !mods.shift && self.start_grab_turn(p) {
@@ -2713,7 +3330,11 @@ impl App {
             // not selected takes the press (#2640); over the selection the
             // press moves it. The rotation handles of a guideline in rotate
             // mode win over objects.
-            if self.guide_wins_press(p) && self.press_guide(p, mods.shift) {
+            // Shift with objects selected adds objects only: a guideline
+            // under the pointer is passed over, so a slip onto one does not
+            // drop the selection being built (#5168).
+            let guide_ok = !(mods.shift && !self.selection.is_empty());
+            if guide_ok && self.guide_wins_press(p) && self.press_guide(p, mods.shift) {
                 return;
             }
             // Ctrl takes the object inside a group, unless the press is on
@@ -2776,13 +3397,19 @@ impl App {
                 }
             }
         }
-        if response.dragged_by(PointerButton::Primary) {
+        // The frame of the release counts its move too (#4462).
+        let last_move = response.drag_stopped_by(PointerButton::Primary)
+            && self.pointer_moved_this_frame(response);
+        if response.dragged_by(PointerButton::Primary) || last_move {
             if matches!(self.drag, Drag::NodeMove { .. }) {
                 self.node_move_to(p, mods);
-                return;
+                if !last_move {
+                    return;
+                }
+            } else {
+                self.note_drop_keys(&response.ctx);
+                self.pick_drag_to(p, mods);
             }
-            self.note_drop_keys(&response.ctx);
-            self.pick_drag_to(p, mods);
         }
         self.stamp_on_space(response);
         if response.clicked_by(PointerButton::Primary) {
@@ -2802,7 +3429,13 @@ impl App {
             }
             // A guideline over an object takes the click as it takes the
             // press, unless the object is selected (#3424).
-            if self.guide_wins_press(p) && self.click_guide(p, mods.shift) {
+            // Shift with objects selected passes guidelines over (#5168).
+            let guide_ok = !(mods.shift && !self.selection.is_empty());
+            if !guide_ok && self.pick_guide_at(p).is_some() && self.pick_at(p).is_none() {
+                // Nothing but the guideline there: the selection stays.
+                return;
+            }
+            if guide_ok && self.guide_wins_press(p) && self.click_guide(p, mods.shift) {
                 // The second click of a double click: the Guidelines panel
                 // on it. The click took the guideline and the double click
                 // further down was never reached, so it only selected the
@@ -2820,6 +3453,26 @@ impl App {
             // topmost one (the hidden object behind the one clicked,
             // #1350); after the bottom one, the top again (with Ctrl
             // among the objects inside groups).
+            // Alt+click on a clip frame: the object of its contents under
+            // the pointer, without editing the frame (#4470); Alt+click
+            // again digs on as below.
+            // Alt+click on one of several selected objects marks it as
+            // the key object, which stays put when aligning and spacing
+            // (#5033); a second Alt+click on it clears the mark.
+            if mods.alt && !mods.ctrl && !mods.shift && self.selection.len() >= 2 {
+                let top = self.pick_at(p);
+                if let Some(id) = top.filter(|id| self.selection.contains(id)) {
+                    if self.toggle_key_object(id) {
+                        return;
+                    }
+                }
+            }
+            if mods.alt && !mods.ctrl && !mods.shift {
+                if let Some(id) = self.clip_content_at(p) {
+                    self.select(vec![id]);
+                    return;
+                }
+            }
             if mods.alt {
                 let hits = self.hits_at(p, mods.ctrl);
                 if !hits.is_empty() {
@@ -2852,6 +3505,20 @@ impl App {
             } else {
                 self.pick_at(p)
             };
+            // A plain click on a live fill, away from the group's lines,
+            // chooses that fill as an object of its own would be: its
+            // group selected, the fill marked, a colour going to it alone
+            // (#5064; before, only Ctrl+click did, #4300).
+            if !mods.shift
+                && !mods.ctrl
+                && hit.is_some_and(|id| self.has_live_paint(id))
+                && self.pick_live_fill(p)
+            {
+                if hit.is_some_and(|id| self.selection == [id]) {
+                    return;
+                }
+                self.live_fill_pick = None;
+            }
             match hit {
                 Some(id) if mods.shift => {
                     if let Some(i) = self.selection.iter().position(|s| *s == id) {
@@ -2895,6 +3562,18 @@ impl App {
                 self.reset_pivot();
                 return;
             }
+            // Options > Text > Paragraph Text: a double click on the
+            // bottom handle of one paragraph text fits its frame to the
+            // text (#5477).
+            if self.settings.text_fit_frame_double_click
+                && self.selection.len() == 1
+                && self.handle_at(screen) == Some(Handle::S)
+            {
+                let id = self.selection[0];
+                if self.fit_frame_to_text(id) {
+                    return;
+                }
+            }
             // A drop shadow (away from its object, or over one it draws
             // above): the Drop Shadow tool on its object.
             if let Some(id) = self.pick_at(p).filter(|id| Some(*id) != self.hit_test(p)) {
@@ -2931,6 +3610,12 @@ impl App {
                 }
             }
             if let Some(id) = self.hit_test(p) {
+                // An embedded file's object: the file opens in its
+                // program (#4491).
+                let top = self.doc().top_level_of(id).unwrap_or(id);
+                if self.clip_frame_edit.is_none() && self.open_embedded(top) {
+                    return;
+                }
                 // An object with a symmetry (or inside one): editing the
                 // symmetry, as in the reference program.
                 if self.symmetry_edit.is_none() {
@@ -2976,6 +3661,12 @@ impl App {
                 if self.edit_bent_blend(id) {
                     return;
                 }
+                // A blend's steps, or the group of a blend and its path:
+                // the Blend tool on the whole blend, its acceleration
+                // guide showing (#5039).
+                if self.edit_blend_on_double_click(id, p) {
+                    return;
+                }
                 // A group or clip frame: into focus mode.
                 if self.focus_on_double_click(id) {
                     self.focus_on(id);
@@ -2989,9 +3680,13 @@ impl App {
                 }
                 if let Some(s) = self.doc().find_shape(id).cloned() {
                     if matches!(s.kind, ShapeKind::Text { .. }) {
-                        // Straight into editing that text, caret at the end.
+                        // Straight into editing that text, the caret where
+                        // the double click was (#5884); it went to the end.
                         self.select(vec![id]);
                         self.edit_selected_text();
+                        if let Some(idx) = self.text_hit_char(p) {
+                            self.text_set_caret_at(idx, false);
+                        }
                     } else {
                         self.select(vec![id]);
                         self.set_tool(Tool::Shape);
@@ -3031,6 +3726,12 @@ impl App {
     fn pick_drag_to(&mut self, p: Point, mods: Modifiers) {
         // The Windows standard keys (Options > Tools > Pick, #1436).
         let mods = self.pick_mods(mods);
+        if let Drag::Scale {
+            mods: scale_mods, ..
+        } = &mut self.drag
+        {
+            *scale_mods = crate::app::HandleMods::of(mods);
+        }
         if let Drag::ShadowHandle {
             handle,
             grab,
@@ -3058,11 +3759,24 @@ impl App {
             self.grid_drag_to(p);
             return;
         }
+        if matches!(self.drag, Drag::GridAxis { .. }) {
+            self.grid_axis_drag_to(p, mods.shift);
+            return;
+        }
         if matches!(
             self.drag,
             Drag::MoveGuide { .. } | Drag::RotateGuide { .. } | Drag::GuidePivot
         ) {
-            self.drag_guide_to(p);
+            // Shift held turns a guideline to any angle, not whole
+            // degrees (#5847).
+            if mods.shift
+                && self.settings.guide_rotate_shift_free
+                && matches!(self.drag, Drag::RotateGuide { .. })
+            {
+                self.rotate_guide_to(p, false);
+            } else {
+                self.drag_guide_to(p);
+            }
             return;
         }
         // Once the pointer has left the snapping radius of where the move
@@ -3085,6 +3799,7 @@ impl App {
                 start_bounds,
                 grab,
                 start_geometry: None,
+                frame: None,
                 ..
             } => {
                 self.snap_enabled()
@@ -3144,6 +3859,13 @@ impl App {
         // follows the axis that snapped (#2004).
         let mut scale_snapped = (false, false);
         let snapped_handle = match &self.drag {
+            // A turned object's own box: the pointer in its space, not
+            // snapped (#4535).
+            Drag::Scale {
+                grab,
+                frame: Some(f),
+                ..
+            } => f.inverse() * p - *grab,
             Drag::Scale { grab, .. } => {
                 let (q, axes) = self.snap_scale_handle(p - *grab);
                 scale_snapped = axes;
@@ -3199,7 +3921,7 @@ impl App {
                     q = *start + Vec2::new(side * d.x.signum(), side * d.y.signum());
                 }
                 *current = q;
-                *touching = mods.alt != self.settings.marquee_touching;
+                *touching = mods.alt != marquee_touches(&self.settings, *start, q);
             }
             Drag::Lasso {
                 points, touching, ..
@@ -3214,10 +3936,7 @@ impl App {
                 *touching = mods.alt != self.settings.marquee_touching;
             }
             Drag::Scale {
-                current,
-                mods: m,
-                snapped,
-                ..
+                current, snapped, ..
             } => {
                 // The handle snaps to other objects, guidelines, the grid
                 // and the page, and to where the selection stood once away
@@ -3225,7 +3944,6 @@ impl App {
                 // changes.
                 *current = snapped_handle;
                 *snapped = scale_snapped;
-                *m = crate::app::HandleMods::of(mods);
             }
             Drag::Skew {
                 current, mods: m, ..
@@ -3263,6 +3981,11 @@ impl App {
     }
 
     fn shape_input(&mut self, response: &Response, p: Point, mods: Modifiers) {
+        // A dividing line of the selected table resizes its rows and
+        // columns, as with the Table tool (#4686).
+        if self.shape_tool_table_drag(response, p) {
+            return;
+        }
         // On a table a click chooses the cell under the pointer, with
         // Ctrl one more or less and with Shift the block from the active
         // cell, as the Table tool chooses them (which edits the text on
@@ -3293,6 +4016,22 @@ impl App {
     }
 
     fn text_input(&mut self, response: &Response, p: Point, mods: Modifiers) {
+        // A drag selecting the characters of a table cell (#5484).
+        if let Some(d) = self.table_ui.drag {
+            let primary_down = response.ctx.input(|i| i.pointer.primary_down());
+            let tf = self
+                .doc()
+                .shape(d.shape)
+                .map(|(_, s)| s.transform)
+                .unwrap_or(Affine::IDENTITY);
+            if response.dragged_by(PointerButton::Primary) || response.drag_stopped_by(PointerButton::Primary) {
+                self.table_drag_to(tf.inverse() * p);
+            }
+            if response.drag_stopped_by(PointerButton::Primary) || !primary_down {
+                self.table_drag_end();
+            }
+            return;
+        }
         // A frame's flow tabs link frames with the Text tool as with the
         // Pick tool: a click on one, then a click where the text flows,
         // or a drag from it there (#1914).
@@ -3329,6 +4068,9 @@ impl App {
                 let extend = mods.shift && self.table_edit.as_ref().is_some_and(|e| e.shape == id);
                 if extend {
                     self.table_range_to(id, local);
+                } else if response.drag_started_by(PointerButton::Primary) {
+                    // A drag selects the characters of the cell (#5484).
+                    self.table_text_drag_begin(id, local);
                 } else {
                     self.table_click(id, local, false);
                 }
@@ -3338,6 +4080,16 @@ impl App {
             }
             // Anywhere else the cell being edited lets go.
             self.table_edit = None;
+        }
+        // Off the text being edited the pointer shows where a new text
+        // would snap, as the drawing tools show it (#6581).
+        if matches!(self.drag, Drag::None)
+            && !acts
+            && !response.dragged()
+            && self.text_edit.is_none()
+            && self.snap_enabled()
+        {
+            let _ = self.snap_point(p);
         }
         let on_edited = acts
             && self
@@ -3353,10 +4105,22 @@ impl App {
                 .is_some();
         if response.drag_started_by(PointerButton::Primary) {
             if on_edited {
-                if let Some(idx) = self.text_hit_char(p) {
-                    self.text_set_caret_at(idx, mods.shift);
+                let hit = self.text_hit_char(p);
+                // A press on the selected characters takes them along
+                // (#5609, Options > Edit, off at first).
+                let taken = hit.filter(|_| !mods.shift).and_then(|idx| self.text_drag_range(idx));
+                if let (Some(range), Some(to)) = (taken, hit) {
+                    self.drag = Drag::TextMove {
+                        range,
+                        to,
+                        moved: false,
+                    };
+                } else {
+                    if let Some(idx) = hit {
+                        self.text_set_caret_at(idx, mods.shift);
+                    }
+                    self.drag = Drag::TextSelect;
                 }
-                self.drag = Drag::TextSelect;
             } else if self.begin_text_edit_at(p) {
                 // A drag that starts on a text not being edited goes into
                 // it and selects from the press (#4240): it started a new
@@ -3366,18 +4130,32 @@ impl App {
                 if self.text_edit.is_some() {
                     self.finish_text();
                 }
+                // The frame's corners snap as a rectangle's do (#6581).
+                let start = self.snap_point(p);
                 self.drag = Drag::TextFrame {
-                    start: p,
-                    current: p,
+                    start,
+                    current: start,
                 };
             }
         }
         if response.dragged_by(PointerButton::Primary) {
             match &mut self.drag {
-                Drag::TextFrame { current, .. } => *current = p,
+                Drag::TextFrame { .. } => {
+                    let q = self.snap_point(p);
+                    if let Drag::TextFrame { current, .. } = &mut self.drag {
+                        *current = q;
+                    }
+                }
                 Drag::TextSelect => {
                     if let Some(idx) = self.text_hit_char(p) {
                         self.text_set_caret_at(idx, true);
+                    }
+                }
+                Drag::TextMove { .. } => {
+                    let hit = self.text_hit_char(p);
+                    if let (Some(idx), Drag::TextMove { to, moved, .. }) = (hit, &mut self.drag) {
+                        *moved |= *to != idx;
+                        *to = idx;
                     }
                 }
                 _ => {}
@@ -3386,6 +4164,15 @@ impl App {
         if response.double_clicked_by(PointerButton::Primary) && on_edited {
             if let Some(idx) = self.text_hit_char(p) {
                 self.text_select_word_at(idx);
+            }
+            return;
+        }
+        // A third click selects the paragraph, a fourth all the text
+        // (#5884): they only put the caret down, and the word the double
+        // click selected went away.
+        if response.triple_clicked_by(PointerButton::Primary) && on_edited {
+            if let Some(idx) = self.text_hit_char(p) {
+                self.text_select_paragraph_at(idx);
             }
             return;
         }
@@ -3403,8 +4190,9 @@ impl App {
             if self.begin_text_edit_at(p) {
                 return;
             }
-            // On a path's outline the text starts on the path.
-            if !self.start_text_on_path_at(p) {
+            // On a path's outline the text starts on the path; inside a
+            // closed shape, with the option on, inside it (D#3238).
+            if !self.start_text_on_path_at(p) && !self.start_text_inside_shape_at(p) {
                 let p = self.snap_point(p);
                 self.start_text(p, None);
             }
@@ -3414,20 +4202,21 @@ impl App {
     /// With the Text tool, editing begins in the text at `p` (an
     /// artistic text or a paragraph frame, also inside a group, #2169),
     /// the caret where `p` is. False when no text lies there.
-    fn begin_text_edit_at(&mut self, p: Point) -> bool {
+    pub(crate) fn begin_text_edit_at(&mut self, p: Point) -> bool {
         let hit = self.hit_test(p);
         // A text inside a group or a grouped blend, warped by an
         // envelope or a perspective on the group or not (#2169).
         if hit.is_some_and(|id| self.edit_text_inside(id, p)) {
             return true;
         }
+        // In focus mode the hit is the group's own text (#6102: looked
+        // for on the layer only, it was not found and a click on its
+        // letters started a new frame over it).
         match hit {
             Some(id)
                 if matches!(
-                    self.doc()
-                        .shape(id)
-                        .map(|(_, s)| matches!(s.kind, ShapeKind::Text { .. })),
-                    Ok(true)
+                    self.doc().find_shape(id).map(|s| &s.kind),
+                    Some(ShapeKind::Text { .. })
                 ) =>
             {
                 if self.text_edit.as_ref().is_some_and(|t| t.shape != id) {
@@ -3496,6 +4285,15 @@ impl App {
 
     fn box_input(&mut self, response: &Response, p: Point, mods: Modifiers) {
         let p = self.snap_point(p);
+        // Options > Tools > Type measures (#6290): a click leaves the
+        // corner a typed size starts from.
+        if self.settings.type_measures
+            && matches!(self.tool, Tool::Rectangle | Tool::Ellipse)
+            && response.clicked_by(PointerButton::Primary)
+        {
+            self.measure_anchor = Some(p);
+            self.typed_measure.clear();
+        }
         let mut boxing = matches!(self.drag, Drag::Box { .. });
         // A middle press while the left button is held starts a new egui
         // drag too; that is a pan, not a new shape (#1923).
@@ -3532,6 +4330,10 @@ impl App {
         } else if !response.drag_stopped_by(PointerButton::Primary) {
             // (A drag egui still counts ends below, as every tool's does.)
             self.end_drag();
+        } else if self.pointer_moved_this_frame(response) {
+            // The last move came with the release: the shape takes it
+            // before it is made (#4462).
+            self.box_follow(p, mods);
         }
         // A page frame comes from double-clicking the tool's toolbox
         // button, not from a double click on the drawing.
@@ -3573,21 +4375,70 @@ impl App {
         } else {
             mods.ctrl || mods.command
         };
-        let step = self.settings.constrain_angle;
+        let step = if self.tool == Tool::ThreePointCurve {
+            self.constrain_step()
+        } else {
+            self.settings.constrain_angle
+        };
         if self.three_point_base.is_some() {
             if response.clicked_by(PointerButton::Primary) {
                 if let Some((a, b)) = self.three_point_base.take() {
-                    self.finish_three_point(a, b, p, constrain);
+                    // Ctrl at the third click of the curve makes the bow
+                    // too, as it always did, whichever key constrains
+                    // lines being drawn (#6242).
+                    let arc = constrain
+                        || (self.tool == Tool::ThreePointCurve && (mods.ctrl || mods.command));
+                    self.finish_three_point(a, b, p, arc);
+                }
+            }
+            return;
+        }
+        // Options > Tools > 3-Point Curve > Chord by two clicks (#6287):
+        // a click starts the chord, the next one ends it, and the third
+        // click (above) bends the curve. A drag still draws the chord.
+        if self.tool == Tool::ThreePointCurve
+            && self.settings.curves.three_point_clicks
+            && response.clicked_by(PointerButton::Primary)
+        {
+            match self.three_point_first.take() {
+                None => {
+                    let keep = self.on_join_end(p)
+                        || (self.settings.curves.three_point_join_any_end
+                            && self.join_candidate().is_some());
+                    if !keep {
+                        self.select(Vec::new());
+                    }
+                    self.three_point_first = Some(p);
+                }
+                Some(a) => {
+                    let b = if constrain {
+                        constrain_from(a, p, step)
+                    } else {
+                        p
+                    };
+                    if (b - a).hypot() > 0.05 {
+                        self.three_point_base = Some((a, b));
+                    } else {
+                        // A second click on the first: still waiting.
+                        self.three_point_first = Some(a);
+                    }
                 }
             }
             return;
         }
         if response.drag_started_by(PointerButton::Primary) {
+            self.three_point_first = None;
             // A chord starting on an end node of the selected curve goes
             // on from it (the curve stays selected for the join); else
             // the selection is dropped, as a new object is about to be
             // drawn.
-            if !(self.tool == Tool::ThreePointCurve && self.on_join_end(p)) {
+            // With "Join at either end" (#5342) the selected curve stays
+            // too: the chord may end on one of its end nodes instead.
+            let keep = self.tool == Tool::ThreePointCurve
+                && (self.on_join_end(p)
+                    || (self.settings.curves.three_point_join_any_end
+                        && self.join_candidate().is_some()));
+            if !keep {
                 self.select(Vec::new());
             }
             self.drag = Drag::ThreePointBase {
@@ -3610,7 +4461,10 @@ impl App {
                     } else {
                         p
                     }
-                } else if constrain {
+                } else if constrain || (mods.shift && self.tool != Tool::ThreePointCurve) {
+                    // Shift keeps the base line of the 3-Point Ellipse and
+                    // Rectangle to steps of the constrain angle, leaving
+                    // Ctrl for the circle at the third point (#4467).
                     constrain_from(*start, p, step)
                 } else {
                     p
@@ -3660,7 +4514,7 @@ impl App {
             return;
         }
         let q = self.curve_point(self.snap_point(at), self.constrain_held(&mods));
-        let zoom = self.view.zoom as f64;
+        let zoom = self.view.zoom() as f64;
         if let Some(c) = self.curve.as_mut() {
             if c.nodes.last().is_some_and(|n| (n.0 - q).hypot() * zoom > 2.0) {
                 c.nodes.push((q, None));
@@ -3696,7 +4550,7 @@ impl App {
             .and_then(|c| c.nodes.last())
             .is_some_and(|n| {
                 let q = self.curve_point(self.snap_point(p), self.constrain_held(&mods));
-                (n.0 - p).hypot().min((n.0 - q).hypot()) * self.view.zoom as f64 <= 6.0
+                (n.0 - p).hypot().min((n.0 - q).hypot()) * self.view.zoom() as f64 <= 6.0
             });
         if double && on_last && self.tool == Tool::Freehand {
             self.finish_curve();
@@ -3707,7 +4561,7 @@ impl App {
             // closes it, as the pointer's close mark says; it added a
             // node there and the line went on (#2339). The second click
             // of a double-click on it starts nothing.
-            let reach = self.curve_end_reach_px() / self.view.zoom as f64;
+            let reach = self.curve_end_reach_px() / self.view.zoom() as f64;
             let closes = self.curve.as_ref().is_some_and(|c| {
                 c.closes_at_first() && c.nodes.first().is_some_and(|n| (n.0 - p).hypot() <= reach)
             });
@@ -3737,7 +4591,30 @@ impl App {
             return;
         }
         if response.drag_started_by(PointerButton::Primary) {
-            // A line of clicks ends before a drag draws freehand.
+            // A drag while a line of clicks is being drawn goes on from
+            // it in the same curve: the press is the line's next node
+            // (its last one when pressed on it) and the freehand stroke
+            // starts there, so it joins the line once drawn. The line
+            // ended at its last click and the stroke became a curve of
+            // its own (#6647).
+            let mut p = p;
+            if self.tool == Tool::Freehand
+                && self.curve.as_ref().is_some_and(|c| !c.nodes.is_empty())
+            {
+                // (`p` is where the press was, at the drag's start.)
+                let press = p;
+                let reach = self.curve_end_reach_px() / self.view.zoom() as f64;
+                let next = self.curve_point(self.snap_point(press), self.constrain_held(&mods));
+                if let Some(c) = self.curve.as_mut() {
+                    match c.nodes.last() {
+                        Some(last) if (last.0 - press).hypot() <= reach => p = last.0,
+                        _ => {
+                            c.nodes.push((next, None));
+                            p = next;
+                        }
+                    }
+                }
+            }
             if self.curve.as_ref().is_some_and(|c| c.nodes.len() >= 2) {
                 self.finish_curve();
             }
@@ -3770,6 +4647,65 @@ impl App {
         self.pen_stroke.pressures(points.len())
     }
 
+    /// The Pen's preview segment follows the pointer this frame: the
+    /// canvas snaps the pointer for it (and marks the snap), so a plain
+    /// hover need not be snapped again for the curve (#4776).
+    pub fn pen_preview_follows_pointer(&self) -> bool {
+        self.tool == Tool::Pen
+            && self.settings.curves.pen_preview
+            && self.curve.as_ref().is_some_and(|c| {
+                c.smooth && !c.bspline && c.closing.is_none() && !c.dragging_handle
+            })
+    }
+
+    /// B-splines have no handles. Consume each canvas press at its original
+    /// position, even if it was released before this frame was drawn.
+    fn bspline_input(&mut self, response: &Response, hover: Point) {
+        let ctx = &response.ctx;
+        if !ctx.input(|i| i.pointer.button_pressed(PointerButton::Primary)) {
+            // The canvas already snaps the live segment once per frame.
+            if self.curve.is_none() {
+                let _ = self.snap_point(hover);
+            }
+            return;
+        }
+        if !(response.is_pointer_button_down_on()
+            || response.clicked_by(PointerButton::Primary)
+            || response.drag_stopped_by(PointerButton::Primary))
+        {
+            return;
+        }
+        let (now, presses) = ctx.input(|i| {
+            let presses = i.events.iter().filter_map(|event| match event {
+                egui::Event::PointerButton {
+                    pos, button: PointerButton::Primary, pressed: true, modifiers,
+                } if response.interact_rect.contains(*pos) => Some((*pos, *modifiers)),
+                _ => None,
+            }).collect::<Vec<_>>();
+            (i.time, presses)
+        });
+        let key = response.id.with(("bspline_press", self.engine.instance()));
+        let delay = ctx.options(|o| o.input_options.max_double_click_delay);
+        for (pos, mods) in presses {
+            let previous = ctx.data(|d| d.get_temp::<(f64, egui::Pos2, Point)>(key));
+            // A rapid pair at distinct locations is two nodes, not Finish.
+            let repeat = previous.is_some_and(|(time, at, last)| {
+                now - time < delay && at.distance(pos) <= 1.0
+                    && self.curve.as_ref().is_some_and(|c| c.bspline && c.on_last_control(last))
+            });
+            if repeat {
+                self.finish_curve();
+                ctx.data_mut(|d| d.remove::<(f64, egui::Pos2, Point)>(key));
+            } else {
+                self.curve_input(response, self.view.to_page(pos), mods);
+                if let Some(last) = self.curve.as_ref().and_then(|c| c.nodes.last()) {
+                    ctx.data_mut(|d| d.insert_temp(key, (now, pos, last.0)));
+                }
+            }
+            ctx.request_repaint();
+        }
+    }
+
     /// Bezier/Pen: click places a node without a handle (the segment to
     /// it follows the handle of the node before and arrives straight),
     /// click-and-drag pulls out a smooth handle (C while
@@ -3785,6 +4721,21 @@ impl App {
         if self.pen_edit_input(response, p, mods) {
             return;
         }
+        // A plain hover changes nothing in the curve: only a press, drag
+        // or click places or pulls a point. While the Pen's preview
+        // follows the pointer the canvas snaps it for the preview, so it
+        // is not snapped here too (#4776).
+        let immediate = self.tool == Tool::BSpline;
+        let click = immediate || response.clicked_by(PointerButton::Primary);
+        let drag_start = !immediate && response.drag_started_by(PointerButton::Primary);
+        let pressed = click
+            || response.double_clicked_by(PointerButton::Primary)
+            || drag_start
+            || response.dragged_by(PointerButton::Primary)
+            || response.drag_stopped_by(PointerButton::Primary);
+        if !pressed && self.pen_preview_follows_pointer() {
+            return;
+        }
         let raw = p;
         let p = self.snap_point(p);
         // Ctrl: the new node in steps of the constrain angle from the last
@@ -3795,8 +4746,14 @@ impl App {
             .filter(|c| c.dragging_handle)
             .and_then(|c| c.nodes.last().map(|n| n.0));
         let constrain = self.constrain_held(&mods);
+        // A 2-point line dragged from its first node pulls no handle: its
+        // end is the line's second node, held to the angle and slid onto
+        // the grid as a clicked one is (#5401).
+        let line_drag = self.tool == Tool::TwoPointLine
+            && self.curve.as_ref().is_some_and(|c| c.nodes.len() == 1);
         let p = match handle_from {
-            Some(node) if constrain => constrain_from(node, p, self.settings.constrain_angle),
+            Some(_) if line_drag => self.curve_point(p, constrain),
+            Some(node) if constrain => constrain_from(node, p, self.constrain_step()),
             Some(_) => p,
             None => self.curve_point(p, constrain),
         };
@@ -3807,17 +4764,15 @@ impl App {
         let bspline = matches!(self.tool, Tool::BSpline | Tool::CurvaturePen);
         let curvature = self.tool == Tool::CurvaturePen;
         let smooth = matches!(self.tool, Tool::Bezier | Tool::Pen);
-        if response.double_clicked_by(PointerButton::Primary) {
+        if !immediate && response.double_clicked_by(PointerButton::Primary) {
             self.finish_curve();
             return;
         }
         // Every press that changes the curve is a step Ctrl+Z takes back.
-        if response.clicked_by(PointerButton::Primary)
-            || response.drag_started_by(PointerButton::Primary)
-        {
+        if click || drag_start {
             self.curve_step();
         }
-        let reach = self.curve_end_reach_px() / self.view.zoom as f64;
+        let reach = self.curve_end_reach_px() / self.view.zoom() as f64;
         let near = |q: Point| (q - raw).hypot() <= reach;
         let start_close = self
             .curve
@@ -3831,7 +4786,7 @@ impl App {
                     .last()
                     .is_some_and(|n| near(n.0) && (c.nodes.len() >= 2 || n.1.is_some()))
             });
-        if response.clicked_by(PointerButton::Primary) {
+        if click {
             // A line going on from an end of the selected curve: a click
             // on that curve's other end closes it (#631).
             if let Some(end) = self.continuation_close_at(raw, reach) {
@@ -3871,13 +4826,36 @@ impl App {
             // deleting is off: a click on a node or a segment, of this
             // curve or another, places the next node there (#1143).
         }
-        if response.drag_started_by(PointerButton::Primary) && start_close {
+        if drag_start && start_close {
             // Dragging from the first node shapes the closing segment.
             if let Some(c) = &mut self.curve {
                 c.closing = Some(raw);
                 c.dragging_handle = false;
             }
             return;
+        }
+        // The B-Spline tool's first press on an end of an open B-spline
+        // takes it up again (#5332): its control points become the ones
+        // being placed, so the preview shows the whole curve going on,
+        // the next clicks add points after that end, and a click on its
+        // other end closes it; finished, it stays that one curve.
+        if self.tool == Tool::BSpline
+            && self.curve.is_none()
+            && (drag_start || click)
+        {
+            if let Some((id, points, fixed)) = self.open_spline_end_at(raw) {
+                if self.selection != [id] {
+                    self.select(vec![id]);
+                }
+                self.curve = Some(CurveInProgress {
+                    nodes: points.into_iter().map(|q| (q, None)).collect(),
+                    bspline: true,
+                    spline_fixed: fixed,
+                    continues: Some(id),
+                    ..Default::default()
+                });
+                return;
+            }
         }
         // The Pen or Bezier tool's first press on an end node of an open
         // curve (selected or not) goes on from it as if it had never
@@ -3888,8 +4866,7 @@ impl App {
         // curve running on through the points placed after it (#4245).
         if (smooth || curvature)
             && self.curve.is_none()
-            && (response.drag_started_by(PointerButton::Primary)
-                || response.clicked_by(PointerButton::Primary))
+            && (drag_start || click)
         {
             if let Some((id, end, handle)) = self.open_end_at(raw) {
                 if self.selection != [id] {
@@ -3907,16 +4884,14 @@ impl App {
                     CurveInProgress {
                         nodes: vec![(end, handle)],
                         smooth,
-                        dragging_handle: response.drag_started_by(PointerButton::Primary),
+                        dragging_handle: drag_start,
                         ..Default::default()
                     }
                 });
                 return;
             }
         }
-        if response.drag_started_by(PointerButton::Primary)
-            || response.clicked_by(PointerButton::Primary)
-        {
+        if drag_start || click {
             let c = self.curve.get_or_insert_with(|| CurveInProgress {
                 nodes: Vec::new(),
                 smooth,
@@ -3928,7 +4903,7 @@ impl App {
             c.smooth = smooth;
             c.bspline = bspline;
             c.curvature = curvature;
-            let drag = response.drag_started_by(PointerButton::Primary);
+            let drag = drag_start;
             // A click places a node without a handle: the segment to it
             // is the one the preview showed, shaped by the handle of the
             // node before (straight when that node has none), arriving
@@ -3965,13 +4940,16 @@ impl App {
                 self.finish_curve();
             }
         }
+        if immediate {
+            return;
+        }
         // The closing drag's handle, from the first node, kept to the
         // constrain angle like any other handle (#473).
         let closing_at = |c: &CurveInProgress, step: f64| match c.nodes.first() {
             Some(first) if constrain => constrain_from(first.0, raw, step),
             _ => raw,
         };
-        let step = self.settings.constrain_angle;
+        let step = self.constrain_step();
         if response.dragged_by(PointerButton::Primary) {
             // C held (pressed before or during the pull): a cusp; it stays
             // one after C is let go.
@@ -3980,7 +4958,7 @@ impl App {
             // along the pointer's way, as a click places a straight
             // segment (#2074).
             let polyline = self.tool == Tool::Polyline;
-            let spacing = 2.0 / self.view.zoom.max(1e-6) as f64;
+            let spacing = 2.0 / self.view.zoom().max(1e-6) as f64;
             if let Some(c) = &mut self.curve {
                 if polyline && c.dragging_handle && c.closing.is_none() {
                     if c.nodes.last().is_none_or(|n| (n.0 - p).hypot() >= spacing) {
@@ -4013,7 +4991,7 @@ impl App {
                             // pull: keep the node a crisp corner until the
                             // handle is pulled at least 3 screen pixels out.
                             let pulled =
-                                (p - last.0).hypot() * self.view.zoom.max(1e-6) as f64 >= 3.0;
+                                (p - last.0).hypot() * self.view.zoom().max(1e-6) as f64 >= 3.0;
                             last.1 = pulled.then_some(p);
                         }
                     }
@@ -4042,7 +5020,7 @@ impl App {
                     .curve
                     .as_ref()
                     .and_then(|c| c.nodes.first())
-                    .is_some_and(|n| (n.0 - p).hypot() * self.view.zoom as f64 > 1.0);
+                    .is_some_and(|n| (n.0 - p).hypot() * self.view.zoom() as f64 > 1.0);
                 if far {
                     if let Some(c) = &mut self.curve {
                         c.nodes.push((p, None));
@@ -4106,6 +5084,10 @@ impl App {
     pub(crate) fn close_curve(&mut self, c: CurveInProgress) {
         let history = std::mem::take(&mut self.curve_steps.undo);
         self.curve_steps.clear();
+        if let Some(id) = c.continues {
+            self.end_continued_spline(id, &c, true);
+            return;
+        }
         let path = c.path_closed(None, true);
         // The anchors stay in the history, the closing last (#360).
         let prior = if c.bspline {
@@ -4204,7 +5186,7 @@ impl App {
         if self.on_join_end(p) {
             return None;
         }
-        let tol = self.settings.nodes.pick_px() / self.view.zoom as f64;
+        let tol = self.settings.nodes.pick_px() / self.view.zoom() as f64;
         let lp = shape.transform.inverse() * p;
         if let Some(n) = tracedraw_core::nodes::nodes(path)
             .iter()
@@ -4260,7 +5242,7 @@ impl App {
         // A mesh fill's nodes are picked and dragged here too, as with the
         // Mesh Fill and Shape tools; a palette colour then goes to the
         // chosen nodes, the fill staying a mesh (#2506).
-        if (self.selected_mesh().is_some() || self.has_color_points())
+        if (self.selected_mesh().is_some() || self.has_color_points() || self.has_path_fill())
             && self.effect_node_input(response, p)
         {
             return;
@@ -4361,7 +5343,16 @@ impl App {
     /// covers it, or on no object); an unselected object pressed outside
     /// the selected ones is picked alone; with nothing selected, the
     /// object under the press (#1661).
-    fn transparency_drag_target(&mut self, p: Point) -> Option<ShapeId> {
+    /// Whether `id` has a transparency mask (uniform or a gradient).
+    pub(crate) fn has_transparency(&self, id: ShapeId) -> bool {
+        self.doc().find_shape(id).is_some_and(|s| {
+            s.effects
+                .iter()
+                .any(|e| matches!(e, tracedraw_core::live::Effect::Transparency { .. }))
+        })
+    }
+
+        fn transparency_drag_target(&mut self, p: Point) -> Option<ShapeId> {
         let on_selected = self.selection.iter().copied().find(|id| {
             self.doc()
                 .shape_on_page(*id)
@@ -4454,7 +5445,7 @@ impl App {
                 // nothing still deletes as a click at the press.
                 if !self.delete_virtual_segments_along(&points) {
                     if let Some(first) = points.first().copied() {
-                        let zoom = self.view.zoom.max(1e-6) as f64;
+                        let zoom = self.view.zoom().max(1e-6) as f64;
                         let far = points.iter().any(|q| (*q - first).hypot() * zoom >= 8.0);
                         if !far {
                             self.delete_virtual_segment_at(first);
@@ -4476,6 +5467,14 @@ impl App {
                 }
             }
             Drag::TextSelect => {}
+            Drag::TextMove { range, to, moved } => {
+                if moved {
+                    self.text_move_chars(range, to);
+                } else {
+                    // A press let go where it was: the caret goes there.
+                    self.text_set_caret_at(to, false);
+                }
+            }
             Drag::TextFrame { start, current } => {
                 let r = Rect::from_points(start, current);
                 if r.width() > 2.0 && r.height() > 2.0 {
@@ -4483,7 +5482,7 @@ impl App {
                         Point::new(r.x0, r.y0),
                         Some(tracedraw_core::geometry::Size::new(r.width(), r.height())),
                     );
-                } else if (current - start).hypot() * self.view.zoom as f64 <= 3.0 {
+                } else if (current - start).hypot() * self.view.zoom() as f64 <= 3.0 {
                     // A press held past a click's time with no movement is
                     // a drag to the window: it goes into the text there, or
                     // starts a text, as a click does (#4240).
@@ -4493,9 +5492,28 @@ impl App {
                     }
                 }
             }
+            // Let go over another drawing's window: copies go there and
+            // the objects stay where they were (discussion #5215).
+            Drag::Move { .. } if self.window_drop_target().is_some() => {
+                self.drag_copy = false;
+                self.ctrl_copy = false;
+                self.drop_frame = None;
+                self.end_page_drag_group();
+                if let Some((i, at)) = self.window_drop_target() {
+                    self.copy_selection_to_drawing(i, at);
+                }
+            }
             // Objects let go on the Color Styles docker: a window makes
             // colour styles of their colours, and they stay where they
             // were (#2625).
+            // A picture let go on the Colour hub: its colours are taken
+            // there (Image), and it stays where it was.
+            Drag::Move { .. } if self.color_hub_drop_target() => {
+                self.drag_copy = false;
+                self.drop_frame = None;
+                self.drop_selection_on_color_hub();
+                self.end_page_drag_group();
+            }
             Drag::Move { .. } if self.color_styles_drop_target() => {
                 self.drag_copy = false;
                 self.drop_frame = None;
@@ -4510,6 +5528,18 @@ impl App {
                 self.drop_frame = None;
                 if let Some(target) = self.picture_drop_target() {
                     self.open_picture_colors(target);
+                }
+                self.end_page_drag_group();
+            }
+            // Let go on a layer row of the Objects docker: the selection
+            // goes to the top of that layer, where it was on the page
+            // (#4838).
+            Drag::Move { .. } if self.objects_layer_drop_target().is_some() => {
+                self.drag_copy = false;
+                self.drop_frame = None;
+                if let Some(layer) = self.objects_layer_drop_target() {
+                    let ids = self.selection.clone();
+                    crate::ui::objects_docker::move_to_layer(self, &ids, layer);
                 }
                 self.end_page_drag_group();
             }
@@ -4546,7 +5576,16 @@ impl App {
                 }
                 self.end_page_drag_group();
             }
+            // A move that began on a selected dimension's label, let go
+            // as a copy (a right click during it, or Ctrl): only the
+            // label is copied, as plain text (#4405).
+            Drag::Move { total, start, .. } if self.label_copy_on_release(start, total) => {
+                self.drop_frame = None;
+                self.drop_new_frame = false;
+                self.end_page_drag_group();
+            }
             Drag::Move { total, .. } => {
+                let rev_before = self.engine.revision();
                 // Let go over another page of the Multipage View: the
                 // objects become that page's, in the same undo step
                 // (#2055).
@@ -4600,6 +5639,12 @@ impl App {
                 }
                 // A move that went to another page on the way: one step.
                 self.end_page_drag_group();
+                // The next picture may draw again only what the move
+                // changed (#4556).
+                let rev_after = self.engine.revision();
+                if rev_after != rev_before {
+                    self.raster.borrow_mut().move_commit = Some((rev_before, rev_after));
+                }
             }
             Drag::AlongPath { start, current } => self.finish_along_path(start, current),
             Drag::Pivot => {}
@@ -4676,9 +5721,9 @@ impl App {
                 // sets how far the stroke may be simplified, on screen.
                 // Corners and straight stretches (Options > Tools >
                 // Curves, #1436); as few nodes as fit (#2887).
-                let tol = self.settings.curves.freehand_tolerance_px() / self.view.zoom as f64;
+                let tol = self.settings.curves.freehand_tolerance_px() / self.view.zoom() as f64;
                 let c = self.settings.curves;
-                let px = 1.0 / self.view.zoom as f64;
+                let px = 1.0 / self.view.zoom() as f64;
                 // High smoothing evens the drawn points out first (#4068).
                 let smoothed = c
                     .freehand_presmooth_px()
@@ -4699,6 +5744,14 @@ impl App {
                         .map(|(pen, st)| pen.freehand_widths(st.width))
                         .unwrap_or_default();
                     let joined = self.join_candidate().map(|c| c.id);
+                    // From the selected curve back to it: the stroke
+                    // changes it (#4852).
+                    if self.tool == Tool::Freehand
+                        && joined.is_none()
+                        && self.reshape_selected_with(&path)
+                    {
+                        return;
+                    }
                     if let Some(id) = self.add_drawn_line_with_widths(path, widths) {
                         if joined != Some(id) {
                             self.add_parallel_lines(id);
@@ -4733,7 +5786,7 @@ impl App {
             Drag::ZoomBox { start, current } => {
                 let r = Rect::from_points(start, current);
                 if r.width() > 0.5 && r.height() > 0.5 {
-                    self.view.fit(r, self.canvas_rect);
+                    self.view.fit_tight(r, self.canvas_rect);
                     self.end_zoom_one_shot();
                 }
             }
@@ -4747,6 +5800,7 @@ impl App {
             | Drag::TextChars { .. }
             | Drag::TextSpacing { .. } => {}
             Drag::NewGuide { .. } => self.finish_guide_drag(),
+            Drag::GridAxis { .. } => self.finish_grid_axis(),
             d @ (Drag::MoveGuide { .. } | Drag::RotateGuide { .. } | Drag::GuidePivot) => {
                 // Released outside the window (no pointer): dropped off.
                 let at = self
@@ -4769,10 +5823,10 @@ impl App {
             | Drag::RulerOrigin { .. }
             | Drag::Node { .. }
             | Drag::KindNode { .. }
-            | Drag::CornerWidget(_)
             | Drag::FitPathHandle(_)
             | Drag::Handle { .. }
             | Drag::None => {}
+            Drag::CornerWidget(d) => self.end_corner_drag(&d),
         }
     }
 
@@ -4788,6 +5842,7 @@ impl App {
                 mods,
                 snapped,
                 flat,
+                frame,
                 ..
             } => {
                 let b = *start_bounds;
@@ -4845,14 +5900,19 @@ impl App {
                     // a guideline, a line, another object's side) scales
                     // by that axis, so it stays on what it snapped to
                     // whichever way the pointer drifts along it (#2004).
+                    // The sign comes from the same diagonal: the image
+                    // mirrors (both ways) only once the pointer crosses
+                    // the anchor along it, not when it slips past one
+                    // side of a low box, which turned a line of text
+                    // upside down while it was made smaller (#6847).
                     let (w2, h2) = (w * w, h * h);
                     let s = match snapped {
-                        (true, false) => sx.abs(),
-                        (false, true) => sy.abs(),
-                        _ => (sx.abs() * w2 + sy.abs() * h2) / (w2 + h2),
+                        (true, false) => sx,
+                        (false, true) => sy,
+                        _ => (sx * w2 + sy * h2) / (w2 + h2),
                     };
-                    sx = s * sx.signum();
-                    sy = s * sy.signum();
+                    sx = s;
+                    sy = s;
                 }
                 if mods.steps && !even {
                     // Ctrl: whole steps of 100 %, so crossing the other
@@ -4872,11 +5932,15 @@ impl App {
                 if !(sx.is_finite() && sy.is_finite()) || sx.abs() < 1e-3 || sy.abs() < 1e-3 {
                     return None;
                 }
-                Some(
-                    Affine::translate(anchor.to_vec2())
-                        * Affine::scale_non_uniform(sx, sy)
-                        * Affine::translate(-anchor.to_vec2()),
-                )
+                let local = Affine::translate(anchor.to_vec2())
+                    * Affine::scale_non_uniform(sx, sy)
+                    * Affine::translate(-anchor.to_vec2());
+                // On a turned object's own box the scale is along its own
+                // axes, carried onto the page (#4535).
+                Some(match frame {
+                    Some(f) => *f * local * f.inverse(),
+                    None => local,
+                })
             }
             Drag::Rotate {
                 center,
@@ -4918,9 +5982,16 @@ impl App {
     /// Pick `t` by its key. The Pick tool's key (Space) on the Pick tool
     /// goes back to the tool used before it, not during a drag, where
     /// Space drops a copy; true then, the key having done its work.
-    fn pick_tool_by_key(&mut self, t: Tool, pointer_busy: bool) -> bool {
+    /// With Options > Customization "A tool's key pressed again keeps the
+    /// tool" (#5478) only Space goes back: another key set for the Pick
+    /// tool, pressed on it, leaves it chosen.
+    fn pick_tool_by_key(&mut self, t: Tool, pointer_busy: bool, space: bool) -> bool {
         if t == Tool::Pick && pointer_busy {
             return false;
+        }
+        if t == Tool::Pick && self.tool == Tool::Pick && self.settings.tool_key_keeps_tool && !space
+        {
+            return true;
         }
         if t == Tool::Pick && self.tool == Tool::Pick {
             if self.previous_tool != Tool::Pick {
@@ -4928,8 +5999,33 @@ impl App {
             }
             return true;
         }
+        // The Text tool's key with one text selected goes straight into
+        // it, the caret after its last character (#5581, Options > Edit,
+        // off at first).
+        let text = (t == Tool::Text && self.settings.text_key_edits_selected_text)
+            .then(|| self.one_selected_text())
+            .flatten();
         self.choose_tool(t);
+        if let Some(id) = text {
+            self.begin_text_edit(id);
+        }
         false
+    }
+
+    /// The selection when it is one text object and no text is being
+    /// edited.
+    fn one_selected_text(&self) -> Option<ShapeId> {
+        if self.text_edit.is_some() {
+            return None;
+        }
+        let &[id] = self.selection.as_slice() else {
+            return None;
+        };
+        matches!(
+            self.doc().find_shape(id).map(|s| &s.kind),
+            Some(ShapeKind::Text { .. })
+        )
+        .then_some(id)
     }
 
     /// The zoom keys while a text is being edited, which type nothing
@@ -4940,6 +6036,32 @@ impl App {
     /// gave another command or removed (Options > Customization >
     /// Commands) is left alone.
     pub(crate) fn text_view_keys(&mut self, ctx: &egui::Context) {
+        // With the option on, Alt+arrows scroll the view as on the page,
+        // Alt+Shift further, and the typing cursor stays where it is; off,
+        // they move the cursor (#5954).
+        if self.settings.alt_arrows_scroll_typing {
+            let mut pan = egui::Vec2::ZERO;
+            ctx.input_mut(|i| {
+                i.events.retain(|e| match e {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if modifiers.matches_exact(Modifiers::ALT)
+                        || modifiers.matches_exact(Modifiers::ALT | Modifiers::SHIFT) =>
+                    {
+                        let step = arrow_pan(*key, modifiers.shift);
+                        pan += step;
+                        step == egui::Vec2::ZERO
+                    }
+                    _ => true,
+                });
+            });
+            if pan != egui::Vec2::ZERO {
+                self.view.pan(pan);
+            }
+        }
         let keys = [
             (Key::F2, Modifiers::SHIFT),
             (Key::F2, Modifiers::NONE),
@@ -4989,6 +6111,17 @@ impl App {
     /// nothing. The keys are taken from the input; true when one ran, and
     /// the typing then waits for the next frame.
     pub(crate) fn text_command_keys(&mut self, ctx: &egui::Context) -> bool {
+        // An Alt combination given to a command in Options > Customization
+        // runs it while typing too (Alt without Ctrl types nothing on
+        // Windows and Linux): Alt+Shift+T set for Change Case typed a "T"
+        // over the chosen word (#4871).
+        let own_alt = |key: Key, mods: Modifiers| {
+            mods.alt
+                && !mods.command
+                && !crate::shortcuts::is_modifier(key)
+                && self.own_shortcut(&crate::shortcuts::format(mods, key)).is_some()
+        };
+        let is_command = |key: Key, mods: Modifiers| text_command_key(key, mods) || own_alt(key, mods);
         let presses: Vec<(Key, Modifiers)> = ctx.input(|i| {
             i.events
                 .iter()
@@ -4998,7 +6131,7 @@ impl App {
                         pressed: true,
                         modifiers,
                         ..
-                    } if text_command_key(*key, *modifiers) => Some((*key, *modifiers)),
+                    } if is_command(*key, *modifiers) => Some((*key, *modifiers)),
                     _ => None,
                 })
                 .collect()
@@ -5006,10 +6139,22 @@ impl App {
         if presses.is_empty() {
             return false;
         }
+        // The letter an Alt combination also sent is not typed.
+        let alt_letters: Vec<String> = presses
+            .iter()
+            .filter(|(k, m)| own_alt(*k, *m))
+            .map(|(k, _)| k.name().to_lowercase())
+            .collect();
         ctx.input_mut(|i| {
-            i.events.retain(|e| {
-                !matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. }
-                    if text_command_key(*key, *modifiers))
+            i.events.retain(|e| match e {
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } => !is_command(*key, *modifiers),
+                egui::Event::Text(t) => !alt_letters.iter().any(|l| t.to_lowercase() == *l),
+                _ => true,
             })
         });
         let cmd = Modifiers::COMMAND;
@@ -5018,6 +6163,14 @@ impl App {
             if let Some(id) = self.own_shortcut(&text) {
                 if id.starts_with("menu.") && id != crate::ui::NAVIGATOR_KEY {
                     self.pending_command = Some(id);
+                    return true;
+                }
+                if id.starts_with(crate::ui::propbar::BAR_COMMAND) {
+                    crate::ui::propbar::fire_bar_command(&id);
+                    return true;
+                }
+                if id.starts_with(crate::ui::control_commands::PREFIX) {
+                    crate::ui::control_commands::fire(ctx, &id);
                     return true;
                 }
                 if let Some(t) = Tool::ALL.iter().find(|t| t.id() == id) {
@@ -5052,7 +6205,10 @@ impl App {
     }
 
     /// Undo (`redo` false) or Redo while a text is being edited: the step
-    /// goes as Edit > Undo takes it, and the text is edited on, the caret
+    /// goes as Edit > Undo takes it, and the text is edited on. When the
+    /// step changed the characters, the caret goes where they changed:
+    /// after the characters that came back, or where those that went
+    /// were (#5613). A step that changed only the looks leaves the caret
     /// where it was (at the end of the text when it was at its end, or
     /// when the text got shorter than its place). A new text with no
     /// characters yet goes, which is its undo; a text the step took away
@@ -5061,11 +6217,15 @@ impl App {
         let Some(te) = self.text_edit.clone() else {
             return;
         };
-        let at_end = te.caret == te.anchor
-            && te.caret
-                == self
-                    .edit_spans()
-                    .map_or(0, |s| tracedraw_core::spans_char_count(&s));
+        let before: Vec<char> = self.edit_text().chars().collect();
+        let at_end = te.caret == te.anchor && te.caret == before.len();
+        // An autocorrect step changes the word just typed: the caret stays
+        // after the typing (with its space), so typing goes on (#5816).
+        let correction = if redo {
+            self.engine.redo_label()
+        } else {
+            self.engine.undo_label()
+        } == Some(crate::text_editing::AUTOCORRECT_STEP);
         self.finish_text();
         if self.doc().find_shape(te.shape).is_none() {
             return;
@@ -5075,15 +6235,46 @@ impl App {
         } else {
             self.undo();
         }
-        let len = match self.doc().find_shape(te.shape).map(|s| &s.kind) {
-            Some(tracedraw_core::document::ShapeKind::Text { spans, .. }) => {
-                tracedraw_core::spans_char_count(spans)
-            }
-            _ => return,
+        let (len, after): (usize, Vec<char>) =
+            match self.doc().find_shape(te.shape).map(|s| &s.kind) {
+                Some(tracedraw_core::document::ShapeKind::Text { spans, .. }) => (
+                    tracedraw_core::spans_char_count(spans),
+                    tracedraw_core::spans_text(spans).chars().collect(),
+                ),
+                _ => return,
+            };
+        // The characters changed: the caret goes to the end of what the
+        // step put in their place (where the step took some out when it
+        // put none in).
+        let changed_at = (before != after).then(|| {
+            let prefix = before.iter().zip(&after).take_while(|(a, b)| a == b).count();
+            let room = before.len().min(after.len()) - prefix;
+            let suffix = before
+                .iter()
+                .rev()
+                .zip(after.iter().rev())
+                .take(room)
+                .take_while(|(a, b)| a == b)
+                .count();
+            (after.len() - suffix).min(len)
+        });
+        // After an autocorrect step the caret keeps its place from the
+        // end of the text.
+        let changed_at = if correction && te.caret == te.anchor {
+            let from_end = before.len().saturating_sub(te.caret);
+            Some(len.saturating_sub(from_end))
+        } else {
+            changed_at
         };
         // A caret at the end stays at the end (typing goes on after what
         // came back); elsewhere it stays where it was.
-        self.text_edit = Some(if at_end {
+        self.text_edit = Some(if let Some(at) = changed_at {
+            crate::app::TextEdit {
+                caret: at,
+                anchor: at,
+                ..crate::app::TextEdit::at_end(te.shape, len)
+            }
+        } else if at_end {
             crate::app::TextEdit::at_end(te.shape, len)
         } else {
             crate::app::TextEdit {
@@ -5106,8 +6297,8 @@ impl App {
                 .find(|(_, v)| crate::shortcuts::same(v, text))
                 .map(|(id, _)| id.clone())
         };
-        if self.tool == Tool::Shape {
-            if let Some(id) = find(&self.settings.node_shortcuts) {
+        if let Some(table) = self.settings.tool_shortcuts(self.tool) {
+            if let Some(id) = find(table) {
                 return Some(id);
             }
         }
@@ -5147,6 +6338,16 @@ impl App {
         // The pen's pressure, which the raw input hook read from this
         // frame's touch events, before the tools see the pointer (#850).
         self.pen_pressure = crate::pen::pressure(ctx);
+        // A press on the drawing takes the arrow keys back from the
+        // Objects panel (#6239).
+        if self.objects_panel_focus
+            && ctx.input(|i| {
+                i.pointer.any_pressed()
+                    && i.pointer.interact_pos().is_some_and(|p| self.canvas_rect.contains(p))
+            })
+        {
+            self.objects_panel_focus = false;
+        }
         // Releases still end a paste while a menu, dialog or field owns
         // the keyboard, so they cannot suppress a later drawing paste.
         let pasted_without_text =
@@ -5173,6 +6374,9 @@ impl App {
         if crate::ui::keynav::takes_keys(ctx) {
             return;
         }
+        if self.sprayer_library.open && matches!(self.dialog, crate::ui::dialogs::Dialog::None) {
+            return;
+        }
         let dialog_open = !matches!(self.dialog, crate::ui::dialogs::Dialog::None);
         // Table cell typing has priority while a cell is active (not
         // behind a dialog, which owns the keyboard, nor while a field has
@@ -5181,7 +6385,9 @@ impl App {
         if !dialog_open
             && !ctx.egui_wants_keyboard_input()
             && self.table_edit.is_some()
-            && matches!(self.tool, Tool::Table | Tool::Text)
+            // The Shape tool picks cells too and shows the caret in
+            // the one it picked: what is typed goes there (#5697).
+            && matches!(self.tool, Tool::Table | Tool::Text | Tool::Shape)
             && self.table_keyboard(ctx)
         {
             return;
@@ -5251,31 +6457,59 @@ impl App {
         if ctx.egui_wants_keyboard_input() {
             return;
         }
+        // Measures typed while a shape or line is drawn (#6290): before
+        // the keys pick tools or nudge.
+        if !dialog_open && self.text_edit.is_none() {
+            self.measure_keys(ctx);
+        }
+        // An align or distribute key pressed right after a click, both
+        // in this frame: the click (Shift+click adding an object) is
+        // handled with the drawing, after the keys, so the key would
+        // align what was selected before it, one object to the page.
+        // It waits for the next frame, when the click has selected
+        // (D#5149: two objects selected quickly and C pressed at once
+        // sent one to the page's centre).
+        if self.text_edit.is_none() && !dialog_open && self.curve.is_none() {
+            let late = ctx.input(|i| align_keys_after_click(&i.events));
+            if !late.is_empty() {
+                ctx.input_mut(|i| i.events.retain(|e| !late.contains(e)));
+                self.deferred_keys.extend(late);
+                ctx.request_repaint();
+            }
+        }
         // Q held with no modifier while the drawing has the keyboard (no
         // text being typed, no dialog): snapping is off until it is let
         // go, for one move or node drag placed freely without turning
         // Alt+Q on and off (#3072).
+        // Only a Q pressed here and still repeating counts: a release
+        // that went to another window, or was lost when the window lost
+        // the focus, left Q down for good and every snap off until the
+        // program was restarted (#4466).
+        self.snap_hold_seen = ctx.input(|i| snap_hold_update(self.snap_hold_seen, i));
         self.snap_held_off = self.text_edit.is_none()
             && !dialog_open
+            && self.snap_hold_seen.is_some()
             && ctx.input(|i| i.key_down(Key::Q) && i.modifiers.is_none());
         // Text typing has priority; the zoom keys, which type nothing,
         // still zoom (#1699).
         if self.text_edit.is_some() && !dialog_open {
             // Shift+F3 while typing: Text > Change Case for the text being
-            // edited, which the editing ends and selects first (#2059).
+            // edited, which the editing ends and selects first (#2059);
+            // characters selected in it stay selected and only they change,
+            // as from the Text menu (#4705).
             if ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::F3)) {
-                let shape = self.text_edit.as_ref().map(|t| t.shape);
-                self.finish_text();
-                if let Some(shape) = shape {
-                    self.select(vec![shape]);
-                }
-                self.dialog =
-                    crate::ui::dialogs::Dialog::ChangeCase(crate::ops2::CaseMode::Sentence);
+                crate::ui::context::open_change_case(self);
                 return;
             }
             self.text_view_keys(ctx);
             if self.text_command_keys(ctx) {
                 return;
+            }
+            // Ctrl+V let go with no paste event and no press before it
+            // (the windowing layer could not read the clipboard, #5526):
+            // the text is read from the system here, as on the page.
+            if pasted_without_text.is_some() {
+                self.text_paste(None);
             }
             self.text_keyboard(ctx);
             return;
@@ -5288,6 +6522,13 @@ impl App {
             && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
         {
             crate::ui::color_picker::finish_pick(ctx, None);
+            return;
+        }
+        if matches!(self.dialog, crate::ui::dialogs::Dialog::None)
+            && self.active_plugin_canvas_tool().is_some()
+            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+        {
+            self.plugin_canvas_tool = None;
             return;
         }
         if !matches!(self.dialog, crate::ui::dialogs::Dialog::None) {
@@ -5317,8 +6558,9 @@ impl App {
             }
             return;
         }
-        // An import waiting for its place: Space or Enter centres it on
-        // the page, Esc calls it off (#1936).
+        // An import waiting for its place: Enter centres it on the page,
+        // Space puts it where the file has it (#4532), Esc calls it off
+        // (#1936).
         if self.import_placement_keys(ctx) {
             return;
         }
@@ -5360,6 +6602,21 @@ impl App {
         // Command+Q, the system's Quit), and such a Command key does
         // nothing here should it arrive.
         let web_keys = crate::shortcuts::web_keys();
+        // Ctrl is missing from C, X and V's own key event on Windows (their
+        // copy/cut/paste translation strips it, #4284): the frame's own
+        // modifiers, kept from the separate ModifiersChanged event their
+        // Ctrl key-down still sends, has it, so a combination that adds
+        // Shift or Alt to Ctrl+C/X/V (Ctrl+Shift+V for Paste in View) is
+        // not silently seen as missing Ctrl. The key's own modifiers are
+        // kept too: a quick release in the same frame leaves the frame's
+        // modifiers empty while the key still carries them.
+        let real_mods = |key: Key, modifiers: Modifiers| {
+            if matches!(key, Key::C | Key::X | Key::V) {
+                modifiers | input.modifiers
+            } else {
+                modifiers
+            }
+        };
         let presses: Vec<(Key, Modifiers)> = input
             .events
             .iter()
@@ -5371,15 +6628,16 @@ impl App {
                     modifiers,
                     ..
                 } => {
-                    if crate::shortcuts::mac_kept_press(*key, *modifiers) {
+                    let modifiers = real_mods(*key, *modifiers);
+                    if crate::shortcuts::mac_kept_press(*key, modifiers) {
                         return [None, None];
                     }
                     let kept = web_keys
-                        .then(|| crate::shortcuts::browser_key_for(*key, *physical_key, *modifiers))
+                        .then(|| crate::shortcuts::browser_key_for(*key, *physical_key, modifiers))
                         .flatten()
-                        .or_else(|| crate::shortcuts::mac_key_for(*key, *modifiers))
+                        .or_else(|| crate::shortcuts::mac_key_for(*key, modifiers))
                         .map(|(m, k)| (k, m));
-                    [Some((*key, *modifiers)), kept]
+                    [Some((*key, modifiers)), kept]
                 }
                 _ => [None, None],
             })
@@ -5395,7 +6653,7 @@ impl App {
                     repeat: false,
                     modifiers,
                     ..
-                } => Some((*key, *modifiers)),
+                } => Some((*key, real_mods(*key, *modifiers))),
                 _ => None,
             })
             .collect();
@@ -5418,6 +6676,14 @@ impl App {
         // Customization > Commands) come first: they may take a built-in
         // shortcut over (#1595).
         for (key, mods) in &presses {
+            // Space given to a command (D#5056) still finishes the curve
+            // being drawn and drops a copy during a move.
+            if *key == Key::Space
+                && !(mods.command || mods.ctrl || mods.alt)
+                && (pointer_busy || self.curve.is_some())
+            {
+                continue;
+            }
             let text = crate::shortcuts::format(*mods, *key);
             let Some(id) = self.own_shortcut(&text) else {
                 continue;
@@ -5430,6 +6696,16 @@ impl App {
                 self.pending_command = Some(id);
                 return;
             }
+            // A property bar button (#5040).
+            if id.starts_with(crate::ui::propbar::BAR_COMMAND) {
+                crate::ui::propbar::fire_bar_command(&id);
+                return;
+            }
+            // A control of a bar, panel or dialog (owner, 2026-12-15).
+            if id.starts_with(crate::ui::control_commands::PREFIX) {
+                crate::ui::control_commands::fire(ctx, &id);
+                return;
+            }
             if let Some(t) = Tool::ALL.iter().find(|t| t.id() == id) {
                 // A key held picks its tool once (#1502); W and K during a
                 // move say what a drop on a clip frame does and pick none.
@@ -5437,7 +6713,7 @@ impl App {
                     && mods.is_none()
                     && matches!(key, Key::W | Key::K);
                 if first_pressed(*key, *mods) && !drop_key {
-                    self.pick_tool_by_key(*t, pointer_busy);
+                    self.pick_tool_by_key(*t, pointer_busy, *key == Key::Space);
                 }
                 return;
             }
@@ -5572,7 +6848,15 @@ impl App {
             self.export();
         }
         // File > Export with Options: the options whatever the setting.
-        if pressed(Key::E, cmd | Modifiers::SHIFT) {
+        // Unless the user gave the key to something else, such as the
+        // Color Eyedropper for quick colour capture (#5049).
+        if pressed(Key::E, cmd | Modifiers::SHIFT)
+            && !crate::shortcuts::taken_by_other(
+                &self.settings.shortcuts,
+                "Ctrl+Shift+E",
+                "menu.file.export_with_options",
+            )
+        {
             self.export_with_options();
         }
         if pressed(Key::I, cmd) {
@@ -5616,7 +6900,7 @@ impl App {
                 self.select_all_guides();
             } else if self.tool == Tool::Shape && !self.selection.is_empty() {
                 self.select_all_nodes();
-            } else {
+            } else if !self.select_all_same_kind() {
                 self.select_all();
             }
         }
@@ -5655,7 +6939,8 @@ impl App {
         // Selection groups 0 to 9: Ctrl+number stores the selection under
         // the number, Alt+number adds the selection to it, the number
         // selects the group again (a second time also zooms to it). With
-        // text selected Ctrl+8 and Ctrl+2 keep changing the text size.
+        // text selected Ctrl+8 and Ctrl+2 (and Ctrl+4 and Ctrl+6, #5203)
+        // keep changing the text size.
         let text_selected = self
             .selected_rc()
             .iter()
@@ -5678,7 +6963,7 @@ impl App {
             let n = n as u8;
             if pressed(k, cmd)
                 && !self.selection.is_empty()
-                && !(text_selected && (n == 2 || n == 8))
+                && !(text_selected && matches!(n, 2 | 4 | 6 | 8))
             {
                 self.set_selection_group(n, self.selection.clone());
             }
@@ -5691,7 +6976,18 @@ impl App {
                 }
                 self.set_selection_group(n, ids);
             }
-            if pressed(k, Modifiers::NONE) {
+            // Tool shortcuts take precedence over recalling a numbered group.
+            let pick_shortcut = self
+                .settings
+                .shortcuts
+                .iter()
+                .find(|(id, _)| id == Tool::Pick.id())
+                .map(|(_, value)| value.as_str())
+                .or_else(|| Tool::Pick.shortcut())
+                .unwrap_or("");
+            let pick_uses_number =
+                crate::shortcuts::parse(pick_shortcut) == Some((Modifiers::NONE, k));
+            if pressed(k, Modifiers::NONE) && !pick_uses_number {
                 self.recall_selection_group(n);
             }
         }
@@ -5755,9 +7051,15 @@ impl App {
         if pressed(Key::D, cmd) && !(segments && self.duplicate_segments()) {
             self.duplicate();
         }
-        // Ctrl+Space: the Pick tool, whatever tool is active.
-        if pressed(Key::Space, cmd) && self.tool != Tool::Pick {
-            self.set_tool(Tool::Pick);
+        // Ctrl+Space: the Pick tool, whatever tool is active; on the
+        // Pick tool, back to the tool used before it, as Space does
+        // (D#5059).
+        if pressed(Key::Space, cmd) {
+            if self.tool != Tool::Pick {
+                self.set_tool(Tool::Pick);
+            } else if self.previous_tool != Tool::Pick {
+                self.choose_tool(self.previous_tool);
+            }
         }
         // Order: Ctrl+Home/End to the front/back of the page, Shift+PgUp/PgDn
         // within the layer, Ctrl+PgUp/PgDn one step.
@@ -5889,6 +7191,14 @@ impl App {
             if pressed(Key::Num2, cmd) {
                 self.step_text_size(false);
             }
+            // Ctrl+6 and Ctrl+4 (keypad right and left): the next or
+            // previous size of the font size list (#5203).
+            if pressed(Key::Num6, cmd) {
+                self.step_text_size_list(true);
+            }
+            if pressed(Key::Num4, cmd) {
+                self.step_text_size_list(false);
+            }
             // Ctrl+Shift+> and Ctrl+Shift+<: the letters further apart
             // or closer (#193).
             if pressed(Key::Period, cmd | Modifiers::SHIFT) {
@@ -5905,6 +7215,18 @@ impl App {
             self.zoom_step(false);
         }
         if pressed(Key::Delete, Modifiers::NONE) || pressed(Key::Backspace, Modifiers::NONE) {
+            // A node marquee still open (Delete pressed before or with the
+            // release) first takes its nodes, so the key deletes those
+            // rather than the whole object (#6386).
+            if self.tool == Tool::Shape {
+                match std::mem::replace(&mut self.drag, Drag::None) {
+                    Drag::NodeMarquee { start, current } => {
+                        self.finish_node_marquee(start, current)
+                    }
+                    Drag::NodeLasso { points } => self.finish_node_lasso(&points),
+                    other => self.drag = other,
+                }
+            }
             if self.curve.is_some() {
                 // While a curve is drawn the keys take its last node back,
                 // never the selection (#1527).
@@ -5947,6 +7269,13 @@ impl App {
                 self.delete_selection();
             }
         }
+        if first_pressed(Key::Delete, cmd)
+            && self.curve.is_none()
+            && self.tool != Tool::Shape
+            && !self.editing_text()
+        {
+            self.delete_unselected();
+        }
         if pressed(Key::F4, Modifiers::SHIFT) {
             self.zoom_to_page();
         }
@@ -5956,7 +7285,14 @@ impl App {
         if pressed(Key::F2, Modifiers::SHIFT) {
             self.zoom_to_selection();
         }
-        if pressed(Key::F2, Modifiers::NONE) && self.tool != Tool::Zoom {
+        // Over the Objects panel's list, F2 renames the selected layer or
+        // object there, in place (#4472).
+        let over_objects = self
+            .objects_hover_frame
+            .is_some_and(|f| f + 1 >= ctx.cumulative_frame_nr());
+        if over_objects && pressed(Key::F2, Modifiers::NONE) {
+            crate::ui::objects_docker::rename_selected_in_place(self, ctx);
+        } else if pressed(Key::F2, Modifiers::NONE) && self.tool != Tool::Zoom {
             // One zoom, then back to the tool before (#1039); Z keeps
             // the Zoom tool.
             self.set_tool(Tool::Zoom);
@@ -5989,10 +7325,16 @@ impl App {
             }
         }
         if pressed(Key::Enter, Modifiers::NONE) {
-            if self.tool == Tool::Crop && self.crop_area.is_some() {
+            let crop = self.tool == Tool::Crop && self.crop_area.is_some();
+            let drawing = self.curve.is_some();
+            if crop {
                 self.apply_crop();
             }
             self.finish_curve();
+            // Nothing for Enter to finish: the tool's options (#5667).
+            if !crop && !drawing {
+                self.enter_opens_tool_options();
+            }
         }
         // Space while a B-spline is drawn: a control point where the
         // pointer is, and the curve goes on (#4087); it neither ends the
@@ -6160,6 +7502,30 @@ impl App {
                 }
             }
         }
+        // With guidelines selected and no object, C, E and P put them on
+        // the middle of the page (#5594). Only with the Pick tool, the
+        // one that selects and edits guidelines: with another tool the
+        // keys stay its shortcuts, whatever guideline was selected last.
+        if matches!(self.tool, Tool::Pick | Tool::FreeformPick)
+            && self.selection.is_empty()
+            && !self.selected_guides.is_empty()
+            && !nodes_chosen
+            && self.curve.is_none()
+        {
+            use crate::ops::Align;
+            for (k, a) in [
+                (Key::C, Align::CenterV),
+                (Key::E, Align::CenterH),
+                (Key::P, Align::CenterPage),
+            ] {
+                // The key is used even when no guideline moved, so it
+                // never falls through to a tool shortcut.
+                if pressed(k, Modifiers::NONE) {
+                    self.center_selected_guides(a);
+                    return;
+                }
+            }
+        }
         if !self.selection.is_empty() && !nodes_chosen && self.curve.is_none() {
             use crate::ops::Align;
             for (k, a) in [
@@ -6187,12 +7553,46 @@ impl App {
                 }
             }
         }
+        // Options > Edit: X, Shift+X and D for the fill and outline
+        // (#5666), before the tools those keys pick.
+        if self.settings.fill_outline_keys {
+            if first_pressed(Key::X, Modifiers::NONE) {
+                self.toggle_color_target();
+                return;
+            }
+            if first_pressed(Key::X, Modifiers::SHIFT) {
+                self.swap_colors();
+                return;
+            }
+            if first_pressed(Key::D, Modifiers::NONE) {
+                self.default_fill_outline();
+                return;
+            }
+        }
+        // Shift+Z shows the drawing as Wireframe, its lines alone; Z then
+        // brings back the view it had. Z picks the Zoom tool as before
+        // whenever the drawing is not in Wireframe.
+        if first_pressed(Key::Z, Modifiers::SHIFT) {
+            self.wireframe_view(true);
+            return;
+        }
+        if self.view_mode == crate::app::ViewMode::Wireframe
+            && first_pressed(Key::Z, Modifiers::NONE)
+        {
+            self.wireframe_view(false);
+            return;
+        }
         // Tool shortcuts: user overrides from Options, then the defaults.
         for group in crate::tools::GROUPS {
             for t in group.tools {
                 // Every key the tool has (#822).
-                let labels =
+                let mut labels =
                     crate::shortcuts::keys_for(&self.settings.shortcuts, t.id(), t.shortcut());
+                // CD Draw gives the Pick tool 1 (Shift+1 the Freehand Pick
+                // tool) and keeps Space as its key too.
+                if *t == Tool::Pick && !labels.iter().any(|l| l == "Space") {
+                    labels.push("Space".to_string());
+                }
                 for label in labels {
                     // Any of Ctrl, Alt and Shift with a key, as menu commands.
                     let keys = crate::shortcuts::parse(&label).or_else(|| {
@@ -6229,7 +7629,7 @@ impl App {
                             if *t == Tool::Pick && pointer_busy {
                                 continue;
                             }
-                            if self.pick_tool_by_key(*t, pointer_busy) {
+                            if self.pick_tool_by_key(*t, pointer_busy, k == Key::Space) {
                                 return;
                             }
                         }
@@ -6237,10 +7637,43 @@ impl App {
                 }
             }
         }
+        // Options > Edit: with the Objects panel clicked last, Up and Down
+        // move the selection to the row above or below, Ctrl+Up and
+        // Ctrl+Down move the object up or down the stack (#6239). The
+        // arrows nudge again once the drawing is clicked.
+        let presses: Vec<(Key, Modifiers)> = if self.objects_panel_arrows() {
+            let mut rest = Vec::new();
+            for (key, mods) in presses {
+                let up = match key {
+                    Key::ArrowUp => true,
+                    Key::ArrowDown => false,
+                    _ => {
+                        rest.push((key, mods));
+                        continue;
+                    }
+                };
+                if mods.matches_exact(Modifiers::NONE) {
+                    self.select_neighbour_row(up);
+                } else if mods.matches_exact(Modifiers::COMMAND) {
+                    self.order(if up { 1 } else { 2 });
+                } else {
+                    rest.push((key, mods));
+                }
+            }
+            rest
+        } else {
+            presses
+        };
         // Arrow nudge: plain, Shift super nudge, Ctrl micro nudge
         // (Document Setup > Rulers).
         let mut d = Vec2::ZERO;
+        let mut pan = egui::Vec2::ZERO;
         for (key, mods) in &presses {
+            // Alt+arrows scroll the view, Alt+Shift+arrows further (#5607).
+            if mods.matches_exact(Modifiers::ALT) || mods.matches_exact(Modifiers::ALT | Modifiers::SHIFT) {
+                pan += arrow_pan(*key, mods.shift);
+                continue;
+            }
             let step = if mods.matches_exact(Modifiers::NONE) {
                 self.nudge_mm
             } else if mods.matches_exact(Modifiers::SHIFT) {
@@ -6258,12 +7691,17 @@ impl App {
                 _ => {}
             }
         }
+        if pan != egui::Vec2::ZERO {
+            self.view.pan(pan);
+        }
         if d.hypot() > 0.0 {
             // With the Shape tool a chosen control handle moves (#2819),
             // else the chosen nodes.
             let shape = self.tool == Tool::Shape;
             if shape && self.nudge_chosen_handle(d) {
                 // The handle moved.
+            } else if shape && self.nudge_text_chars(d) {
+                // Chosen characters of a text moved (#4542).
             } else if shape && !self.node_selection.is_empty() {
                 self.nudge_nodes(d);
             } else {
@@ -6339,6 +7777,10 @@ fn text_command_key(key: Key, mods: Modifiers) -> bool {
         Key::Space
             | Key::Num8
             | Key::Num2
+            // The next and previous size of the size list (#5738): taken
+            // as commands, they never reached the text being edited.
+            | Key::Num6
+            | Key::Num4
             | Key::Period
             | Key::Comma
             | Key::A
@@ -6367,6 +7809,20 @@ fn text_command_key(key: Key, mods: Modifiers) -> bool {
             | Key::Tab
             | Key::Escape
     )
+}
+
+/// How far Alt+arrow moves the view, in screen points: the drawing
+/// slides the other way, so Alt+Left shows what is left of the window
+/// (#5607). Shift moves four times as far.
+pub(crate) fn arrow_pan(key: Key, far: bool) -> egui::Vec2 {
+    let step = if far { 240.0 } else { 60.0 };
+    match key {
+        Key::ArrowLeft => egui::vec2(step, 0.0),
+        Key::ArrowRight => egui::vec2(-step, 0.0),
+        Key::ArrowUp => egui::vec2(0.0, step),
+        Key::ArrowDown => egui::vec2(0.0, -step),
+        _ => egui::Vec2::ZERO,
+    }
 }
 
 /// A key that, with Ctrl (Command on macOS), edits the text of a field:
@@ -6487,6 +7943,22 @@ pub(crate) fn rotate_drag_scale(shift: bool, start_radius: f64, radius: f64) -> 
 mod paste_shortcut_tests {
     use super::*;
 
+    /// #5738: the typing keeps every key that sizes the text being
+    /// edited. Ctrl+6 and Ctrl+4 (the keypad's right and left with Num
+    /// Lock on, the next and previous size of the size list) were taken
+    /// as commands before the text saw them, so they did nothing with a
+    /// word selected in the Text tool; Ctrl+8 and Ctrl+2 worked. A key
+    /// the typing has no use for stays a command.
+    #[test]
+    fn the_typing_keeps_the_keys_that_size_the_text() {
+        let cmd = Modifiers::COMMAND;
+        for key in [Key::Num8, Key::Num2, Key::Num6, Key::Num4] {
+            assert!(!text_command_key(key, cmd), "{key:?}");
+        }
+        assert!(text_command_key(Key::Num5, cmd));
+        assert!(text_command_key(Key::S, cmd));
+    }
+
     fn key_event(key: Key, pressed: bool, modifiers: Modifiers) -> egui::Event {
         egui::Event::Key {
             key,
@@ -6523,6 +7995,56 @@ mod paste_shortcut_tests {
         }
     }
 
+    /// #5607: Alt+arrows scroll the view and move no object.
+    #[test]
+    fn alt_arrows_scroll_the_view() {
+        let ctx = egui::Context::default();
+        let mut app = App::headless();
+        app.canvas_rect = egui::Rect::from_min_max(egui::pos2(50.0, 50.0), egui::pos2(850.0, 650.0));
+        let before = app.view.origin();
+        frame(
+            &ctx,
+            &mut app,
+            vec![
+                key_event(Key::ArrowLeft, true, Modifiers::ALT),
+                key_event(Key::ArrowLeft, false, Modifiers::ALT),
+            ],
+        );
+        assert!(app.view.origin().x > before.x, "the drawing slid right");
+        let before = app.view.origin();
+        frame(
+            &ctx,
+            &mut app,
+            vec![
+                key_event(Key::ArrowDown, true, Modifiers::ALT | Modifiers::SHIFT),
+                key_event(Key::ArrowDown, false, Modifiers::ALT | Modifiers::SHIFT),
+            ],
+        );
+        assert!(app.view.origin().y < before.y);
+        assert_eq!(arrow_pan(Key::ArrowUp, true).y, 4.0 * arrow_pan(Key::ArrowUp, false).y);
+    }
+
+    /// D#5056: Space given to a command runs it, and the tool stays.
+    #[test]
+    fn space_given_to_a_command_runs_it() {
+        let ctx = egui::Context::default();
+        let mut app = App::headless();
+        app.canvas_rect = egui::Rect::from_min_max(egui::pos2(50.0, 50.0), egui::pos2(850.0, 650.0));
+        app.settings.space_shortcut = true;
+        app.settings.shortcuts = vec![("menu.view.zoom_selected".into(), "Space".into())];
+        app.set_tool(Tool::Rectangle);
+        frame(
+            &ctx,
+            &mut app,
+            vec![
+                key_event(Key::Space, true, Modifiers::NONE),
+                key_event(Key::Space, false, Modifiers::NONE),
+            ],
+        );
+        assert_eq!(app.pending_command.as_deref(), Some("menu.view.zoom_selected"));
+        assert_eq!(app.tool, Tool::Rectangle, "Space did not pick the Pick tool");
+    }
+
     #[test]
     fn paste_in_view_uses_the_event_modifiers_and_pastes_only_once() {
         let mods = Modifiers::COMMAND | Modifiers::SHIFT;
@@ -6532,8 +8054,8 @@ mod paste_shortcut_tests {
                 let mut app = App::headless();
                 app.canvas_rect =
                     egui::Rect::from_min_max(egui::pos2(50.0, 50.0), egui::pos2(850.0, 650.0));
-                app.view.zoom = zoom;
-                app.view.origin = egui::pos2(128.0, 540.0);
+                app.view.set_zoom(zoom);
+                app.view.set_origin(egui::pos2(128.0, 540.0));
                 let pointer = egui::pos2(326.0, 210.0);
                 let target = app.view_center();
                 // Neither the pointer nor the last canvas hover decides.
@@ -6656,8 +8178,8 @@ mod paste_shortcut_tests {
                 let mut app = App::headless();
                 app.canvas_rect =
                     egui::Rect::from_min_max(egui::pos2(50.0, 50.0), egui::pos2(850.0, 650.0));
-                app.view.zoom = 3.0;
-                app.view.origin = egui::pos2(128.0, 540.0);
+                app.view.set_zoom(3.0);
+                app.view.set_origin(egui::pos2(128.0, 540.0));
                 let pointer = egui::pos2(326.0, 210.0);
                 let target = if pointer_paste {
                     app.view_center()
@@ -6778,5 +8300,263 @@ mod paste_shortcut_tests {
             paste_without_text(&[key_event(Key::V, false, Modifiers::COMMAND)], &mut seen),
             Some(false)
         );
+    }
+}
+
+/// How long Q may go without a press or a key repeat and still count as
+/// held (the first repeat can take up to a second on Windows).
+pub(crate) const SNAP_HOLD_SILENCE: f64 = 1.5;
+
+/// The time of the latest press or repeat of Q on its own, given the one
+/// before and this frame's input; `None` once Q is let go, another key is
+/// pressed, the window gains or loses the focus, or no repeat came for
+/// [`SNAP_HOLD_SILENCE`] (#4466).
+pub(crate) fn snap_hold_update(seen: Option<f64>, i: &egui::InputState) -> Option<f64> {
+    let mut seen = seen;
+    for e in &i.events {
+        match e {
+            egui::Event::WindowFocused(_) => seen = None,
+            egui::Event::Key {
+                key: Key::Q,
+                pressed: true,
+                modifiers,
+                ..
+            } if modifiers.is_none() => seen = Some(i.time),
+            egui::Event::Key { key: Key::Q, pressed: false, .. } => seen = None,
+            egui::Event::Key { pressed: true, .. } => seen = None,
+            _ => {}
+        }
+    }
+    seen.filter(|t| i.time - t <= SNAP_HOLD_SILENCE && i.key_down(Key::Q))
+}
+
+/// Does a marquee from `start` to `current` take the objects it only
+/// touches (before Alt turns it round)? Options' Marquee selects touched
+/// objects, or with the direction option (#4505) dragged leftwards yes,
+/// rightwards no.
+pub fn marquee_touches(settings: &crate::settings::Settings, start: Point, current: Point) -> bool {
+    if settings.marquee_by_direction {
+        current.x < start.x
+    } else {
+        settings.marquee_touching
+    }
+}
+
+/// The letters of the text `s` (in page space) as one path: its curves as
+/// Convert To Curves makes them, in page space.
+fn letters_path(app: &App, s: &tracedraw_core::Shape) -> tracedraw_core::geometry::BezPath {
+    fn add(sh: &tracedraw_core::Shape, out: &mut tracedraw_core::geometry::BezPath) {
+        match &sh.kind {
+            ShapeKind::Group { children } => {
+                for c in children {
+                    let mut c = c.clone();
+                    c.transform_by(sh.transform);
+                    add(&c, out);
+                }
+            }
+            _ => out.extend(sh.page_path()),
+        }
+    }
+    let mut n = 0u64;
+    let mut next = || {
+        n += 1;
+        tracedraw_core::ShapeId(u64::MAX - n)
+    };
+    let mut out = tracedraw_core::geometry::BezPath::new();
+    if let Some(kind) = s.curves_kind(&app.doc().symbols, &mut next) {
+        let c = tracedraw_core::Shape {
+            kind,
+            ..s.clone()
+        };
+        add(&c, &mut out);
+    }
+    out
+}
+
+/// Whether the box `lb`, mapped to the page by `f`, stands turned: its
+/// sides not along the page's (a turn other than a whole number of
+/// quarter turns, or a slant). A box square to the page keeps the usual
+/// handles (#4535).
+pub fn turned_box(f: Affine, lb: Rect) -> bool {
+    if lb.width() <= 1e-9 && lb.height() <= 1e-9 {
+        return false;
+    }
+    let [a, b, c, d, ..] = f.as_coeffs();
+    let off = |x: f64, y: f64| x.abs().min(y.abs()) / x.hypot(y).max(1e-12);
+    // Each axis lies along the page when one of its parts is (nearly) 0.
+    off(a, b) > 1e-6 || off(c, d) > 1e-6
+}
+
+#[cfg(test)]
+mod turned_handle_tests {
+    use super::*;
+
+    /// A 40 x 20 rectangle turned 30 degrees about its centre, picked.
+    fn turned_rect(app: &mut App) -> ShapeId {
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: Rect::new(0.0, 0.0, 40.0, 20.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("a rectangle");
+        app.select(vec![id]);
+        let c = Point::new(20.0, 10.0);
+        app.finish_transform(
+            Affine::translate(c.to_vec2())
+                * Affine::rotate(30f64.to_radians())
+                * Affine::translate(-c.to_vec2()),
+        );
+        app.select(vec![id]);
+        id
+    }
+
+    /// #4535: with the option on, a turned object's side handle widens it
+    /// along its own axis: it stays a rectangle turned 30 degrees, 60
+    /// wide and 20 high, its left side where it was. Off at first, and
+    /// then the handles stand on the page box.
+    #[test]
+    fn a_turned_objects_handles_scale_it_along_its_own_axes() {
+        let mut app = App::headless();
+        assert!(!app.settings.handles_turn_with_object);
+        let id = turned_rect(&mut app);
+        assert!(app.turned_frame().is_none(), "off at first");
+        app.settings.handles_turn_with_object = true;
+        let (f, lb) = app.turned_frame().expect("a turned box");
+        assert!((lb.width() - 40.0).abs() < 1e-6 && (lb.height() - 20.0).abs() < 1e-6);
+        // The E handle stands beyond the turned box's right side, along
+        // its own x axis.
+        let e = app
+            .handle_positions(app.selection_bounds().unwrap())
+            .into_iter()
+            .find(|(h, _)| *h == Handle::E)
+            .unwrap()
+            .1;
+        let side = app.view.to_screen(f * Point::new(40.0, 10.0));
+        let centre = app.view.to_screen(f * Point::new(20.0, 10.0));
+        let (a, b) = (e - centre, side - centre);
+        assert!((a.angle() - b.angle()).abs() < 1e-3, "{a:?} {b:?}");
+        assert!(a.length() > b.length());
+        // Drag the E side 20 further along the object's own axis.
+        let grab_at = f * Point::new(40.0, 10.0);
+        app.start_handle_scale(Handle::E, lb, grab_at, Modifiers::NONE);
+        if let Drag::Scale { current, .. } = &mut app.drag {
+            *current = Point::new(60.0, 10.0);
+        }
+        let t = app.preview_transform_of(&app.drag).expect("a scale");
+        app.drag = Drag::None;
+        app.finish_transform(t);
+        let shape = app.doc().find_shape(id).expect("the rectangle").clone();
+        let m = shape.transform.as_coeffs();
+        // Still a rectangle turned 30 degrees: its axes stay square.
+        let (x, y) = ((m[0], m[1]), (m[2], m[3]));
+        assert!((x.0 * y.0 + x.1 * y.1).abs() < 1e-6, "no slant: {m:?}");
+        let w = x.0.hypot(x.1) * shape.local_bounds().width();
+        let h = y.0.hypot(y.1) * shape.local_bounds().height();
+        assert!((w - 60.0).abs() < 1e-6 && (h - 20.0).abs() < 1e-6, "{w} x {h}");
+        assert!((x.1.atan2(x.0).to_degrees() - 30.0).abs() < 1e-6);
+        // Its left side stayed.
+        let left = shape.transform * Point::new(0.0, 10.0);
+        assert!((left - f * Point::new(0.0, 10.0)).hypot() < 1e-6, "{left:?}");
+    }
+
+    /// A box square to the page, or turned by a quarter turn, keeps the
+    /// usual handles.
+    #[test]
+    fn a_box_square_to_the_page_is_not_turned() {
+        let r = Rect::new(0.0, 0.0, 10.0, 5.0);
+        assert!(!turned_box(Affine::IDENTITY, r));
+        assert!(!turned_box(Affine::rotate(std::f64::consts::FRAC_PI_2), r));
+        assert!(!turned_box(Affine::scale_non_uniform(-2.0, 3.0), r));
+        assert!(turned_box(Affine::rotate(0.3), r));
+        assert!(turned_box(Affine::skew(0.2, 0.0), r));
+    }
+}
+
+#[cfg(test)]
+mod tool_key_tests {
+    use super::*;
+
+    /// #5478: off (the start) a Pick tool key pressed on the Pick tool goes
+    /// back to the tool before; with the option on only Space does.
+    #[test]
+    fn a_tool_key_pressed_again_keeps_the_tool_when_asked() {
+        let mut app = App::headless();
+        app.choose_tool(Tool::Text);
+        app.choose_tool(Tool::Pick);
+        app.pick_tool_by_key(Tool::Pick, false, false);
+        assert_eq!(app.tool, Tool::Text, "back to the tool before");
+        app.settings.tool_key_keeps_tool = true;
+        app.choose_tool(Tool::Pick);
+        app.pick_tool_by_key(Tool::Pick, false, false);
+        assert_eq!(app.tool, Tool::Pick, "kept");
+        app.pick_tool_by_key(Tool::Pick, false, true);
+        assert_eq!(app.tool, Tool::Text, "Space still goes back");
+    }
+
+    /// #5401: a point held to 45 degrees slides along its line onto the
+    /// grid when asked; off, it stays where the angle put it.
+    #[test]
+    fn a_constrained_point_meets_the_grid_when_asked() {
+        let mut app = App::headless();
+        app.snap.grid = true;
+        let from = app.grid_geom().origin;
+        let pitch = app.grid_geom().axes[0].pitch();
+        assert!(pitch > 0.0);
+        let q = from + Vec2::new(pitch * 2.3, pitch * 2.3);
+        assert_eq!(app.grid_along_line(from, q), q, "off at first");
+        app.settings.grid_along_constrained = true;
+        let r = app.grid_along_line(from, q);
+        let geom = app.grid_geom();
+        assert!(geom.on_line(r.x, true) && geom.on_line(r.y, false), "{r:?}");
+        assert!(((r.x - from.x) - (r.y - from.y)).abs() < 1e-6, "still 45 degrees");
+        // Straight across: only x moves.
+        let h = from + Vec2::new(pitch * 3.4, 0.0);
+        let r = app.grid_along_line(from, h);
+        assert!(geom.on_line(r.x, true) && (r.y - from.y).abs() < 1e-9);
+    }
+}
+
+impl App {
+    /// The arrow keys go to the Objects panel's rows (#6239): the option
+    /// is on, the panel was clicked after the drawing, and something is
+    /// selected.
+    pub(crate) fn objects_panel_arrows(&self) -> bool {
+        self.settings.objects_arrow_keys && self.objects_panel_focus && !self.selection.is_empty()
+    }
+
+    /// Up (`up`) or Down in the Objects panel (#6239): the object in the
+    /// row above or below the selected one among the objects beside it
+    /// (the same layer or group), the panel listing the front object
+    /// first. At the top or bottom of the list the selection stays.
+    pub(crate) fn select_neighbour_row(&mut self, up: bool) {
+        let Some(&id) = self.selection.last() else {
+            return;
+        };
+        fn list_of(shapes: &[tracedraw_core::document::Shape], id: ShapeId) -> Option<Vec<ShapeId>> {
+            if shapes.iter().any(|s| s.id == id) {
+                return Some(shapes.iter().map(|s| s.id).collect());
+            }
+            shapes.iter().find_map(|s| match &s.kind {
+                ShapeKind::Group { children } => list_of(children, id),
+                _ => None,
+            })
+        }
+        let Some(list) = self
+            .doc()
+            .all_layers()
+            .find_map(|l| list_of(&l.shapes, id))
+        else {
+            return;
+        };
+        let Some(i) = list.iter().position(|s| *s == id) else {
+            return;
+        };
+        // The panel lists the front object (the last in the list) first.
+        let next = if up { i.checked_add(1) } else { i.checked_sub(1) };
+        if let Some(&n) = next.and_then(|n| list.get(n)) {
+            self.select(vec![n]);
+            crate::ui::objects_docker::reveal_selection(self);
+        }
     }
 }

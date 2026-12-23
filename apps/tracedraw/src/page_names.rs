@@ -30,6 +30,11 @@ fn number_in(name: &str, pattern: &str) -> Option<usize> {
     digits.parse().ok()
 }
 
+/// The pattern `name` is written in when it is a default page name.
+pub fn default_name_pattern(name: &str) -> Option<String> {
+    patterns().into_iter().find(|p| number_in(name, p).is_some())
+}
+
 /// Whether `cmd` changes which page stands where.
 pub fn changes_page_order(cmd: &Command) -> bool {
     matches!(
@@ -61,6 +66,22 @@ pub fn renames(doc: &Document) -> Vec<Command> {
         }
     }
     out
+}
+
+/// Write the default English page names of a drawing just read ("Page 2"
+/// on the second page, as files without page names are read) in the
+/// interface's language (#5520: a .cdr file opened in Portuguese showed
+/// "Page 1" where a new drawing shows "Página 1"). Other names stay.
+pub fn localize_default_names(doc: &mut Document) {
+    let pattern = crate::i18n::tr("doc.page_n");
+    if pattern == "Page {n}" || !pattern.contains("{n}") {
+        return;
+    }
+    for (i, page) in doc.pages.iter_mut().enumerate() {
+        if number_in(&page.name, "Page {n}") == Some(i + 1) {
+            page.name = pattern.replace("{n}", &(i + 1).to_string());
+        }
+    }
 }
 
 impl App {
@@ -191,6 +212,26 @@ mod tests {
             names(&app)
         });
         assert_eq!(got, ["Page 1", "Seite 2", "Seite 3"]);
+    }
+
+    /// #5520: a file read with English default page names opens with
+    /// them in the interface's language; a page named otherwise, or a
+    /// "Page" number that is not its place, keeps its name.
+    #[test]
+    fn a_files_default_page_names_follow_the_interface_language() {
+        let names = crate::i18n::with_thread_language("pt-BR", || {
+            let mut doc = Document::new("t", tracedraw_core::geometry::Size::new(210.0, 297.0));
+            for _ in 0..3 {
+                let p = doc.pages[0].clone();
+                doc.pages.push(p);
+            }
+            for (i, name) in ["Page 1", "Cover", "Page 7", "Page 4"].iter().enumerate() {
+                doc.pages[i].name = name.to_string();
+            }
+            localize_default_names(&mut doc);
+            doc.pages.iter().map(|p| p.name.clone()).collect::<Vec<_>>()
+        });
+        assert_eq!(names, ["Página 1", "Cover", "Page 7", "Página 4"]);
     }
 
     #[test]

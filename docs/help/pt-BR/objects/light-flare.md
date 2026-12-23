@@ -2,7 +2,7 @@
 
 Um reflexo de luz é o brilho que uma luz forte deixa numa imagem: um halo, um
 núcleo claro, raios, um anel fino e uma fileira de discos esmaecidos. O
-TraceDraw desenha-o com objetos vetoriais, então ele fica nítido em qualquer
+CD Draw desenha-o com objetos vetoriais, então ele fica nítido em qualquer
 tamanho e imprime como o resto do desenho.
 
 ## Inserir um reflexo {#insert}

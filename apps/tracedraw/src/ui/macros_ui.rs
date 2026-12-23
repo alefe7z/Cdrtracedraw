@@ -188,7 +188,7 @@ fn prompt(app: &mut App, ctx: &Context) {
             let labels: Vec<String> = list.iter().map(|(k, _)| tr(k)).collect();
             let default = msgbox_default(style);
             let title = if title.is_empty() {
-                "TraceDraw".to_string()
+                "CD Draw".to_string()
             } else {
                 title.clone()
             };
@@ -230,7 +230,7 @@ fn prompt(app: &mut App, ctx: &Context) {
             text,
         } => {
             let title = if title.is_empty() {
-                "TraceDraw".to_string()
+                "CD Draw".to_string()
             } else {
                 title.clone()
             };
@@ -683,6 +683,70 @@ fn control_rect(form: &LiveForm, i: usize, origin: Pos2) -> Rect {
     Rect::from_min_size(at, size * PX)
 }
 
+/// The order controls paint in: each container, then what sits in it,
+/// siblings in the form's order, so a frame drawn later covers an earlier
+/// one together with all its controls (#4610).
+fn paint_order(form: &LiveForm) -> Vec<usize> {
+    fn walk(form: &LiveForm, parent: Option<usize>, out: &mut Vec<usize>, seen: &mut [bool]) {
+        for (i, c) in form.controls.iter().enumerate() {
+            if c.parent == parent && !seen[i] {
+                seen[i] = true;
+                out.push(i);
+                walk(form, Some(i), out, seen);
+            }
+        }
+    }
+    let mut out = Vec::with_capacity(form.controls.len());
+    let mut seen = vec![false; form.controls.len()];
+    walk(form, None, &mut out, &mut seen);
+    // A control whose container is missing still draws.
+    for (i, s) in seen.iter().enumerate() {
+        if !s {
+            out.push(i);
+        }
+    }
+    out
+}
+
+/// Whether a frame or multi-page among `later` (painted after control `i`,
+/// which they don't hold) covers the whole of it.
+fn covered(form: &LiveForm, later: &[usize], i: usize, rects: &[Rect]) -> bool {
+    later.iter().any(|&j| {
+        covers(form.controls[j].kind) && !is_inside(form, i, j) && rects[j].contains_rect(rects[i])
+    })
+}
+
+/// Containers that paint a solid face over what is under them.
+fn covers(kind: ControlKind) -> bool {
+    matches!(kind, ControlKind::Frame | ControlKind::MultiPage)
+}
+
+/// Whether control `i` sits, at any depth, in control `j`.
+fn is_inside(form: &LiveForm, i: usize, j: usize) -> bool {
+    let mut p = form.controls[i].parent;
+    while let Some(k) = p {
+        if k == j {
+            return true;
+        }
+        p = form.controls[k].parent;
+    }
+    false
+}
+
+/// The room container `j` (at `rect`) gives what sits in it.
+fn container_inner(form: &LiveForm, j: usize, rect: Rect) -> Rect {
+    match form.controls[j].kind {
+        ControlKind::Frame => Rect::from_min_max(
+            Pos2::new(rect.left() + PX, rect.top() + 7.0 * PX),
+            rect.max - Vec2::splat(PX),
+        ),
+        ControlKind::MultiPage => {
+            Rect::from_min_max(Pos2::new(rect.left(), rect.top() + 18.0 * PX), rect.max)
+        }
+        _ => rect,
+    }
+}
+
 fn font(c: &LiveControl) -> egui::FontId {
     if c.font.bold {
         crate::theme::bold(c.font.size * PX)
@@ -894,23 +958,22 @@ fn forms(app: &mut App, ctx: &Context) {
 
 fn draw_controls(ui: &mut Ui, form: &LiveForm, origin: Pos2, acts: &mut FormActions) {
     let id = form.id;
-    // Containers first so what sits inside draws over them.
-    let mut order: Vec<usize> = (0..form.controls.len()).collect();
-    let depth = |mut i: usize| {
-        let mut d = 0;
-        while let Some(p) = form.controls[i].parent {
-            d += 1;
-            i = p;
-        }
-        d
-    };
-    order.sort_by_key(|i| depth(*i));
-    for i in order {
-        if !form.shows(i) {
+    let order: Vec<usize> = paint_order(form)
+        .into_iter()
+        .filter(|i| form.shows(*i))
+        .collect();
+    let rects: Vec<Rect> = (0..form.controls.len())
+        .map(|i| control_rect(form, i, origin))
+        .collect();
+    for (k, &i) in order.iter().enumerate() {
+        let c = &form.controls[i];
+        let rect = rects[i];
+        // A frame or multi-page drawn later that covers the whole control
+        // hides it, as a form whose code moves one frame over another to
+        // switch between them (#4610).
+        if covered(form, &order[k + 1..], i, &rects) {
             continue;
         }
-        let c = &form.controls[i];
-        let rect = control_rect(form, i, origin);
         let name = c.name.as_str();
         let enabled = c.enabled;
         let focus_wanted = form
@@ -928,6 +991,13 @@ fn draw_controls(ui: &mut Ui, form: &LiveForm, origin: Pos2, acts: &mut FormActi
         );
         if !enabled {
             cui.disable();
+        }
+        // What sits in a frame or a page is cut at its edges.
+        let mut p = c.parent;
+        while let Some(j) = p {
+            let inner = container_inner(form, j, rects[j]);
+            cui.set_clip_rect(cui.clip_rect().intersect(inner));
+            p = form.controls[j].parent;
         }
         let resp: Option<egui::Response> =
             Some(&mut cui).and_then(|ui| -> Option<egui::Response> {
@@ -1014,13 +1084,12 @@ fn draw_controls(ui: &mut Ui, form: &LiveForm, origin: Pos2, acts: &mut FormActi
                         let r = rect.shrink2(Vec2::new(0.0, 0.0));
                         let top = r.top() + 6.0 * PX;
                         let frame = Rect::from_min_max(Pos2::new(r.left(), top), r.max);
-                        if let Some(b) = c.back {
-                            ui.painter().rect_filled(
-                                frame,
-                                0.0,
-                                color(Some(b), Color32::TRANSPARENT),
-                            );
-                        }
+                        // A frame is opaque: one moved over another hides it.
+                        ui.painter().rect_filled(
+                            frame,
+                            0.0,
+                            color(c.back.or(form.back), Color32::from_rgb(0xF0, 0xF0, 0xF0)),
+                        );
                         ui.painter().rect_stroke(
                             frame,
                             2.0,
@@ -1533,6 +1602,17 @@ pub fn manager(app: &mut App, ui: &mut Ui) {
             act = Some("unload");
         }
         if ui
+            .add_enabled(
+                chosen.is_some() && !running,
+                crate::ui::btn_icons::Ib::new("macros.delete"),
+            )
+            .rich_tip(crate::ui::tips::keyed("macros.delete"))
+            .rich_disabled_tip(crate::ui::tips::keyed("macros.delete"))
+            .clicked()
+        {
+            act = Some("delete");
+        }
+        if ui
             .add_enabled(chosen.is_some(), crate::ui::btn_icons::Ib::new("macros.export"))
             .rich_tip(crate::ui::tips::keyed("macros.export"))
             .rich_disabled_tip(crate::ui::tips::keyed("macros.export"))
@@ -1568,12 +1648,51 @@ pub fn manager(app: &mut App, ui: &mut Ui) {
             Some(true) => {
                 let name = text.clone();
                 app.macros.renaming = None;
-                if let Err(e) = app.macros.rename(i, &name) {
+                if let Err(e) = rename_project(app, i, &name) {
                     app.status = e;
                 }
                 app.shortcut_editor.entries.clear();
             }
             Some(false) => app.macros.renaming = None,
+            None => {}
+        }
+    }
+    // Delete the chosen project, module or macro, once confirmed (#4409).
+    if let Some((p, m, n)) = app.macros.deleting.clone() {
+        let what = match (&m, &n) {
+            (_, Some(n)) => n.clone(),
+            (Some(m), None) => m.clone(),
+            _ => app
+                .macros
+                .projects
+                .get(p)
+                .map(|x| x.name().to_string())
+                .unwrap_or_default(),
+        };
+        let mut done = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(trf("macros.delete_confirm", &[("n", &what)]));
+            if ui
+                .add(crate::ui::btn_icons::Ib::new("macros.delete"))
+                .rich_tip(crate::ui::tips::keyed("macros.delete"))
+                .clicked()
+            {
+                done = Some(true);
+            }
+            if ui
+                .button(tr("dialog.cancel"))
+                .rich_tip(crate::ui::tips::keyed("macros.rename_cancel"))
+                .clicked()
+            {
+                done = Some(false);
+            }
+        });
+        match done {
+            Some(true) => {
+                app.macros.deleting = None;
+                delete_chosen(app, p, m, n);
+            }
+            Some(false) => app.macros.deleting = None,
             None => {}
         }
     }
@@ -1585,22 +1704,56 @@ pub fn manager(app: &mut App, ui: &mut Ui) {
     {
         app.save_settings();
     }
+    // Collapse or open every project at once (#6471).
+    let mut set_all: Option<bool> = None;
+    if app.macros.projects.len() > 1 {
+        ui.horizontal(|ui| {
+            if ui
+                .small_button(tr("macros.collapse_all"))
+                .rich_tip(crate::ui::tips::keyed("macros.collapse_all"))
+                .clicked()
+            {
+                set_all = Some(false);
+            }
+            if ui
+                .small_button(tr("macros.expand_all"))
+                .rich_tip(crate::ui::tips::keyed("macros.expand_all"))
+                .clicked()
+            {
+                set_all = Some(true);
+            }
+        });
+    }
     ui.separator();
     if app.macros.projects.is_empty() {
         ui.label(RichText::new(tr("macros.empty")).color(Tokens::text_dim()));
     }
     let mut pick: Option<(usize, Option<String>, Option<String>)> = None;
     let mut run = None;
+    let remember = app.settings.macros_remember_collapsed;
+    let mut folded = Vec::new();
     egui::ScrollArea::vertical()
         .id_salt("macro_tree")
         .show(ui, |ui| {
             for (pi, p) in app.macros.projects.iter().enumerate() {
                 let macros = p.macros();
-                let head = egui::collapsing_header::CollapsingState::load_with_default_open(
+                // Remembered, the state follows the project rather than
+                // its place in the list.
+                let key = p.file_name();
+                let (id, open) = if remember {
+                    let open = !app.settings.macros_collapsed.contains(&key);
+                    (ui.id().with(("macro_project", &key)), open)
+                } else {
+                    (ui.id().with(("macro_project", pi)), true)
+                };
+                let mut head = egui::collapsing_header::CollapsingState::load_with_default_open(
                     ui.ctx(),
-                    ui.id().with(("macro_project", pi)),
-                    true,
+                    id,
+                    open,
                 );
+                if let Some(all) = set_all {
+                    head.set_open(all);
+                }
                 let (toggle, _, _) = head
                     .show_header(ui, |ui| {
                         let on = chosen.as_ref().is_some_and(|c| c.0 == pi && c.1.is_none());
@@ -1704,8 +1857,24 @@ pub fn manager(app: &mut App, ui: &mut Ui) {
                         }
                     });
                 toggle.rich_tip_with(|| crate::ui::tips::keyed("docker.expand_row"));
+                if remember
+                    && egui::collapsing_header::CollapsingState::load(ui.ctx(), id)
+                        .is_some_and(|c| c.is_open() != open)
+                {
+                    folded.push((key, open));
+                }
             }
         });
+    if !folded.is_empty() {
+        for (key, was_open) in folded {
+            if was_open {
+                app.settings.macros_collapsed.insert(key);
+            } else {
+                app.settings.macros_collapsed.remove(&key);
+            }
+        }
+        app.save_settings();
+    }
     if let Some(p) = pick {
         app.macros.chosen = Some(p);
     }
@@ -1753,12 +1922,57 @@ pub fn manager(app: &mut App, ui: &mut Ui) {
                 app.shortcut_editor.entries.clear();
             }
         }
+        "delete" => app.macros.deleting = chosen,
         "export" => {
             if let Some((p, m, _)) = chosen {
                 app.export_macros(p, m.as_deref());
             }
         }
         _ => {}
+    }
+}
+
+/// Rename project `i`; a collapsed one stays collapsed under its new name
+/// (#6471).
+fn rename_project(app: &mut App, i: usize, name: &str) -> Result<(), String> {
+    let old = app.macros.projects.get(i).map(|p| p.file_name());
+    app.macros.rename(i, name)?;
+    if let (Some(old), Some(p)) = (old, app.macros.projects.get(i)) {
+        if app.settings.macros_collapsed.remove(&old) {
+            app.settings.macros_collapsed.insert(p.file_name());
+            app.save_settings();
+        }
+    }
+    Ok(())
+}
+
+/// Delete what the manager has chosen: a whole project (as Unload does),
+/// a module, or one macro (#4409).
+pub(crate) fn delete_chosen(app: &mut App, p: usize, m: Option<String>, n: Option<String>) {
+    let Some(m) = m else {
+        app.macros.remove(p);
+        app.macros.chosen = None;
+        if app.macros.editor.as_ref().is_some_and(|e| e.project == p) {
+            app.macros.editor = None;
+        }
+        app.shortcut_editor.entries.clear();
+        return;
+    };
+    match app.macros.delete_part(p, &m, n.as_deref()) {
+        Ok(()) => {
+            app.macros.chosen = Some((p, Some(m.clone()), None)).filter(|_| n.is_some());
+            if app
+                .macros
+                .editor
+                .as_ref()
+                .is_some_and(|e| e.project == p && e.module.eq_ignore_ascii_case(&m))
+            {
+                app.macros.editor = None;
+            }
+            app.shortcut_editor.entries.clear();
+            app.status = trf("macros.deleted", &[("n", n.as_deref().unwrap_or(&m))]);
+        }
+        Err(e) => app.status = e,
     }
 }
 
@@ -2525,6 +2739,69 @@ mod tests {
         }
     }
 
+    /// A form that moves one frame over another to switch between them
+    /// (#4610): each frame paints with its own controls, and the frame
+    /// moved on top hides the one under it.
+    #[test]
+    fn a_frame_moved_over_another_hides_it() {
+        use tracedraw_vba_project::{Control, Form};
+        let mut form = Form {
+            name: "F".into(),
+            width: 200.0,
+            height: 220.0,
+            enabled: true,
+            ..Form::default()
+        };
+        let mut push = |kind, name: &str, left, w, h, parent: Option<usize>| {
+            let mut c = Control::new(kind, name);
+            c.left = left;
+            c.top = 6.0;
+            c.width = w;
+            c.height = h;
+            match parent {
+                Some(p) => form.controls[p].children.push(c),
+                None => form.controls.push(c),
+            }
+        };
+        push(ControlKind::Frame, "Frame1", 6.0, 180.0, 200.0, None);
+        push(ControlKind::Frame, "Frame2", 200.0, 180.0, 200.0, None);
+        push(
+            ControlKind::CommandButton,
+            "Next",
+            10.0,
+            40.0,
+            20.0,
+            Some(0),
+        );
+        push(ControlKind::Label, "Photos", 10.0, 40.0, 20.0, Some(1));
+        let mut live = LiveForm::from_model(1, "F", Some(&form));
+        let names = |live: &LiveForm, order: &[usize]| -> Vec<String> {
+            order
+                .iter()
+                .map(|i| live.controls[*i].name.clone())
+                .collect()
+        };
+        let order = paint_order(&live);
+        assert_eq!(names(&live, &order), ["Frame1", "Next", "Frame2", "Photos"]);
+        let hidden = |live: &LiveForm| -> Vec<String> {
+            let rects: Vec<Rect> = (0..live.controls.len())
+                .map(|i| control_rect(live, i, Pos2::ZERO))
+                .collect();
+            let order = paint_order(live);
+            let mut out = Vec::new();
+            for (k, &i) in order.iter().enumerate() {
+                if covered(live, &order[k + 1..], i, &rects) {
+                    out.push(live.controls[i].name.clone());
+                }
+            }
+            out
+        };
+        assert!(hidden(&live).is_empty());
+        // The form's code: Frame2.Left = 6.
+        live.control_mut("Frame2").unwrap().left = 6.0;
+        assert_eq!(hidden(&live), ["Frame1", "Next"]);
+    }
+
     /// A form takes the room of its size, however many controls it has
     /// (#2165: the GRAFISin tiling form, sixty controls, came out more
     /// than half as tall again, an empty band under its controls).
@@ -2565,5 +2842,66 @@ mod tests {
         });
         out.textures_delta.clear();
         assert!(grown.is_some_and(|g| g <= 0.5), "{grown:?}");
+    }
+
+    /// #6471: with the option on, a project left collapsed in the Macro
+    /// Manager starts collapsed in the next session, also after a rename;
+    /// off, nothing is kept.
+    #[test]
+    fn collapsed_projects_are_remembered_when_asked() {
+        use tracedraw_vba_project as vp;
+        let dir = std::env::temp_dir().join(format!("tracedraw-macros-fold-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let session = |remember: bool, folded: &std::collections::BTreeSet<String>| {
+            let mut app = App::headless();
+            app.macros.dir = Some(dir.clone());
+            app.settings.macros_remember_collapsed = remember;
+            app.settings.macros_collapsed = folded.clone();
+            app
+        };
+        // The module's row is drawn only while its project is open.
+        let module_shown = |app: &mut App, ctx: &Context| {
+            let mut out = ctx.run_ui(Default::default(), |ui| manager(app, ui));
+            out.textures_delta.clear();
+            out.shapes.iter().any(|s| match &s.shape {
+                egui::Shape::Text(t) => t.galley.text().contains("Helpers"),
+                _ => false,
+            })
+        };
+        let nothing = Default::default();
+        let mut app = session(true, &nothing);
+        app.macros.ensure_loaded();
+        let project = vp::Project {
+            name: "Tools".into(),
+            modules: vec![vp::Module {
+                name: "Helpers".into(),
+                kind: vp::ModuleKind::Standard,
+                source: "Sub One()\r\nEnd Sub\r\n".into(),
+                has_source: true,
+                read_only: false,
+                private: false,
+            }],
+            code_page: 1252,
+            ..Default::default()
+        };
+        app.macros.install(project, None).unwrap();
+        assert!(module_shown(&mut app, &Context::default()));
+        assert!(app.settings.macros_collapsed.is_empty());
+
+        let file = app.macros.projects[0].file_name();
+        let folded: std::collections::BTreeSet<String> = [file].into();
+        let mut app = session(true, &folded);
+        assert!(!module_shown(&mut app, &Context::default()));
+        assert_eq!(app.settings.macros_collapsed, folded);
+        rename_project(&mut app, 0, "Renamed").unwrap();
+        let renamed = app.macros.projects[0].file_name();
+        assert_eq!(app.settings.macros_collapsed, [renamed].into());
+        assert!(!module_shown(&mut app, &Context::default()));
+
+        let kept = app.settings.macros_collapsed.clone();
+        let mut app = session(false, &kept);
+        assert!(module_shown(&mut app, &Context::default()));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -22,7 +22,6 @@ która go objaśnia.
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -56,6 +55,6 @@ która go objaśnia.
   wierzchu, aby zwinąć panele.
 - Przycisk zamykania na pasku tytułu panelu usuwa go z kart; przycisk zwijania
   zwija obszar paneli.
-- Panele pozostawione otwarte wracają przy następnym uruchomieniu TraceDraw.
+- Panele pozostawione otwarte wracają przy następnym uruchomieniu CD Draw.
 - Skróty paneli przełączają: naciśnięcie skrótu, gdy jego panel jest na
   wierzchu, ukrywa panele.

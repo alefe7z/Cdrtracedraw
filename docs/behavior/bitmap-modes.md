@@ -1,6 +1,6 @@
 # Bitmap colour modes
 
-Image > Mode converts the selected bitmaps; every selected bitmap
+Image > Color Mode converts the selected bitmaps; every selected bitmap
 changes in one undo step. The dialogs are windows the user sizes that
 show the first selected bitmap before and after in the shared preview
 (`before-after-preview.md`: the Preview list, zoom and pan, the copy as
@@ -87,7 +87,7 @@ conversion presets.
 
 ## Convert to Bitmap
 
-Image > Convert to Bitmap (also Object > Convert to Bitmap) turns the
+Image > Convert to Bitmap (also Object > Convert > Convert to Bitmap) turns the
 selection into one bitmap in one undo step:
 
 - Resolution: a list (72, 96, 150, 200, 300, 400, 600 dpi) and a value
@@ -119,7 +119,10 @@ selection into one bitmap in one undo step:
   simulated).
 - Anti-aliasing (on): smooth edges; off renders hard pixel edges.
 - Transparent background (on); off puts the selection on white.
-- The uncompressed size is shown: `ceil(width x bits / 8) x height`.
+- The uncompressed size is shown: `ceil(width x bits / 8) x height`,
+  in whole KB under a megabyte and in MB with two decimals from 1 MB
+  (1 MB is 1024 KB), beside the size in pixels (#5989,
+  `ui::dialogs::tests::the_bitmap_size_shows_megabytes_from_one_megabyte`).
 - The bitmap covers all the selection draws: its box grown by the drop
   shadows of its objects (and of the objects in its groups), feathering
   included, so a shadow reaching past an object is kept whole rather

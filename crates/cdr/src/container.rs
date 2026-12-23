@@ -6,8 +6,9 @@
 
 pub use tracedraw_cdr_format::container::*;
 
-use std::io::Read;
+use std::io::{Read, Seek};
 use tracedraw_core::Color;
+use zip::ZipArchive;
 
 /// Embedded members larger than this are skipped (fonts are far smaller;
 /// this keeps a damaged size from taking all memory).
@@ -19,7 +20,12 @@ pub fn page_preview(bytes: &[u8], container: &Container) -> Option<crate::spot::
     if container.kind == ContainerKind::Riff {
         return None;
     }
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
+    zip_page_preview(&mut ZipArchive::new(std::io::Cursor::new(bytes)).ok()?)
+}
+
+pub(crate) fn zip_page_preview<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+) -> Option<crate::spot::Preview> {
     for name in ["previews/page1.png", "metadata/thumbnails/page1.bmp"] {
         let Ok(f) = archive.by_name(name) else {
             continue;
@@ -38,6 +44,52 @@ pub fn page_preview(bytes: &[u8], container: &Container) -> Option<crate::spot::
     None
 }
 
+/// Whether the package's preview of the second page is a spread, twice
+/// as wide as the first page's at the same height: the program that
+/// wrote it draws a book on facing pages so, its first page alone. It
+/// tells facing pages in files whose `mcfg` flag is not known (version
+/// 20, #5057: page 1 previewed 128 x 180, page 2 256 x 180).
+pub fn previews_show_spreads(bytes: &[u8], container: &Container) -> bool {
+    if container.kind == ContainerKind::Riff {
+        return false;
+    }
+    ZipArchive::new(std::io::Cursor::new(bytes))
+        .is_ok_and(|mut archive| zip_previews_show_spreads(&mut archive))
+}
+
+pub(crate) fn zip_previews_show_spreads<R: Read + Seek>(archive: &mut ZipArchive<R>) -> bool {
+    let mut size = |name: &str| -> Option<(u32, u32)> {
+        let f = archive.by_name(name).ok()?;
+        let mut head = [0u8; 24];
+        f.take(24).read_exact(&mut head).ok()?;
+        png_size(&head)
+    };
+    match (size("previews/page1.png"), size("previews/page2.png")) {
+        (Some((w1, h1)), Some((w2, h2))) => spread_of(w1, h1, w2, h2),
+        _ => false,
+    }
+}
+
+/// Width and height from the start of a PNG file (its `IHDR`).
+fn png_size(head: &[u8; 24]) -> Option<(u32, u32)> {
+    if &head[..8] != b"\x89PNG\r\n\x1a\n" || &head[12..16] != b"IHDR" {
+        return None;
+    }
+    let w = u32::from_be_bytes(head[16..20].try_into().ok()?);
+    let h = u32::from_be_bytes(head[20..24].try_into().ok()?);
+    Some((w, h))
+}
+
+/// A second page's preview `w2` x `h2` is the spread of two pages
+/// previewed `w1` x `h1` each.
+fn spread_of(w1: u32, h1: u32, w2: u32, h2: u32) -> bool {
+    if w1 < 8 || h1 < 8 || h1.abs_diff(h2) > 2 {
+        return false;
+    }
+    let ratio = w2 as f64 / w1 as f64;
+    (1.9..=2.1).contains(&ratio)
+}
+
 /// The document's primary colour mode, from the `ColorModel` of the
 /// `color/color.xml` member of a ZIP file (`Rgb` or `Cmyk`): what an
 /// RGB document saved its drawing as (#3425). `None` for RIFF files and
@@ -46,11 +98,16 @@ pub fn primary_color_mode(
     bytes: &[u8],
     container: &Container,
 ) -> Option<tracedraw_core::document::PrimaryColorMode> {
-    use tracedraw_core::document::PrimaryColorMode;
     if container.kind == ContainerKind::Riff {
         return None;
     }
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
+    zip_primary_color_mode(&mut ZipArchive::new(std::io::Cursor::new(bytes)).ok()?)
+}
+
+pub(crate) fn zip_primary_color_mode<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+) -> Option<tracedraw_core::document::PrimaryColorMode> {
+    use tracedraw_core::document::PrimaryColorMode;
     let f = archive.by_name("color/color.xml").ok()?;
     let mut xml = String::new();
     f.take(MAX_PROFILE).read_to_string(&mut xml).ok()?;
@@ -74,7 +131,12 @@ pub fn cmyk_profile(
     if container.kind == ContainerKind::Riff {
         return None;
     }
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
+    zip_cmyk_profile(&mut ZipArchive::new(std::io::Cursor::new(bytes)).ok()?)
+}
+
+pub(crate) fn zip_cmyk_profile<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+) -> Option<tracedraw_core::DocumentProfile> {
     let mut names: Vec<String> = archive
         .file_names()
         .filter_map(|n| n.ok())
@@ -124,15 +186,19 @@ pub fn embedded_fonts(
     bytes: &[u8],
     container: &Container,
 ) -> (Vec<tracedraw_core::DocumentFont>, Vec<String>) {
+    if container.kind == ContainerKind::Riff {
+        return Default::default();
+    }
+    ZipArchive::new(std::io::Cursor::new(bytes))
+        .map(|mut archive| zip_embedded_fonts(&mut archive))
+        .unwrap_or_default()
+}
+
+pub(crate) fn zip_embedded_fonts<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+) -> (Vec<tracedraw_core::DocumentFont>, Vec<String>) {
     let mut fonts: Vec<tracedraw_core::DocumentFont> = Vec::new();
     let mut notes = Vec::new();
-    if container.kind == ContainerKind::Riff {
-        return (fonts, notes);
-    }
-    let cursor = std::io::Cursor::new(bytes);
-    let Ok(mut archive) = zip::ZipArchive::new(cursor) else {
-        return (fonts, notes);
-    };
     // Next to each font, newer files keep pictures of it and a sample
     // ("embedding0.png", "embedding0-Extended.png",
     // "embedding0.sample.curve"): not fonts, left alone.
@@ -195,10 +261,14 @@ pub fn document_palette(bytes: &[u8], container: &Container) -> Vec<(String, Col
     if container.kind == ContainerKind::Riff {
         return Vec::new();
     }
-    let cursor = std::io::Cursor::new(bytes);
-    let Ok(mut archive) = zip::ZipArchive::new(cursor) else {
-        return Vec::new();
-    };
+    ZipArchive::new(std::io::Cursor::new(bytes))
+        .map(|mut archive| zip_document_palette(&mut archive))
+        .unwrap_or_default()
+}
+
+pub(crate) fn zip_document_palette<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+) -> Vec<(String, Color)> {
     let mut xml = String::new();
     for name in ["color/docPalette.xml", "color/DocumentPalette.xml"] {
         if let Ok(f) = archive.by_name(name) {
@@ -215,7 +285,31 @@ pub fn document_palette(bytes: &[u8], container: &Container) -> Vec<(String, Col
 /// The colours of a palette XML document, in order.
 pub fn parse_palette_xml(xml: &str) -> Vec<(String, Color)> {
     let mut out = Vec::new();
+    // The named inks the palette's colours are tints of (#5893): each
+    // `<cs name="PANTONE 185 C">` of `<colorspaces>` holds the ink's
+    // CMYK (and RGB) colour, which are not colours of the palette.
+    let mut inks = std::collections::HashMap::new();
     let mut rest = xml;
+    if let (Some(a), Some(b)) = (xml.find("<colorspaces"), xml.find("</colorspaces>")) {
+        if a < b {
+            let mut spaces = &xml[a..b];
+            while let Some(at) = spaces.find("<cs ") {
+                spaces = &spaces[at + 4..];
+                let end = spaces.find('>').unwrap_or(spaces.len());
+                let name = attribute(&spaces[..end], "name").unwrap_or_default();
+                let body_end = spaces.find("</cs>").unwrap_or(spaces.len());
+                let body = &spaces[..body_end];
+                if let Some((_, Color::Cmyk { c, m, y, k })) = parse_palette_xml(body)
+                    .into_iter()
+                    .find(|(_, c)| matches!(c, Color::Cmyk { .. }))
+                {
+                    inks.insert(name.to_ascii_uppercase(), [c, m, y, k]);
+                }
+                spaces = &spaces[body_end..];
+            }
+            rest = &xml[b..];
+        }
+    }
     while let Some(at) = rest.find("<color ") {
         rest = &rest[at + 7..];
         let end = rest.find('>').unwrap_or(rest.len());
@@ -233,6 +327,19 @@ pub fn parse_palette_xml(xml: &str) -> Vec<(String, Color)> {
             .map(|v| v.clamp(0.0, 1.0))
             .collect();
         let color = match (cs.as_str(), tints.as_slice()) {
+            // A tint of a named ink of `<colorspaces>`: a spot colour, its
+            // ink found by name in the drawing's inks (`ink` 0 until then).
+            (name, [t]) if inks.contains_key(name) => {
+                let [c, m, y, k] = inks[name];
+                Color::Spot {
+                    ink: 0,
+                    tint: *t,
+                    c,
+                    m,
+                    y,
+                    k,
+                }
+            }
             ("CMYK", [c, m, y, k]) => Color::Cmyk {
                 c: *c,
                 m: *m,
@@ -350,7 +457,12 @@ pub fn document_info(bytes: &[u8], container: &Container) -> Option<DocumentInfo
     if container.kind == ContainerKind::Riff {
         return None;
     }
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
+    zip_document_info(&mut ZipArchive::new(std::io::Cursor::new(bytes)).ok()?)
+}
+
+pub(crate) fn zip_document_info<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+) -> Option<DocumentInfo> {
     let f = archive.by_name("META-INF/metadata.xml").ok()?;
     let mut xml = String::new();
     f.take(MAX_PROFILE).read_to_string(&mut xml).ok()?;
@@ -578,6 +690,19 @@ mod tests {
     }
 
     #[test]
+    fn document_palette_tints_of_named_inks_are_spot_colours() {
+        // A version 22 document palette (#5893): two inks under
+        // `<colorspaces>`, three colours that are tints of them.
+        let xml = r#"<?xml version="1.0"?>
+<palette guid="fa95b804-1a78-4df4-886f-8ab55b1bacd2" name="Document Palette"><colorspaces><cs name="PANTONE 185 C" fixedID="0" version="1500"><color cs="CMYK" tints="0,0.92,0.76,0"/><color cs="RGB" tints="0.901961,0.05098,0.180392"/></cs><cs name="PANTONE 300 C" fixedID="1" version="1500"><color cs="CMYK" tints="1,0.42,0,0"/><color cs="RGB" tints="0,0.431373,0.780392"/></cs></colorspaces><colors><page><color cs="PANTONE 185 C" name="PANTONE 185 C" tints="1" originalPaletteGuid="x"/><color cs="PANTONE 185 C" name="PANTONE 185 C" tints="0.5" originalPaletteGuid="x"/><color cs="PANTONE 300 C" name="PANTONE 300 C" tints="1" originalPaletteGuid="x"/></page></colors></palette>"#;
+        let p = parse_palette_xml(xml);
+        assert_eq!(p.len(), 3, "{p:?}");
+        assert_eq!(p[1].0, "PANTONE 185 C");
+        assert!(matches!(p[1].1, Color::Spot { ink: 0, tint, m, .. } if tint == 0.5 && m == 0.92));
+        assert!(matches!(p[2].1, Color::Spot { c, m, .. } if c == 1.0 && m == 0.42));
+    }
+
+    #[test]
     fn document_palette_reads_library_and_written_colours() {
         let xml = r#"<color name="PANTONE 443 C" cs="PANTONE 443 C" tints="0.1,0.2,0.3,0.4"/>
 <color name="C:61 M:0 Y:51 K:0" cs="C:61 M:0 Y:51 K:0" tints=""/>
@@ -701,6 +826,41 @@ mod tests {
             .0
             .cmyk_profile
             .is_none());
+    }
+
+    /// #5057: a version 20 book on facing pages has no known flag; its
+    /// package previews the second page as a spread, twice as wide as
+    /// the first page alone at the same height.
+    #[test]
+    fn previews_of_a_spread_tell_facing_pages() {
+        let png = |w: u32, h: u32| {
+            let mut b = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+            b.extend_from_slice(&w.to_be_bytes());
+            b.extend_from_slice(&h.to_be_bytes());
+            b.extend_from_slice(&[8, 6, 0, 0, 0]);
+            b
+        };
+        let spreads = |members: &[(&str, Vec<u8>)]| {
+            let bytes = zip_file(members);
+            let c = detect(&bytes).expect("container");
+            previews_show_spreads(&bytes, &c)
+        };
+        assert!(spreads(&[
+            ("previews/page1.png", png(128, 180)),
+            ("previews/page2.png", png(256, 180)),
+        ]));
+        // Pages previewed alone, a single page, and no previews.
+        assert!(!spreads(&[
+            ("previews/page1.png", png(128, 180)),
+            ("previews/page2.png", png(128, 180)),
+        ]));
+        assert!(!spreads(&[("previews/page1.png", png(128, 180))]));
+        assert!(!spreads(&[]));
+        // A wide second page of another height is a page of its own size.
+        assert!(!spreads(&[
+            ("previews/page1.png", png(128, 180)),
+            ("previews/page2.png", png(256, 90)),
+        ]));
     }
 
     #[test]

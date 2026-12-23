@@ -89,7 +89,7 @@ from the curve flyout.
 
 ### Freehand (`F5`)
 
-- **Drag** to draw as with a pencil. TraceDraw smooths the stroke as you
+- **Drag** to draw as with a pencil. CD Draw smooths the stroke as you
   let go; set the smoothing (0 to 100, 50 to start with) on the property
   bar.
 - **Click, then click** again to draw a straight line. Hold **Ctrl** to
@@ -103,7 +103,7 @@ from the curve flyout.
   press **Enter** to finish.
 - **Ctrl** keeps each segment to steps of the constrain angle.
 
-### Bezier, Pen and B-Spline
+### Bezier (`Shift+F5`), Pen (`Alt+C`) and B-Spline (`Alt+B`)
 
 These place nodes one at a time:
 

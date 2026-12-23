@@ -47,7 +47,7 @@ pub fn major_step(px_per_unit: f64) -> f64 {
     if !(px_per_unit.is_finite() && px_per_unit > 0.0) {
         return 1.0;
     }
-    for k in -6..=12 {
+    for k in -16..=16 {
         for m in [1.0, 2.0, 5.0] {
             let step = m * 10f64.powi(k);
             if step * px_per_unit >= MIN_MAJOR_PX {
@@ -55,7 +55,32 @@ pub fn major_step(px_per_unit: f64) -> f64 {
             }
         }
     }
-    1e12
+    1e16
+}
+
+/// The step between numbered marks for the values `v0` to `v1` on show:
+/// [`major_step`], made larger while the numbers it gives would be wider
+/// than the room between them (deep zooms show long numbers).
+pub fn major_step_for(px_per_unit: f64, v0: f64, v1: f64) -> f64 {
+    let mut step = major_step(px_per_unit);
+    let widest = v0.abs().max(v1.abs());
+    for _ in 0..60 {
+        let chars = label(widest, step).chars().count() as f64;
+        if step * px_per_unit >= chars * 6.5 + 14.0 {
+            break;
+        }
+        // 1, 2, 5, 10, 20, 50...
+        let e = 10f64.powf(step.log10().floor());
+        let m = (step / e).round();
+        step = if m < 1.5 {
+            2.0 * e
+        } else if m < 3.5 {
+            5.0 * e
+        } else {
+            10.0 * e
+        };
+    }
+    step
 }
 
 /// Ticks per numbered step: the tick divisions setting, or fewer when the
@@ -81,7 +106,7 @@ pub fn divisions(major: f64, px_per_unit: f64, wanted: u32) -> u32 {
 /// kind. `wanted` is the tick divisions setting.
 pub fn ticks(v0: f64, v1: f64, px_per_unit: f64, wanted: u32) -> Vec<(f64, TickKind)> {
     let (v0, v1) = (v0.min(v1), v0.max(v1));
-    let major = major_step(px_per_unit);
+    let major = major_step_for(px_per_unit, v0, v1);
     let d = divisions(major, px_per_unit, wanted);
     let minor = major / d as f64;
     let first = (v0 / minor).floor() as i64;
@@ -148,7 +173,11 @@ pub fn rulers(app: &mut App, ui: &mut Ui, full: Rect) {
     );
     let left = Rect::from_min_max(
         Pos2::new(full.min.x, full.min.y + r),
-        Pos2::new(full.min.x + r, full.max.y),
+        // Down to the page row, beside the horizontal scrollbar.
+        Pos2::new(
+            full.min.x + r,
+            full.max.y - crate::ui::window_bars::PAGE_ROW,
+        ),
     );
     let corner = Rect::from_min_size(full.min, egui::vec2(r, r));
     draw_horizontal(app, &ui.painter_at(top), top);
@@ -385,29 +414,45 @@ impl Pixels {
 /// markers); `a` and `b` share x or y.
 fn dashed(painter: &Painter, a: Pos2, b: Pos2, color: Color32) {
     let mut pixels = Pixels::default();
-    let (x0, y0) = (a.x.floor(), a.y.floor());
-    if (a.x - b.x).abs() < 0.5 {
-        let mut y = a.y.min(b.y).floor();
-        let end = a.y.max(b.y);
-        while y < end {
-            pixels.rect(
-                Rect::from_min_max(Pos2::new(x0, y), Pos2::new(x0 + 1.0, (y + 3.0).min(end))),
-                color,
-            );
-            y += 6.0;
-        }
-    } else {
-        let mut x = a.x.min(b.x).floor();
-        let end = a.x.max(b.x);
-        while x < end {
-            pixels.rect(
-                Rect::from_min_max(Pos2::new(x, y0), Pos2::new((x + 3.0).min(end), y0 + 1.0)),
-                color,
-            );
-            x += 6.0;
-        }
+    for r in dash_rects(a, b, painter.pixels_per_point()) {
+        pixels.rect(r, color);
     }
     pixels.paint(painter);
+}
+
+/// The dashes of [`dashed`] at `ppp` screen pixels a point: one screen
+/// pixel wide and on whole screen pixels, so the line is as thin
+/// wherever it is when the screen is scaled (125 %, 150 %), where a
+/// point wide dash covered one pixel here and two there (#5416).
+fn dash_rects(a: Pos2, b: Pos2, ppp: f32) -> Vec<Rect> {
+    let ppp = if ppp.is_finite() && ppp > 0.0 { ppp } else { 1.0 };
+    let snap = |v: f32| (v * ppp).floor() / ppp;
+    let one = 1.0 / ppp;
+    let dash = (3.0 * ppp).round().max(1.0) / ppp;
+    let (x0, y0) = (snap(a.x), snap(a.y));
+    let mut out = Vec::new();
+    if (a.x - b.x).abs() < 0.5 {
+        let mut y = snap(a.y.min(b.y));
+        let end = a.y.max(b.y);
+        while y < end {
+            out.push(Rect::from_min_max(
+                Pos2::new(x0, y),
+                Pos2::new(x0 + one, (y + dash).min(end)),
+            ));
+            y += 2.0 * dash;
+        }
+    } else {
+        let mut x = snap(a.x.min(b.x));
+        let end = a.x.max(b.x);
+        while x < end {
+            out.push(Rect::from_min_max(
+                Pos2::new(x, y0),
+                Pos2::new((x + dash).min(end), y0 + one),
+            ));
+            x += 2.0 * dash;
+        }
+    }
+    out
 }
 
 fn draw_horizontal(app: &App, painter: &Painter, top: Rect) {
@@ -419,10 +464,10 @@ fn draw_horizontal(app: &App, painter: &Painter, top: Rect) {
     );
     let view = &app.view;
     let rulers = app.doc().metadata.rulers.clone();
-    let ppu = view.zoom as f64 * app.units.world_mm();
+    let ppu = view.zoom() as f64 * app.units.world_mm();
     let a = value_of(app, view.to_page(top.left_top()).x, rulers.origin_x);
     let b = value_of(app, view.to_page(top.right_top()).x, rulers.origin_x);
-    let major = major_step(ppu);
+    let major = major_step_for(ppu, a.min(b), a.max(b));
     let font = label_font();
 
     // The unit name at the right end, over a patch of background so the
@@ -496,7 +541,7 @@ fn draw_vertical(app: &App, painter: &Painter, left: Rect) {
     );
     let view = &app.view;
     let rulers = app.doc().metadata.rulers.clone();
-    let ppu = view.zoom as f64 * app.units.world_mm();
+    let ppu = view.zoom() as f64 * app.units.world_mm();
     // The zero of the ruler: the origin, or mirrored to the top of the
     // page when the ruler counts downwards (#3872); the numbers carry no
     // sign, so they grow away from it either way.
@@ -505,7 +550,7 @@ fn draw_vertical(app: &App, painter: &Painter, left: Rect) {
     // Y up: the bottom of the ruler has the smaller values.
     let a = value_of(app, view.to_page(left.left_bottom()).y, zero);
     let b = value_of(app, view.to_page(left.left_top()).y, zero);
-    let major = major_step(ppu);
+    let major = major_step_for(ppu, a.min(b), a.max(b));
     let font = label_font();
     let base = left.right() - TICK_GAP;
     let mut pixels = Pixels::default();
@@ -631,6 +676,27 @@ pub fn draw_origin_drag(app: &App, painter: &Painter, canvas: Rect) {
 mod tests {
     use super::*;
 
+    /// #5416: on a screen scaled to 125 % the origin's dashed lines are
+    /// one screen pixel wide wherever they cross, on whole pixels.
+    #[test]
+    fn dashes_are_one_screen_pixel_wide_at_any_scale() {
+        for ppp in [1.0f32, 1.25, 1.5, 1.75, 2.0] {
+            for at in [10.0f32, 10.3, 10.5, 10.8, 11.2, 333.6] {
+                let down = dash_rects(Pos2::new(at, 0.0), Pos2::new(at, 50.0), ppp);
+                let across = dash_rects(Pos2::new(0.0, at), Pos2::new(50.0, at), ppp);
+                assert!(!down.is_empty() && !across.is_empty());
+                for r in down.iter().chain(&across) {
+                    let thin = r.width().min(r.height()) * ppp;
+                    assert!((thin - 1.0).abs() < 1e-3, "{ppp} {at}: {r:?}");
+                    for v in [r.min.x, r.min.y] {
+                        let px = v * ppp;
+                        assert!((px - px.round()).abs() < 1e-3, "{ppp} {at}: {r:?}");
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn numbered_marks_keep_their_distance() {
         // Half a screen pixel per unit: a mark every 100 units (50 px).
@@ -643,6 +709,11 @@ mod tests {
             assert!(s * ppu >= MIN_MAJOR_PX, "{ppu}");
             assert!(s * ppu < MIN_MAJOR_PX * 2.6, "{ppu}");
         }
+        // Deep in: long numbers get the room they need.
+        let s = major_step_for(1.0e12, 171.38, 171.38 + 1.0e-9);
+        let chars = label(171.38, s).chars().count() as f64;
+        assert!(s * 1.0e12 >= chars * 6.5 + 14.0, "{s}");
+        assert!(s * 1.0e12 < (chars * 6.5 + 14.0) * 2.6, "{s}");
         assert_eq!(major_step(0.0), 1.0);
         assert_eq!(major_step(f64::NAN), 1.0);
     }

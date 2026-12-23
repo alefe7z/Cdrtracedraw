@@ -14,6 +14,7 @@ use crate::ui::tips::RichTip;
 use egui::{Color32, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use serde::{Deserialize, Serialize};
 use tracedraw_core::document::ShapeKind;
+use tracedraw_core::ShapeId;
 
 /// Height of the bar: a 1 px line, then 41 px.
 pub const BAR_H: f32 = 42.0;
@@ -60,6 +61,14 @@ pub fn tool_hint(app: &App) -> String {
     {
         return tr("status_hint.text_on_path");
     }
+    // Inside a closed shape, with the option on, it types inside (D#3238).
+    if app.tool == Tool::Text
+        && app
+            .pointer_page
+            .is_some_and(|p| app.text_tool_inside_at(p).is_some())
+    {
+        return tr("status_hint.text_inside_shape");
+    }
     let hint = tool_hint_for(app.tool, app.selection.is_empty());
     if !app.tool.is_shaping_brush() {
         return hint;
@@ -83,6 +92,60 @@ pub fn tool_hint_for(tool: Tool, nothing_selected: bool) -> String {
 /// "Rectangle on Layer 1", "3 Objects Selected on Layer 1", and with the
 /// Shape tool "Curve: 17 Nodes". Empty with nothing selected.
 pub fn object_info(app: &App) -> String {
+    let info = object_info_plain(app);
+    // Options > Display: the selection's area after it (#5508).
+    if !app.settings.status_area || app.text_edit.is_some() || app.selection.is_empty() {
+        return info;
+    }
+    let area = selection_area_text(app);
+    if area.is_empty() {
+        info
+    } else if info.is_empty() {
+        area
+    } else {
+        format!("{info}    {area}")
+    }
+}
+
+thread_local! {
+    /// The area text of the selection last asked for, by drawing,
+    /// revision and selection: worked out once, not every frame.
+    static AREA_TEXT: std::cell::RefCell<Option<((u64, u64, Vec<ShapeId>), String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// "Area 0.2919 m² · Box area 0.3716 m²": what the selected objects
+/// cover and the area of their boxes, added up, in the drawing's units
+/// through the drawing scale (#5508).
+fn selection_area_text(app: &App) -> String {
+    let key = (app.engine.instance(), app.engine.revision(), app.selection.clone());
+    if let Some(t) = AREA_TEXT.with(|c| c.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, t)| t.clone())) {
+        return t;
+    }
+    let sizes = crate::sizes::object_sizes(&app.selected_rc());
+    let text = area_line(app.units, &sizes);
+    AREA_TEXT.with(|c| *c.borrow_mut() = Some((key, text.clone())));
+    text
+}
+
+/// The area line for `sizes`: the area covered by the closed objects
+/// (when any) and the box area.
+pub(crate) fn area_line(units: crate::app::Units, sizes: &crate::sizes::ObjectSizes) -> String {
+    if sizes.objects == 0 {
+        return String::new();
+    }
+    let boxes = crate::sizes::area_text(units, sizes.box_area, true);
+    if sizes.closed > 0 {
+        trf(
+            "status.area_and_box",
+            &[("area", &crate::sizes::area_text(units, sizes.filled_area, true)), ("box", &boxes)],
+        )
+    } else {
+        trf("status.box_area", &[("box", &boxes)])
+    }
+}
+
+fn object_info_plain(app: &App) -> String {
     if let Some(te) = &app.text_edit {
         // Typing in a linked text changes the texts linked with it (#1568).
         let doc = app.doc();
@@ -146,6 +209,19 @@ pub fn object_info(app: &App) -> String {
                 ),
                 k => kind_name(k),
             };
+            // A bitmap says its resolution on the page too: the pixel
+            // size alone does not tell whether it prints sharp (#4639).
+            let dpi = crate::bitmap_file::dpi(s);
+            if dpi > 0.0 {
+                kind = format!("{kind}, {} dpi", dpi.round());
+            }
+            // A curve says its length in the drawing units (D#4312).
+            if let ShapeKind::Path { path, .. } = &s.kind {
+                kind = trf(
+                    "status.curve_length",
+                    &[("k", &kind), ("v", &length_text(app, s.transform * path.clone()))],
+                );
+            }
             if app.is_effect_clone(s.id) {
                 kind = format!("{kind} ({})", tr("status.effect_clone"));
             }
@@ -206,6 +282,15 @@ pub fn object_info(app: &App) -> String {
     }
 }
 
+/// A curve's length on the page in the drawing units, with the units'
+/// name ("123.45 mm").
+fn length_text(app: &App, path: tracedraw_core::geometry::BezPath) -> String {
+    let mm = tracedraw_core::shaping::path_length(&path);
+    let u = app.units;
+    let d = app.settings.precision.min(10) as usize;
+    format!("{:.*} {}", d, u.world_from_mm(mm), u.label())
+}
+
 /// The selection's size and centre in the drawing units.
 fn object_details(app: &App) -> String {
     let Some(b) = app.selection_bounds() else {
@@ -247,8 +332,15 @@ pub(crate) fn drag_info(app: &App) -> Option<String> {
                 ("a", &format!("{:.1}", total.y.atan2(total.x).to_degrees())),
             ],
         ),
-        drag @ Drag::Scale { .. } => {
-            let t = app.preview_transform_of(drag)?.as_coeffs();
+        drag @ Drag::Scale { frame, .. } => {
+            let t = app.preview_transform_of(drag)?;
+            // A turned object's own box: its scale along its own axes
+            // (#4535).
+            let t = match frame {
+                Some(f) => f.inverse() * t * *f,
+                None => t,
+            }
+            .as_coeffs();
             trf(
                 "status.drag_scale",
                 &[
@@ -431,8 +523,9 @@ pub fn status_bar(app: &mut App, ui: &mut Ui) {
     // Fill and outline of the selection, or of new objects.
     let shapes = app.selected_rc();
     // A clip frame shows its frame's, a group its first member's.
-    let (fill, stroke) = match app.first_paint_target().as_ref() {
-        Some(s) => (s.fill.clone(), s.stroke.clone()),
+    // Characters with their own colour show it (#5317).
+    let (fill, stroke) = match app.status_paint() {
+        Some(paint) => paint,
         None => (app.default_fill(), app.default_stroke()),
     };
     // Values that differ across the selection read "Mixed", as in the
@@ -536,7 +629,16 @@ pub fn status_bar(app: &mut App, ui: &mut Ui) {
     } else {
         let left = match app.settings.status_info {
             StatusInfo::ToolHints => {
-                let hint = tool_hint(app);
+                let mut hint = tool_hint(app);
+                // The property bar's hint, when its buttons show pictures
+                // only (#4567).
+                if let Some(bar) = crate::ui::propbar::status_bar_hint() {
+                    hint = if hint.is_empty() {
+                        bar
+                    } else {
+                        format!("{hint}    {bar}")
+                    };
+                }
                 if app.status.is_empty() {
                     hint
                 } else {
@@ -612,10 +714,16 @@ pub fn status_bar(app: &mut App, ui: &mut Ui) {
             .galley(Pos2::new(x, cy - g.size().y / 2.0), g, Tokens::text());
     }
 
-    let fill_part = Rect::from_min_max(
+    let mut fill_part = Rect::from_min_max(
         Pos2::new(fill_x, row.min.y),
         Pos2::new(outline_x - 8.0, row.max.y),
     );
+    // An eyedropper at the end of the fill and of the outline part
+    // (#4671): a colour picked goes to the fill, or the outline, of the
+    // objects clicked next.
+    if doc && status_dropper(ui, &painter, &mut fill_part, "status_fill_dropper", "status.fill_eyedropper") {
+        app.status_eyedropper(false);
+    }
     let (fill_hit, fill_resp) = Indicator {
         id: "status_fill",
         icon: Tool::InteractiveFill,
@@ -635,10 +743,15 @@ pub fn status_bar(app: &mut App, ui: &mut Ui) {
     if doc {
         drag_fill(app, ui, &fill_resp, &fill, fill_swatch);
     }
-    let outline_part = Rect::from_min_max(
+    let mut outline_part = Rect::from_min_max(
         Pos2::new(outline_x, row.min.y),
         Pos2::new(theme_btn.min.x - 8.0, row.max.y),
     );
+    if doc
+        && status_dropper(ui, &painter, &mut outline_part, "status_outline_dropper", "status.outline_eyedropper")
+    {
+        app.status_eyedropper(true);
+    }
     let (outline_hit, _) = Indicator {
         id: "status_outline",
         icon: Tool::OutlinePen,
@@ -650,6 +763,22 @@ pub fn status_bar(app: &mut App, ui: &mut Ui) {
     .show(ui, &painter, outline_part);
     if outline_hit && doc {
         app.open_outline_pen();
+    }
+    // The part X chose for the eyedropper's Shift+click, underlined
+    // while Options > Edit > "X, Shift+X and D" is on (#5666).
+    if doc && app.settings.fill_outline_keys {
+        let part = if app.color_target_outline {
+            outline_part
+        } else {
+            fill_part
+        };
+        painter.line_segment(
+            [
+                Pos2::new(part.left() + 2.0, part.bottom() - 1.5),
+                Pos2::new(part.right() - 2.0, part.bottom() - 1.5),
+            ],
+            egui::Stroke::new(2.0, Tokens::tool_active()),
+        );
     }
 
     // Proof colours.
@@ -793,8 +922,9 @@ impl Indicator<'_> {
         (resp.double_clicked(), resp)
     }
 
-    /// The width of the part without its text: icon, swatch and gaps.
-    const MIN_W: f32 = 22.0 + 3.0 + 26.0 + 5.0;
+    /// The width of the part without its text: icon, swatch, gaps and
+    /// the eyedropper at its end (#4671).
+    const MIN_W: f32 = 22.0 + 3.0 + 26.0 + 5.0 + DROPPER_W;
 
     /// The width a part needs to show `text` whole.
     fn width_for(painter: &egui::Painter, text: &str) -> f32 {
@@ -808,6 +938,27 @@ impl Indicator<'_> {
             .x;
         Self::MIN_W + w.ceil() + 2.0
     }
+}
+
+/// Room for the eyedropper at the end of the fill and outline parts.
+const DROPPER_W: f32 = 22.0;
+
+/// The eyedropper at the right end of `part`, which loses its room; true
+/// when clicked (#4671).
+fn status_dropper(ui: &mut Ui, painter: &egui::Painter, part: &mut Rect, id: &str, tip: &str) -> bool {
+    if part.width() < Indicator::MIN_W {
+        return false;
+    }
+    let r = Rect::from_center_size(Pos2::new(part.max.x - DROPPER_W / 2.0, part.center().y), Vec2::splat(20.0));
+    part.max.x -= DROPPER_W;
+    let resp = ui
+        .interact(r, egui::Id::new(id), Sense::click())
+        .rich_tip(crate::ui::tips::keyed(tip));
+    if resp.hovered() {
+        painter.rect_filled(r, 2.0, Tokens::tool_hover());
+    }
+    crate::ui::icons::draw(painter, r.shrink(2.0), Tool::ColorEyedropper, Tokens::icon());
+    resp.clicked()
 }
 
 /// How long a status message stays before the tool hint has the field
@@ -985,7 +1136,7 @@ mod tests {
         let mut app = App::headless();
         app.show_welcome = false;
         app.settings.status_info = StatusInfo::ToolHints;
-        let mut has_tip = |app: &mut App, width: f32| {
+        let has_tip = |app: &mut App, width: f32| {
             let mut out = ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 60.0))),
@@ -1174,7 +1325,12 @@ mod tests {
             })
             .expect("layer");
         app.select(vec![b]);
-        assert_eq!(object_info(&app), "Curve on Layer 1");
+        // A curve says its length (D#4312): 7.07 + 5.66 mm.
+        let len = format!("{:.*}", app.settings.precision.min(10) as usize, app.units.world_from_mm(50f64.sqrt() + 32f64.sqrt()));
+        assert_eq!(
+            object_info(&app),
+            format!("Curve, length {len} {} on Layer 1", app.units.label())
+        );
         app.tool = Tool::Shape;
         assert_eq!(object_info(&app), "Curve: 3 Nodes");
         app.tool = Tool::Pick;
@@ -1196,13 +1352,17 @@ mod tests {
             })
             .expect("bitmap");
         app.select(vec![c]);
-        assert_eq!(object_info(&app), "Bitmap 1 x 1 px (RGB) on Layer 1");
+        // And its resolution: 1 pixel over 10 mm (#4639).
+        assert_eq!(object_info(&app), "Bitmap 1 x 1 px (RGB), 3 dpi on Layer 1");
         app.run(tracedraw_core::Command::ConvertColors {
             shapes: vec![c],
             to: tracedraw_core::color_convert::ColorTarget::Cmyk,
             spots: false,
         });
-        assert_eq!(object_info(&app), "Bitmap 1 x 1 px (CMYK) on Layer 1");
+        assert_eq!(
+            object_info(&app),
+            "Bitmap 1 x 1 px (CMYK), 3 dpi on Layer 1"
+        );
         app.select(vec![a, b]);
         assert!(tool_hint(&app).contains("again"));
     }
@@ -1220,5 +1380,30 @@ mod tests {
         app.units = crate::app::Units::Points;
         assert!(outline_text(&app, &s).ends_with("0.567 pt"));
         assert_eq!(outline_text(&app, &None), "None");
+    }
+}
+
+#[cfg(test)]
+mod area_line_tests {
+    use super::*;
+
+    /// #5508: the area line gives the covered area and the box area;
+    /// with no closed object, the box area alone.
+    #[test]
+    fn the_area_line_shows_the_covered_and_box_areas() {
+        crate::i18n::set_language("en");
+        let s = crate::sizes::ObjectSizes {
+            rows: Vec::new(),
+            objects: 2,
+            box_area: 100_000.0,
+            filled_area: 78_539.8,
+            closed: 1,
+        };
+        let line = area_line(crate::app::Units::Millimeters, &s);
+        assert!(line.contains("0.0785") && line.contains("0.1000"), "{line}");
+        let open = crate::sizes::ObjectSizes { closed: 0, ..s.clone() };
+        let line = area_line(crate::app::Units::Millimeters, &open);
+        assert!(!line.contains("0.0785") && line.contains("0.1000"), "{line}");
+        assert!(area_line(crate::app::Units::Millimeters, &Default::default()).is_empty());
     }
 }

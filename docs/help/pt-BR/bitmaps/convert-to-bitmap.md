@@ -1,7 +1,7 @@
 # Converter objetos em bitmaps
 
 [[menu.bitmaps > menu.bitmaps.convert_to_bitmap]] (também
-[[menu.object > menu.object.convert_to_bitmap]]) transforma os objetos
+[[menu.object > menu.object.convert > menu.object.convert_to_bitmap]]) transforma os objetos
 selecionados em um único bitmap. Use-o para achatar uma arte complexa ou para
 preparar objetos para efeitos de bitmap. É um passo de desfazer.
 
@@ -23,4 +23,5 @@ preparar objetos para efeitos de bitmap. É um passo de desfazer.
   branco. Preto e Branco é de 1 bit e não tem transparência: sai sempre
   sobre branco e a caixa não pode ser marcada.
 
-A caixa de diálogo mostra o tamanho que o bitmap terá, sem compressão.
+A caixa de diálogo mostra o tamanho que o bitmap terá, sem compressão, em KB
+e, a partir de 1 MB, em MB.

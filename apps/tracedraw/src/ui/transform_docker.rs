@@ -176,7 +176,7 @@ fn iso_faces(app: &mut App, ui: &mut Ui) {
 /// At most this many copies come from one Apply.
 pub const MAX_COPIES: u32 = 500;
 
-/// The docker's fields, kept while TraceDraw runs. Distances are in
+/// The docker's fields, kept while CD Draw runs. Distances are in
 /// millimetres, angles in degrees, scales in percent; absolute positions
 /// count from the ruler origin, as the rulers do.
 #[derive(Debug, Clone, PartialEq)]
@@ -193,6 +193,12 @@ pub struct TransformForm {
     pub scale_proportional: bool,
     pub size: [f64; 2],
     pub size_proportional: bool,
+    /// Size page, Scale by a measure on (#5880, `Settings::size_by_measure`):
+    /// a length of the selection (`measure`, mm) becomes `measure_to`, the
+    /// whole selection scaled in proportion about the reference point.
+    pub by_measure: bool,
+    pub measure: f64,
+    pub measure_to: f64,
     pub skew: [f64; 2],
     /// Skew about the reference point instead of the centre.
     pub use_anchor: bool,
@@ -226,6 +232,9 @@ impl Default for TransformForm {
             scale_proportional: true,
             size: [0.0; 2],
             size_proportional: true,
+            by_measure: false,
+            measure: 0.0,
+            measure_to: 0.0,
             skew: [0.0; 2],
             use_anchor: false,
             anchor: (1, 1),
@@ -327,6 +336,17 @@ impl TransformForm {
 
     /// The transformation of the current page for a selection with bounds
     /// `b`, the ruler origin at `origin` (page space, millimetres).
+    /// Scale by a measure (#5880): the factor that makes `measure` into
+    /// `measure_to`, when it is on and both are lengths.
+    pub fn measure_factor(&self) -> Option<f64> {
+        (self.by_measure
+            && self.measure > 1e-9
+            && self.measure_to > 1e-9
+            && self.measure.is_finite()
+            && self.measure_to.is_finite())
+        .then(|| self.measure_to / self.measure)
+    }
+
     pub fn affine(&self, b: PageRect, origin: Point) -> Affine {
         let a = origin_point(b, self.anchor);
         match self.tab {
@@ -360,6 +380,9 @@ impl TransformForm {
                         1.0
                     }
                 };
+                if let Some(k) = self.measure_factor() {
+                    return about(a, Affine::scale(k));
+                }
                 about(
                     a,
                     Affine::scale_non_uniform(
@@ -440,13 +463,23 @@ pub fn apply(app: &mut App) {
     let keep_centre = (app.transform.tab == TransformTab::Rotate)
         .then(|| app.transform.rotation_center(b, origin));
     let copies = app.transform.copies.min(MAX_COPIES);
+    // Edit > Repeat does the Apply again on the selection of the time
+    // (#6918: "Repeat is not available now", or an older drag repeated).
     if copies == 0 {
+        let before = app.engine.last_step_id();
         app.transform_selection(t);
         if let Some(c) = keep_centre {
             app.set_pivot(c);
         }
+        if app.engine.last_step_id() != before {
+            app.note_repeatable(crate::app::Repeatable::Transform {
+                transform: t,
+                before: b,
+            });
+        }
         return;
     }
+    let originals = app.selection.clone();
     let shapes = app.selected_shapes();
     let Some(layer) = app.active_layer() else {
         return;
@@ -483,11 +516,27 @@ pub fn apply(app: &mut App) {
     if let Some(c) = keep_centre {
         app.set_pivot(c);
     }
+    // As many copies again, on from the last one.
+    let copy = crate::app::Repeatable::Copy {
+        transform: t,
+        before: b,
+    };
+    let action = if copies == 1 {
+        copy
+    } else {
+        crate::app::Repeatable::Group(vec![copy; copies as usize])
+    };
+    app.note_repeatable_from(action, originals);
 }
 
 /// Open the docker on `tab`; with `toggle` (the shortcuts), close the
-/// docker column instead when it already shows that page.
+/// docker column instead when it already shows that page. Rotate and
+/// Skew also turn the selection's rotate and skew handles on, so the
+/// command shows something on the drawing even with the panel already
+/// open on that page: a Rotate button put on a bar, or a key given to
+/// it, seemed to do nothing (#5196).
 pub fn open(app: &mut App, tab: TransformTab, toggle: bool) {
+    app.reference_mirror.close();
     let shown =
         app.docker_shown(crate::app::DockerTab::Transformations) && app.transform.tab == tab;
     if shown && toggle {
@@ -495,6 +544,9 @@ pub fn open(app: &mut App, tab: TransformTab, toggle: bool) {
     } else {
         app.open_docker(crate::app::DockerTab::Transformations);
         app.transform.tab = tab;
+        if matches!(tab, TransformTab::Rotate | TransformTab::Skew) && !app.selection.is_empty() {
+            app.rotate_mode = true;
+        }
     }
 }
 
@@ -719,13 +771,21 @@ pub fn transformations(app: &mut App, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.x = 2.0;
         for tab in TABS {
             let (pic, key, _) = tab_info(tab);
-            if pic_button(ui, pic, &tr(key), true, app.transform.tab == tab).clicked() {
+            if pic_button(ui, pic, &tr(key), true, !app.reference_mirror.enabled && app.transform.tab == tab).clicked() {
+                app.reference_mirror.close();
                 app.transform.tab = tab;
             }
+        }
+        if pic_button(ui, Pic::MirrorH, &tr("mirror.reference"), true, app.reference_mirror.enabled).clicked() {
+            super::reference_mirror::open(app);
         }
     });
     ui.add_space(4.0);
     ui.separator();
+    if app.reference_mirror.enabled {
+        super::reference_mirror::controls(app, ui, false);
+        return;
+    }
     let (_, key, _) = tab_info(app.transform.tab);
     if app.transform.tab != TransformTab::Rotate {
         ui.label(format!("{}:", tr(key)));
@@ -738,6 +798,7 @@ pub fn transformations(app: &mut App, ui: &mut Ui) {
     }
     let units = app.units;
     let decimals = app.settings.precision.min(6) as usize;
+    app.transform.by_measure = app.settings.size_by_measure;
     let form = &mut app.transform;
     let mut resync = false;
     // A reference point picked on the Rotate page: the centre of rotation
@@ -812,6 +873,38 @@ pub fn transformations(app: &mut App, ui: &mut Ui) {
                             }
                         }
                         ui.end_row();
+                        // Scale by a measure (#5880): the length of a part
+                        // (typed, or the width or height of what is
+                        // selected now, such as one object picked inside a
+                        // group) and the length it is to become.
+                        if form.by_measure {
+                            label(ui, "docker.measure");
+                            ui.horizontal(|ui| {
+                                length(ui, "tf_measure", units, decimals, &mut form.measure);
+                                for (key, side) in [("docker.w", 0), ("docker.h", 1)] {
+                                    let Some(b) = bounds else { continue };
+                                    let tip = crate::ui::tips::pair(
+                                        "docker.measure_take",
+                                        "docker.measure_take_tip",
+                                    );
+                                    if ui.small_button(tr(key).trim_end_matches([':', '：', ' '])).rich_tip(&tip).clicked() {
+                                        form.measure = if side == 0 { b.width() } else { b.height() };
+                                        if form.measure_to <= 0.0 {
+                                            form.measure_to = form.measure;
+                                        }
+                                    }
+                                }
+                            })
+                            .response
+                            .rich_tip(crate::ui::tips::pair(
+                                "docker.measure",
+                                "docker.measure_tip",
+                            ));
+                            ui.end_row();
+                            label(ui, "docker.measure_to");
+                            length(ui, "tf_measure_to", units, decimals, &mut form.measure_to);
+                            ui.end_row();
+                        }
                     }
                     TransformTab::Skew => {
                         label(ui, "docker.x");
@@ -872,6 +965,12 @@ pub fn transformations(app: &mut App, ui: &mut Ui) {
                         .rich_tip(crate::ui::tips::pair(
                             "docker.proportional",
                             "docker.size_proportional_desc",
+                        ));
+                    // Off at first (#5880).
+                    ui.checkbox(&mut form.by_measure, tr("docker.size_by_measure"))
+                        .rich_tip(crate::ui::tips::pair(
+                            "docker.size_by_measure",
+                            "docker.size_by_measure_tip",
                         ));
                 }
                 TransformTab::Skew => {
@@ -944,6 +1043,7 @@ pub fn transformations(app: &mut App, ui: &mut Ui) {
                 .clicked()
         })
         .inner;
+    app.settings.size_by_measure = app.transform.by_measure;
     if reset_pivot {
         app.reset_pivot();
         app.transform.pivot = None;
@@ -1086,6 +1186,32 @@ mod tests {
         assert!((b.y0 - 10.0).abs() < 1e-6 && (b.width() - 30.0).abs() < 1e-6);
     }
 
+    /// #5880: Scale by a measure makes a length of 5 into 10, so the
+    /// whole selection doubles in proportion about the reference point;
+    /// off, or with no measure, the Size fields apply as before.
+    #[test]
+    fn size_by_a_measure_scales_in_proportion() {
+        let mut app = App::headless();
+        square(&mut app);
+        app.transform.tab = TransformTab::Size;
+        app.transform.anchor = (1, 1);
+        app.transform.size = [20.0, 10.0];
+        app.transform.measure = 5.0;
+        app.transform.measure_to = 10.0;
+        // Off: the Size fields, the same size, nothing changes.
+        apply(&mut app);
+        close(bounds(&app), (10.0, 10.0, 30.0, 20.0));
+        app.transform.by_measure = true;
+        apply(&mut app);
+        close(bounds(&app), (0.0, 5.0, 40.0, 25.0));
+        app.undo();
+        // No measure given: the Size fields again.
+        app.transform.measure = 0.0;
+        assert_eq!(app.transform.measure_factor(), None);
+        apply(&mut app);
+        close(bounds(&app), (10.0, 10.0, 30.0, 20.0));
+    }
+
     /// What the docker does every frame before it draws: take the moved
     /// centre of rotation, then fill the absolute fields.
     fn frame_sync(app: &mut App) {
@@ -1149,6 +1275,38 @@ mod tests {
         // One Undo takes them all back.
         app.undo();
         assert_eq!(app.doc().pages[0].layers[0].shapes.len(), 1);
+    }
+
+    /// #6918: Edit > Repeat does an Apply again, a move or copies, on
+    /// from where the last one left the selection; it said "Repeat is
+    /// not available now".
+    #[test]
+    fn repeat_does_the_apply_again() {
+        let mut app = App::headless();
+        let original = square(&mut app);
+        app.transform.relative_position = true;
+        app.transform.position = [0.0, -50.0];
+        app.transform.copies = 1;
+        apply(&mut app);
+        assert!(app.last_repeatable().is_some());
+        app.repeat_last();
+        assert_eq!(app.doc().pages[0].layers[0].shapes.len(), 3);
+        close(bounds(&app), (10.0, -90.0, 30.0, -80.0));
+        let first = app.doc().shape_on_page(original).expect("original");
+        close(first.bounds(), (10.0, 10.0, 30.0, 20.0));
+        // Two copies at a time: two more.
+        app.transform.copies = 2;
+        apply(&mut app);
+        app.repeat_last();
+        assert_eq!(app.doc().pages[0].layers[0].shapes.len(), 7);
+        close(bounds(&app), (10.0, -290.0, 30.0, -280.0));
+        // No copies: the move again.
+        app.select(vec![original]);
+        app.transform.copies = 0;
+        app.transform.position = [5.0, 0.0];
+        apply(&mut app);
+        app.repeat_last();
+        close(bounds(&app), (20.0, 10.0, 40.0, 20.0));
     }
 
     #[test]
@@ -1257,6 +1415,28 @@ mod tests {
         assert!(app.show_dockers);
         open(&mut app, TransformTab::Size, true);
         assert!(!app.show_dockers);
+    }
+
+    /// Rotate run with the panel already on its page still shows the
+    /// rotate handles on the selection; Position leaves them as they
+    /// were, and with nothing selected there are none (#5196).
+    #[test]
+    fn rotate_shows_the_rotate_handles_even_with_the_page_open() {
+        let mut app = App::headless();
+        square(&mut app);
+        open(&mut app, TransformTab::Rotate, false);
+        app.rotate_mode = false;
+        open(&mut app, TransformTab::Rotate, false);
+        assert!(app.rotate_mode);
+        app.rotate_mode = false;
+        open(&mut app, TransformTab::Position, false);
+        assert!(!app.rotate_mode);
+        open(&mut app, TransformTab::Skew, false);
+        assert!(app.rotate_mode);
+        app.select(vec![]);
+        app.rotate_mode = false;
+        open(&mut app, TransformTab::Rotate, false);
+        assert!(!app.rotate_mode);
     }
 
     #[test]

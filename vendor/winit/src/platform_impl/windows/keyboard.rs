@@ -10,12 +10,12 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows_sys::Win32::System::SystemServices::LANG_KOREAN;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, GetKeyboardLayout, GetKeyboardState, MapVirtualKeyExW,
-    MAPVK_VK_TO_VSC_EX, MAPVK_VSC_TO_VK_EX, VIRTUAL_KEY, VK_ABNT_C2, VK_ADD, VK_CAPITAL, VK_CLEAR,
-    VK_CONTROL, VK_DECIMAL, VK_DELETE, VK_DIVIDE, VK_DOWN, VK_END, VK_F4, VK_HOME, VK_INSERT,
-    VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_MULTIPLY, VK_NEXT, VK_NUMLOCK,
-    VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7,
-    VK_NUMPAD8, VK_NUMPAD9, VK_PRIOR, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT,
-    VK_RWIN, VK_SCROLL, VK_SHIFT, VK_SUBTRACT, VK_UP,
+    MAPVK_VK_TO_VSC_EX, MAPVK_VSC_TO_VK_EX, VIRTUAL_KEY, VK_ABNT_C2, VK_ADD, VK_BACK, VK_CAPITAL,
+    VK_CLEAR, VK_CONTROL, VK_DECIMAL, VK_DELETE, VK_DIVIDE, VK_DOWN, VK_END, VK_F4, VK_HOME,
+    VK_INSERT, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_MULTIPLY, VK_NEXT,
+    VK_NUMLOCK, VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6,
+    VK_NUMPAD7, VK_NUMPAD8, VK_NUMPAD9, VK_PRIOR, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU,
+    VK_RSHIFT, VK_RWIN, VK_SCROLL, VK_SHIFT, VK_SUBTRACT, VK_UP,
 };
 use windows_sys::Win32::UI::TextServices::HKL;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -65,13 +65,89 @@ pub struct MessageAsKeyEvent {
 pub struct KeyEventBuilder {
     event_info: Mutex<Option<PartialKeyEventInfo>>,
     pending: PendingEventQueue<MessageAsKeyEvent>,
+    /// TraceDraw: the first half of a character outside the basic plane
+    /// that came in a `WM_CHAR` of no key press (see `orphan_char`).
+    orphan_high: Mutex<Option<u16>>,
+    /// TraceDraw: when the last press of Backspace came, so that the
+    /// backspace character its translation posts, if it comes in after
+    /// one that a typing program posted for the same press, does not
+    /// take back a second letter (#6894).
+    back_down: Mutex<Option<std::time::Instant>>,
 }
 impl Default for KeyEventBuilder {
     fn default() -> Self {
-        KeyEventBuilder { event_info: Mutex::new(None), pending: Default::default() }
+        KeyEventBuilder {
+            event_info: Mutex::new(None),
+            pending: Default::default(),
+            orphan_high: Mutex::new(None),
+            back_down: Mutex::new(None),
+        }
     }
 }
 impl KeyEventBuilder {
+    /// TraceDraw: a press and a release of Backspace for a `WM_CHAR` of a
+    /// backspace that no key press came before (#6427).
+    fn orphan_backspace() -> Vec<MessageAsKeyEvent> {
+        [ElementState::Pressed, ElementState::Released]
+            .into_iter()
+            .map(|state| MessageAsKeyEvent {
+                event: KeyEvent {
+                    physical_key: PhysicalKey::Code(KeyCode::Backspace),
+                    logical_key: Key::Named(NamedKey::Backspace),
+                    text: None,
+                    location: KeyLocation::Standard,
+                    state,
+                    repeat: false,
+                    platform_specific: KeyEventExtra {
+                        text_with_all_modifiers: None,
+                        key_without_modifiers: Key::Named(NamedKey::Backspace),
+                    },
+                },
+                is_synthetic: false,
+            })
+            .collect()
+    }
+
+    /// TraceDraw: the text event of a `WM_CHAR` that no key press came
+    /// before (#5889), its character `unit` (a UTF-16 unit, or a whole
+    /// character): a press of no key that types the character, so that
+    /// it reaches the application as text and as no shortcut. None for
+    /// the first half of a pair (kept for the second) and for control
+    /// characters.
+    fn orphan_char(&self, unit: u32) -> Option<KeyEvent> {
+        let mut high = self.orphan_high.lock().unwrap();
+        let ch = match unit {
+            0xd800..=0xdbff => {
+                *high = Some(unit as u16);
+                return None;
+            },
+            0xdc00..=0xdfff => {
+                let first = high.take()?;
+                char::decode_utf16([first, unit as u16]).next()?.ok()?
+            },
+            _ => {
+                *high = None;
+                char::from_u32(unit)?
+            },
+        };
+        if ch.is_control() {
+            return None;
+        }
+        let text = SmolStr::new(ch.to_string());
+        Some(KeyEvent {
+            physical_key: PhysicalKey::Unidentified(NativeKeyCode::Unidentified),
+            logical_key: Key::Unidentified(NativeKey::Unidentified),
+            text: Some(text.clone()),
+            location: KeyLocation::Standard,
+            state: ElementState::Pressed,
+            repeat: false,
+            platform_specific: KeyEventExtra {
+                text_with_all_modifiers: Some(text),
+                key_without_modifiers: Key::Unidentified(NativeKey::Unidentified),
+            },
+        })
+    }
+
     /// Call this function for every window message.
     /// Returns Some() if this window message completes a KeyEvent.
     /// Returns None otherwise.
@@ -108,6 +184,9 @@ impl KeyEventBuilder {
                         // Don't dispatch Alt+F4 to the application.
                         // This is handled in `event_loop.rs`
                         return MatchResult::Nothing;
+                    }
+                    if wparam as VIRTUAL_KEY == VK_BACK {
+                        *self.back_down.lock().unwrap() = Some(std::time::Instant::now());
                     }
                     let pending_token = self.pending.add_pending();
                     *result = ProcResult::Value(0);
@@ -168,11 +247,51 @@ impl KeyEventBuilder {
                 WM_CHAR | WM_SYSCHAR => {
                     let mut event_info = self.event_info.lock().unwrap();
                     if event_info.is_none() {
-                        trace!(
-                            "Received a CHAR message but no `event_info` was available. The \
-                             message is probably IME, returning."
-                        );
-                        return MatchResult::Nothing;
+                        // TraceDraw: a character no key press of this window
+                        // made (a typing program for fonts made before
+                        // Unicode posts some of the letters it types so)
+                        // is text all the same; it was dropped (#5889).
+                        drop(event_info);
+                        // TraceDraw: a backspace posted the same way is a
+                        // press and release of Backspace, as a system edit
+                        // box takes it: such programs take back a letter
+                        // with it to put a vowel sign or half letter in its
+                        // place, and the letters stayed in keyed order
+                        // (#6427, #6497).
+                        if wparam == 0x08 {
+                            *result = ProcResult::Value(0);
+                            *self.orphan_high.lock().unwrap() = None;
+                            // TraceDraw: right after a press of Backspace
+                            // this is that press's own character, come in
+                            // after another backspace character a typing
+                            // program posted for it took the press: the
+                            // letter is already taken back, and a second
+                            // Backspace took the one before it too,
+                            // breaking joined letters (#6894).
+                            let soon = std::time::Duration::from_millis(50);
+                            let just_pressed = self
+                                .back_down
+                                .lock()
+                                .unwrap()
+                                .take()
+                                .is_some_and(|t| t.elapsed() < soon);
+                            if just_pressed {
+                                return MatchResult::Nothing;
+                            }
+                            return MatchResult::MessagesToDispatch(
+                                self.pending.complete_multi(Self::orphan_backspace()),
+                            );
+                        }
+                        let Some(ev) = self.orphan_char(wparam as u32) else {
+                            trace!("Received a CHAR message but no `event_info` was available.");
+                            return MatchResult::Nothing;
+                        };
+                        *result = ProcResult::Value(0);
+                        let pending_token = self.pending.add_pending();
+                        return MatchResult::MessagesToDispatch(self.pending.complete_pending(
+                            pending_token,
+                            MessageAsKeyEvent { event: ev, is_synthetic: false },
+                        ));
                     }
                     let pending_token = self.pending.add_pending();
                     *result = ProcResult::Value(0);

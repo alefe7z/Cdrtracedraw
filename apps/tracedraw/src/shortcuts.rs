@@ -1,10 +1,229 @@
 //! Keyboard shortcuts as text ("Ctrl+Shift+E", "F5", "Alt+Enter"), the
-//! way the menus show them and the preferences keep them
+//! way the preferences keep them
 //! (`Settings::shortcuts`: a tool id or a menu item's key, and its
 //! shortcut). Menu commands with a shortcut of the user's run through
 //! `ui::menus::run_command`.
+//!
+//! Every key can be a shortcut: the keys egui reports ([`Key`]), the keys
+//! it does not (Pause, Print Screen, the keypad, media and browser keys:
+//! [`Extra`], read by `extra_keys.rs`), and Shift, Ctrl, Alt or the
+//! Windows key pressed and released alone ([`Tap`]).
 
 use egui::{Key, Modifiers};
+
+/// A key egui does not report, read from the system (Windows).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Extra {
+    Pause,
+    CapsLock,
+    PrintScreen,
+    ScrollLock,
+    NumLock,
+    /// The context menu (Application) key.
+    Menu,
+    Numpad(u8),
+    NumpadMultiply,
+    NumpadAdd,
+    NumpadSubtract,
+    NumpadDecimal,
+    NumpadDivide,
+    /// The keypad 5 with Num Lock off.
+    Clear,
+    Help,
+    Select,
+    Execute,
+    Sleep,
+    BrowserForward,
+    BrowserRefresh,
+    BrowserStop,
+    BrowserSearch,
+    BrowserFavorites,
+    BrowserHome,
+    VolumeMute,
+    VolumeDown,
+    VolumeUp,
+    MediaNext,
+    MediaPrevious,
+    MediaStop,
+    MediaPlayPause,
+    LaunchMail,
+    LaunchMedia,
+    LaunchApp1,
+    LaunchApp2,
+    /// Input method keys of Asian layouts.
+    Convert,
+    NonConvert,
+    Kana,
+    Kanji,
+}
+
+impl Extra {
+    /// Every extra key with its Windows virtual-key code.
+    pub const ALL: [(Extra, u8); 47] = [
+        (Extra::Pause, 0x13),
+        (Extra::CapsLock, 0x14),
+        (Extra::PrintScreen, 0x2C),
+        (Extra::ScrollLock, 0x91),
+        (Extra::NumLock, 0x90),
+        (Extra::Menu, 0x5D),
+        (Extra::Numpad(0), 0x60),
+        (Extra::Numpad(1), 0x61),
+        (Extra::Numpad(2), 0x62),
+        (Extra::Numpad(3), 0x63),
+        (Extra::Numpad(4), 0x64),
+        (Extra::Numpad(5), 0x65),
+        (Extra::Numpad(6), 0x66),
+        (Extra::Numpad(7), 0x67),
+        (Extra::Numpad(8), 0x68),
+        (Extra::Numpad(9), 0x69),
+        (Extra::NumpadMultiply, 0x6A),
+        (Extra::NumpadAdd, 0x6B),
+        (Extra::NumpadSubtract, 0x6D),
+        (Extra::NumpadDecimal, 0x6E),
+        (Extra::NumpadDivide, 0x6F),
+        (Extra::Clear, 0x0C),
+        (Extra::Help, 0x2F),
+        (Extra::Select, 0x29),
+        (Extra::Execute, 0x2B),
+        (Extra::Sleep, 0x5F),
+        (Extra::BrowserForward, 0xA7),
+        (Extra::BrowserRefresh, 0xA8),
+        (Extra::BrowserStop, 0xA9),
+        (Extra::BrowserSearch, 0xAA),
+        (Extra::BrowserFavorites, 0xAB),
+        (Extra::BrowserHome, 0xAC),
+        (Extra::VolumeMute, 0xAD),
+        (Extra::VolumeDown, 0xAE),
+        (Extra::VolumeUp, 0xAF),
+        (Extra::MediaNext, 0xB0),
+        (Extra::MediaPrevious, 0xB1),
+        (Extra::MediaStop, 0xB2),
+        (Extra::MediaPlayPause, 0xB3),
+        (Extra::LaunchMail, 0xB4),
+        (Extra::LaunchMedia, 0xB5),
+        (Extra::LaunchApp1, 0xB6),
+        (Extra::LaunchApp2, 0xB7),
+        (Extra::Convert, 0x1C),
+        (Extra::NonConvert, 0x1D),
+        (Extra::Kana, 0x15),
+        (Extra::Kanji, 0x19),
+    ];
+
+    /// Its name in shortcut text.
+    pub fn name(self) -> String {
+        match self {
+            Extra::Numpad(n) => format!("Numpad{n}"),
+            other => format!("{other:?}"),
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Extra> {
+        let lower = name.to_ascii_lowercase();
+        Extra::ALL
+            .iter()
+            .map(|(e, _)| *e)
+            .find(|e| e.name().to_ascii_lowercase() == lower)
+    }
+
+    /// The key egui reports for it too (the keypad's digits and signs), so
+    /// a shortcut on the keypad key does not also run the plain key's.
+    pub fn twin(self) -> Option<Key> {
+        Some(match self {
+            Extra::Numpad(n) => Key::from_name(&n.to_string())?,
+            Extra::NumpadAdd => Key::Plus,
+            Extra::NumpadSubtract => Key::Minus,
+            Extra::NumpadDecimal => Key::Period,
+            Extra::NumpadDivide => Key::Slash,
+            _ => return None,
+        })
+    }
+}
+
+/// Shift, Ctrl, Alt or the Windows (Super) key pressed and released with
+/// no other key between.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tap {
+    LShift,
+    RShift,
+    LCtrl,
+    RCtrl,
+    LAlt,
+    RAlt,
+    LWin,
+    RWin,
+}
+
+impl Tap {
+    pub const ALL: [Tap; 8] = [
+        Tap::LShift,
+        Tap::RShift,
+        Tap::LCtrl,
+        Tap::RCtrl,
+        Tap::LAlt,
+        Tap::RAlt,
+        Tap::LWin,
+        Tap::RWin,
+    ];
+
+    pub fn name(self) -> String {
+        format!("{self:?}")
+    }
+
+    pub fn from_name(name: &str) -> Option<Tap> {
+        let lower = name.to_ascii_lowercase();
+        Tap::ALL
+            .into_iter()
+            .find(|t| t.name().to_ascii_lowercase() == lower)
+    }
+
+    /// The tap of a modifier key egui reports.
+    pub fn of(key: Key) -> Option<Tap> {
+        Some(match key {
+            Key::ShiftLeft => Tap::LShift,
+            Key::ShiftRight => Tap::RShift,
+            Key::ControlLeft => Tap::LCtrl,
+            Key::ControlRight => Tap::RCtrl,
+            Key::AltLeft => Tap::LAlt,
+            Key::AltRight => Tap::RAlt,
+            Key::SuperLeft => Tap::LWin,
+            Key::SuperRight => Tap::RWin,
+            _ => return None,
+        })
+    }
+
+    /// The modifiers without the tapped key's own (holding Ctrl and
+    /// tapping Shift is Ctrl+LShift).
+    pub fn without_own(self, mut mods: Modifiers) -> Modifiers {
+        match self {
+            Tap::LShift | Tap::RShift => mods.shift = false,
+            Tap::LCtrl | Tap::RCtrl => {
+                mods.ctrl = false;
+                mods.command = false;
+            }
+            Tap::LAlt | Tap::RAlt => mods.alt = false,
+            Tap::LWin | Tap::RWin => mods.mac_cmd = false,
+        }
+        mods
+    }
+}
+
+/// Any key a shortcut can end with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Code {
+    Key(Key),
+    Extra(Extra),
+    Tap(Tap),
+}
+
+impl Code {
+    pub fn name(self) -> String {
+        match self {
+            Code::Key(k) => key_name(k),
+            Code::Extra(e) => e.name(),
+            Code::Tap(t) => t.name(),
+        }
+    }
+}
 
 /// The name a key goes by in shortcut text.
 pub fn key_name(key: Key) -> String {
@@ -39,6 +258,11 @@ fn key_from_name(name: &str) -> Option<Key> {
         "Right" => Key::ArrowRight,
         "Up" => Key::ArrowUp,
         "Down" => Key::ArrowDown,
+        // Keypad keys and modifier taps are not the keys egui would
+        // read for those names ("Numpad1" is not "1").
+        other if Extra::from_name(other).is_some() || Tap::from_name(other).is_some() => {
+            return None
+        }
         other => {
             return Key::from_name(other).or_else(|| Key::from_name(&other.to_ascii_uppercase()))
         }
@@ -47,6 +271,11 @@ fn key_from_name(name: &str) -> Option<Key> {
 
 /// Shortcut text: Ctrl, Alt and Shift in that order, then the key.
 pub fn format(mods: Modifiers, key: Key) -> String {
+    format_code(mods, Code::Key(key))
+}
+
+/// Shortcut text for any key.
+pub fn format_code(mods: Modifiers, code: Code) -> String {
     let mut s = String::new();
     if mods.command || mods.ctrl {
         s.push_str("Ctrl+");
@@ -57,12 +286,21 @@ pub fn format(mods: Modifiers, key: Key) -> String {
     if mods.shift {
         s.push_str("Shift+");
     }
-    s.push_str(&key_name(key));
+    s.push_str(&code.name());
     s
 }
 
-/// The modifiers and key of shortcut text; `None` when it names no key.
+/// The modifiers and key of shortcut text; `None` when it names no key
+/// egui reports (see [`parse_code`] for every key).
 pub fn parse(text: &str) -> Option<(Modifiers, Key)> {
+    match parse_code(text)? {
+        (m, Code::Key(k)) => Some((m, k)),
+        _ => None,
+    }
+}
+
+/// The modifiers and key of shortcut text, any key.
+pub fn parse_code(text: &str) -> Option<(Modifiers, Code)> {
     let text = text.trim();
     if text.is_empty() {
         return None;
@@ -88,12 +326,20 @@ pub fn parse(text: &str) -> Option<(Modifiers, Key)> {
             _ => return None,
         }
     }
-    Some((mods, key_from_name(key_part.trim())?))
+    let name = key_part.trim();
+    let code = match key_from_name(name) {
+        Some(k) => Code::Key(k),
+        None => match Extra::from_name(name) {
+            Some(e) => Code::Extra(e),
+            None => Code::Tap(Tap::from_name(name)?),
+        },
+    };
+    Some((mods, code))
 }
 
 /// Whether two shortcut texts name the same keys.
 pub fn same(a: &str, b: &str) -> bool {
-    match (parse(a), parse(b)) {
+    match (parse_code(a), parse_code(b)) {
         (Some((ma, ka)), Some((mb, kb))) => {
             ka == kb
                 && (ma.command || ma.ctrl) == (mb.command || mb.ctrl)
@@ -102,6 +348,14 @@ pub fn same(a: &str, b: &str) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether the user gave `label` (such as "Ctrl+Shift+E") to a command
+/// or tool other than `own` (#5049): a built-in key the user has handed
+/// to something else then leaves its built-in command alone.
+pub fn taken_by_other(user: &[(String, String)], label: &str, own: &str) -> bool {
+    user.iter()
+        .any(|(k, v)| k != own && !v.is_empty() && same(v, label))
 }
 
 /// The keys that run `id` (a menu command's key or a tool's id): the
@@ -119,6 +373,36 @@ pub fn keys_for(user: &[(String, String)], id: &str, built_in: Option<&str>) -> 
     mine.filter(|(_, v)| !v.is_empty())
         .map(|(_, v)| v.clone())
         .collect()
+}
+
+/// The keys Options > Customization > Commands > "Ctrl+W closes the
+/// drawing, Ctrl+Q exits" gives (#5853), as the user's own: Close Window
+/// on Ctrl+W (Ctrl+F4 kept), Exit on Ctrl+Q (Alt+F4 kept), and the
+/// commands those keys ran on keys of their own, Refresh Window on Ctrl+F5
+/// and Convert to Curves on Alt+Shift+C.
+pub const CLOSE_QUIT_KEYS: &[(&str, &str)] = &[
+    ("menu.window.close_window", "Ctrl+W"),
+    ("menu.window.close_window", "Ctrl+F4"),
+    ("menu.file.exit", "Ctrl+Q"),
+    ("menu.file.exit", "Alt+F4"),
+    ("menu.window.refresh_window", "Ctrl+F5"),
+    ("menu.object.convert_to_curves", "Alt+Shift+C"),
+];
+
+/// Add [`CLOSE_QUIT_KEYS`] to the user's keys (`on`), or take them away
+/// again, leaving every other key of the user's as it was (#5853).
+pub fn set_close_quit_keys(user: &mut Vec<(String, String)>, on: bool) {
+    let ours = |k: &str, v: &str| {
+        CLOSE_QUIT_KEYS
+            .iter()
+            .any(|(id, key)| *id == k && same(key, v))
+    };
+    user.retain(|(k, v)| !ours(k, v));
+    if on {
+        for (id, key) in CLOSE_QUIT_KEYS {
+            user.push((id.to_string(), key.to_string()));
+        }
+    }
 }
 
 /// The editor's shortcuts a browser may keep for itself (#1409), with the
@@ -180,11 +464,6 @@ pub fn web_keys() -> bool {
     crate::files::WEB
 }
 
-#[cfg(test)]
-pub fn set_web_keys_for_test(on: bool) {
-    WEB_KEYS_FOR_TEST.with(|w| w.set(on));
-}
-
 /// The Command keys macOS keeps for itself (#1409), in shortcut text
 /// (`Ctrl` is the Command key there): Quit and Log Out (Command+Q,
 /// Command+Shift+Q), Hide and Hide Others (Command+H, Command+Option+H),
@@ -234,23 +513,23 @@ const EXIT_KEY: &str = "Alt+F4";
 
 #[cfg(test)]
 thread_local! {
-    /// Tests switch the macOS desktop app's shortcuts on elsewhere.
-    static MAC_KEYS_FOR_TEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Tests can choose either desktop shortcut scheme on any host.
+    static MAC_KEYS_FOR_TEST: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
 /// Whether the macOS desktop app's shortcuts apply: in the desktop build
 /// for macOS, and in tests that ask for them.
 pub fn mac_keys() -> bool {
     #[cfg(test)]
-    if MAC_KEYS_FOR_TEST.with(|w| w.get()) {
-        return true;
+    if let Some(on) = MAC_KEYS_FOR_TEST.with(|w| w.get()) {
+        return on;
     }
     cfg!(target_os = "macos") && !crate::files::WEB
 }
 
 #[cfg(test)]
 pub fn set_mac_keys_for_test(on: bool) {
-    MAC_KEYS_FOR_TEST.with(|w| w.set(on));
+    MAC_KEYS_FOR_TEST.with(|w| w.set(Some(on)));
 }
 
 /// Whether `shortcut` is one of the Command keys macOS keeps
@@ -297,13 +576,33 @@ pub fn shown(shortcut: String) -> String {
             .map(str::to_string)
             .unwrap_or(shortcut);
     }
-    mac_shown(shortcut)
+    display(mac_shown(shortcut))
+}
+
+/// Label of an already resolved binding. On the Mac, the stored Ctrl
+/// means Command. Use the key names supported by the bundled UI fonts.
+/// The label is for display only; settings and key matching use the
+/// original shortcut text.
+pub fn display(shortcut: String) -> String {
+    if web_keys() || !mac_keys() {
+        return shortcut;
+    }
+    let Some((mods, key)) = parse(&shortcut) else {
+        return shortcut;
+    };
+    let names = egui::ModifierNames::NAMES;
+    let mut label = names.format(&mods, true);
+    if !label.is_empty() {
+        label.push_str(names.concat);
+    }
+    label.push_str(&key_name(key));
+    label
 }
 
 /// The key a command's built-in `shortcut` stands for in the macOS
 /// desktop app: the alternative of a key macOS keeps, Exit's Command+Q
 /// ([`MAC_QUIT`]), else `shortcut` itself. Other builds keep `shortcut`.
-/// The menus and Options > Customization > Commands show it there.
+/// This still uses the stored shortcut notation for key matching.
 pub fn mac_shown(shortcut: String) -> String {
     if !mac_keys() {
         return shortcut;
@@ -318,8 +617,8 @@ pub fn mac_shown(shortcut: String) -> String {
 
 /// A tip that names its shortcut in brackets ("New (Ctrl+N)", "(Ctrl+Q
 /// converts to curves)"): in the browser version the alternative of a
-/// key the browser keeps takes its place ("New (Alt+Shift+N)"), in the
-/// macOS desktop app the alternative of a key macOS keeps.
+/// key the browser keeps takes its place ("New (Alt+Shift+N)"). The
+/// macOS desktop app shows the resolved key with Mac modifier names.
 pub fn shown_in(text: String) -> String {
     let swap = |t: String, k: &str, alt: &str| {
         t.replace(&format!("({k})"), &format!("({alt})"))
@@ -331,33 +630,29 @@ pub fn shown_in(text: String) -> String {
             None => t,
         });
     }
-    if mac_keys() {
-        let text = swap(text, EXIT_KEY, MAC_QUIT);
-        return MAC_KEYS.iter().fold(text, |t, (k, alt)| swap(t, k, alt));
+    if !mac_keys() {
+        return text;
     }
-    text
-}
-
-/// The browser's keys and their alternatives as the Options notice lists
-/// them: "Ctrl+N: Alt+Shift+N, ...", with the digits in one entry.
-pub fn browser_keys_list() -> String {
-    let mut out: Vec<String> = Vec::new();
-    let mut digits = false;
-    for (k, alt) in BROWSER_KEYS {
-        let Some(alt) = alt else { continue };
-        let digit = k
-            .strip_prefix("Ctrl+")
-            .is_some_and(|d| d.chars().all(|c| c.is_ascii_digit()));
-        if digit {
-            if !digits {
-                out.push("Ctrl+0..9: Alt+Shift+0..9".into());
-                digits = true;
-            }
-            continue;
+    let mut parts = text.split('(');
+    let mut label = String::with_capacity(text.len());
+    label.push_str(parts.next().unwrap_or_default());
+    for part in parts {
+        label.push('(');
+        let end = part
+            .find(|c: char| c == ')' || c.is_whitespace())
+            .unwrap_or(part.len());
+        let (key, tail) = part.split_at(end);
+        if let Some(rest) = key.strip_prefix("Strg+") {
+            // German toolbar titles name Ctrl as Strg.
+            label.push_str(&shown(format!("Ctrl+{rest}")));
+        } else if key.contains('+') {
+            label.push_str(&shown(key.to_string()));
+        } else {
+            label.push_str(key);
         }
-        out.push(format!("{k}: {alt}"));
+        label.push_str(tail);
     }
-    out.join(", ")
+    label
 }
 
 /// The editor shortcut a key press stands for in the browser version: the
@@ -408,24 +703,53 @@ pub fn is_modifier(key: Key) -> bool {
     )
 }
 
-/// Whether a key press can be a shortcut: not a modifier alone, and not
-/// a key that edits text, moves focus or closes dialogs without Ctrl or
-/// Alt. In the macOS desktop app the Command keys macOS keeps are no
-/// shortcut either: they would never reach the window (#1409).
-pub fn allowed(mods: Modifiers, key: Key) -> bool {
-    let bare = !(mods.command || mods.ctrl || mods.alt);
+/// Whether a key press can be a shortcut: every key can, Esc, Tab,
+/// Enter, Backspace and Space alone too. A modifier's press is not one
+/// (it waits for the key it modifies); its tap alone is ([`Tap`]).
+pub fn allowed(_mods: Modifiers, key: Key) -> bool {
     !is_modifier(key)
-        && !mac_kept_press(key, mods)
-        && !(bare
-            && matches!(
-                key,
-                Key::Escape | Key::Tab | Key::Enter | Key::Backspace | Key::Space
-            ))
+}
+
+/// [`allowed`], and with Options > Space can be a shortcut on
+/// (`space`), plain Space and Shift+Space too (D#5056).
+pub fn allowed_with(mods: Modifiers, key: Key, space: bool) -> bool {
+    allowed(mods, key) || (space && key == Key::Space && !(mods.command || mods.ctrl || mods.alt))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #5853: the option gives Ctrl+W to Close Window and Ctrl+Q to Exit,
+    /// keeps their old keys, moves Refresh Window and Convert to Curves,
+    /// and turned off leaves the user's other keys as they were.
+    #[test]
+    fn close_quit_keys_come_and_go() {
+        let mine = ("menu.file.export".to_string(), "Ctrl+Shift+X".to_string());
+        let mut user = vec![mine.clone()];
+        set_close_quit_keys(&mut user, true);
+        assert_eq!(
+            keys_for(&user, "menu.window.close_window", Some("Ctrl+F4")),
+            vec!["Ctrl+W", "Ctrl+F4"]
+        );
+        assert_eq!(
+            keys_for(&user, "menu.file.exit", Some("Alt+F4")),
+            vec!["Ctrl+Q", "Alt+F4"]
+        );
+        assert_eq!(
+            keys_for(&user, "menu.window.refresh_window", Some("Ctrl+W")),
+            vec!["Ctrl+F5"]
+        );
+        assert_eq!(
+            keys_for(&user, "menu.object.convert_to_curves", Some("Ctrl+Q")),
+            vec!["Alt+Shift+C"]
+        );
+        // Twice on adds nothing twice.
+        set_close_quit_keys(&mut user, true);
+        assert_eq!(user.len(), CLOSE_QUIT_KEYS.len() + 1);
+        set_close_quit_keys(&mut user, false);
+        assert_eq!(user, vec![mine]);
+    }
 
     #[test]
     fn shortcut_text_round_trips() {
@@ -452,7 +776,8 @@ mod tests {
         assert!(
             parse("Hyper+E").is_none() && parse("").is_none() && parse("Ctrl+Nothing").is_none()
         );
-        assert!(!allowed(Modifiers::NONE, Key::Escape));
+        // Every key, Esc and Space alone too.
+        assert!(allowed(Modifiers::NONE, Key::Escape) && allowed(Modifiers::NONE, Key::Space));
         assert!(allowed(Modifiers::COMMAND, Key::Enter) && allowed(Modifiers::NONE, Key::F9));
         assert!(
             !allowed(Modifiers::ALT, Key::AltLeft)
@@ -460,87 +785,42 @@ mod tests {
         );
     }
 
-    /// Whether `shortcut` may stay with the browser in the browser version.
-    fn browser_keeps(shortcut: &str) -> bool {
-        BROWSER_KEYS.iter().any(|(k, _)| same(k, shortcut))
+    #[test]
+    fn keys_egui_does_not_report_and_taps_are_shortcuts_too() {
+        for text in [
+            "Pause",
+            "Ctrl+PrintScreen",
+            "Numpad7",
+            "Alt+NumpadAdd",
+            "VolumeUp",
+            "MediaPlayPause",
+            "LShift",
+            "Ctrl+RAlt",
+            "LWin",
+            "Shift+ScrollLock",
+        ] {
+            let (m, c) = parse_code(text).expect(text);
+            assert_eq!(format_code(m, c), text);
+        }
+        // The keypad's 1 is not the 1 above the letters.
+        assert!(parse("Numpad1").is_none());
+        assert_eq!(
+            parse_code("Numpad1").map(|x| x.1),
+            Some(Code::Extra(Extra::Numpad(1)))
+        );
+        assert!(!same("Numpad1", "1") && same("numpad1", "Numpad1"));
+        assert!(same("lshift", "LShift") && !same("LShift", "RShift"));
+        assert_eq!(Extra::Numpad(4).twin(), Some(Key::Num4));
+        assert_eq!(Extra::NumpadAdd.twin(), Some(Key::Plus));
+        assert_eq!(Extra::Pause.twin(), None);
+        assert_eq!(
+            Tap::LCtrl.without_own(Modifiers::COMMAND | Modifiers::SHIFT),
+            Modifiers::SHIFT
+        );
+        // Every extra key's name reads back.
+        for (e, _) in Extra::ALL {
+            assert_eq!(Extra::from_name(&e.name()), Some(e));
+        }
     }
 
-    /// #1409: the keys browsers keep map to the browser version's keys,
-    /// and those keys back to the command's own shortcut.
-    #[test]
-    fn browser_kept_keys_map_to_alternatives() {
-        assert_eq!(browser_alternative("Ctrl+N"), Some("Alt+Shift+N"));
-        assert_eq!(browser_alternative("ctrl+w"), Some("Ctrl+F5"));
-        assert_eq!(browser_alternative("Ctrl+PgUp"), Some("Alt+PgUp"));
-        assert_eq!(browser_alternative("Ctrl+PgDn"), Some("Alt+PgDn"));
-        assert_eq!(browser_alternative("Ctrl+F4"), Some("Alt+Shift+W"));
-        assert_eq!(browser_alternative("Ctrl+3"), Some("Alt+Shift+3"));
-        // Exit needs none (close the tab); keys the page keeps need none.
-        assert!(browser_keeps("Alt+F4") && browser_alternative("Alt+F4").is_none());
-        for k in [
-            "Ctrl+E",
-            "Ctrl+R",
-            "F5",
-            "Ctrl+Home",
-            "Shift+PgUp",
-            "Ctrl+Shift+N",
-        ] {
-            assert!(!browser_keeps(k) && browser_alternative(k).is_none(), "{k}");
-        }
-        // Each alternative is given once and keeps none of the taken keys.
-        let alts: Vec<&str> = BROWSER_KEYS.iter().filter_map(|(_, a)| *a).collect();
-        for (i, a) in alts.iter().enumerate() {
-            assert!(parse(a).is_some(), "{a}");
-            assert!(!browser_keeps(a), "{a}");
-            assert!(!alts[..i].iter().any(|b| same(a, b)), "{a}");
-        }
-        // Pressed in the browser, the alternative stands for the key the
-        // browser keeps; the digits by their physical key (Shift+1 is `!`
-        // on many layouts).
-        assert_eq!(
-            browser_key_for(Key::PageUp, None, Modifiers::ALT),
-            Some((Modifiers::COMMAND, Key::PageUp))
-        );
-        assert_eq!(
-            browser_key_for(Key::N, Some(Key::N), Modifiers::ALT | Modifiers::SHIFT),
-            Some((Modifiers::COMMAND, Key::N))
-        );
-        assert_eq!(
-            browser_key_for(Key::F5, None, Modifiers::COMMAND),
-            Some((Modifiers::COMMAND, Key::W))
-        );
-        assert_eq!(
-            browser_key_for(
-                Key::Exclamationmark,
-                Some(Key::Num1),
-                Modifiers::ALT | Modifiers::SHIFT
-            ),
-            Some((Modifiers::COMMAND, Key::Num1))
-        );
-        assert_eq!(browser_key_for(Key::PageUp, None, Modifiers::COMMAND), None);
-        assert_eq!(browser_key_for(Key::E, None, Modifiers::ALT), None);
-        // The menus show the alternative in the browser version only.
-        set_web_keys_for_test(false);
-        assert_eq!(shown("Ctrl+PgUp".into()), "Ctrl+PgUp");
-        set_web_keys_for_test(true);
-        assert_eq!(shown("Ctrl+PgUp".into()), "Alt+PgUp");
-        assert_eq!(shown("Alt+F4".into()), "Alt+F4");
-        assert_eq!(shown("Ctrl+E".into()), "Ctrl+E");
-        assert_eq!(shown_in("New (Ctrl+N)".into()), "New (Alt+Shift+N)");
-        assert_eq!(
-            shown_in("Edit Text (Ctrl+Shift+T)".into()),
-            "Edit Text (Alt+Shift+T)"
-        );
-        assert_eq!(shown_in("Text (Ctrl+T)".into()), "Text (Alt+Shift+X)");
-        assert_eq!(shown_in("Export (Ctrl+E)".into()), "Export (Ctrl+E)");
-        set_web_keys_for_test(false);
-        assert_eq!(shown_in("New (Ctrl+N)".into()), "New (Ctrl+N)");
-        assert_eq!(
-            browser_keys_list(),
-            "Ctrl+N: Alt+Shift+N, Ctrl+T: Alt+Shift+X, Ctrl+Shift+T: Alt+Shift+T, \
-             Ctrl+W: Ctrl+F5, Ctrl+F4: Alt+Shift+W, Ctrl+PgUp: Alt+PgUp, \
-             Ctrl+PgDn: Alt+PgDn, Ctrl+Q: Alt+Shift+C, Ctrl+Shift+Q: Alt+Shift+Q, \
-             Ctrl+0..9: Alt+Shift+0..9"
-        );
-    }
 }

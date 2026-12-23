@@ -9,10 +9,10 @@ an SVG copied from a web page can become editable shapes or a picture.
 
 ## To paste in another form {#paste-as}
 
-1. Copy something, in TraceDraw or in another program.
+1. Copy something, in CD Draw or in another program.
 2. Choose [[menu.edit > menu.edit.paste_special]].
 3. Under [[dialog.paste_as]], choose one of the forms the clipboard offers:
-   - [[dialog.paste_objects]]: objects copied in TraceDraw, as they were;
+   - [[dialog.paste_objects]]: objects copied in CD Draw, as they were;
    - [[dialog.paste_svg]]: SVG text, turned into shapes you can edit;
    - [[dialog.paste_bitmap]]: an image, as a bitmap;
    - [[dialog.paste_text]]: plain text, as a line of text.
@@ -27,8 +27,8 @@ in the middle of the window.
 
 On Windows, copy and paste also work with CorelDRAW in both directions.
 Objects copied in CorelDRAW paste as objects, with their colors, outlines,
-text and fonts: TraceDraw reads the copy data CorelDRAW leaves on the
+text and fonts: CD Draw reads the copy data CorelDRAW leaves on the
 clipboard when it is CMX or CDR data, and otherwise the metafile or PDF
-copy beside it. Objects copied in TraceDraw go to the clipboard as an
+copy beside it. Objects copied in CD Draw go to the clipboard as an
 enhanced metafile and a PDF, as well as SVG, so CorelDRAW and office
 programs paste them as objects too.

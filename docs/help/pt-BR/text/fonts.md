@@ -2,7 +2,7 @@
 
 > *Tradução automática: esta página pode estar atrasada em relação à versão em inglês.*
 
-O TraceDraw usa as fontes instaladas no seu computador, as fontes que você
+O CD Draw usa as fontes instaladas no seu computador, as fontes que você
 acrescenta no Gerenciador de fontes e as fontes que vêm com um desenho. Esta
 página explica os painéis e a caixa de diálogo para trabalhar com fontes e
 caracteres especiais.
@@ -79,7 +79,7 @@ um só arquivo. Para defini-los no texto:
 Soltar o controle, ou digitar um valor, guarda o valor em um passo de
 desfazer. **Eixos padrão** remove os valores. Eles são salvos em arquivos
 `.tdraw` e desenhados em exportações e PDFs; um peso definido assim substitui
-o negrito que o TraceDraw desenharia.
+o negrito que o CD Draw desenharia.
 
 ## Fontes ausentes {#missing}
 
@@ -163,9 +163,15 @@ Para usar o Gerenciador de fontes:
   sem instalar uma a uma; remover a pasta as tira de novo (fontes instaladas
   por conta própria ficam). **Acrescentar fonte** instala um arquivo de uma
   vez.
-- **Instalar** torna as fontes escolhidas disponíveis no TraceDraw, agora e a
+- **Instalar** torna as fontes escolhidas disponíveis no CD Draw, agora e a
   cada início. **Desinstalar** as remove; as fontes do próprio sistema são
   protegidas.
+- No menu **Fonte** ou no menu do botão direito,
+  [[font_manager.install_user]] copia as fontes escolhidas para a sua própria
+  pasta de fontes do sistema, e [[font_manager.install_all_users]] para a do
+  computador, para todos (o sistema pede permissão de administrador quando
+  necessário). Todos os programas podem usá-las então, e elas continuam
+  instaladas nas atualizações do TraceDraw.
 - **Acrescentar à coleção** e **Remover da coleção** organizam as fontes;
   arraste fontes até Favoritas ou uma coleção para acrescentá-las.
 - Clique duas vezes em uma fonte instalada, ou escolha **Usar no desenho**, para
@@ -175,5 +181,4 @@ Para usar o Gerenciador de fontes:
   glifos, as escritas e os recursos da fonte que você clicou.
 
 As fontes que o desenho usa e que não estão instaladas aparecem em laranja
-acima dos cartões. Na versão para navegador, **Acrescentar fonte** carrega um
-arquivo de fonte só para a sessão.
+acima dos cartões.

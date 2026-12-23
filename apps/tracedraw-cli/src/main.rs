@@ -80,6 +80,25 @@ fn mutate(data: &[u8], seed: u64) -> Vec<u8> {
     v
 }
 
+/// The picture kept at the start of the `.tdraw` file `input`, as a PNG
+/// file with its long side `size` pixels; `None` when the file has none
+/// or it is smaller than asked. Only the start of the file is read.
+fn stored_thumbnail(input: &str, size: u32) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut head = Vec::new();
+    std::fs::File::open(input)
+        .ok()?
+        .take(tracedraw_core::document::PREVIEW_HEAD_BYTES as u64)
+        .read_to_end(&mut head)
+        .ok()?;
+    let picture = tracedraw_core::file_preview::stored_picture(&head)?;
+    if size > picture.0.max(picture.1) {
+        return None;
+    }
+    let (w, h, rgba) = tracedraw_core::file_preview::fitted(&picture, size);
+    tracedraw_core::bitmap_warp::encode_rgba(w, h, &rgba)
+}
+
 fn usage() -> ExitCode {
     eprintln!("usage:\n  tracedraw-cli inspect <file.cdr> [chunk id]\n  tracedraw-cli info <file.cdr|file.cmx|file.tdraw> [--unknown]\n  tracedraw-cli check <file.cdr>   findings of a written file (curves, boxes, ids, text, references)\n  tracedraw-cli icc <profile.icc>\n  tracedraw-cli thumbnail <file> <out.png> [size]   the first page as a picture, for file managers\n  tracedraw-cli stress <file> [iterations]   mutation test of the file's reader\n  tracedraw-cli convert <in.cdr|in.cmx|in.tdraw|in.svg|in.pdf|in.ai|in.eps|in.ps|in.prn|in.dxf|in.psd|in.emf|in.wmf|in.plt|in.txt|in.rtf|in.docx> <out.svg|out.pdf|out.eps|out.ps|out.prn|out.dxf|out.emf|out.wmf|out.plt|out.psd|out.html|out.png|out.tdraw|out.cdr>");
     ExitCode::from(2)
@@ -332,9 +351,21 @@ fn read_document(
     if lower.ends_with(".cdr")
         || lower.ends_with(".cdt")
         || lower.ends_with(".cdrt")
+        || lower.ends_with(".csl")
         || lower.ends_with(".cmx")
     {
-        tracedraw_cdr::open(path)
+        #[cfg(all(
+            target_pointer_width = "64",
+            any(target_os = "linux", target_os = "macos", windows)
+        ))]
+        let store =
+            Some(tracedraw_io::scratch_stream::store as tracedraw_cdr::container::StoreStream);
+        #[cfg(not(all(
+            target_pointer_width = "64",
+            any(target_os = "linux", target_os = "macos", windows)
+        )))]
+        let store = None;
+        tracedraw_cdr::open_with_storage(std::path::Path::new(path), false, store)
             .map(|(d, r)| (d, Some(r)))
             .map_err(|e| e.to_string())
     } else if lower.ends_with(".pdf")
@@ -748,6 +779,7 @@ fn main() -> ExitCode {
                     if lower.ends_with(".cdr")
                         || lower.ends_with(".cdt")
                         || lower.ends_with(".cdrt")
+                        || lower.ends_with(".csl")
                         || lower.ends_with(".cmx")
                     {
                         let _ = tracedraw_cdr::open_bytes(&m, "stress");
@@ -800,6 +832,18 @@ fn main() -> ExitCode {
                 .filter(|s| s.is_finite() && *s >= 16.0)
                 .unwrap_or(256.0)
                 .min(2048.0);
+            // The small picture a saved drawing carries at its start, when
+            // it is large enough: a drawing of hundreds of megabytes is
+            // not taken apart for its thumbnail (#1740).
+            if let Some(png) = stored_thumbnail(input, size as u32) {
+                return match std::fs::write(output, png) {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(e) => {
+                        eprintln!("{output}: {e}");
+                        ExitCode::FAILURE
+                    }
+                };
+            }
             let doc = match load(input) {
                 Ok((doc, _)) => doc,
                 Err(e) => {

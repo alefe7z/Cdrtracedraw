@@ -778,7 +778,7 @@ impl App {
     /// Start a drag at `at` (page space): on a handle, take it; on an
     /// object, distort it about `at`. False when there is nothing there.
     pub fn begin_distort(&mut self, at: Point) -> bool {
-        let tol = self.distort_pick_px() / self.view.zoom.max(1e-6) as f64;
+        let tol = self.distort_pick_px() / self.view.zoom().max(1e-6) as f64;
         let near = |p: Point| (p - at).hypot() <= tol;
         let handles = self.distortion_handles();
         // The centre first, then the slider (it can sit on the line's
@@ -878,7 +878,7 @@ impl App {
     /// shortest way round from its last angle (so whole turns count).
     fn turn_toward(&self, dd: &mut DistortDrag, p: Point) {
         let d = p - dd.start;
-        let tol = 2.0 / self.view.zoom.max(1e-6) as f64;
+        let tol = 2.0 / self.view.zoom().max(1e-6) as f64;
         if d.hypot() <= tol {
             return;
         }
@@ -902,7 +902,7 @@ impl App {
     /// pointer whichever way that was (#1442).
     fn stretch_twister_handle(&mut self, dd: &DistortDrag, p: Point) {
         let len = (p - dd.start).hypot();
-        let tol = 2.0 / self.view.zoom.max(1e-6) as f64;
+        let tol = 2.0 / self.view.zoom().max(1e-6) as f64;
         if !(len.is_finite() && len > tol) {
             return;
         }
@@ -936,7 +936,7 @@ impl App {
     /// The selected distortion whose handle line passes within the pick
     /// distance of `p`, away from its centre, slider and end.
     pub fn distortion_line_at(&self, p: Point) -> bool {
-        let near = self.distort_pick_px() / self.view.zoom.max(1e-6) as f64;
+        let near = self.distort_pick_px() / self.view.zoom().max(1e-6) as f64;
         let tol = self.line_pick_tol();
         let handles = self.distortion_handles();
         let on_handle = handles.iter().any(|h| {

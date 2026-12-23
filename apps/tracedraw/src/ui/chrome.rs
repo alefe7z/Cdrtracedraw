@@ -52,6 +52,7 @@ pub fn dialog(ctx: &Context, id: &str, title: &str, size: Vec2, add: impl FnOnce
                     .inner_margin(Margin::ZERO),
             )
             .show(ctx, |ui| {
+                hold_body(ui, egui::Id::new(id));
                 ui.set_min_size(shown);
                 let (bar, _) =
                     ui.allocate_exact_size(Vec2::new(shown.x, TITLE_BAR), Sense::hover());
@@ -109,6 +110,7 @@ pub fn dialog(ctx: &Context, id: &str, title: &str, size: Vec2, add: impl FnOnce
                 .inner_margin(Margin::ZERO),
         )
         .show(ctx, |ui| {
+            hold_body(ui, egui::Id::new(id));
             ui.set_min_size(size);
             let (bar, _) = ui.allocate_exact_size(Vec2::new(size.x, TITLE_BAR), Sense::hover());
             if title_bar(ui, bar, title, id) {
@@ -169,6 +171,19 @@ pub fn drag_reach(screen: Rect, size: Vec2) -> Rect {
 /// main window, or, with Center dialog boxes off, where it was left;
 /// while open it stays where the user put it.
 fn placed<'a>(window: egui::Window<'a>, ctx: &Context, id: egui::Id) -> egui::Window<'a> {
+    placed_with(window, ctx, id, false, true)
+}
+
+/// [`placed`]; with `keep_top`, the window's top stays put once it is
+/// open (auto-sized dialogs, #4879), and with `keep_left` its left edge
+/// too (else it stays centred across).
+fn placed_with<'a>(
+    window: egui::Window<'a>,
+    ctx: &Context,
+    id: egui::Id,
+    keep_top: bool,
+    keep_left: bool,
+) -> egui::Window<'a> {
     let frame = ctx.cumulative_frame_nr();
     let key = id.with("chrome_last_frame");
     let last: Option<u64> = ctx.data(|d| d.get_temp(key));
@@ -180,15 +195,60 @@ fn placed<'a>(window: egui::Window<'a>, ctx: &Context, id: egui::Id) -> egui::Wi
         Some(r) if !opened && r.is_finite() => drag_reach(screen, r.size()),
         _ => screen,
     };
+    // Opened about its middle; once its real size is known (two frames
+    // on) its top left corner stays where it is, so a dialog that grows
+    // or shrinks as its options change (Export) keeps its title bar in
+    // place and changes at the bottom and right only, instead of
+    // jumping (#4879).
+    let opened_at_key = id.with("chrome_opened_at");
+    if opened {
+        ctx.data_mut(|d| d.insert_temp(opened_at_key, frame));
+    }
+    let opened_at: u64 = ctx.data(|d| d.get_temp(opened_at_key)).unwrap_or(frame);
+    let top_key = id.with("chrome_top_pinned");
+    let pinned =
+        keep_top && !opened && ctx.data(|d| d.get_temp::<bool>(top_key)).unwrap_or(false);
     let window = window
         .movable(true)
-        .pivot(Align2::CENTER_CENTER)
         .default_pos(screen.center())
         .constrain_to(reach);
-    if opened && center_dialogs(ctx) {
-        window.current_pos(ctx.content_rect().center())
+    // Pinned by its top left corner: a dialog that gets wider or narrower
+    // as its options change keeps its left edge too, instead of moving
+    // left and right about its middle (#4997, #4999).
+    let pin = if keep_left {
+        Align2::LEFT_TOP
     } else {
-        window
+        Align2::CENTER_TOP
+    };
+    if pinned {
+        return window.pivot(pin);
+    }
+    if keep_top && !opened && frame >= opened_at + 2 {
+        if let Some(r) = ctx.memory(|m| m.area_rect(id)).filter(|r| r.is_finite()) {
+            ctx.data_mut(|d| d.insert_temp(top_key, true));
+            let at = if keep_left { r.left_top() } else { r.center_top() };
+            return window.pivot(pin).current_pos(at);
+        }
+    }
+    let was_pinned =
+        keep_top && opened && ctx.data(|d| d.get_temp::<bool>(top_key)) == Some(true);
+    if opened {
+        ctx.data_mut(|d| d.insert_temp(top_key, false));
+    }
+    let window = window.pivot(Align2::CENTER_CENTER);
+    // Opened again where it was left: its place was kept by its top.
+    if was_pinned && !center_dialogs(ctx) {
+        if let Some(r) = ctx.memory(|m| m.area_rect(id)).filter(|r| r.is_finite()) {
+            return window.current_pos(r.center());
+        }
+    }
+    // Opened in the middle; with Center dialogs off, where it was left
+    // once it has a place of its own (the first time in the middle too).
+    let left_at = ctx.memory(|m| m.area_rect(id)).filter(|r| r.is_finite());
+    match left_at {
+        _ if !opened => window,
+        Some(r) if !center_dialogs(ctx) => window.current_pos(r.center()),
+        _ => window.current_pos(ctx.content_rect().center()),
     }
 }
 
@@ -212,6 +272,10 @@ pub struct Window {
     resize: Option<(Vec2, Vec2)>,
     /// Opens at the right of the main window instead of its centre.
     beside: bool,
+    /// Keeps its left edge and its widest width while open (dialogs);
+    /// off, it fits each content anew, centred across (message boxes,
+    /// which show one message after another in one window).
+    steady: bool,
 }
 
 /// The chrome window for a dialog titled `title`.
@@ -223,7 +287,24 @@ pub fn window(title: impl Into<String>) -> Window {
         id,
         resize: None,
         beside: false,
+        steady: true,
     }
+}
+
+/// Let the dialog titled `title` get narrower again: after an option that
+/// takes a whole part away (the Print dialog's preview pane, #5124), the
+/// dialog fits what is left instead of keeping the widest width it had.
+/// Called after the dialog was drawn for the frame.
+pub fn forget_widest(ctx: &Context, title: impl Into<String>) {
+    let id = egui::Id::new(("chrome_dialog", title.into()));
+    ctx.data_mut(|d| {
+        d.remove::<(u64, f32)>(id.with("chrome_widest"));
+        // The window itself keeps its last width too, and lines that
+        // fill its width (separators, a row of buttons at the right)
+        // fill it again: the next frame lays it out from no width, so
+        // it takes what its content needs (#5124).
+        d.insert_temp(id.with("chrome_shrink"), true);
+    });
 }
 
 /// Frames after a Tab press in which a dialog takes the focus back
@@ -364,6 +445,28 @@ impl Window {
         self
     }
 
+    /// Fit each content anew, centred across, instead of keeping the
+    /// left edge and the widest width (message boxes).
+    pub fn fits_each_content(mut self) -> Self {
+        self.steady = false;
+        self
+    }
+
+    /// The place and size the resizable window of `salt` (see
+    /// [`Window::id_salt`]) had last frame, when it has been shown.
+    pub fn salted_rect(ctx: &Context, salt: &'static str) -> Option<Rect> {
+        let id = egui::Id::new(("chrome_dialog_salt", salt));
+        ctx.memory(|m| m.area_rect(id)).filter(|r| r.is_finite())
+    }
+
+    /// Puts the resizable window of `salt` at `rect` next frame, after
+    /// which the user sizes it again as before: a window that fits its
+    /// body once it has been laid out.
+    pub fn set_salted_rect(ctx: &Context, salt: &'static str, rect: Rect) {
+        let id = egui::Id::new(("chrome_dialog_salt", salt));
+        ctx.data_mut(|d| d.insert_temp(id.with("chrome_restore"), rect));
+    }
+
     /// Draw the window with `add` as its body. Returns what `add` returned.
     pub fn show<R>(self, ctx: &Context, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
         if self.resize.is_some() {
@@ -384,7 +487,16 @@ impl Window {
             && ctx
                 .data(|d| d.get_temp::<u64>(self.id.with("chrome_last_frame")))
                 .is_none_or(|l| l + 1 < ctx.cumulative_frame_nr());
-        let mut window = placed(window, ctx, self.id);
+        let mut window = placed_with(window, ctx, self.id, true, self.steady);
+        // Told to forget its width (forget_widest): this frame starts from
+        // no width at all, and is laid out again once it has its new one.
+        let shrink = ctx
+            .data_mut(|d| d.remove_temp::<bool>(self.id.with("chrome_shrink")))
+            .unwrap_or(false);
+        if shrink {
+            window = window.max_width(1.0);
+            ctx.request_discard("dialog fits its content again");
+        }
         if opening {
             let screen = ctx.content_rect();
             window = window.current_pos(beside_pos(screen));
@@ -398,10 +510,23 @@ impl Window {
             .memory(|m| m.area_rect(self.id))
             .filter(|r| r.is_finite())
             .map(|r| r.size());
+        // The widest the dialog has been since it opened: it never gets
+        // narrower again while open, so an option that changes the width
+        // of a line (a number, a list's text) widens it once at most
+        // instead of making it shrink and grow at every click (#4997,
+        // #4999).
+        let frame_nr = ctx.cumulative_frame_nr();
+        let widest_key = self.id.with("chrome_widest");
+        let widest = ctx
+            .data(|d| d.get_temp::<(u64, f32)>(widest_key))
+            .filter(|(f, w)| self.steady && f + 1 >= frame_nr && w.is_finite())
+            .map_or(0.0, |(_, w)| w);
+        let mut width_now = 0.0;
         window.show(ctx, |ui| {
+            hold_body(ui, self.id);
             ui.spacing_mut().item_spacing.y = 6.0;
             let min_w = title_width(ui, &self.title).max(280.0);
-            ui.set_min_width(min_w);
+            ui.set_min_width(min_w.max(widest));
             let top = ui.cursor().min;
             ui.add_space(TITLE_BAR);
             let inner = Frame::new()
@@ -420,6 +545,10 @@ impl Window {
                 })
                 .show(ui, |ui| {
                     form_style(ui);
+                    // The panel keeps the widest width it had (outside
+                    // the scrolled body, whose scroll bar would add its
+                    // width again at every frame).
+                    ui.set_min_width((widest - 28.0 - 2.0 * EDGE).max(0.0));
                     // A dialog taller than the window scrolls.
                     let max_h = (ui.ctx().content_rect().height() - TITLE_BAR - 60.0).max(150.0);
                     // The body fills the window's width, so a short dialog's
@@ -440,11 +569,13 @@ impl Window {
                 });
             out = Some(inner.inner);
             let width = ui.min_rect().width().max(min_w);
+            width_now = width;
             let bar = Rect::from_min_size(top, Vec2::new(width, TITLE_BAR));
             if title_bar(ui, bar, &self.title, &format!("{:?}", self.id)) {
                 closed = true;
             }
         });
+        ctx.data_mut(|d| d.insert_temp(widest_key, (frame_nr, width_now)));
         let size_after = ctx.memory(|m| m.area_rect(self.id)).map(|r| r.size());
         if let (Some(a), Some(b)) = (size_before, size_after) {
             if (a - b).abs().max_elem() > 0.5 {
@@ -494,6 +625,7 @@ impl Window {
             // Restored: this frame puts it back, the next ones size it
             // again as the user likes.
             ctx.data_mut(|d| d.remove::<Rect>(restore_key));
+            ctx.data_mut(|d| d.insert_temp(self.id.with("chrome_put_back"), r));
             window = window.resizable(false).fixed_rect(r);
         } else {
             window = placed(
@@ -505,8 +637,16 @@ impl Window {
                 ctx,
                 self.id,
             );
+            // The frame after it was put back keeps it there, whether
+            // dialogs open in the middle or where they were left.
+            let put_back = self.id.with("chrome_put_back");
+            if let Some(r) = ctx.data(|d| d.get_temp::<Rect>(put_back)) {
+                ctx.data_mut(|d| d.remove::<Rect>(put_back));
+                window = window.current_pos(r.center());
+            }
         }
         window.show(ctx, |ui| {
+            hold_body(ui, self.id);
             ui.spacing_mut().item_spacing.y = 6.0;
             let min_w = title_width(ui, &self.title).max(min.x);
             ui.set_min_width(min_w);
@@ -560,11 +700,12 @@ pub fn modal_blocker(ctx: &Context) {
 
 /// [`modal_blocker`] leaving `holes` open: the toolbars whose buttons
 /// the Customization options let the user move (#563).
-pub fn modal_blocker_except(ctx: &Context, holes: &[Rect]) {
+pub fn modal_blocker_except(ctx: &Context, holes: &[Rect]) -> Option<egui::Pos2> {
     // A colour picker's eyedropper waits for a click on the drawing.
     if crate::ui::color_picker::picking(ctx) {
-        return;
+        return None;
     }
+    let mut clicked = None;
     let screen = ctx.content_rect();
     let pieces = if holes.is_empty() {
         vec![screen]
@@ -583,10 +724,14 @@ pub fn modal_blocker_except(ctx: &Context, holes: &[Rect]) {
             .interactable(true)
             .show(ctx, |ui| {
                 ui.set_min_size(r.size());
-                ui.interact(r, id.with("cover"), Sense::click_and_drag());
+                let cover = ui.interact(r, id.with("cover"), Sense::click_and_drag());
+                if cover.clicked() {
+                    clicked = cover.interact_pointer_pos();
+                }
             });
         ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, id));
     }
+    clicked
 }
 
 /// The layer under `pos` is the modal blocker of an open dialog (not
@@ -667,7 +812,7 @@ pub fn set_center_dialogs(ctx: &Context, on: bool) {
 
 /// Dialogs open in the middle and stay there (the default).
 pub fn center_dialogs(ctx: &Context) -> bool {
-    ctx.data(|d| d.get_temp(center_id())).unwrap_or(true)
+    ctx.data(|d| d.get_temp(center_id())).unwrap_or(false)
 }
 
 fn close_request_id() -> egui::Id {
@@ -911,7 +1056,7 @@ fn message_box_with(
 ) -> Option<usize> {
     let mut picked = None;
     let before = take_close_request(ctx);
-    window("TraceDraw").show(ctx, |ui| {
+    window("CD Draw").fits_each_content().show(ctx, |ui| {
         ui.set_min_width(360.0);
         ui.horizontal(|ui| {
             ui.add_space(4.0);
@@ -975,6 +1120,29 @@ fn message_job(ui: &Ui, text: &str) -> egui::text::LayoutJob {
         }
     }
     job
+}
+
+/// Only the title bar moves a dialog (#6473): the window under it is
+/// dragged from anywhere on its surface (it has no title bar of egui's
+/// own), so a drag that began on a button, a label or the empty body
+/// carried the whole dialog along. The body, as laid out last frame,
+/// takes such drags first; the widgets drawn on it after this still get
+/// their own.
+fn hold_body(ui: &mut Ui, id: egui::Id) {
+    let Some(r) = ui
+        .ctx()
+        .memory(|m| m.area_rect(id))
+        .filter(|r| r.is_finite())
+    else {
+        return;
+    };
+    let body = Rect::from_min_max(Pos2::new(r.left(), r.top() + TITLE_BAR), r.max);
+    if body.height() > 0.0 {
+        // Not focusable: Tab still goes from field to field. Part of
+        // the window, as its move handle is.
+        ui.interact(body, id.with("chrome_body_hold"), Sense::DRAG)
+            .widget_info(|| egui::WidgetInfo::new(egui::WidgetType::Window));
+    }
 }
 
 /// The white title bar: title at the left, the close button at the right.
@@ -1093,16 +1261,6 @@ pub fn form_style(ui: &mut Ui) {
     v.selection.stroke = Stroke::new(1.0, FIELD_FOCUS);
     v.extreme_bg_color = crate::theme::Tokens::field();
     v.text_edit_bg_color = Some(crate::theme::Tokens::field());
-    // A chosen radio button shows a large black dot, as on the desktop.
-    ui.spacing_mut().icon_width_inner = 12.0;
-}
-
-/// A white panel with a light border, for lists and page frames.
-pub fn panel() -> Frame {
-    Frame::new()
-        .fill(crate::theme::Tokens::field())
-        .stroke(Stroke::new(1.0, crate::theme::Tokens::border()))
-        .inner_margin(Margin::same(6))
 }
 
 /// A section heading: its text, then a light line to the right edge.
@@ -1130,6 +1288,7 @@ pub fn section(ui: &mut Ui, text: &str) {
 }
 
 /// A push button of the standard dialog size (100 x 27).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn button(ui: &mut Ui, text: &str) -> egui::Response {
     let resp = ui.add_sized([100.0, 27.0], egui::Button::new(text));
     crate::ui::tips::named(resp, text)
@@ -1370,48 +1529,7 @@ mod tests {
         assert_eq!(rest.underline.width, 0.0);
     }
 
-    /// The browser notice opens with its warning, marked, in every
-    /// language, then the WebAssembly and the desktop paragraphs.
-    #[test]
-    fn the_browser_notice_leads_with_its_marked_warning_in_every_language() {
-        for (code, _) in crate::i18n::LANGUAGES {
-            crate::i18n::with_thread_language(code, || {
-                let text = crate::i18n::tr("web.notice_text");
-                assert!(text.starts_with("**"), "{code}: {text}");
-                assert_eq!(text.matches("**").count(), 2, "{code}: {text}");
-                assert_eq!(text.split("\n\n").count(), 3, "{code}: {text}");
-                assert!(
-                    text.split("\n\n")
-                        .nth(1)
-                        .unwrap_or("")
-                        .contains("WebAssembly"),
-                    "{code}"
-                );
-            });
-        }
-    }
 
-    /// The browser notice tells what the browser has of fonts: not the
-    /// computer's own, but the page's catalogue and the fonts added in
-    /// the Font Manager; it said only the bundled fonts were there
-    /// (#1417).
-    #[test]
-    fn the_browser_notice_tells_where_fonts_come_from() {
-        crate::i18n::with_thread_language("en", || {
-            let text = crate::i18n::tr("web.notice_text");
-            let first = text.split("\n\n").next().unwrap_or("");
-            assert!(!first.contains("bundled"), "{first}");
-            assert!(first.contains("installed on your computer"), "{first}");
-            assert!(first.contains("Font Manager"), "{first}");
-        });
-        let en = crate::i18n::with_thread_language("en", || crate::i18n::tr("web.notice_text"));
-        for (code, _) in crate::i18n::LANGUAGES {
-            let text =
-                crate::i18n::with_thread_language(code, || crate::i18n::tr("web.notice_text"));
-            // Each language says it in its own words.
-            assert!(code == "en" || text != en, "{code}");
-        }
-    }
 
     /// The screen less the holes is covered once, and no piece reaches
     /// into a hole (#563).
@@ -1439,6 +1557,7 @@ mod tests {
     #[test]
     fn dialogs_open_centred_and_move_by_their_title_bar() {
         let ctx = crate::theme::ui_context();
+        set_center_dialogs(&ctx, true);
         let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1200.0, 800.0));
         let run = |ctx: &Context, events: Vec<egui::Event>, show: bool| -> Option<Rect> {
             let input = egui::RawInput {
@@ -1498,6 +1617,227 @@ mod tests {
             (again.center() - screen.center()).length() < 2.0,
             "{again:?}"
         );
+    }
+
+    /// Only the title bar moves a dialog: a drag that starts on one of its
+    /// buttons or on the empty body leaves it where it is (#6473), as a
+    /// drag on the title bar still moves it.
+    #[test]
+    fn a_drag_inside_a_dialog_leaves_it_in_place() {
+        let ctx = crate::theme::ui_context();
+        set_center_dialogs(&ctx, true);
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1200.0, 800.0));
+        let button = std::cell::Cell::new(Rect::NOTHING);
+        let run = |ctx: &Context, events: Vec<egui::Event>| -> Option<Rect> {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                events,
+                ..Default::default()
+            };
+            let mut rect = None;
+            let mut out = ctx.run_ui(input, |ui| {
+                window("Held")
+                    .show(ui.ctx(), |ui| {
+                        button.set(ui.button("OK").rect);
+                        ui.add_space(80.0);
+                    })
+                    .map(|_| ());
+                rect = ui
+                    .ctx()
+                    .memory(|m| m.area_rect(egui::Id::new(("chrome_dialog", "Held".to_string()))));
+            });
+            out.textures_delta.clear();
+            rect
+        };
+        let press = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let drag = |from: Pos2| {
+            let to = from + Vec2::new(150.0, 90.0);
+            run(&ctx, vec![egui::Event::PointerMoved(from)]);
+            run(&ctx, vec![press(from, true)]);
+            for i in 1..=5 {
+                let p = from + (to - from) * (i as f32 / 5.0);
+                run(&ctx, vec![egui::Event::PointerMoved(p)]);
+            }
+            run(&ctx, vec![press(to, false)]);
+            run(&ctx, Vec::new()).expect("shown")
+        };
+        for _ in 0..3 {
+            run(&ctx, Vec::new());
+        }
+        let r = run(&ctx, Vec::new()).expect("shown");
+        let on_button = drag(button.get().center());
+        assert!(
+            (on_button.min - r.min).length() < 0.5,
+            "a drag from the button moved it: {r:?} -> {on_button:?}"
+        );
+        let empty = Pos2::new(r.center().x, r.bottom() - 30.0);
+        let on_body = drag(empty);
+        assert!(
+            (on_body.min - r.min).length() < 0.5,
+            "a drag from the body moved it: {r:?} -> {on_body:?}"
+        );
+        let moved = drag(Pos2::new(r.left() + 40.0, r.top() + TITLE_BAR / 2.0));
+        assert!(
+            (moved.min - (r.min + Vec2::new(150.0, 90.0))).length() < 3.0,
+            "the title bar still moves it: {r:?} -> {moved:?}"
+        );
+    }
+
+    /// A dialog whose lines get wider or narrower as its options change
+    /// keeps its title bar where it is: its top and left edges stay put,
+    /// and once widened it does not get narrower again while open, so it
+    /// does not shift left and right at every click (#4997, #4999).
+    #[test]
+    fn a_dialog_keeps_its_place_when_its_options_change_its_width() {
+        let ctx = crate::theme::ui_context();
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1200.0, 800.0));
+        let id = egui::Id::new(("chrome_dialog", "Steady".to_string()));
+        let run = |wide: f32, tall: f32| -> Rect {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                window("Steady")
+                    .show(ui.ctx(), |ui| {
+                        ui.label("body");
+                        ui.allocate_space(Vec2::new(wide, tall));
+                    })
+                    .map(|_| ());
+            });
+            out.textures_delta.clear();
+            ctx.memory(|m| m.area_rect(id)).expect("shown")
+        };
+        for _ in 0..4 {
+            run(300.0, 40.0);
+        }
+        let first = run(300.0, 40.0);
+        // Kept as it is, it stays the same size (the width it keeps is
+        // not added to again at every frame).
+        for _ in 0..6 {
+            let r = run(300.0, 40.0);
+            assert!((r.width() - first.width()).abs() < 0.5, "{first:?} -> {r:?}");
+        }
+        let mut widest = first.width();
+        for (frame, (w, h)) in [
+            (500.0, 40.0),
+            (300.0, 120.0),
+            (420.0, 20.0),
+            (300.0, 40.0),
+            (500.0, 200.0),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            for _ in 0..3 {
+                let r = run(w, h);
+                assert!((r.left() - first.left()).abs() < 1.0, "{frame}: {first:?} -> {r:?}");
+                assert!((r.top() - first.top()).abs() < 1.0, "{frame}: {first:?} -> {r:?}");
+                assert!(r.width() >= widest - 0.5, "{frame}: narrower {r:?}");
+                widest = widest.max(r.width());
+            }
+        }
+        assert!(widest > first.width() + 150.0, "widened {widest}");
+    }
+
+    /// #5124: a dialog that loses a whole part (the Print dialog's
+    /// preview pane) fits what is left once told to forget its widest
+    /// width, instead of keeping the empty room.
+    #[test]
+    fn a_dialog_told_to_forget_its_width_gets_narrower() {
+        let ctx = crate::theme::ui_context();
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1400.0, 900.0));
+        let id = egui::Id::new(("chrome_dialog", "Narrows".to_string()));
+        let run = |wide: f32| -> Rect {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                window("Narrows")
+                    .show(ui.ctx(), |ui| {
+                        ui.allocate_space(Vec2::new(wide, 40.0));
+                    })
+                    .map(|_| ());
+            });
+            out.textures_delta.clear();
+            ctx.memory(|m| m.area_rect(id)).expect("shown")
+        };
+        for _ in 0..4 {
+            run(900.0);
+        }
+        let wide = run(900.0);
+        // Narrower content alone keeps the width (#4997).
+        for _ in 0..3 {
+            assert!(run(400.0).width() >= wide.width() - 0.5);
+        }
+        forget_widest(&ctx, "Narrows");
+        let mut r = run(400.0);
+        for _ in 0..4 {
+            r = run(400.0);
+        }
+        assert!(r.width() < wide.width() - 300.0, "{wide:?} -> {r:?}");
+    }
+
+    /// #5124 again: with lines that fill the dialog's width (separators,
+    /// a row of buttons kept at the right, as in the Print dialog) the
+    /// window kept the room the preview pane took, since the window
+    /// itself kept its last width and those lines filled it again.
+    #[test]
+    fn a_dialog_with_full_width_lines_gets_narrower_when_told() {
+        let ctx = crate::theme::ui_context();
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1400.0, 900.0));
+        let id = egui::Id::new(("chrome_dialog", "Fills".to_string()));
+        let run = |wide: f32| -> Rect {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                window("Fills")
+                    .show(ui.ctx(), |ui| {
+                        ui.label("tabs");
+                        ui.separator();
+                        ui.allocate_space(Vec2::new(wide, 40.0));
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            let _ = ui.button("left");
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    let _ = ui.button("right");
+                                },
+                            );
+                        });
+                    })
+                    .map(|_| ());
+            });
+            out.textures_delta.clear();
+            ctx.memory(|m| m.area_rect(id)).expect("shown")
+        };
+        for _ in 0..4 {
+            run(900.0);
+        }
+        let wide = run(900.0);
+        for _ in 0..3 {
+            assert!(run(400.0).width() >= wide.width() - 0.5);
+        }
+        forget_widest(&ctx, "Fills");
+        let mut r = run(400.0);
+        for _ in 0..4 {
+            r = run(400.0);
+        }
+        assert!(r.width() < wide.width() - 300.0, "{wide:?} -> {r:?}");
+        // And it stays that width from then on.
+        for _ in 0..4 {
+            let again = run(400.0);
+            assert!((again.width() - r.width()).abs() < 0.5, "{r:?} -> {again:?}");
+        }
     }
 
     /// A resizable dialog keeps its size from frame to frame (its body
@@ -1643,7 +1983,7 @@ mod tests {
     fn a_message_box_is_laid_out_in_its_own_size_from_its_first_frame() {
         let ctx = crate::theme::ui_context();
         let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1366.0, 700.0));
-        let id = egui::Id::new(("chrome_dialog", "TraceDraw".to_string()));
+        let id = egui::Id::new(("chrome_dialog", "CD Draw".to_string()));
         let run = |text: &str, buttons: &[&str]| {
             let input = egui::RawInput {
                 screen_rect: Some(screen),

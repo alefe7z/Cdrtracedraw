@@ -1,4 +1,4 @@
-//! The TraceDraw look shared by the About box and the splash screen: a
+//! The CD Draw look shared by the About box and the splash screen: a
 //! deep blue gradient, faint light blue curves with selected nodes (a path
 //! being edited), the application icon and the name in two colours.
 
@@ -12,7 +12,6 @@ pub const BOTTOM: Color32 = Color32::from_rgb(0x0E, 0x19, 0x2D);
 pub const CURVE: Color32 = Color32::from_rgb(0x5C, 0xAE, 0xFF);
 pub const NAME_ACCENT: Color32 = Color32::from_rgb(0x7F, 0xC3, 0xFF);
 pub const TAGLINE: Color32 = Color32::from_rgb(0xC9, 0xD7, 0xEC);
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub const FOOTNOTE: Color32 = Color32::from_rgb(0x8F, 0xA3, 0xC0);
 
 /// The 128 px application icon, decoded once per session.
@@ -110,12 +109,11 @@ pub(crate) fn main_curve(r: Rect) -> [Pos2; 4] {
     ]
 }
 
-/// The faint curves on the right of `r`: two echoes and the main curve
-/// with a selected node at each of `nodes` (curve parameters 0 to 1).
-/// `scale` sizes the strokes and nodes.
-pub fn curves(painter: &Painter, r: Rect, scale: f32, nodes: &[f32]) {
+/// The two faint echoes of the main curve across the right part of `r`,
+/// each with its alpha.
+pub(crate) fn echo_curves(r: Rect) -> [([Pos2; 4], u8); 2] {
     let at = |x: f32, y: f32| Pos2::new(r.left() + x * r.width(), r.top() + y * r.height());
-    let echoes = [
+    [
         (
             [
                 at(0.68, 1.08),
@@ -134,7 +132,14 @@ pub fn curves(painter: &Painter, r: Rect, scale: f32, nodes: &[f32]) {
             ],
             40,
         ),
-    ];
+    ]
+}
+
+/// The faint curves on the right of `r`: two echoes and the main curve
+/// with a selected node at each of `nodes` (curve parameters 0 to 1).
+/// `scale` sizes the strokes and nodes.
+pub fn curves(painter: &Painter, r: Rect, scale: f32, nodes: &[f32]) {
+    let echoes = echo_curves(r);
     for (points, alpha) in echoes {
         painter.add(CubicBezierShape::from_points_stroke(
             points,
@@ -155,12 +160,12 @@ pub fn curves(painter: &Painter, r: Rect, scale: f32, nodes: &[f32]) {
     }
 }
 
-/// "TraceDraw" laid out in the bold face at `size`: "Trace" in white,
+/// "CD Draw" laid out in the bold face at `size`: "CD " in white,
 /// "Draw" in the light blue accent.
 pub fn name_galley(painter: &Painter, size: f32) -> Arc<egui::Galley> {
     let mut job = egui::text::LayoutJob::default();
     let font = crate::theme::bold(size);
-    for (part, color) in [("Trace", Color32::WHITE), ("Draw", NAME_ACCENT)] {
+    for (part, color) in [("CD ", Color32::WHITE), ("Draw", NAME_ACCENT)] {
         job.append(
             part,
             0.0,

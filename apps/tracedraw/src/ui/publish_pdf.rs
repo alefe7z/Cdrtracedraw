@@ -87,6 +87,8 @@ pub struct BitmapPrefs {
     pub target_size: bool,
     /// The largest file wanted, in megabytes.
     pub target_mb: f64,
+    /// The target size is shown and typed in kilobytes (#4452).
+    pub target_kb: bool,
 }
 
 impl Default for BitmapPrefs {
@@ -103,6 +105,7 @@ impl Default for BitmapPrefs {
             compress_content: true,
             target_size: false,
             target_mb: 5.0,
+            target_kb: false,
         }
     }
 }
@@ -295,7 +298,7 @@ impl Default for PdfPreset {
     }
 }
 
-/// The presets that come with TraceDraw: (i18n key of the name, preset).
+/// The presets that come with CD Draw: (i18n key of the name, preset).
 pub fn builtin_presets() -> Vec<(&'static str, PdfPreset)> {
     let base = PdfPreset::default();
     vec![
@@ -531,24 +534,55 @@ impl std::fmt::Debug for PublishState {
     }
 }
 
+/// The Save dialog for a PDF at `file`: its folder and name offered.
+pub fn pdf_save_dialog(file: &Path) -> crate::files::Dialog {
+    let name = file
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| format!("{}.pdf", crate::app::App::untitled_name()));
+    let mut d = crate::files::Dialog::new()
+        .add_filter("PDF (*.pdf)", &["pdf"])
+        .set_file_name(name);
+    if let Some(dir) = file.parent().filter(|d| !d.as_os_str().is_empty()) {
+        d = d.set_directory(dir);
+    }
+    d
+}
+
+/// `path` ending in ".pdf", which it gets when typed without it.
+pub fn with_pdf_extension(path: PathBuf) -> PathBuf {
+    let is_pdf = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    if is_pdf {
+        path
+    } else {
+        let mut s = path.into_os_string();
+        s.push(".pdf");
+        PathBuf::from(s)
+    }
+}
+
 impl PublishState {
     /// The dialog for the active drawing: its name, its properties and
     /// bleed, and the choices used last time.
     pub fn new(app: &App) -> PublishState {
         let m = &app.doc().metadata;
         let stem = app.document_name();
+        // The folder exported to last, as File > Export opens in, so
+        // several parts of a drawing go one after another to the same
+        // place (#4237); else the drawing's own folder, else the last one
+        // used.
         let dir = app
-            .file
-            .as_ref()
-            .and_then(|f| f.parent())
-            .map(Path::to_path_buf)
+            .settings
+            .last_export_dir
+            .clone()
+            .filter(|d| d.is_dir())
+            .or_else(|| app.file.as_ref().and_then(|f| f.parent()).map(Path::to_path_buf))
             .or_else(|| app.settings.last_dir.clone())
             .unwrap_or_default();
-        let file = if crate::files::WEB {
-            PathBuf::from("/download").join(format!("{stem}.pdf"))
-        } else {
-            dir.join(format!("{stem}.pdf"))
-        };
+        let file = dir.join(format!("{stem}.pdf"));
         PublishState {
             tab: Tab::General,
             prefs: app.settings.publish_pdf.clone(),
@@ -656,9 +690,11 @@ impl PublishState {
         true
     }
 
-    /// Why the file cannot be written yet (an i18n key).
-    pub fn problem(&self) -> Option<&'static str> {
-        if self.pages == Pages::Range && parse_pages(&self.range, usize::MAX).is_empty() {
+    /// Why the file cannot be written yet (an i18n key), for a drawing
+    /// of `page_count` pages: a range naming none of them writes nothing
+    /// (#6596).
+    pub fn problem(&self, page_count: usize) -> Option<&'static str> {
+        if self.pages == Pages::Range && parse_pages(&self.range, page_count).is_empty() {
             return Some("publish.need_pages");
         }
         if self.file.file_name().is_none() {
@@ -709,6 +745,7 @@ impl PublishState {
     pub fn options(&self, output_profile: Option<Vec<u8>>) -> PdfOptions {
         PdfOptions {
             standard: self.prefs.standard(),
+            cmyk: false,
             output_profile,
             output_condition: self.prefs.output_condition.clone(),
             bleed_mm: self.bleed_mm.max(0.0),
@@ -724,6 +761,7 @@ impl PublishState {
             images: self.prefs.bitmaps.options(),
             marks_margin_mm: 0.0,
             page_marks: Vec::new(),
+            embed_profile: false,
         }
     }
 
@@ -772,6 +810,7 @@ impl PublishState {
 /// 0-based, in order, each once.
 pub fn parse_pages(range: &str, count: usize) -> Vec<usize> {
     let mut out: Vec<usize> = Vec::new();
+    let mut seen = vec![false; count];
     for part in range.split([',', ';']) {
         let part = part.trim();
         if part.is_empty() {
@@ -787,8 +826,12 @@ pub fn parse_pages(range: &str, count: usize) -> Vec<usize> {
         if a == 0 || b == 0 {
             return Vec::new();
         }
-        for n in a.min(b)..=a.max(b) {
-            if n <= count && !out.contains(&(n - 1)) {
+        // Only the pages there are: a range reaching far past the last
+        // page went through every number in it, each looked for in the
+        // list, and held the dialog up (#6596).
+        for n in a.min(b)..=a.max(b).min(count) {
+            if !seen[n - 1] {
+                seen[n - 1] = true;
                 out.push(n - 1);
             }
         }
@@ -1125,7 +1168,7 @@ pub fn dialog(app: &mut App, ctx: &Context, st: &mut PublishState, close: &mut b
             }
         });
         // The line is there even when empty, so the dialog keeps its size.
-        let problem = st.problem();
+        let problem = st.problem(app.doc().pages.len());
         let message = problem.map(tr).unwrap_or_else(|| " ".into());
         ui.label(RichText::new(message).color(ERROR));
         let (mut ok, h) = crate::ui::dialogs::help_ok_cancel(ui, close);
@@ -1150,7 +1193,7 @@ pub fn dialog(app: &mut App, ctx: &Context, st: &mut PublishState, close: &mut b
                 .file
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "Graphic1.pdf".into());
+                .unwrap_or_else(|| format!("{}.pdf", crate::app::App::untitled_name()));
             let st = st.clone();
             crate::files::Dialog::new()
                 .add_filter("PDF (*.pdf)", &["pdf"])
@@ -1166,6 +1209,7 @@ pub fn dialog(app: &mut App, ctx: &Context, st: &mut PublishState, close: &mut b
         if !crate::files::WEB {
             if let Some(dir) = st.file.parent() {
                 app.settings.last_dir = Some(dir.to_path_buf());
+                app.settings.last_export_dir = Some(dir.to_path_buf());
             }
         }
         app.status = match publish(app, st, &st.file) {
@@ -1236,7 +1280,7 @@ fn general(app: &App, ui: &mut Ui, st: &mut PublishState) {
                 .file
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "Graphic1.pdf".into());
+                .unwrap_or_else(|| format!("{}.pdf", crate::app::App::untitled_name()));
             crate::files::Dialog::new()
                 .add_filter("PDF (*.pdf)", &["pdf"])
                 .set_file_name(name)
@@ -1470,18 +1514,42 @@ fn bitmaps(ui: &mut Ui, b: &mut BitmapPrefs) {
             ui.checkbox(&mut b.target_size, tr("publish.target_size"))
                 .rich_tip(crate::ui::tips::keyed("publish.target_size"));
             ui.add_enabled_ui(b.target_size, |ui| {
-                ui.add(
-                    crate::ui::field::NumField::new(&mut b.target_mb)
-                        .range(0.01..=10_000.0)
-                        .speed(0.1)
-                        .max_decimals(2)
-                        .suffix(" MB"),
-                )
-                .rich_tip(crate::ui::tips::keyed("publish.target_size"));
+                target_size_field(ui, "publish_target_unit", &mut b.target_mb, &mut b.target_kb);
             });
         });
         note(ui, "publish.bitmaps_note");
     });
+}
+
+/// A target file size field (#4265) in megabytes or kilobytes, with
+/// the unit chosen beside it (#4452); the size is kept in megabytes.
+pub(crate) fn target_size_field(ui: &mut Ui, salt: &str, mb: &mut f64, kb: &mut bool) {
+    let (mut shown, range, speed) = if *kb {
+        (*mb * 1024.0, 10.0..=10_240_000.0, 10.0)
+    } else {
+        (*mb, 0.01..=10_000.0, 0.1)
+    };
+    if ui
+        .add(
+            crate::ui::field::NumField::new(&mut shown)
+                .range(range)
+                .speed(speed)
+                .max_decimals(if *kb { 0 } else { 2 }),
+        )
+        .rich_tip(crate::ui::tips::keyed("publish.target_size"))
+        .changed()
+    {
+        *mb = if *kb { shown / 1024.0 } else { shown };
+    }
+    crate::ui::keynav::ComboBox::from_id_salt(salt)
+        .selected_text(if *kb { "KB" } else { "MB" })
+        .width(48.0)
+        .show_ui(ui, |ui| {
+            ui.selectable_value(kb, true, "KB");
+            ui.selectable_value(kb, false, "MB");
+        })
+        .response
+        .rich_tip(crate::ui::tips::keyed("publish.target_unit"));
 }
 
 /// Objects: how text and fonts go into the file.
@@ -1762,6 +1830,78 @@ mod tests {
         assert_eq!(b.target_bytes(), None);
     }
 
+    /// #4452: the Export dialog's size estimate of a PDF follows Compress
+    /// pictures and the target size, and the target can be kept in KB.
+    #[test]
+    fn the_pdf_estimate_follows_the_compression() {
+        let mut app = App::headless();
+        app.open_document(picture_doc(), None);
+        let mut st = crate::ui::dialogs::ExportState {
+            format: crate::ui::dialogs::EXPORT_FORMATS
+                .iter()
+                .position(|(_, e)| *e == "pdf")
+                .expect("pdf"),
+            ..Default::default()
+        };
+        let plain = crate::export::estimated_pdf_size(&app, &st).expect("a size");
+        st.pdf_compress = true;
+        st.pdf_quality = 20;
+        let jpeg = crate::export::estimated_pdf_size(&app, &st).expect("a size");
+        assert!(jpeg < plain, "{jpeg} < {plain}");
+        st.pdf_compress = false;
+        st.pdf_target = true;
+        st.pdf_target_kb = true;
+        st.pdf_target_mb = (plain / 8) as f64 / (1024.0 * 1024.0);
+        let fit = crate::export::estimated_pdf_size(&app, &st).expect("a size");
+        assert!(fit <= plain / 8 + 1, "{fit} <= {}", plain / 8);
+    }
+
+    /// #4748: the Export dialog's PDF size is written on a worker thread,
+    /// from a copy of the drawing taken on the interface's: the drawing
+    /// changed after the copy does not change the size made.
+    #[test]
+    fn the_pdf_estimate_is_made_on_a_worker_thread() {
+        let mut app = App::headless();
+        app.open_document(picture_doc(), None);
+        let st = crate::ui::dialogs::ExportState {
+            format: crate::ui::dialogs::EXPORT_FORMATS
+                .iter()
+                .position(|(_, e)| *e == "pdf")
+                .expect("pdf"),
+            pdf_compress: true,
+            pdf_quality: 30,
+            ..Default::default()
+        };
+        let here = crate::export::estimated_pdf_size(&app, &st).expect("a size");
+        let job = crate::export::pdf_size_job(&app, &st);
+        app.open_document(Document::new("Empty", Size::new(10.0, 10.0)), None);
+        let there = std::thread::spawn(job).join().expect("joined");
+        assert_eq!(there, Some(here));
+    }
+
+    /// #4237: Publish to PDF asks for the file first, in the folder
+    /// exported to last; a name typed without ".pdf" gets it.
+    #[test]
+    fn publish_to_pdf_offers_the_folder_exported_to_last() {
+        let dir = std::env::temp_dir();
+        let mut app = App::headless();
+        app.settings.last_export_dir = Some(dir.clone());
+        let st = PublishState::new(&app);
+        assert_eq!(st.file.parent(), Some(dir.as_path()));
+        assert_eq!(
+            with_pdf_extension(PathBuf::from("/a/part 2")),
+            PathBuf::from("/a/part 2.pdf")
+        );
+        assert_eq!(
+            with_pdf_extension(PathBuf::from("/a/b.PDF")),
+            PathBuf::from("/a/b.PDF")
+        );
+        // A folder that is gone is not offered.
+        app.settings.last_export_dir = Some(dir.join("no-such-folder-4237"));
+        let st = PublishState::new(&app);
+        assert_ne!(st.file.parent(), Some(dir.join("no-such-folder-4237").as_path()));
+    }
+
     fn app_with_two_pages() -> App {
         let mut app = App::headless();
         let mut doc = Document::new("Leaflet", Size::new(100.0, 50.0));
@@ -1802,21 +1942,21 @@ mod tests {
         assert_eq!(st.author, "Ana");
         assert_eq!(st.keywords, "sale");
         assert_eq!(st.bleed_mm, 3.0);
-        assert!(st.problem().is_none() && st.security().is_none());
+        assert!(st.problem(2).is_none() && st.security().is_none());
         // A password to open the file, nothing else: everything allowed.
         st.lock_open = true;
-        assert_eq!(st.problem(), Some("publish.need_open_password"));
+        assert_eq!(st.problem(2), Some("publish.need_open_password"));
         st.open_password = "abc".into();
-        assert!(st.problem().is_none());
+        assert!(st.problem(2).is_none());
         let sec = st.security().expect("protected");
         assert_eq!(sec.user_password, "abc");
         assert_eq!(sec.owner_password, "abc");
         assert_eq!(sec.permissions, Permissions::default());
         // A permissions password: the choices made apply.
         st.lock_permissions = true;
-        assert_eq!(st.problem(), Some("publish.need_permissions_password"));
+        assert_eq!(st.problem(2), Some("publish.need_permissions_password"));
         st.permissions_password = "abc".into();
-        assert_eq!(st.problem(), Some("publish.passwords_differ"));
+        assert_eq!(st.problem(2), Some("publish.passwords_differ"));
         st.permissions_password = "owner".into();
         st.prefs.printing = Printing::LowResolution;
         st.prefs.copy = false;
@@ -1832,7 +1972,7 @@ mod tests {
         st.lock_open = true;
         st.open_password.clear();
         st.prefs.standard = 3;
-        assert!(st.problem().is_none() && st.security().is_none());
+        assert!(st.problem(2).is_none() && st.security().is_none());
         assert!(st.options(None).security.is_none());
         // The passwords never reach a log.
         st.permissions_password = "hunter2".into();
@@ -2140,6 +2280,22 @@ mod tests {
         assert!(st.prefs.marks.color_bars);
     }
 
+    /// A range far past the last page is cut to the pages there are, at
+    /// once, and a range naming none of them is refused (#6596).
+    #[test]
+    fn a_range_past_the_last_page_is_quick_and_one_naming_none_is_refused() {
+        let start = std::time::Instant::now();
+        assert_eq!(parse_pages("2-4000000000, 1", 2), vec![1, 0]);
+        assert!(start.elapsed().as_secs_f64() < 0.5, "{:?}", start.elapsed());
+        let app = app_with_two_pages();
+        let mut st = PublishState::new(&app);
+        st.pages = Pages::Range;
+        st.range = "3-4".into();
+        assert_eq!(st.problem(2), Some("publish.need_pages"));
+        st.range = "2-4".into();
+        assert_ne!(st.problem(2), Some("publish.need_pages"));
+    }
+
     #[test]
     fn page_lists_presets_and_what_goes_in() {
         assert_eq!(parse_pages("1-3, 5", 10), vec![0, 1, 2, 4]);
@@ -2159,7 +2315,7 @@ mod tests {
         assert_eq!(doc.pages.len(), 1);
         assert_eq!(doc.pages[0].name, "Back");
         st.range = "x".into();
-        assert_eq!(st.problem(), Some("publish.need_pages"));
+        assert_eq!(st.problem(2), Some("publish.need_pages"));
         // The prepress preset sets PDF/X-4 and a bleed; a saved preset
         // comes back, a built-in one cannot be deleted.
         st.apply_preset("publish.preset_prepress");

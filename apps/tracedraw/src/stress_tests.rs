@@ -136,7 +136,7 @@ fn ops(name: &str, ctx: &egui::Context, app: &mut App) {
     });
     t(&format!("{name}: 10 pans + frames"), || {
         for _ in 0..10 {
-            app.view.origin += egui::vec2(30.0, 20.0);
+            app.view.pan(egui::vec2(30.0, 20.0));
             frame(ctx, app);
         }
     });
@@ -231,7 +231,7 @@ fn stress_profile_one() {
                 app.undo()
             }
             "pan" => {
-                app.view.origin += egui::vec2(3.0, 2.0);
+                app.view.pan(egui::vec2(3.0, 2.0));
                 frame(&ctx, &mut app)
             }
             _ => frame(&ctx, &mut app),

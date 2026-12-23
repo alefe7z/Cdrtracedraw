@@ -106,7 +106,7 @@ pub fn installer_language() -> Option<String> {
             .ok()
             .and_then(|e| crate::settings::portable_dir(&e))
             .is_some();
-        if portable || crate::updates::store_install() {
+        if portable || store_install() {
             return None;
         }
         windows::installer_language()
@@ -350,4 +350,37 @@ mod tests {
         #[cfg(not(windows))]
         assert_eq!(installer_language(), None);
     }
+}
+
+/// Whether this copy runs from the Microsoft Store's package (MSIX): it
+/// then has a package identity, and no installer of ours recorded a
+/// language for it. A question to Windows about this process only.
+#[cfg(windows)]
+fn store_install() -> bool {
+    static STORE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *STORE.get_or_init(|| {
+        // 32-bit Windows: the DLL exports the plain name, not the stdcall
+        // decorated one raw-dylib imports by default (#1975).
+        #[cfg_attr(
+            target_arch = "x86",
+            link(
+                name = "kernel32",
+                kind = "raw-dylib",
+                import_name_type = "undecorated"
+            )
+        )]
+        #[cfg_attr(not(target_arch = "x86"), link(name = "kernel32", kind = "raw-dylib"))]
+        unsafe extern "system" {
+            fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+        }
+        // A packaged process answers that the empty buffer is too small;
+        // one without a package answers APPMODEL_ERROR_NO_PACKAGE (15700).
+        const ERROR_INSUFFICIENT_BUFFER: i32 = 122;
+        let mut length = 0u32;
+        // SAFETY: with a zero length and no buffer the call only reports
+        // the length the name needs, or that the process has no package; it
+        // writes nothing but `length`.
+        let status = unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) };
+        status == ERROR_INSUFFICIENT_BUFFER
+    })
 }

@@ -485,6 +485,68 @@ fn boundary_has_no_fill() {
     assert!(made[0].stroke.is_some(), "an outline");
 }
 
+/// A badge whose letters are holes in it, and a label over its edge:
+/// Create Boundary goes round the outside of them alone, one edge with no
+/// holes; it went round every hole too (#6811).
+fn badge_with_holes(app: &mut App) -> Vec<ShapeId> {
+    let mut p = BezPath::new();
+    p.move_to((0.0, 0.0));
+    p.line_to((100.0, 0.0));
+    p.line_to((100.0, 100.0));
+    p.line_to((0.0, 100.0));
+    p.close_path();
+    for x in [20.0, 60.0] {
+        p.move_to((x, 30.0));
+        p.line_to((x, 70.0));
+        p.line_to((x + 20.0, 70.0));
+        p.line_to((x + 20.0, 30.0));
+        p.close_path();
+    }
+    let badge = app
+        .new_shape(ShapeKind::Path {
+            path: p,
+            closed: true,
+        })
+        .expect("badge");
+    let label = app
+        .new_shape(ShapeKind::Rect {
+            rect: tracedraw_core::geometry::Rect::new(-10.0, 80.0, 110.0, 110.0),
+            radius: 0.0,
+            corners: None,
+        })
+        .expect("label");
+    vec![badge, label]
+}
+
+#[test]
+fn boundary_goes_round_the_outside_and_leaves_out_the_holes() {
+    let (area, made, _) =
+        run(&badge_with_holes, Shaping::Boundary, &as_built).expect("a boundary");
+    assert_eq!(made.len(), 1);
+    let contours = made[0]
+        .page_path()
+        .elements()
+        .iter()
+        .filter(|e| matches!(e, tracedraw_core::geometry::PathEl::MoveTo(_)))
+        .count();
+    assert_eq!(contours, 1, "one outer edge, no holes");
+    // The badge and the label sticking out: 100 x 100 + 2 x (10 x 30) + 100 x 10.
+    assert!(near(area, 11_600.0, 50.0), "{area}");
+    // White Underbase leaves the holes bare: no white under them.
+    let mut app = App::headless();
+    let ids = badge_with_holes(&mut app);
+    app.select(ids);
+    assert!(app.white_underbase(0.0));
+    let base = app.doc().find_shape(app.selection[0]).expect("underbase").clone();
+    let contours = base
+        .page_path()
+        .elements()
+        .iter()
+        .filter(|e| matches!(e, tracedraw_core::geometry::PathEl::MoveTo(_)))
+        .count();
+    assert_eq!(contours, 3, "the outer edge and the two holes");
+}
+
 /// The objects of `group` (one level), in their order.
 fn children_of(app: &App, group: ShapeId) -> Vec<Shape> {
     match &app.doc().find_shape(group).expect("group").kind {
@@ -605,6 +667,38 @@ fn combine_inside_a_group_keeps_the_result_in_the_group() {
     assert_eq!(back, vec![a, b, c]);
 }
 
+/// Break Apart on a combined curve picked inside a group splits it there:
+/// its pieces take its place in the group, where they lay on the page,
+/// selected; one Undo brings the curve back (#6675: nothing happened).
+#[test]
+fn break_apart_inside_a_group_keeps_the_pieces_in_the_group() {
+    let mut app = App::headless();
+    let (group, [a, b, c], above) = grouped_squares(&mut app);
+    app.select(vec![a, b]);
+    app.combine();
+    let combined = children_of(&app, group)[0].id;
+    let bb = app.doc().shape_on_page(combined).expect("placed").bounds();
+    let layer_before = top_ids(&app);
+    app.select(vec![combined]);
+    app.break_apart();
+    assert_eq!(top_ids(&app), layer_before);
+    let kids = children_of(&app, group);
+    assert_eq!(kids.len(), 3, "{kids:?}");
+    assert_eq!(kids[2].id, c, "the third object stays above");
+    assert_eq!(app.selection.len(), 2);
+    assert!(app.selection.iter().all(|id| *id == kids[0].id || *id == kids[1].id));
+    let mut joined = app.doc().shape_on_page(kids[0].id).expect("piece").bounds();
+    joined = joined.union(app.doc().shape_on_page(kids[1].id).expect("piece").bounds());
+    assert!(
+        (joined.x0 - bb.x0).abs() < 1e-6 && (joined.y1 - bb.y1).abs() < 1e-6,
+        "{joined:?} {bb:?}"
+    );
+    assert_eq!(top_ids(&app).last(), Some(&above));
+    app.undo();
+    let back: Vec<ShapeId> = children_of(&app, group).iter().map(|k| k.id).collect();
+    assert_eq!(back, vec![combined, c]);
+}
+
 /// Simplify with a group at the bottom: each object of the group loses
 /// what is above it, the objects in front of it in the group included,
 /// and the group stays a group with their own fills. It became one curve
@@ -709,5 +803,223 @@ fn boundary_of_a_picture_is_an_outline() {
         assert!(matches!(made[0].fill, Fill::None), "{name}");
         assert!(made[0].stroke.is_some(), "{name}: an outline");
         assert!(near(got, area, 1.0), "{name}: area {got}");
+    }
+}
+
+/// #4493: with Options' "Shaping a picture makes a new picture" on,
+/// Intersect of a picture with a triangle gives a picture of the
+/// triangle's shape (the pixels outside see-through), not a clip frame;
+/// off, as before, a clip frame holding the picture.
+#[test]
+fn intersect_with_a_picture_can_make_a_new_picture() {
+    for on in [false, true] {
+        let mut app = App::headless();
+        app.settings.shaping_frees_pictures = on;
+        let png = tiny_skia::Pixmap::new(8, 8)
+            .and_then(|mut p| {
+                p.fill(tiny_skia::Color::from_rgba8(255, 0, 0, 255));
+                p.encode_png().ok()
+            })
+            .unwrap_or_default();
+        let pic = app
+            .new_shape(ShapeKind::Bitmap {
+                rect: Rect::new(0.0, 0.0, 40.0, 40.0),
+                width_px: 8,
+                height_px: 8,
+                png: png.into(),
+                fx: None,
+            })
+            .expect("picture");
+        let tri = curve(&mut app, polygon(&[(0.0, 0.0), (40.0, 0.0), (20.0, 40.0)]));
+        app.select(vec![tri, pic]);
+        app.shaping(Shaping::Intersect);
+        let made = app.selected_shapes();
+        assert_eq!(made.len(), 1, "{on}");
+        if on {
+            assert!(
+                matches!(made[0].kind, ShapeKind::Bitmap { .. }),
+                "a picture: {:?}",
+                made[0].kind
+            );
+        } else {
+            assert!(matches!(made[0].kind, ShapeKind::ClipFrame { .. }));
+        }
+    }
+}
+
+/// #4207: a star drawn with the Pen as one open line crossing itself, its
+/// areas filled with Area Fill, and everything selected with the line as
+/// the target: the weld is the whole star, one closed object, with no
+/// piece of the line left across it.
+#[test]
+fn weld_of_a_pen_star_with_its_filled_areas_is_the_whole_star() {
+    let mut app = App::headless();
+    let pts: Vec<Point> = (0..5)
+        .map(|i| {
+            let a = std::f64::consts::FRAC_PI_2 + i as f64 * 4.0 * std::f64::consts::PI / 5.0;
+            Point::new(100.0 + 40.0 * a.cos(), 100.0 + 40.0 * a.sin())
+        })
+        .collect();
+    let mut line = BezPath::new();
+    line.move_to(pts[0]);
+    for p in pts.iter().skip(1) {
+        line.line_to(*p);
+    }
+    line.line_to(pts[0]);
+    let star = app
+        .new_shape(ShapeKind::Path {
+            path: line,
+            closed: false,
+        })
+        .expect("star");
+    app.select(vec![star]);
+    let made = app.area_fill_all();
+    assert_eq!(made, 6, "five points and the middle");
+    let pieces = app.selection.clone();
+    let mut all = pieces.clone();
+    all.push(star);
+    app.select(all);
+    app.shaping(Shaping::Weld);
+    assert_eq!(app.selection.len(), 1);
+    let id = app.selection[0];
+    let s = app.doc().find_shape(id).expect("welded").clone();
+    assert!(app.doc().find_shape(star).is_none(), "the line went with the weld");
+    assert!(matches!(s.kind, ShapeKind::Path { closed: true, .. }), "{:?}", s.kind);
+    let p = s.page_path();
+    let starts = p
+        .elements()
+        .iter()
+        .filter(|e| matches!(e, kurbo::PathEl::MoveTo(_)))
+        .count();
+    assert_eq!(starts, 1, "one outline, no lines across");
+    // The star's area: the five points and the middle pentagon.
+    let whole = area_of(&p);
+    assert!(whole > 1500.0 && whole < 2000.0, "{whole}");
+}
+
+/// #4831: Create Boundary of an object with a contour and a block shadow
+/// goes round the contour's steps and the shadow too, not only round the
+/// object itself.
+#[test]
+fn boundary_goes_round_a_contour_and_a_block_shadow() {
+    use tracedraw_core::live::Effect;
+    let build = |app: &mut App| {
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: Rect::new(0.0, 0.0, 40.0, 40.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("square");
+        let contour = Effect::Contour {
+            steps: 1,
+            offset: 5.0,
+            outside: true,
+            to_center: false,
+            both: false,
+            fill_to: Color::WHITE,
+            outline_to: None,
+            fill_end_to: None,
+            color_blend: 0,
+            corners: None,
+            accel_objects: 0.0,
+            accel_colors: 0.0,
+        };
+        let block = Effect::BlockShadow {
+            offset: tracedraw_core::geometry::Vec2::new(10.0, -10.0),
+            color: Color::BLACK,
+            gap: 0.0,
+            expand: 0.0,
+        };
+        app.run(tracedraw_core::Command::SetEffects {
+            shape: id,
+            effects: vec![contour, block],
+        });
+        vec![id]
+    };
+    let (_, made, _) = run(&build, Shaping::Boundary, &as_built).expect("a boundary");
+    let b = made[0].page_path().bounding_box();
+    // The square is 40 mm; the contour reaches 5 mm round it and the
+    // shadow 10 mm further one way: the boundary takes in both.
+    assert!(b.x0 < -4.0 && b.x1 > 49.0, "{b:?}");
+    assert!(b.y0 < -9.0 && b.y1 > 44.0, "{b:?}");
+}
+
+/// #5153: Intersect of a plain rectangle with a group of artwork (a
+/// background, lettering in a group of its own, a clip frame holding a
+/// picture's stand-in, a shape in front) keeps the artwork: each object
+/// cut to the rectangle with its own fill, in its order, the clip frame
+/// still holding what it holds. It made one curve with the background's
+/// attributes, the lettering and the clip frame's contents lost. Either
+/// selection order gives the same.
+#[test]
+fn intersect_with_a_group_keeps_its_artwork() {
+    for target_last in [true, false] {
+        let mut app = App::headless();
+        let back = filled(
+            &mut app,
+            ShapeKind::Rect {
+                rect: Rect::new(0.0, 0.0, 100.0, 60.0),
+                radius: 0.0,
+                corners: None,
+            },
+            Color::rgb8(255, 255, 255),
+        );
+        let l1 = rect(&mut app, 10.0, 5.0, 20.0, 25.0);
+        let l2 = rect(&mut app, 30.0, 5.0, 40.0, 25.0);
+        app.select(vec![l1, l2]);
+        app.group_selection();
+        let letters = app.selection[0];
+        let frame = rect(&mut app, 50.0, 0.0, 90.0, 40.0);
+        let inside = curve(&mut app, polygon(&[(55.0, 5.0), (85.0, 5.0), (85.0, 35.0)]));
+        app.place_inside(vec![inside], frame);
+        let clip = app
+            .doc()
+            .all_layers()
+            .flat_map(|l| &l.shapes)
+            .find(|s| matches!(s.kind, ShapeKind::ClipFrame { .. }))
+            .map(|s| s.id)
+            .expect("a clip frame");
+        let front = rect(&mut app, 0.0, 45.0, 100.0, 50.0);
+        app.select(vec![back, letters, clip, front]);
+        app.group_selection();
+        let group = app.selection[0];
+        // The strip: the upper part, unfilled.
+        let strip = app
+            .new_shape(ShapeKind::Rect {
+                rect: Rect::new(-5.0, -5.0, 105.0, 15.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("strip");
+        app.run(tracedraw_core::Command::SetFill {
+            shapes: vec![strip],
+            fill: Fill::None,
+        });
+        let before = top_ids(&app);
+        app.select(if target_last { vec![strip, group] } else { vec![group, strip] });
+        app.shaping(Shaping::Intersect);
+        let made = new_objects(&app, &before);
+        assert_eq!(made.len(), 1, "{target_last}");
+        let ShapeKind::Group { children } = &made[0].kind else {
+            panic!("a group: {:?}", made[0].kind);
+        };
+        // The background, the two letters, the clip frame; the shape in
+        // front lies below the strip.
+        assert_eq!(children.len(), 4, "{children:?}");
+        assert_eq!(children[0].fill, Fill::Solid(Color::rgb8(255, 255, 255)));
+        let b = children[0].page_path().bounding_box();
+        assert!((b.y1 - 15.0).abs() < 1e-6 && (b.x1 - 100.0).abs() < 1e-6, "{b:?}");
+        for letter in &children[1..3] {
+            assert_eq!(letter.fill, Fill::Solid(Color::rgb8(255, 0, 0)));
+            assert!((letter.page_path().bounding_box().height() - 10.0).abs() < 1e-6);
+        }
+        let ShapeKind::ClipFrame { frame, contents } = &children[3].kind else {
+            panic!("a clip frame: {:?}", children[3].kind);
+        };
+        assert_eq!(contents.len(), 1, "what it holds stays");
+        assert!((frame.page_path().bounding_box().y1 - 15.0).abs() < 1e-6);
+        // The group and the strip stay as they were.
+        assert!(app.doc().find_shape(group).is_some() && app.doc().find_shape(strip).is_some());
     }
 }

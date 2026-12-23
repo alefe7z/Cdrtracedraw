@@ -5,7 +5,7 @@
 //! arithmetic, strings, arrays) is complete enough to run the prologs that
 //! drawing programs emit, so their private operators (defined with `def`
 //! in the file) work without special cases. The graphics operators build
-//! paths, fills, outlines, images, text and shadings into TraceDraw
+//! paths, fills, outlines, images, text and shadings into CD Draw
 //! objects. Fonts are not rasterised: `show` makes a text object with the
 //! font's name and size, and embedded Type 1 programs (`eexec`) are
 //! skipped. Everything is bounded (operations, recursion, sizes) and no
@@ -23,6 +23,96 @@ use tracedraw_core::{
 };
 
 const PT_MM: f64 = 25.4 / 72.0;
+
+/// Whether everything inside `sb` is inside the clip, so that an object
+/// with those bounds needs no clip frame. The clip's box holding `sb` is
+/// not enough unless the clip is that box: the bands of a fountain drawn
+/// inside a round shape lie within the shape's box, yet their corners
+/// stick out of the shape, and they showed as straight bands around it
+/// (#5621). For any other clip each corner of `sb` must be inside it and
+/// none of its outline may come into `sb`.
+fn clip_holds(clip: &BezPath, sb: Rect) -> bool {
+    let cb = clip.bounding_box();
+    let in_box = cb.x0 <= sb.x0 + 1e-6
+        && cb.y0 <= sb.y0 + 1e-6
+        && cb.x1 >= sb.x1 - 1e-6
+        && cb.y1 >= sb.y1 - 1e-6;
+    if !in_box {
+        return false;
+    }
+    let moves = clip
+        .elements()
+        .iter()
+        .filter(|e| matches!(e, PathEl::MoveTo(_)))
+        .count();
+    if moves <= 1 && (clip.area().abs() - cb.area()).abs() <= 1e-6 * cb.area().max(1.0) {
+        return true;
+    }
+    let corners = [
+        Point::new(sb.x0, sb.y0),
+        Point::new(sb.x1, sb.y0),
+        Point::new(sb.x1, sb.y1),
+        Point::new(sb.x0, sb.y1),
+    ];
+    if corners.iter().any(|p| clip.winding(*p) == 0) {
+        return false;
+    }
+    // The outline of the clip, flattened, must not come into the box:
+    // no point of it strictly inside, and no stretch of it across.
+    let inner = sb.inset(-1e-6);
+    let mut into = false;
+    let mut last: Option<Point> = None;
+    let mut start: Option<Point> = None;
+    tracedraw_core::geometry::flatten(clip, 0.01, &mut |el| {
+        if into {
+            return;
+        }
+        let p = match el {
+            PathEl::MoveTo(p) => {
+                last = Some(p);
+                start = Some(p);
+                return;
+            }
+            PathEl::LineTo(p) => p,
+            PathEl::ClosePath => match start {
+                Some(p) => p,
+                None => return,
+            },
+            _ => return,
+        };
+        if inner.contains(p) {
+            into = true;
+        } else if let Some(a) = last {
+            into = segment_crosses_rect(a, p, inner);
+        }
+        last = Some(p);
+    });
+    !into
+}
+
+/// Whether the segment `a`-`b` passes through the inside of `r`.
+fn segment_crosses_rect(a: Point, b: Point, r: Rect) -> bool {
+    // Clip the segment's parameter range to the slab of each axis.
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for (p, d, lo, hi) in [(a.x, b.x - a.x, r.x0, r.x1), (a.y, b.y - a.y, r.y0, r.y1)] {
+        if d.abs() < 1e-12 {
+            if p <= lo || p >= hi {
+                return false;
+            }
+            continue;
+        }
+        let (mut u0, mut u1) = ((lo - p) / d, (hi - p) / d);
+        if u0 > u1 {
+            std::mem::swap(&mut u0, &mut u1);
+        }
+        t0 = t0.max(u0);
+        t1 = t1.min(u1);
+        if t0 >= t1 {
+            return false;
+        }
+    }
+    true
+}
 const MAX_OPS: u64 = 6_000_000;
 const MAX_DEPTH: usize = 200;
 /// How deep `{ ... }` procedures may nest in the program text. The
@@ -428,6 +518,9 @@ struct FileObj {
 
 // ----- scanner -----------------------------------------------------------------
 
+/// Marks a name written `//name` until the interpreter looks it up.
+const IMMEDIATE: char = '\u{1}';
+
 struct Scanner<'a> {
     src: &'a [u8],
     pos: usize,
@@ -526,7 +619,11 @@ impl<'a> Scanner<'a> {
                     self.pos += 1;
                 }
                 let name = String::from_utf8_lossy(&self.src[start..self.pos]).into_owned();
-                let _ = imm;
+                if imm {
+                    // `//name`: looked up as it is read, see
+                    // [`Interp::immediate`].
+                    return Token::Obj(Obj::Name(Rc::from(format!("{IMMEDIATE}{name}")), false));
+                }
                 Token::Obj(Obj::Name(Rc::from(name.as_str()), false))
             }
             b')' => {
@@ -809,10 +906,18 @@ struct GState {
     color: Color,
     /// Pattern fill set with `setpattern`.
     pattern: Option<Fill>,
+    /// Where the shading of `pattern` lies on the page (see
+    /// `Interp::shading_frame`).
+    pattern_frame: Option<[Point; 3]>,
     line_width: f64,
     cap: LineCap,
     join: LineJoin,
+    /// The mitre limit as a ratio of mitre length to width
+    /// (`setmiterlimit`, 10 when none is set).
+    miter: f64,
     dash: Vec<f64>,
+    /// The offset of `setdash`: how far along the pattern a line starts.
+    dash_offset: f64,
     clip: Option<BezPath>,
     font: Option<FontInfo>,
     /// Current path in device space (points) and the current point in user space.
@@ -839,10 +944,13 @@ impl Default for GState {
             ctm: Affine::IDENTITY,
             color: Color::BLACK,
             pattern: None,
+            pattern_frame: None,
             line_width: 1.0,
             cap: LineCap::Butt,
             join: LineJoin::Miter,
+            miter: 10.0,
             dash: Vec::new(),
+            dash_offset: 0.0,
             clip: None,
             font: None,
             path: BezPath::new(),
@@ -884,6 +992,13 @@ struct Interp<'a> {
     rand_state: u64,
     /// Device transform: PostScript points, y up (same as ours) to mm.
     base: Affine,
+    /// Where the shading [`Self::shading_fountain`] read last lies on the
+    /// page: the start and the end of its line (the centre and a point
+    /// of the circle of a radial one) and a point square to them.
+    shading_frame: Option<[Point; 3]>,
+    /// The pixels the mask of the masked picture being placed leaves
+    /// clear, row by row.
+    image_clear: Option<Vec<bool>>,
     bbox: Option<Rect>,
     /// Components of the current colour space (setcolor operands).
     color_space: usize,
@@ -944,6 +1059,8 @@ impl<'a> Interp<'a> {
             resources: HashMap::new(),
             rand_state: 0x2545F4914F6CDD1D,
             base,
+            shading_frame: None,
+            image_clear: None,
             bbox,
             color_space: 1,
             color_space_obj: None,
@@ -1098,6 +1215,8 @@ impl<'a> Interp<'a> {
             "languagelevel",
             "serialnumber",
             "vmstatus",
+            "cachestatus",
+            "setcachelimit",
             "flush",
             "print",
             "=",
@@ -1252,6 +1371,15 @@ impl<'a> Interp<'a> {
         for n in names {
             d.map.insert(Rc::from(*n), Obj::Op(n));
         }
+        // The language level as a number, as printers keep it: prologs
+        // test it with `systemdict/languagelevel get 2 ge`, and as an
+        // operator there it failed and their Level 2 set-up with it (#6440).
+        d.map.insert(Rc::from("languagelevel"), Obj::Int(3));
+        // Level 2's dictionary of shared fonts: font set-ups open it with
+        // `begin` and close it with their other dictionaries; missing, the
+        // closing `end` took the drawing's own procedures away (#6440).
+        d.map
+            .insert(Rc::from("SharedFontDirectory"), Obj::Dict(mk_dict()));
         // Standard dictionaries and fonts.
         d.map
             .insert(Rc::from("FontDirectory"), Obj::Dict(mk_dict()));
@@ -1331,11 +1459,14 @@ impl<'a> Interp<'a> {
                     self.push(p);
                 }
                 Token::ProcEnd => {}
-                Token::Obj(o) => match self.execute_token(o) {
-                    Flow::Normal => {}
-                    Flow::Exit => {}
-                    Flow::Stop => {}
-                },
+                Token::Obj(o) => {
+                    let o = self.immediate(o);
+                    match self.execute_token(o) {
+                        Flow::Normal => {}
+                        Flow::Exit => {}
+                        Flow::Stop => {}
+                    }
+                }
             }
         }
     }
@@ -1371,13 +1502,33 @@ impl<'a> Interp<'a> {
                     let inner = self.read_proc(depth + 1);
                     items.push(inner);
                 }
-                Token::Obj(o) => items.push(o),
+                Token::Obj(o) => {
+                    let o = self.immediate(o);
+                    items.push(o)
+                }
             }
             if items.len() > 1 << 20 {
                 break;
             }
         }
         mk_array(items, true)
+    }
+
+    /// A name written `//name` stands for its value where it is read
+    /// (procedures use `//Core begin` to open their own
+    /// dictionary wherever they run); taken for the literal name, the
+    /// `begin` failed and the matching `end` closed the drawing's
+    /// dictionary instead (#6440). A name not yet defined is looked up
+    /// when it runs. Anything else comes back as it is.
+    fn immediate(&self, o: Obj) -> Obj {
+        match &o {
+            Obj::Name(n, false) if n.starts_with(IMMEDIATE) => {
+                let name = &n[IMMEDIATE.len_utf8()..];
+                self.lookup(name)
+                    .unwrap_or_else(|| Obj::Name(Rc::from(name), true))
+            }
+            _ => o,
+        }
     }
 
     /// A token from the program: executable names run, everything else
@@ -1513,13 +1664,14 @@ impl<'a> Interp<'a> {
         if let Some(clip) = &self.gs.clip {
             let cb = clip.bounding_box();
             let sb = shape.bounds();
-            if cb.width() <= 0.0 || cb.height() <= 0.0 || sb.intersect(cb).area() <= 0.0 {
+            // Outside the clip altogether: nothing shows. A straight
+            // horizontal or vertical line has no area, so it is tested by
+            // its extent, not by the area it shares with the clip (#4602).
+            let apart = sb.x1 < cb.x0 || sb.x0 > cb.x1 || sb.y1 < cb.y0 || sb.y0 > cb.y1;
+            if cb.width() <= 0.0 || cb.height() <= 0.0 || apart {
                 return;
             }
-            let inside = cb.x0 <= sb.x0 + 1e-6
-                && cb.y0 <= sb.y0 + 1e-6
-                && cb.x1 >= sb.x1 - 1e-6
-                && cb.y1 >= sb.y1 - 1e-6;
+            let inside = clip_holds(clip, sb);
             let is_text = matches!(shape.kind, ShapeKind::Text { .. });
             if !inside && !(is_text && sb.intersect(cb).area() >= 0.6 * sb.area()) {
                 let mut frame = self.new_shape(ShapeKind::Path {
@@ -1563,7 +1715,7 @@ impl<'a> Interp<'a> {
         });
         shape.fill = if fill {
             match &self.gs.pattern {
-                Some(p) => p.clone(),
+                Some(p) => crate::place_fountain(p.clone(), self.gs.pattern_frame, shape.bounds()),
                 None => Fill::Solid(self.gs.color),
             }
         } else {
@@ -1583,8 +1735,12 @@ impl<'a> Interp<'a> {
             }
             s.cap = self.gs.cap;
             s.join = self.gs.join;
+            s.miter_limit = Stroke::miter_angle_from_ratio(self.gs.miter);
             if !self.gs.dash.is_empty() && s.width > 0.0 {
-                s.dash = self.gs.dash.iter().map(|d| d * scale / s.width).collect();
+                // The offset goes into the pattern; it started at its start.
+                let dash: Vec<f64> = self.gs.dash.iter().map(|d| d * scale / s.width).collect();
+                let offset = self.gs.dash_offset * scale / s.width;
+                s.dash = crate::dash_from_offset(&dash, offset, s.cap == LineCap::Butt);
             }
             Some(s)
         } else {
@@ -1676,7 +1832,20 @@ impl<'a> Interp<'a> {
                 {
                     old.clone()
                 } else {
-                    ob.intersect(nb).to_path(0.01)
+                    // What the two areas share, not what their boxes do.
+                    let both = tracedraw_core::shaping::overlay(
+                        old,
+                        &path,
+                        tracedraw_core::shaping::Op::Intersect,
+                    );
+                    if both.elements().is_empty() && ob.intersect(nb).area() > 0.0 {
+                        ob.intersect(nb).to_path(0.01)
+                    } else if both.elements().is_empty() {
+                        // Nothing shared: nothing shows.
+                        Rect::new(nb.x0, nb.y0, nb.x0, nb.y0).to_path(0.01)
+                    } else {
+                        both
+                    }
                 }
             }
             None => path,
@@ -2551,6 +2720,7 @@ impl<'a> Interp<'a> {
                             Token::ProcEnd => self.push(Obj::Bool(false)),
                             Token::Obj(o) => {
                                 let rest = text[sc.pos.min(text.len())..].to_vec();
+                                let o = self.immediate(o);
                                 self.push(mk_str(&rest));
                                 self.push(o);
                                 self.push(Obj::Bool(true));
@@ -2665,7 +2835,6 @@ impl<'a> Interp<'a> {
             | "setstrokeadjust"
             | "setoverprint"
             | "setsmoothness"
-            | "setmiterlimit"
             | "setblackgeneration"
             | "setundercolorremoval"
             | "settransfer"
@@ -2711,13 +2880,24 @@ impl<'a> Interp<'a> {
             | "currentcolorrendering" => self.push(Obj::Dict(mk_dict())),
             "usertime" | "realtime" => self.push(Obj::Int((self.ops % 1_000_000) as i64)),
             "version" => self.push(mk_str(b"3010")),
-            "product" => self.push(mk_str(b"TraceDraw")),
+            "product" => self.push(mk_str(b"CD Draw")),
             "revision" | "serialnumber" => self.push(Obj::Int(1)),
             "languagelevel" => self.push(Obj::Int(3)),
             "vmstatus" => {
                 self.push(Obj::Int(0));
                 self.push(Obj::Int(1 << 20));
                 self.push(Obj::Int(1 << 24));
+            }
+            // The font cache: bsize bmax msize mmax csize cmax blimit,
+            // an empty cache with room to spare; old pattern procedure
+            // sets size their tiles by it (#4668).
+            "cachestatus" => {
+                for v in [0, 1 << 20, 0, 1 << 12, 0, 1 << 12, 1 << 12] {
+                    self.push(Obj::Int(v));
+                }
+            }
+            "setcachelimit" => {
+                self.pop();
             }
             "print" | "=" | "==" => {
                 self.pop();
@@ -2809,6 +2989,42 @@ impl<'a> Interp<'a> {
                 let Some(fname) = key_of(&name) else {
                     return Flow::Normal;
                 };
+                // SubFileDecode with its end-of-data count and string
+                // (`currentfile 0 (marker) /SubFileDecode filter`): the
+                // data runs to the marker. Programs put metadata packets
+                // there and skip them with `flushfile`; taking the count
+                // and marker for the source ran the packet's text as
+                // program (#6440).
+                if fname.as_ref() == "SubFileDecode" {
+                    let n = self.stack.len();
+                    // An empty marker with no count passes everything
+                    // (a procedure wrapped as a file): left as it was.
+                    let marked = n >= 3
+                        && matches!(self.stack[n - 3], Obj::File(_) | Obj::Str(_))
+                        && match (&self.stack[n - 2], &self.stack[n - 1]) {
+                            (Obj::Int(c), Obj::Str(e)) => !e.borrow().is_empty() || *c > 0,
+                            _ => false,
+                        };
+                    if marked {
+                        if let (Obj::Int(count), Obj::Str(eod)) =
+                            (self.stack[n - 2].clone(), self.stack[n - 1].clone())
+                        {
+                            let eod = eod.borrow().clone();
+                            self.stack.truncate(n - 2);
+                            let src = need!(self.pop());
+                            let data = self.sub_file(&src, count.max(0) as usize, &eod);
+                            let f = Rc::new(RefCell::new(FileObj {
+                                buf: data,
+                                pos: 0,
+                                main: false,
+                                closed: false,
+                                pending_filter: None,
+                            }));
+                            self.push(Obj::File(f));
+                            return Flow::Normal;
+                        }
+                    }
+                }
                 // Optional parameter dictionary before the source.
                 let mut src = need!(self.pop());
                 if let Obj::Dict(_) = src {
@@ -3122,6 +3338,7 @@ impl<'a> Interp<'a> {
                     v: v.clamp(0.0, 1.0) as f32,
                 };
                 self.gs.pattern = None;
+                self.gs.pattern_frame = None;
             }
             "setrgbcolor" => {
                 let b = need!(self.pop_num());
@@ -3133,6 +3350,7 @@ impl<'a> Interp<'a> {
                     b: b.clamp(0.0, 1.0) as f32,
                 };
                 self.gs.pattern = None;
+                self.gs.pattern_frame = None;
             }
             "sethsbcolor" => {
                 let b = need!(self.pop_num());
@@ -3144,6 +3362,7 @@ impl<'a> Interp<'a> {
                     b: b.clamp(0.0, 1.0) as f32,
                 };
                 self.gs.pattern = None;
+                self.gs.pattern_frame = None;
             }
             "setcmykcolor" => {
                 let k = need!(self.pop_num());
@@ -3157,6 +3376,7 @@ impl<'a> Interp<'a> {
                     k: k.clamp(0.0, 1.0) as f32,
                 };
                 self.gs.pattern = None;
+                self.gs.pattern_frame = None;
             }
             "setcolorspace" => {
                 let cs = need!(self.pop());
@@ -3249,6 +3469,7 @@ impl<'a> Interp<'a> {
                     _ => self.gs.color,
                 };
                 self.gs.pattern = None;
+                self.gs.pattern_frame = None;
             }
             "currentgray" => {
                 let [r, g, b] = self.gs.color.to_rgb_f32();
@@ -3320,10 +3541,14 @@ impl<'a> Interp<'a> {
                 LineJoin::Round => 1,
                 LineJoin::Bevel => 2,
             })),
-            "currentmiterlimit" => self.push(Obj::Real(10.0)),
+            // The mitre limit was passed over, so every outline took the
+            // program's own (a ratio of 2.6) and corners sharper than that
+            // came in bevelled where the file mitres them.
+            "setmiterlimit" => self.gs.miter = need!(self.pop_num()),
+            "currentmiterlimit" => self.push(Obj::Real(self.gs.miter)),
             "currentflat" => self.push(Obj::Real(1.0)),
             "setdash" => {
-                let _offset = self.pop_num();
+                let offset = self.pop_num();
                 let a = need!(self.pop());
                 self.gs.dash = match a {
                     Obj::Array(items, _) => items
@@ -3337,11 +3562,12 @@ impl<'a> Interp<'a> {
                 if self.gs.dash.iter().all(|v| *v == 0.0) {
                     self.gs.dash.clear();
                 }
+                self.gs.dash_offset = offset.filter(|v| v.is_finite()).unwrap_or(0.0);
             }
             "currentdash" => {
                 let d: Vec<Obj> = self.gs.dash.iter().map(|v| Obj::Real(*v)).collect();
                 self.push(mk_array(d, false));
-                self.push(Obj::Real(0.0));
+                self.push(Obj::Real(self.gs.dash_offset));
             }
             // ----- matrices -----
             "translate" | "scale" => {
@@ -3362,11 +3588,13 @@ impl<'a> Interp<'a> {
                 }
                 let y = need!(self.pop_num());
                 let x = need!(self.pop_num());
+                let old = self.gs.ctm;
                 self.gs.ctm *= if op == "translate" {
                     Affine::translate((x, y))
                 } else {
                     Affine::scale_non_uniform(x, y)
                 };
+                self.keep_current_point(old);
             }
             "rotate" => {
                 if let Some(Obj::Array(m, _)) = self.stack.last().cloned() {
@@ -3378,11 +3606,15 @@ impl<'a> Interp<'a> {
                     }
                 }
                 let a = need!(self.pop_num());
+                let old = self.gs.ctm;
                 self.gs.ctm *= Affine::rotate(a.to_radians());
+                self.keep_current_point(old);
             }
             "concat" => {
                 let m = need!(self.pop_matrix());
+                let old = self.gs.ctm;
                 self.gs.ctm *= m;
+                self.keep_current_point(old);
             }
             "matrix" | "identmatrix" => {
                 if op == "identmatrix" {
@@ -3392,7 +3624,9 @@ impl<'a> Interp<'a> {
             }
             "currentmatrix" | "defaultmatrix" | "initmatrix" => {
                 if op == "initmatrix" {
+                    let old = self.gs.ctm;
                     self.gs.ctm = self.base;
+                    self.keep_current_point(old);
                     return Flow::Normal;
                 }
                 let m = need!(self.pop());
@@ -3409,7 +3643,9 @@ impl<'a> Interp<'a> {
             }
             "setmatrix" => {
                 let m = need!(self.pop_matrix());
+                let old = self.gs.ctm;
                 self.gs.ctm = m;
+                self.keep_current_point(old);
             }
             "invertmatrix" => {
                 let out = need!(self.pop());
@@ -3578,7 +3814,15 @@ impl<'a> Interp<'a> {
                 let ax = need!(self.pop_num());
                 if let Obj::Str(s) = s {
                     let text = s.borrow().clone();
-                    self.show_text(&text, Some((ax, ay, 0.0, 0.0, 0)));
+                    if ay != 0.0 {
+                        // Letters stepped up or down the page (a word set
+                        // vertically, one letter under another, #4615).
+                        let (wx, wy) = self.text_advance(&text[..1.min(text.len())]);
+                        let steps = vec![Vec2::new(wx + ax, wy + ay); text.len()];
+                        self.show_glyphs(&text, &steps);
+                    } else {
+                        self.show_text(&text, Some((ax, ay, 0.0, 0.0, 0)));
+                    }
                 }
             }
             "widthshow" => {
@@ -3612,11 +3856,45 @@ impl<'a> Interp<'a> {
                 }
             }
             "xshow" | "yshow" | "xyshow" => {
-                let _nums = self.pop();
+                let nums = need!(self.pop());
                 let s = need!(self.pop());
                 if let Obj::Str(s) = s {
                     let text = s.borrow().clone();
-                    self.show_text(&text, None);
+                    let vals: Vec<f64> = match &nums {
+                        Obj::Array(a, _) => a
+                            .borrow()
+                            .iter()
+                            .filter_map(|o| match o {
+                                Obj::Int(i) => Some(*i as f64),
+                                Obj::Real(r) => Some(*r),
+                                _ => None,
+                            })
+                            .collect(),
+                        _ => Vec::new(),
+                    };
+                    let steps: Vec<Vec2> = match op {
+                        "yshow" => vals.iter().map(|&y| Vec2::new(0.0, y)).collect(),
+                        "xyshow" => vals
+                            .chunks_exact(2)
+                            .map(|p| Vec2::new(p[0], p[1]))
+                            .collect(),
+                        _ => Vec::new(),
+                    };
+                    // Letters placed one under another (a word set vertically,
+                    // #4615) each keep their own place; text along a line
+                    // stays one string.
+                    if steps.len() >= text.len() && steps.iter().any(|v| v.y != 0.0) {
+                        self.show_glyphs(&text, &steps);
+                    } else {
+                        self.show_text(&text, None);
+                        if op == "xshow" && vals.len() >= text.len() {
+                            if let Some(cur) = self.gs.current {
+                                let w: f64 = vals[..text.len()].iter().sum();
+                                let (ax, ay) = self.text_advance(&text);
+                                self.gs.current = Some(cur - Vec2::new(ax, ay) + Vec2::new(w, 0.0));
+                            }
+                        }
+                    }
                 }
             }
             "cshow" => {
@@ -3638,13 +3916,13 @@ impl<'a> Interp<'a> {
             }
             "stringwidth" => {
                 let s = need!(self.pop());
-                let n = match &s {
-                    Obj::Str(b) => b.borrow().len(),
-                    _ => 0,
+                let bytes = match &s {
+                    Obj::Str(b) => b.borrow().clone(),
+                    _ => Vec::new(),
                 };
-                let (w, _) = self.text_advance(n);
-                self.push(Obj::Real(w));
-                self.push(Obj::Real(0.0));
+                let (wx, wy) = self.text_advance(&bytes);
+                self.push(Obj::Real(wx));
+                self.push(Obj::Real(wy));
             }
             other => self.warn(format!("operator {other} not implemented")),
         }
@@ -3702,10 +3980,19 @@ impl<'a> Interp<'a> {
                         }
                     }
                 }
-                Token::Obj(o) => match stack.last_mut() {
-                    Some(parent) => parent.push(o),
-                    None => out.push(o),
-                },
+                Token::Obj(o) => {
+                    // No dictionaries here: `//name` is looked up when it runs.
+                    let o = match o {
+                        Obj::Name(n, false) if n.starts_with(IMMEDIATE) => {
+                            Obj::Name(Rc::from(&n[IMMEDIATE.len_utf8()..]), true)
+                        }
+                        o => o,
+                    };
+                    match stack.last_mut() {
+                        Some(parent) => parent.push(o),
+                        None => out.push(o),
+                    }
+                }
             }
             if out.len() > 1 << 20 {
                 break;
@@ -3850,8 +4137,10 @@ impl<'a> Interp<'a> {
         if ptype == 2 {
             let sh = d.borrow().map.get("Shading").cloned();
             if let Some(Obj::Dict(sh)) = sh {
+                self.shading_frame = None;
                 if let Some(f) = self.shading_fountain(&sh, self.base * m) {
                     self.gs.pattern = Some(Fill::Fountain(f));
+                    self.gs.pattern_frame = self.shading_frame.take();
                 }
             }
             return;
@@ -3904,9 +4193,11 @@ impl<'a> Interp<'a> {
     }
 
     fn shfill(&mut self, sh: &Dict) {
+        self.shading_frame = None;
         let Some(f) = self.shading_fountain(sh, self.gs.ctm) else {
             return;
         };
+        let frame = self.shading_frame.take();
         let area = match &self.gs.clip {
             Some(c) => c.clone(),
             None => {
@@ -3921,7 +4212,7 @@ impl<'a> Interp<'a> {
             path: area,
             closed: true,
         });
-        shape.fill = Fill::Fountain(f);
+        shape.fill = crate::place_fountain(Fill::Fountain(f), frame, shape.bounds());
         shape.stroke = None;
         self.shapes.push(shape);
     }
@@ -3961,12 +4252,31 @@ impl<'a> Interp<'a> {
         }
         let (kind, angle) = match (stype, coords.len()) {
             (2, 4) => {
-                let a = m * Point::new(coords[0], coords[1]);
-                let bpt = m * Point::new(coords[2], coords[3]);
+                let (p0, p1) = (
+                    Point::new(coords[0], coords[1]),
+                    Point::new(coords[2], coords[3]),
+                );
+                let a = m * p0;
+                let bpt = m * p1;
                 let d = bpt - a;
+                // The bands run square to the line in the shading's own
+                // space.
+                let across = p0 + Vec2::new(-(p1.y - p0.y), p1.x - p0.x);
+                self.shading_frame = Some([a, bpt, m * across]);
                 (FountainKind::Linear, d.y.atan2(d.x).to_degrees())
             }
-            (3, 6) => (FountainKind::Radial, 0.0),
+            (3, 6) => {
+                // The outer circle: its centre and its radius both ways.
+                let (c, r) = (Point::new(coords[3], coords[4]), coords[5]);
+                if r > 0.0 {
+                    self.shading_frame = Some([
+                        m * c,
+                        m * (c + Vec2::new(r, 0.0)),
+                        m * (c + Vec2::new(0.0, r)),
+                    ]);
+                }
+                (FountainKind::Radial, 0.0)
+            }
             _ => (FountainKind::Linear, 0.0),
         };
         Some(Fountain {
@@ -4111,6 +4421,59 @@ impl<'a> Interp<'a> {
 
     // ----- files -----
 
+    /// The data of a SubFileDecode filter on `src`: up to the
+    /// `count + 1`th `eod` (taken from the source with it), or `count`
+    /// bytes when `eod` is empty. Read from the program itself, the
+    /// program goes on after the marker.
+    fn sub_file(&mut self, src: &Obj, count: usize, eod: &[u8]) -> Vec<u8> {
+        let main =
+            matches!(src, Obj::File(f) if f.borrow().main && f.borrow().pending_filter.is_none());
+        let rest: Vec<u8> = match src {
+            Obj::File(_) if main => {
+                if matches!(
+                    self.scanner.peek(),
+                    Some(b' ') | Some(b'\n') | Some(b'\r') | Some(b'\t')
+                ) {
+                    self.scanner.pos += 1;
+                }
+                self.scanner.src[self.scanner.pos.min(self.scanner.src.len())..].to_vec()
+            }
+            Obj::File(f) => {
+                self.materialize(f);
+                let fb = f.borrow();
+                fb.buf[fb.pos.min(fb.buf.len())..].to_vec()
+            }
+            Obj::Str(s) => s.borrow().clone(),
+            _ => Vec::new(),
+        };
+        let (take, used) = if eod.is_empty() {
+            let n = count.min(rest.len());
+            (n, n)
+        } else {
+            let mut from = 0;
+            let mut seen = 0;
+            loop {
+                match rest[from..].windows(eod.len()).position(|w| w == eod) {
+                    Some(i) if seen < count => {
+                        seen += 1;
+                        from += i + eod.len();
+                    }
+                    Some(i) => break (from + i, from + i + eod.len()),
+                    None => break (rest.len(), rest.len()),
+                }
+            }
+        };
+        match src {
+            Obj::File(_) if main => self.scanner.pos += used,
+            Obj::File(f) => {
+                let mut fb = f.borrow_mut();
+                fb.pos = (fb.pos + used).min(fb.buf.len());
+            }
+            _ => {}
+        }
+        rest[..take].to_vec()
+    }
+
     /// Decode a lazy filter on the main file now (first read).
     fn materialize(&mut self, f: &Rc<RefCell<FileObj>>) {
         let pending = f.borrow().pending_filter.clone();
@@ -4248,7 +4611,7 @@ impl<'a> Interp<'a> {
             return match self.scanner.next() {
                 Token::Eof | Token::ProcEnd => None,
                 Token::ProcStart => Some(self.read_proc(0)),
-                Token::Obj(o) => Some(o),
+                Token::Obj(o) => Some(self.immediate(o)),
             };
         }
         let text = {
@@ -4261,7 +4624,7 @@ impl<'a> Interp<'a> {
         match t {
             Token::Eof | Token::ProcEnd => None,
             Token::ProcStart => Some(mk_array(Vec::new(), true)),
-            Token::Obj(o) => Some(o),
+            Token::Obj(o) => Some(self.immediate(o)),
         }
     }
 
@@ -4283,6 +4646,26 @@ impl<'a> Interp<'a> {
         // Level 2 dictionary form.
         if let Some(Obj::Dict(d)) = self.stack.last().cloned() {
             self.pop();
+            // A masked picture (image type 3) whose samples each come
+            // after their mask sample: read as one picture, clear where
+            // the mask says so. Other layouts: the picture without its
+            // mask.
+            let masked = {
+                let b = d.borrow();
+                let int = |k: &str| b.map.get(k).and_then(|o| o.num()).map(|v| v as i64);
+                match (int("ImageType"), b.map.get("DataDict"), b.map.get("MaskDict")) {
+                    (Some(3), Some(Obj::Dict(data)), Some(Obj::Dict(mask))) => Some((
+                        data.clone(),
+                        mask.borrow().map.get("Decode").map(nums_of).unwrap_or_default(),
+                        int("InterleaveType").unwrap_or(0),
+                    )),
+                    _ => None,
+                }
+            };
+            let (d, mask) = match masked {
+                Some((data, decode, kind)) => (data, (kind == 1).then_some(decode)),
+                None => (d, None),
+            };
             let b = d.borrow();
             let w = b.map.get("Width").and_then(|o| o.num()).unwrap_or(0.0) as u32;
             let h = b.map.get("Height").and_then(|o| o.num()).unwrap_or(0.0) as u32;
@@ -4311,6 +4694,26 @@ impl<'a> Interp<'a> {
             };
             let is_mask = op == "imagemask";
             let Some(src) = src else { return };
+            if let (Some(mask_decode), false) = (&mask, multi || is_mask) {
+                if bpc != 8 || w > 20_000 || h > 20_000 {
+                    self.warn("masked image of this layout skipped");
+                    return;
+                }
+                let each = ncomp + 1;
+                let all = self.read_source(&src, w as usize * h as usize * each);
+                // Mask sample 0 paints (Decode [0 1]); 1 paints with [1 0].
+                let inverted = mask_decode.first().is_some_and(|v| *v == 1.0);
+                let mut data = Vec::with_capacity(all.len() / each * ncomp);
+                let mut clear = Vec::with_capacity(all.len() / each);
+                for px in all.chunks_exact(each) {
+                    clear.push((px[0] == 0) == inverted);
+                    data.extend_from_slice(&px[1..]);
+                }
+                self.image_clear = Some(clear);
+                self.place_image(w, h, bpc, ncomp, false, &decode, &data, m);
+                self.image_clear = None;
+                return;
+            }
             let bytes_needed = ((w as usize * ncomp * bpc as usize).div_ceil(8)) * h as usize;
             let data = if multi {
                 // One source per component, read row by row in turn.
@@ -4553,6 +4956,13 @@ impl<'a> Interp<'a> {
                 rgba.extend_from_slice(&[r, g, b, 255]);
             }
         }
+        if let Some(clear) = self.image_clear.take() {
+            for (px, c) in rgba.chunks_exact_mut(4).zip(clear) {
+                if c {
+                    px.copy_from_slice(&[0, 0, 0, 0]);
+                }
+            }
+        }
         let png = crate::svg::encode_png(w, h, &rgba);
         self.emit_image(png, w, h, m);
     }
@@ -4581,18 +4991,59 @@ impl<'a> Interp<'a> {
 
     // ----- text -----
 
-    /// Advance for `n` characters in user space: 0.5 em each (no metrics).
-    fn text_advance(&self, n: usize) -> (f64, f64) {
+    /// Advance of `bytes` in user space: the font's own widths when it
+    /// carries them, else an estimate by the shape of each letter (wide
+    /// capitals, narrow i and l), so text centred or right-aligned with
+    /// `stringwidth` lands where it was meant to (#4615).
+    fn text_advance(&self, bytes: &[u8]) -> (f64, f64) {
         let Some(f) = &self.gs.font else {
             return (0.0, 0.0);
         };
         let em = f.matrix.as_coeffs();
-        let w = match &f.widths {
-            Some(_) => 500.0 * n as f64,
-            None => 500.0 * n as f64,
+        let mono = {
+            let fam = f.family.to_ascii_lowercase();
+            fam.contains("courier") || fam.contains("mono")
         };
+        let w: f64 = bytes
+            .iter()
+            .map(|b| match &f.widths {
+                Some(ws) if ws.contains_key(b) => ws[b],
+                _ if mono => 600.0,
+                _ => estimated_width(*b),
+            })
+            .sum();
         let v = Vec2::new(em[0] * w, em[1] * w);
         (v.x, v.y)
+    }
+
+    /// After the CTM changes the current point stays where it is on the
+    /// page, as PostScript keeps it in device space: text shown after
+    /// `x y moveto 90 rotate` starts at that point, not at the point
+    /// rotated about the origin (#4615).
+    fn keep_current_point(&mut self, old: Affine) {
+        let new = self.gs.ctm;
+        if new.determinant().abs() < 1e-12 || !new.determinant().is_finite() {
+            return;
+        }
+        let m = new.inverse() * old;
+        self.gs.current = self.gs.current.map(|p| m * p);
+        self.gs.start = self.gs.start.map(|p| m * p);
+    }
+
+    /// Shows each letter of `bytes` at its own place: the first at the
+    /// current point, each next one moved by its step (in user space).
+    fn show_glyphs(&mut self, bytes: &[u8], steps: &[Vec2]) {
+        let Some(mut cur) = self.gs.current else {
+            return;
+        };
+        for (i, b) in bytes.iter().enumerate() {
+            self.gs.current = Some(cur);
+            if *b != b' ' {
+                self.show_text(std::slice::from_ref(b), None);
+            }
+            cur += steps.get(i).copied().unwrap_or_default();
+        }
+        self.gs.current = Some(cur);
     }
 
     fn show_text(&mut self, bytes: &[u8], spacing: Option<(f64, f64, f64, f64, i64)>) {
@@ -4635,7 +5086,7 @@ impl<'a> Interp<'a> {
         self.emit(shape);
         // Advance the current point.
         let n = bytes.len();
-        let (mut ax, mut ay) = self.text_advance(n);
+        let (mut ax, mut ay) = self.text_advance(bytes);
         if let Some((cax, cay, wx, wy, ch)) = spacing {
             ax += cax * n as f64;
             ay += cay * n as f64;
@@ -4648,6 +5099,24 @@ impl<'a> Interp<'a> {
         if self.gs.path.elements().is_empty() {
             self.gs.path.move_to(d);
         }
+    }
+}
+
+/// Width of a letter in thousandths of an em for a font that carries no
+/// widths of its own: an estimate by its shape, close to common sans-serif
+/// faces (narrow i, l and punctuation, wide capitals, m and w).
+fn estimated_width(b: u8) -> f64 {
+    match b {
+        b' ' => 278.0,
+        b'i' | b'j' | b'l' | b'\'' | b'|' | b'.' | b',' | b':' | b';' | b'!' => 250.0,
+        b'f' | b't' | b'r' | b'I' | b'(' | b')' | b'[' | b']' | b'-' | b'/' => 333.0,
+        b'm' => 833.0,
+        b'w' => 722.0,
+        b'M' | b'W' => 833.0,
+        b'0'..=b'9' => 556.0,
+        b'A'..=b'Z' => 667.0,
+        b'a'..=b'z' => 556.0,
+        _ => 556.0,
     }
 }
 
@@ -5036,6 +5505,98 @@ mod tests {
         assert_eq!(imp.shapes[1].fill_rule, FillRule::EvenOdd);
     }
 
+    /// `setmiterlimit` sets the outline's mitre limit (10 when none is
+    /// set, as PostScript has it) and `currentmiterlimit` gives it back:
+    /// it was passed over, so sharp corners came in bevelled.
+    #[test]
+    fn the_mitre_limit_comes_in() {
+        let imp = run(
+            "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 200 100\n\
+             4 setlinewidth newpath 10 10 moveto 60 40 lineto 110 10 lineto stroke\n\
+             3 setmiterlimit currentmiterlimit 3 ne { 0 setlinewidth } if\n\
+             newpath 10 50 moveto 60 80 lineto 110 50 lineto stroke\nshowpage\n",
+        );
+        assert_eq!(imp.shapes.len(), 2, "{:?}", imp.warnings);
+        let ratios: Vec<f64> = imp
+            .shapes
+            .iter()
+            .map(|s| s.stroke.as_ref().expect("an outline").miter_ratio())
+            .collect();
+        assert!((ratios[0] - 10.0).abs() < 1e-6, "{ratios:?}");
+        assert!((ratios[1] - 3.0).abs() < 1e-6, "{ratios:?}");
+        assert!(imp.shapes[1].stroke.as_ref().unwrap().width > 0.5);
+    }
+
+    /// The offset of `setdash` starts the line that far along the
+    /// pattern (it was dropped), and `currentdash` gives it back.
+    #[test]
+    fn a_dash_offset_goes_into_the_pattern() {
+        let imp = run(
+            "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 200 100\n\
+             3 setlinewidth [8 4] 5 setdash currentdash 5 ne { 0 setlinewidth } if pop\n\
+             newpath 10 50 moveto 90 50 lineto stroke\nshowpage\n",
+        );
+        let st = imp.shapes[0].stroke.as_ref().expect("an outline");
+        assert!(st.width > 0.5, "{st:?}");
+        let want = [3.0 / 3.0, 4.0 / 3.0, 5.0 / 3.0, 0.0];
+        assert_eq!(st.dash.len(), want.len(), "{:?}", st.dash);
+        for (d, w) in st.dash.iter().zip(want) {
+            assert!((d - w).abs() < 1e-3, "{:?}", st.dash);
+        }
+    }
+
+    /// #4602: straight horizontal and vertical lines stroked inside a
+    /// clip have no area; they were dropped as outside the clip.
+    #[test]
+    fn straight_lines_inside_a_clip_are_kept() {
+        let imp = run(
+            "%!PS-Adobe-2.0 EPSF-1.2\n%%BoundingBox: 0 0 200 200\n\
+             /clwin { initclip /y2 exch def /x2 exch def /y1 exch def /x1 exch def newpath \
+             x1 y1 moveto x2 y1 lineto x2 y2 lineto x1 y2 lineto closepath clip } bind def\n\
+             /dls { newpath moveto rlineto gsave 0 0.8 0.4 setrgbcolor stroke grestore } bind def\n\
+             10 10 190 190 clwin\n\
+             12 0 50 50 dls\n0 27 80 40 dls\n30 30 100 100 dls\n0 20 300 300 dls\nshowpage\n",
+        );
+        // The horizontal, the vertical and the slanted line; the one
+        // outside the clip is left out.
+        assert_eq!(imp.shapes.len(), 3, "{:?}", imp.warnings);
+        for s in &imp.shapes {
+            assert!(s.stroke.is_some(), "{s:?}");
+        }
+    }
+
+    /// #5621: the bands of a fountain drawn inside a round clip lie within
+    /// the clip's box, yet their corners stick out of the round shape:
+    /// they are clipped by it. A band well inside the shape needs no clip,
+    /// nor does anything inside a rectangular clip.
+    #[test]
+    fn bands_inside_a_round_clip_s_box_are_clipped() {
+        let imp = run(
+            "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 200 200\n\
+             gsave newpath 100 100 80 0 360 arc closepath clip\n\
+             0.9 setgray 25 70 150 60 rectfill\n\
+             0.8 setgray 90 90 20 20 rectfill grestore\n\
+             gsave newpath 10 10 180 180 rectclip 0.7 setgray 20 20 50 50 rectfill grestore\n\
+             showpage\n",
+        );
+        assert_eq!(imp.shapes.len(), 3, "{:?}", imp.warnings);
+        assert!(
+            matches!(imp.shapes[0].kind, ShapeKind::ClipFrame { .. }),
+            "{:?}",
+            imp.shapes[0].kind
+        );
+        assert!(
+            !matches!(imp.shapes[1].kind, ShapeKind::ClipFrame { .. }),
+            "{:?}",
+            imp.shapes[1].kind
+        );
+        assert!(
+            !matches!(imp.shapes[2].kind, ShapeKind::ClipFrame { .. }),
+            "{:?}",
+            imp.shapes[2].kind
+        );
+    }
+
     #[test]
     fn paths_fills_strokes_and_bounding_box() {
         let imp = run(
@@ -5106,6 +5667,63 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    /// Words set vertically (#4615): text shown after `moveto` and a
+    /// rotation starts at the point moved to, and letters stacked one
+    /// under another by `yshow`, `xyshow` or `ashow` each keep their place.
+    #[test]
+    fn vertical_words_keep_their_place() {
+        let texts = |body: &str| -> Vec<(String, Point)> {
+            let ps = format!("%!PS\n%%BoundingBox: 0 0 100 100\n/Helvetica findfont 12 scalefont setfont\n{body}\nshowpage\n");
+            run(&ps)
+                .shapes
+                .iter()
+                .filter_map(|s| match &s.kind {
+                    ShapeKind::Text { spans, .. } => {
+                        Some((spans[0].text.clone(), s.transform * Point::ZERO))
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        let near = |a: Point, x: f64, y: f64| {
+            (a.x - x * PT_MM).abs() < 1e-6 && (a.y - y * PT_MM).abs() < 1e-6
+        };
+        // The point moved to before the rotation, not that point rotated.
+        let t = texts("50 10 moveto gsave 90 rotate (Up) show grestore");
+        assert_eq!(t.len(), 1);
+        assert!(near(t[0].1, 50.0, 10.0), "{t:?}");
+        let t = texts("50 10 moveto gsave 20 0 translate 2 2 scale (Tr) show grestore");
+        assert!(near(t[0].1, 50.0, 10.0), "{t:?}");
+        // One letter under another, each at its own height.
+        let t = texts("50 90 moveto (ABC) [0 -14 0 -14 0 -14] xyshow");
+        assert_eq!(
+            t.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
+            ["A", "B", "C"]
+        );
+        assert!(
+            near(t[0].1, 50.0, 90.0) && near(t[1].1, 50.0, 76.0) && near(t[2].1, 50.0, 62.0),
+            "{t:?}"
+        );
+        let t = texts("50 90 moveto (AB) [-14 -14] yshow");
+        assert!(
+            near(t[0].1, 50.0, 90.0) && near(t[1].1, 50.0, 76.0),
+            "{t:?}"
+        );
+        let t = texts("50 90 moveto -8.004 -14 (AB) ashow");
+        assert_eq!(t.len(), 2);
+        assert!(near(t[1].1, 50.0, 76.0), "{t:?}");
+        // Centred with stringwidth: wide capitals measure wide, so the
+        // word starts left of where narrow letters would.
+        let t = texts("/Helvetica findfont 10 scalefont setfont 50 50 moveto (WWW) dup stringwidth pop 2 div neg 0 rmoveto show");
+        assert!(t[0].1.x < 40.0 * PT_MM, "{t:?}");
+        // Text along a line stays one string.
+        let t = texts("10 10 moveto (Line) [6 6 6 6] xshow 10 30 moveto 1 0 (Wide) ashow");
+        assert_eq!(
+            t.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
+            ["Line", "Wide"]
+        );
     }
 
     #[test]
@@ -5296,6 +5914,17 @@ mod tests {
         assert_eq!(imp.shapes.len(), 1, "{:?}", imp.warnings);
     }
 
+    /// #4668: an old pattern procedure set sizes its tiles by the font
+    /// cache (`cachestatus`, `setcachelimit`); both unknown, it went on
+    /// until the reader gave up, and the file opened empty.
+    #[test]
+    fn the_font_cache_operators_answer() {
+        let ps = "%!PS\n%%BoundingBox: 0 0 100 100\ncachestatus 7 1 roll pop pop pop pop exch pop exch 2 copy gt { exch } if pop dup setcachelimit 0 gt { 0 0 40 40 rectfill } if\n";
+        let imp = run(ps);
+        assert!(imp.warnings.is_empty(), "{:?}", imp.warnings);
+        assert_eq!(imp.shapes.len(), 1);
+    }
+
     #[test]
     fn garbage_and_runaway_programs_are_bounded() {
         let mut ids = IdSource::default();
@@ -5448,5 +6077,41 @@ mod tests {
         assert!(imp.shapes[2].stroke.is_none() && imp.shapes[3].stroke.is_some());
         assert!(imp.shapes[4].stroke.is_none());
         assert!(imp.shapes[5].stroke.is_some() && matches!(imp.shapes[5].fill, Fill::None));
+    }
+
+    /// A prolog in the style of print drivers' procedure sets (#6440):
+    /// procedures open their own dictionary with `//Name begin`, the font
+    /// set-up opens and closes `SharedFontDirectory` with them, Level 2
+    /// is tested with `systemdict/languagelevel get`, and a metadata
+    /// packet is skipped with a SubFileDecode filter to its marker. Each
+    /// went wrong, and the drawing's procedures were gone by the time its
+    /// shapes came.
+    #[test]
+    fn a_driver_style_prolog_leaves_the_drawing_its_procedures() {
+        let imp = run(
+            "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 200 100\n\
+             /Core 10 dict def Core begin\n\
+             /Level2? systemdict/languagelevel known dup {pop systemdict/languagelevel get 2 ge} if def\n\
+             /blue {Level2? {0 0 1 setrgbcolor} {1 0 0 setrgbcolor} ifelse} def\n\
+             /paint {//Core begin blue fill end} def\n\
+             /fonts {SharedFontDirectory begin} def /fontsend {end} def\n\
+             end\n\
+             Core begin\n\
+             fonts fontsend\n\
+             currentfile 0 (%  &&end packet&&) /SubFileDecode filter flushfile\n\
+             <packet> ( { unbalanced text end } } end end\n\
+             %  &&end packet&&\n\
+             newpath 10 10 moveto 50 10 lineto 50 50 lineto closepath paint\n\
+             newpath 60 10 moveto 90 10 lineto 90 50 lineto closepath paint\n\
+             end\nshowpage\n",
+        );
+        assert_eq!(imp.shapes.len(), 2, "{:?}", imp.warnings);
+        for s in &imp.shapes {
+            let tracedraw_core::Fill::Solid(c) = &s.fill else {
+                panic!("{:?}", s.fill);
+            };
+            let [r, g, b] = c.to_rgb8();
+            assert!(r < 10 && g < 10 && b > 245, "{c:?}");
+        }
     }
 }

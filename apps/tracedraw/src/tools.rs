@@ -80,8 +80,10 @@ pub enum Tool {
     Envelope,
     Extrude,
     BlockShadow,
-    // Transparency
+    // Transparency: the gradient drag, and a click making the whole
+    // object evenly transparent (the same tool in its Uniform way).
     Transparency,
+    UniformTransparency,
     // Eyedropper group
     ColorEyedropper,
     AttributesEyedropper,
@@ -122,9 +124,9 @@ pub const GROUPS: &[ToolGroup] = &[
     ToolGroup {
         tools: &[
             Tool::Crop,
-            Tool::Knife,
-            Tool::SegmentDelete,
             Tool::Eraser,
+            Tool::SegmentDelete,
+            Tool::Knife,
             Tool::ShapeBuilder,
         ],
         hidden: false,
@@ -138,6 +140,7 @@ pub const GROUPS: &[ToolGroup] = &[
             Tool::Freehand,
             Tool::TwoPointLine,
             Tool::Bezier,
+            Tool::BrushStrokes,
             Tool::Pen,
             Tool::BSpline,
             Tool::CurvaturePen,
@@ -147,12 +150,7 @@ pub const GROUPS: &[ToolGroup] = &[
         hidden: false,
     },
     ToolGroup {
-        tools: &[
-            Tool::BrushStrokes,
-            Tool::PainterlyBrush,
-            Tool::ShapeRecognition,
-            Tool::Sketch,
-        ],
+        tools: &[Tool::PainterlyBrush, Tool::ShapeRecognition, Tool::Sketch],
         hidden: false,
     },
     // The Variable Outline tool has a button of its own, under the brush
@@ -172,12 +170,12 @@ pub const GROUPS: &[ToolGroup] = &[
     ToolGroup {
         tools: &[
             Tool::Polygon,
-            Tool::Star,
-            Tool::Spiral,
-            Tool::CommonShapes,
-            Tool::ActionLines,
-            Tool::Balloon,
             Tool::GraphPaper,
+            Tool::Spiral,
+            Tool::Star,
+            Tool::ActionLines,
+            Tool::CommonShapes,
+            Tool::Balloon,
             Tool::ShapeGenerator,
         ],
         hidden: false,
@@ -219,7 +217,7 @@ pub const GROUPS: &[ToolGroup] = &[
         hidden: false,
     },
     ToolGroup {
-        tools: &[Tool::Transparency],
+        tools: &[Tool::UniformTransparency, Tool::Transparency],
         hidden: false,
     },
     ToolGroup {
@@ -237,7 +235,7 @@ pub const GROUPS: &[ToolGroup] = &[
 ];
 
 impl Tool {
-    pub const ALL: [Tool; 70] = [
+    pub const ALL: [Tool; 71] = [
         Tool::Pick,
         Tool::FreeformPick,
         Tool::FreeTransform,
@@ -301,6 +299,7 @@ impl Tool {
         Tool::Extrude,
         Tool::BlockShadow,
         Tool::Transparency,
+        Tool::UniformTransparency,
         Tool::ColorEyedropper,
         Tool::AttributesEyedropper,
         Tool::InteractiveFill,
@@ -376,6 +375,7 @@ impl Tool {
             Tool::Extrude => "extrude",
             Tool::BlockShadow => "block_shadow",
             Tool::Transparency => "transparency",
+            Tool::UniformTransparency => "uniform_transparency",
             Tool::ColorEyedropper => "color_eyedropper",
             Tool::AttributesEyedropper => "attributes_eyedropper",
             Tool::InteractiveFill => "interactive_fill",
@@ -394,11 +394,15 @@ impl Tool {
     /// The default shortcut, if any.
     pub fn shortcut(self) -> Option<&'static str> {
         Some(match self {
-            Tool::Pick => "Space",
+            Tool::Pick => "1",
+            Tool::FreeformPick => "Shift+1",
             Tool::Shape => "F10",
             Tool::Zoom => "Z",
             Tool::Pan => "H",
             Tool::Freehand => "F5",
+            Tool::Bezier => "Shift+F5",
+            Tool::Pen => "Alt+C",
+            Tool::BSpline => "Alt+B",
             Tool::Rectangle => "F6",
             Tool::Ellipse => "F7",
             Tool::Polygon => "Y",
@@ -416,6 +420,8 @@ impl Tool {
             Tool::BrushStrokes => "I",
             Tool::OutlinePen => "F12",
             Tool::OutlineColor => "Shift+F12",
+            // Quick colour capture (#5049).
+            Tool::ColorEyedropper => "Shift+I",
             _ => return None,
         })
     }
@@ -554,5 +560,24 @@ impl Tool {
     /// Tools that are listed but not implemented yet (shown greyed).
     pub fn implemented(self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod selection_shortcut_tests {
+    use super::*;
+
+    #[test]
+    fn selection_shortcuts_match_the_flyout() {
+        assert_eq!(Tool::Pick.shortcut(), Some("1"));
+        assert_eq!(Tool::FreeformPick.shortcut(), Some("Shift+1"));
+        assert_eq!(
+            crate::shortcuts::parse("1"),
+            Some((egui::Modifiers::NONE, egui::Key::Num1))
+        );
+        assert_eq!(
+            crate::shortcuts::parse("Shift+1"),
+            Some((egui::Modifiers::SHIFT, egui::Key::Num1))
+        );
     }
 }

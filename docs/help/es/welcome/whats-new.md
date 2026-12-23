@@ -1,6 +1,6 @@
 # Novedades
 
-Cada versión de TraceDraw añade funciones y correcciones. Esta página explica
+Cada versión de CD Draw añade funciones y correcciones. Esta página explica
 cómo saber qué ha cambiado y enumera lo más destacado de las últimas versiones.
 
 ## Ver las novedades en el programa {#in-the-program}
@@ -15,16 +15,13 @@ cómo saber qué ha cambiado y enumera lo más destacado de las últimas version
   lo nuevo de esta versión: aparece un pequeño punto al final de cada comando
   nuevo, junto a la flecha de un submenú que lleva a uno, y sobre el título de
   un menú que contiene uno. Las marcas desaparecen al desactivar el comando, y
-  el comando vuelve a estar desactivado la próxima vez que TraceDraw se
+  el comando vuelve a estar desactivado la próxima vez que CD Draw se
   inicia.
-- La lista completa de cambios de cada versión está en el
-  [registro de cambios](https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md)
-  del proyecto.
 
 ## Lo más destacado de las últimas versiones {#highlights}
 
 - **Extrusión, sombras y una tanda de correcciones.** [[menu.effects > menu.effects.extrude]] mantiene en su sitio un cuerpo girado en el espacio, y los biseles sobre texto ya no se pliegan; las sombras conservan los huecos de los anillos y caen de un objeto extruido junto con su cuerpo; [[menu.edit > menu.edit.select_similar]] mira dentro de los grupos; [[menu.bitmaps > menu.bitmaps.convert_to_bitmap]] conserva el lugar de la imagen en la pila; [[menu.view > menu.view.navigator]] es un comando de menú con la tecla N; los archivos .cdr se abren con sus tablas y los nombres de archivo en tailandés muestran sus letras.
-- **Trayectorias CNC, exportación y selección.** [[menu.tools > menu.tools.tracecut]] genera G-code para una fresadora CNC y dibuja ojales, cajas con uniones de dedos y bandejas plegadas; [[menu.file > menu.file.export]] pide primero el archivo y luego muestra las opciones del formato, y [[menu.file > menu.file.export_with_options]] las muestra siempre; [[menu.edit > menu.edit.select_similar]] e [[menu.edit > menu.edit.invert_selection]] cambian la selección; [[menu.object > menu.object.insert > menu.object.add_dimensions]] acota la selección; los rellenos procedurales, los botones OpenType y la interfaz en lao son nuevos.
+- **Trayectorias CNC, exportación y selección.** [[menu.tools > menu.tools.tracecut]] genera G-code para una fresadora CNC y dibuja ojales, cajas con uniones de dedos y bandejas plegadas; [[menu.file > menu.file.export_group > menu.file.export]] pide primero el archivo y luego muestra las opciones del formato, y [[menu.file > menu.file.export_group > menu.file.export_with_options]] las muestra siempre; [[menu.edit > menu.edit.select_similar]] e [[menu.edit > menu.edit.invert_selection]] cambian la selección; [[menu.object > menu.object.insert > menu.object.add_dimensions]] acota la selección; los rellenos procedurales, los botones OpenType y la interfaz en lao son nuevos.
 - **Páginas enfrentadas y texto vinculado.** [[menu.layout > menu.layout.facing_pages]] muestra las páginas una junto a otra en pliegos; [[menu.text > menu.text.link_content]] vincula textos para que escribir en uno cambie los demás; un PDF de varias páginas pregunta qué páginas importar; [[menu.edit > menu.edit.step_and_repeat]] puede llenar una página de copias.
 - **Táctil y teléfonos.** Los botones Mayús, Ctrl y Alt de la barra estándar
   quedan pulsados para un dedo; en Android la interfaz se aparta de la muesca
@@ -55,7 +52,7 @@ cómo saber qué ha cambiado y enumera lo más destacado de las últimas version
   [Organizar objetos y capas](../objects/objects-and-layers.md#objects-docker).
 - **Ayuda en su idioma.** Cada botón **?** y <kbd>F1</kbd> abren la página de
   esta Ayuda sobre el cuadro de diálogo, panel o herramienta que tiene
-  delante, en el idioma configurado en TraceDraw.
+  delante, en el idioma configurado en CD Draw.
 - **Propiedades del documento.**
   [[menu.file > menu.file.document_properties]] guarda el idioma, título,
   asunto, autor, copyright, etiquetas, notas y valoración de un dibujo, sobre

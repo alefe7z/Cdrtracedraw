@@ -4,7 +4,7 @@
 
 | Control | Default | Range |
 |---|---|---|
-| Type | Linear | Linear, Radial (elliptical), Conical, Square, Shaped, Color points |
+| Type | Linear | Linear, Radial (elliptical), Conical, Square, Diamond, Shaped, Color points, Along path |
 | Stops | 2: colour 0% = object colour or black, 100% = white | 2..64 |
 | Angle (linear, conical, square) | 0 (left to right, counter-clockwise positive) | -360..360 |
 | Edge pad | 0% | 0..49% |
@@ -533,3 +533,43 @@ its placement rebuilds the default nodes; W 50, H 120, rotate 30, skew 20,
 X 25, Y -10 round trip through the nodes, the axis is half the default's
 at 30 degrees and the fill's angle follows (tests in
 `ui/fountain_place.rs`).
+
+## Diamond fountain
+
+Diamond runs from the start colour at the centre to the end colour along
+diamonds (|u| + |v|), with the same nodes and angle as Square. Formats
+that do not know it get a square fountain (.cdr) or a linear gradient
+(SVG). Edit Fill > Duplicate copies the picked node; between the ends the
+copy lands half way to the next node.
+
+Test: `style::arrowhead_tests::a_diamond_fill_runs_out_in_diamonds`.
+
+## Along path fountain (CD Draw)
+
+Along path (`FountainKind::Path`) runs the colours along a curve through
+the object: the first colour at the curve's start, the last at its end,
+so a bent object (a swoosh, a ribbon) gets bands that bend with it.
+
+- The curve is a smooth curve (Catmull-Rom) through the fill's points
+  (`Fountain::spine`, box-relative like the free nodes, so they follow
+  the object when it is moved, scaled, turned or mirrored).
+- With no points of its own the fill takes a curve through the middle of
+  the object along its longer side (`style::auto_spine`): from the
+  middle of one end to the middle of the other, through the middle of
+  the object across five slices.
+- `t` at `p` is the length along the curve up to the point on it
+  nearest `p`, over the curve's whole length (`style::Spine::param`).
+  Where a curve leaves the object far, two of its parts can be nearest
+  to neighbouring spots and the colours meet in an edge; a curve kept
+  inside the object gives none.
+- With the Interactive Fill and Shape tools the curve shows in blue with
+  a round node on each point: a drag moves a point (one undo step), a
+  double click on the curve adds a point there and on a point removes
+  it (never below two); a drag across the object lays a new straight
+  curve from where it began to where it ended.
+- Not offered for a transparency. SVG gets a linear gradient from the
+  curve's start to its end, `.cdr` and PDF the closest plain (linear)
+  gradient.
+
+Tests: `style::arrowhead_tests::a_path_gradient_follows_the_middle_of_a_bent_band`,
+`fill_path::tests`.

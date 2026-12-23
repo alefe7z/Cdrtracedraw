@@ -490,7 +490,7 @@ impl UnownedWindow {
             leap!(result).ignore_error();
 
             // Select XInput2 events
-            let mask = xinput::XIEventMask::MOTION
+            let mut mask = xinput::XIEventMask::MOTION
                 | xinput::XIEventMask::BUTTON_PRESS
                 | xinput::XIEventMask::BUTTON_RELEASE
                 | xinput::XIEventMask::ENTER
@@ -500,6 +500,13 @@ impl UnownedWindow {
                 | xinput::XIEventMask::TOUCH_BEGIN
                 | xinput::XIEventMask::TOUCH_UPDATE
                 | xinput::XIEventMask::TOUCH_END;
+            if xconn.supports_pinch {
+                // x11rb exposes the XI 2.4 event opcodes but omits their mask constants.
+                let pinch_mask = (1u32 << xinput::GESTURE_PINCH_BEGIN_EVENT)
+                    | (1u32 << xinput::GESTURE_PINCH_UPDATE_EVENT)
+                    | (1u32 << xinput::GESTURE_PINCH_END_EVENT);
+                mask |= xinput::XIEventMask::from(pinch_mask);
+            }
             leap!(xconn.select_xinput_events(window.xwindow, super::ALL_MASTER_DEVICES, mask))
                 .ignore_error();
 
@@ -1192,12 +1199,16 @@ impl UnownedWindow {
     }
 
     pub(crate) fn inner_position_physical(&self) -> (i32, i32) {
-        // This should be okay to unwrap since the only error XTranslateCoordinates can return
-        // is BadWindow, and if the window handle is bad we have bigger problems.
-        self.xconn
-            .translate_coords(self.xwindow, self.root)
-            .map(|coords| (coords.dst_x.into(), coords.dst_y.into()))
-            .unwrap()
+        // A lost or failing X connection (e.g. the session ending while the window position is
+        // read for saving) must not abort the program: fall back to the last position the server
+        // told us about.
+        match self.xconn.translate_coords(self.xwindow, self.root) {
+            Ok(coords) => (coords.dst_x.into(), coords.dst_y.into()),
+            Err(err) => {
+                warn!("X11: could not read the window position: {err:?}");
+                self.shared_state_lock().inner_position.unwrap_or((0, 0))
+            },
+        }
     }
 
     #[inline]

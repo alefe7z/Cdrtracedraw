@@ -1,6 +1,6 @@
 # Fonts and glyphs
 
-TraceDraw uses the fonts installed on your computer, fonts you add in the
+CD Draw uses the fonts installed on your computer, fonts you add in the
 Font Manager, and fonts that come with a drawing. This page explains the
 panels and the dialog box for working with fonts and special characters.
 
@@ -78,7 +78,7 @@ file. To set them on text:
 Letting go of the slider, or typing a value, keeps it as one undo step.
 **Default axes** takes the values off. The values are saved in `.tdraw`
 files and drawn in exports and PDF files; a weight set this way replaces
-the bold TraceDraw would otherwise draw.
+the bold CD Draw would otherwise draw.
 
 ## Missing fonts {#missing}
 
@@ -167,8 +167,14 @@ To use the Font Manager:
   `.pfb` or the `.pfm`. A Type 1 font with the same name and style as an
   installed TrueType or OpenType font is left out, so the installed one
   stays the one used.
-- **Install** makes the picked fonts available in TraceDraw, now and at every
+- **Install** makes the picked fonts available in CD Draw, now and at every
   start. **Uninstall** removes them; the system's own fonts are protected.
+- In the **Font** menu or the right-click menu,
+  [[font_manager.install_user]] copies the picked fonts into your own font
+  folder of the system, and [[font_manager.install_all_users]] into the
+  computer's, for everyone (the system asks for an administrator's permission
+  when needed). Every program can use them then, and they stay installed
+  through updates of TraceDraw.
 - **Add to collection** and **Remove from collection** organize fonts; drag
   fonts onto Favorites or a collection to add them.
 - Double-click an installed font, or choose **Use in drawing**, to give it to
@@ -178,5 +184,4 @@ To use the Font Manager:
   font you clicked.
 
 Fonts the drawing uses that are not installed are listed in orange above the
-cards. In the browser version, **Add font** loads a font file for the session
-only.
+cards.

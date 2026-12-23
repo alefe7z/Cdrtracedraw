@@ -49,4 +49,4 @@ seguir a forma 3D do objeto.
 3. Diga como deve ficar, por exemplo "vetorize este lettering com
    perfeição e preencha de preto".
 4. Clique em [[dialog.ok]]. O serviço de IA redesenha o rascunho de forma
-   limpa e o TraceDraw o vetoriza em curvas por cima do rascunho.
+   limpa e o CD Draw o vetoriza em curvas por cima do rascunho.

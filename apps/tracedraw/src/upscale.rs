@@ -18,10 +18,12 @@ use image::RgbaImage;
 use std::sync::{Arc, Condvar, Mutex};
 
 /// Where the model comes from, its file name, size and SHA-256.
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub const MODEL_URL: &str =
     "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth";
 pub const MODEL_FILE: &str = "realesr-general-x4v3.pth";
 pub const MODEL_BYTES: u64 = 4_885_111;
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub const MODEL_SHA256: &str = "8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292";
 
 /// The enlarged picture's longest side is about this many pixels.
@@ -302,6 +304,31 @@ pub fn trace_unless(
     enlarge: bool,
     cancel: Option<&Cancel>,
 ) -> Option<(Vec<Traced>, f64)> {
+    // An enlarged copy of a smaller picture is traced at the size it was
+    // drawn at, so the curves follow its shapes and not the steps or the
+    // soft wobble the enlarging left (#4590).
+    if !s.centerline {
+        if let Some(n) = crate::trace_native::native(img) {
+            log::debug!(
+                "tracing {:?} as the {:?} picture it was enlarged from",
+                img.dimensions(),
+                n.img.dimensions()
+            );
+            let (traced, stroke) = trace_picture(&n.img, s, enlarge, cancel)?;
+            let k = 0.5 * (n.scale.0 + n.scale.1);
+            return Some((mapped(traced, n.to_copy()), stroke * k));
+        }
+    }
+    trace_picture(img, s, enlarge, cancel)
+}
+
+/// [`trace_unless`] of a picture drawn at its own size.
+fn trace_picture(
+    img: &RgbaImage,
+    s: &Settings,
+    enlarge: bool,
+    cancel: Option<&Cancel>,
+) -> Option<(Vec<Traced>, f64)> {
     if enlarge {
         match enlarged(img, cancel) {
             Prep::Cancelled => return None,
@@ -332,8 +359,12 @@ pub fn trace_unless(
 }
 
 /// The curves of `traced` scaled by `sx, sy` (pixel space).
-fn scaled(mut traced: Vec<Traced>, sx: f64, sy: f64) -> Vec<Traced> {
-    let map = kurbo::Affine::scale_non_uniform(sx, sy);
+fn scaled(traced: Vec<Traced>, sx: f64, sy: f64) -> Vec<Traced> {
+    mapped(traced, kurbo::Affine::scale_non_uniform(sx, sy))
+}
+
+/// The curves of `traced` (and their blends) moved by `map`.
+fn mapped(mut traced: Vec<Traced>, map: kurbo::Affine) -> Vec<Traced> {
     for t in &mut traced {
         t.path.apply_affine(map);
         if let Some(b) = t.blend.as_mut() {
@@ -484,48 +515,14 @@ pub fn start_download() {
 /// [`MODEL_SHA256`], then renamed.
 #[cfg(not(target_arch = "wasm32"))]
 fn fetch_model(path: &std::path::Path, progress: impl Fn(f32)) -> Result<(), String> {
-    use sha2::Digest;
-    use std::io::{Read, Write};
-    let dir = path.parent().ok_or("no folder")?;
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let mut src = crate::updates::download(MODEL_URL)?;
-    let part = path.with_extension("part");
-    let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
-    let mut hash = sha2::Sha256::new();
-    let mut got: u64 = 0;
-    let mut buf = vec![0u8; 64 * 1024];
-    let read = loop {
-        let n = match src.read(&mut buf) {
-            Ok(0) => break Ok(()),
-            Ok(n) => n,
-            Err(e) => break Err(e.to_string()),
-        };
-        got += n as u64;
-        if got > MODEL_BYTES {
-            break Err("the file is larger than the model".to_string());
-        }
-        hash.update(&buf[..n]);
-        if let Err(e) = out.write_all(&buf[..n]) {
-            break Err(e.to_string());
-        }
-        progress(got as f32 / MODEL_BYTES as f32);
-    };
-    drop(out);
-    let checked = read.and_then(|()| {
-        let sum: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-        if got == MODEL_BYTES && sum == MODEL_SHA256 {
-            Ok(())
-        } else {
-            Err("the file downloaded is not the model (checksum)".to_string())
-        }
-    });
-    match checked {
-        Ok(()) => std::fs::rename(&part, path).map_err(|e| e.to_string()),
-        Err(e) => {
-            let _ = std::fs::remove_file(&part);
-            Err(e)
-        }
-    }
+    // CD Draw downloads nothing (AGENTS.md, "Offline only"): the model
+    // file is used when the user put it there themselves.
+    let _ = progress;
+    Err(format!(
+        "{}: {}",
+        crate::i18n::tr("upscale.model_missing"),
+        path.display()
+    ))
 }
 
 #[cfg(test)]

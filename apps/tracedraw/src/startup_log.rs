@@ -89,6 +89,12 @@ pub fn init() {
             log::warn!("the renderer failed to start: {report}");
             return;
         }
+        // The window's painter stopping for a lost graphics card is not
+        // the program's end: the next frame starts it again (#5610).
+        if crate::gpu::card_lost() {
+            log::warn!("after the graphics card was lost: {report}");
+            return;
+        }
         log::error!("{report}");
         // The first error is the cause. One that follows it (the system
         // ending a program whose error cannot pass through its own
@@ -232,7 +238,7 @@ fn message(text: String) {
     #[cfg(not(target_os = "android"))]
     let _ = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
-        .set_title("TraceDraw")
+        .set_title("CD Draw")
         .set_description(text)
         .set_buttons(rfd::MessageButtons::Ok)
         .show();
@@ -251,7 +257,7 @@ fn show(report: &str, saved: Option<&Path>) {
     let mut text = format!("{first}\n\n");
     if let Some(p) = saved {
         text.push_str(&format!(
-            "The details are in {}. Please attach that file to an issue at https://github.com/tracedraw/tracedraw/issues",
+            "The details are in {}.",
             p.display()
         ));
     }

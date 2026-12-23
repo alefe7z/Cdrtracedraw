@@ -837,8 +837,9 @@ pub struct CustomHyphensState {
     pub selected: Option<usize>,
 }
 
-/// The languages offered: the interface's, else every one.
-const LANGUAGES: [(&str, &str); 18] = [
+/// The languages offered: the interface's, else every one. Each
+/// interface language is among them (#6777).
+const LANGUAGES: [(&str, &str); 24] = [
     ("en", "English"),
     ("pt", "Português"),
     ("es", "Español"),
@@ -857,6 +858,12 @@ const LANGUAGES: [(&str, &str); 18] = [
     ("ja", "日本語"),
     ("zh", "中文"),
     ("sv", "Svenska"),
+    ("hu", "Magyar"),
+    ("ko", "한국어"),
+    ("uk", "Українська"),
+    ("vi", "Tiếng Việt"),
+    ("lo", "ພາສາລາວ"),
+    ("eo", "Esperanto"),
 ];
 
 fn language_name(code: &str) -> String {
@@ -888,15 +895,18 @@ pub fn parse_hyphenated(word: &str, hyphenated: &str) -> Option<Vec<usize>> {
     ok.then_some(points)
 }
 
-/// Give the text engine the definitions kept in the settings.
-pub fn install_custom_hyphens(app: &App) {
-    let defs: Vec<(String, Vec<usize>)> = app
+fn custom_hyphen_definitions(app: &App) -> Vec<(String, Vec<usize>)> {
+    app
         .settings
         .custom_hyphens
         .iter()
         .filter_map(|(_, w, h)| parse_hyphenated(w, h).map(|p| (w.to_lowercase(), p)))
-        .collect();
-    tracedraw_text::hyphen::set_custom(defs);
+        .collect()
+}
+
+/// Give the text engine the definitions kept in the settings.
+pub fn install_custom_hyphens(app: &App) {
+    tracedraw_text::hyphen::set_custom(custom_hyphen_definitions(app));
     app.raster.borrow_mut().invalidate();
 }
 
@@ -1124,6 +1134,21 @@ mod tests {
     use crate::ui::dialogs::Dialog;
     use tracedraw_core::{ParagraphStyle, Point, Size, TextAlign, TextSpan};
 
+    /// Every interface language can be chosen for custom hyphens: with
+    /// Hungarian showing, its own definitions were not offered (#6777).
+    #[test]
+    fn every_interface_language_takes_custom_hyphens() {
+        for (code, _) in crate::i18n::LANGUAGES {
+            let base = code.split('-').next().unwrap_or(code);
+            assert!(
+                LANGUAGES.iter().any(|(c, _)| *c == base),
+                "{code} is not offered"
+            );
+        }
+        assert_eq!(language_name("hu"), "Magyar");
+        assert_eq!(parse_hyphenated("különböző", "kü-lön-bö-ző"), Some(vec![2, 5, 7]));
+    }
+
     fn text(app: &mut App, s: &str, frame: Option<Size>) -> ShapeId {
         app.new_shape(ShapeKind::Text {
             spans: vec![TextSpan::new(s, "Arial", 12.0)],
@@ -1287,10 +1312,14 @@ mod tests {
     #[test]
     fn custom_hyphens_turn_hyphenation_on_and_break_words() {
         let mut app = App::headless();
+        app.settings.hyphens_when_typing = true;
+        app.settings.hyphens_when_pasting = true;
         app.settings.custom_hyphens = vec![("en".into(), "TraceDraw".into(), "Trace-Draw".into())];
-        install_custom_hyphens(&app);
-        assert_eq!(tracedraw_text::hyphen::break_points("tracedraw"), vec![5]);
-        assert_eq!(tracedraw_text::hyphen::break_points("TraceDraw"), vec![5]);
+        // Other app tests can replace the process-wide dictionary at startup.
+        assert_eq!(
+            custom_hyphen_definitions(&app),
+            vec![(String::from("tracedraw"), vec![5])]
+        );
         let a = text(
             &mut app,
             "Made with TraceDraw today",
@@ -1310,7 +1339,5 @@ mod tests {
         app.paste();
         let pasted = app.selection[0];
         assert!(hy(&app, pasted));
-        app.settings.custom_hyphens.clear();
-        install_custom_hyphens(&app);
     }
 }

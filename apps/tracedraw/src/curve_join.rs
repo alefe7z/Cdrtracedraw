@@ -251,6 +251,56 @@ impl App {
             })
     }
 
+    /// The open B-spline a B-Spline tool press at `p` (page) takes up
+    /// again (#5332): the selected curve's, else the topmost visible,
+    /// unlocked open B-spline on the page with an end there. The curve,
+    /// its control points in page space ordered so the end pressed is the
+    /// last, and their fixed flags in the same order.
+    pub(crate) fn open_spline_end_at(&self, p: Point) -> Option<(ShapeId, Vec<Point>, Vec<bool>)> {
+        let tol = self.join_tolerance();
+        let selected = self
+            .selection
+            .first()
+            .filter(|_| self.selection.len() == 1)
+            .and_then(|id| self.doc().shape(*id).ok().map(|(_, s)| s.clone()));
+        let chosen = selected.as_ref().map(|c| c.id);
+        let layers = self.page_layers();
+        let others = layers
+            .iter()
+            .rev()
+            .filter(|l| l.visible && !l.locked)
+            .flat_map(|l| l.shapes.iter().rev())
+            .filter(|s| s.visible && !s.locked && Some(s.id) != chosen)
+            .cloned();
+        selected.into_iter().chain(others).find_map(|s| {
+            let ShapeKind::Path { closed: false, .. } = s.kind else {
+                return None;
+            };
+            let pts = s.spline.as_ref().filter(|p| p.len() >= 2)?;
+            let to_page = self
+                .doc()
+                .parent_transform(s.id)
+                .unwrap_or(tracedraw_core::geometry::Affine::IDENTITY)
+                * s.transform;
+            if to_page.determinant().abs() <= 1e-12 {
+                return None;
+            }
+            let mut page: Vec<Point> = pts.iter().map(|q| to_page * *q).collect();
+            let mut fixed = s.spline_fixed.clone();
+            fixed.resize(page.len(), false);
+            let (first, last) = (page[0], page[page.len() - 1]);
+            if (last - p).hypot() <= tol {
+                // The end pressed is already the last point.
+            } else if (first - p).hypot() <= tol {
+                page.reverse();
+                fixed.reverse();
+            } else {
+                return None;
+            }
+            Some((s.id, page, fixed))
+        })
+    }
+
     /// Take the curve `id` up again with the Pen or Bezier `tool` as if
     /// it were still being drawn (#631): the tool is chosen, the curve
     /// selected (when it is still there), and a line goes on from `to`,
@@ -326,7 +376,7 @@ impl App {
     /// as far as a node is picked), so a press that misses the end by a
     /// few pixels goes on from it instead of deleting it (#2988).
     fn join_tolerance(&self) -> f64 {
-        self.curve_end_reach_px() / f64::from(self.view.zoom.max(1e-6))
+        self.curve_end_reach_px() / f64::from(self.view.zoom().max(1e-6))
     }
 
     /// `p` (page) is on an end node of the selected open curve, where a new
@@ -390,6 +440,8 @@ impl App {
                 }
             },
         )?;
+        // The width shape of Options > Curves (#5521).
+        self.apply_line_profile(id);
         self.select(vec![id]);
         Some(id)
     }
@@ -490,7 +542,7 @@ mod tests {
     #[test]
     fn drawn_lines_join_the_selected_curve_in_its_own_space() {
         let mut app = App::headless();
-        app.view.zoom = 1.0;
+        app.view.set_zoom(1.0);
         let id = app
             .add_drawn_line(line((10.0, 10.0), (50.0, 10.0)))
             .expect("line");
@@ -536,7 +588,7 @@ mod tests {
     #[test]
     fn pen_tap_near_open_end_continues_instead_of_deleting_anchor() {
         let mut app = App::headless();
-        app.view.zoom = 1.0;
+        app.view.set_zoom(1.0);
         app.tool = crate::tools::Tool::Pen;
         app.settings.curves.pen_auto_add_delete = true;
         app.settings.curves.join_px = 5.0;

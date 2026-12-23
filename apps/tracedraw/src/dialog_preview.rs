@@ -44,7 +44,7 @@ fn paint_boxes(app: &App, painter: &egui::Painter, boxes: &[Rect]) {
 
 /// `path` as screen polylines, each with whether it is closed.
 fn polylines(app: &App, path: &BezPath) -> Vec<(Vec<egui::Pos2>, bool)> {
-    let tolerance = 0.3 / f64::from(app.view.zoom).max(1e-6);
+    let tolerance = 0.3 / f64::from(app.view.zoom()).max(1e-6);
     let mut out: Vec<(Vec<egui::Pos2>, bool)> = Vec::new();
     tracedraw_core::geometry::flatten(path, tolerance, &mut |el| match el {
         PathEl::MoveTo(p) => out.push((vec![app.view.to_screen(p)], false)),
@@ -89,8 +89,21 @@ pub fn arrange_boxes(app: &App, g: &crate::ops::GridArrange) -> Vec<Rect> {
 }
 
 /// The boxes of the copies Fill With Copies makes (gaps in mm).
+#[cfg(test)]
 pub fn copies_boxes(app: &App, gap_x: f64, gap_y: f64) -> Vec<Rect> {
-    match app.fill_with_copies_plan(gap_x, gap_y) {
+    copies_layout_boxes(
+        app,
+        &crate::ops::CopiesLayout {
+            gap_x,
+            gap_y,
+            ..Default::default()
+        },
+    )
+}
+
+/// The boxes of the copies Fill With Copies makes with every setting.
+pub fn copies_layout_boxes(app: &App, l: &crate::ops::CopiesLayout) -> Vec<Rect> {
+    match app.fill_with_copies_layout_plan(l) {
         Some((_, b, places)) => places.into_iter().map(|d| b + d).collect(),
         None => Vec::new(),
     }
@@ -158,12 +171,19 @@ pub fn paint(app: &App, painter: &egui::Painter) {
             };
             paint_boxes(app, painter, &arrange_boxes(app, &g));
         }
-        Dialog::FillWithCopies { gap_x, gap_y } => {
-            paint_boxes(
-                app,
-                painter,
-                &copies_boxes(app, u.to_mm(*gap_x), u.to_mm(*gap_y)),
-            );
+        Dialog::FillWithCopies {
+            gap_x,
+            gap_y,
+            stagger,
+            margin,
+        } => {
+            let l = crate::ops::CopiesLayout {
+                gap_x: u.to_mm(*gap_x),
+                gap_y: u.to_mm(*gap_y),
+                stagger: *stagger,
+                margin: u.to_mm(*margin),
+            };
+            paint_boxes(app, painter, &copies_layout_boxes(app, &l));
         }
         Dialog::OutlineOffset {
             distance,
@@ -172,6 +192,28 @@ pub fn paint(app: &App, painter: &egui::Painter) {
             steps,
         } => {
             let paths = offset_curves(app, u.to_mm(*distance), *outside, *join, *steps);
+            paint_paths(app, painter, &paths);
+        }
+        Dialog::PathFx(fx) => {
+            // Worked out again only when the drawing, the selection or a
+            // setting changed.
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            app.engine.revision().hash(&mut h);
+            app.selection.hash(&mut h);
+            fx.op.hash(&mut h);
+            fx.values.iter().for_each(|v| v.to_bits().hash(&mut h));
+            let key = h.finish();
+            let id = egui::Id::new("path_fx_preview");
+            type Kept = (u64, Arc<Vec<BezPath>>);
+            let kept = painter.ctx().data(|d| d.get_temp::<Kept>(id));
+            let paths = match kept {
+                Some((k, p)) if k == key => p,
+                _ => {
+                    let p = Arc::new(app.path_fx_preview(fx));
+                    painter.ctx().data_mut(|d| d.insert_temp(id, (key, p.clone())));
+                    p
+                }
+            };
             paint_paths(app, painter, &paths);
         }
         _ => {}

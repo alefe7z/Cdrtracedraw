@@ -13,10 +13,6 @@
 | [[menu.file.open]] | [Opening and saving drawings](../get-started/open-and-save.md) |
 | [[menu.file.open_recent]] | [Opening and saving drawings](../get-started/open-and-save.md) |
 | [[menu.file.clear_recent]] | [Opening and saving drawings](../get-started/open-and-save.md) |
-| [[menu.file.github]] | [Keeping drawings on GitHub](../get-started/github.md) |
-| [[menu.file.github_open]] | [Keeping drawings on GitHub](../get-started/github.md) |
-| [[menu.file.github_save]] | [Keeping drawings on GitHub](../get-started/github.md) |
-| [[menu.file.github_history]] | [Keeping drawings on GitHub](../get-started/github.md) |
 | [[menu.file.close]] | [Opening and saving drawings](../get-started/open-and-save.md) |
 | [[menu.file.close_all]] | [Opening and saving drawings](../get-started/open-and-save.md) |
 | [[menu.file.save]] | [Opening and saving drawings](../get-started/open-and-save.md) |
@@ -125,12 +121,6 @@
 
 | কমান্ড | দেখুন |
 |---|---|
-| [[menu.object.ai_generate]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.object.ai_create_image]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.object.ai_remix_image]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.object.ai_create_vector]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.object.ai_draw_words]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.bitmaps.remove_background]] | [AI drawing and generating](../customize/ai.md) |
 | [[menu.object.create]] | [অবজেক্ট, সিম্বল ও লেয়ার](../objects/index.md) |
 | [[menu.object.create_arrowhead]] | [Setting outlines](../lines-shapes/outlines.md#outline-pen) |
 | [[menu.object.create_pattern]] | [Pattern fills](../color/patterns.md) |
@@ -186,6 +176,7 @@
 | [[menu.object.align_centers_h]] | [Aligning and distributing objects](../objects/align-distribute.md) |
 | [[menu.object.align_centers_v]] | [Aligning and distributing objects](../objects/align-distribute.md) |
 | [[menu.object.center_to_page]] | [Aligning and distributing objects](../objects/align-distribute.md) |
+| [[menu.object.distribute]] | [Aligning and distributing objects](../objects/align-distribute.md) |
 | [[menu.object.distribute_left]] | [Aligning and distributing objects](../objects/align-distribute.md) |
 | [[menu.object.distribute_centers_h]] | [Aligning and distributing objects](../objects/align-distribute.md) |
 | [[menu.object.distribute_spacing_h]] | [Aligning and distributing objects](../objects/align-distribute.md) |
@@ -333,8 +324,6 @@
 | [[menu.bitmaps.crop_bitmap]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
 | [[menu.bitmaps.resample]] | [Resampling, straightening and inflating bitmaps](../bitmaps/resample-and-straighten.md) |
 | [[menu.bitmaps.remove_background_local]] | [পটভূমি সরান](../bitmaps/remove-background.md) |
-| [[menu.bitmaps.remove_background]] | [AI drawing and generating](../customize/ai.md) |
-| [[menu.bitmaps.ai_art_styles]] | [AI drawing and generating](../customize/ai.md) |
 | [[menu.bitmaps.mode]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
 | [[menu.bitmaps.mode_bw]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
 | [[menu.bitmaps.mode_grayscale]] | [Changing the color mode of bitmaps](../bitmaps/color-modes.md) |
@@ -356,11 +345,7 @@
 | [[menu.bitmaps.outline_trace]] | [Tracing bitmaps](../bitmaps/tracing.md) |
 | [[menu.bitmaps.trace_line_art]] | [Tracing bitmaps](../bitmaps/tracing.md) |
 | [[menu.bitmaps.trace_logo]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_detailed_logo]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_clipart]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_low_quality]] | [Tracing bitmaps](../bitmaps/tracing.md) |
 | [[menu.bitmaps.trace_high_quality]] | [Tracing bitmaps](../bitmaps/tracing.md) |
-| [[menu.bitmaps.trace_optimized]] | [Tracing bitmaps](../bitmaps/tracing.md) |
 | [[menu.bitmaps.plugins]] | [বিটম্যাপ](../bitmaps/index.md) |
 | [[menu.bitmaps.bitmap_mask]] | [Masking colors out of bitmaps](../bitmaps/bitmap-mask.md) |
 
@@ -421,7 +406,6 @@
 | [[menu.tools.scripts_docker]] | [Scripts and automation](../customize/scripts.md) |
 | [[menu.tools.scripts_run]] | [Scripts and automation](../customize/scripts.md) |
 | [[menu.tools.scripts_record]] | [Scripts and automation](../customize/scripts.md) |
-| [[menu.tools.ai_generate]] | [AI drawing and generating](../customize/ai.md) |
 | [[menu.tools.font_manager]] | [Fonts and glyphs](../text/fonts.md#font-manager) |
 | [[menu.tools.border_and_grommet]] | [Border and grommets](../printing/border-and-grommet.md) |
 | [[menu.tools.time_tracker]] | [Time tracker](../customize/time-tracker.md) |
@@ -467,24 +451,20 @@
 | [[menu.window.palette_manager]] | [Color palettes](../color/palettes.md) |
 | [[menu.window.palette_from_document]] | [Color palettes](../color/palettes.md) |
 | [[menu.window.palette_from_selection]] | [Color palettes](../color/palettes.md) |
-| [[menu.window.welcome_screen]] | [The workspace](../get-started/workspace.md#arranging) |
 
 ## [[menu.help]] {#help}
 
 | কমান্ড | দেখুন |
 |---|---|
-| [[menu.help.help_topics]] | [TraceDraw সহায়তায় স্বাগতম](../index.md#in-the-app) |
-| [[menu.help.product_help]] | [TraceDraw সহায়তায় স্বাগতম](../index.md#in-the-app) |
-| [[menu.help.welcome_screen]] | [TraceDraw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |
-| [[menu.help.video_tutorials]] | [TraceDraw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |
+| [[menu.help.help_topics]] | [CD Draw সহায়তায় স্বাগতম](../index.md#in-the-app) |
+| [[menu.help.product_help]] | [CD Draw সহায়তায় স্বাগতম](../index.md#in-the-app) |
+| [[menu.help.welcome_screen]] | [CD Draw সম্পর্কে](../welcome/about-and-updates.md) |
+| [[menu.help.video_tutorials]] | [CD Draw সম্পর্কে](../welcome/about-and-updates.md) |
 | [[menu.help.hints]] | [The Hints panel](../get-started/hints.md) |
-| [[menu.help.quick_start_guide]] | [TraceDraw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |
-| [[menu.help.user_guide]] | [TraceDraw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |
+| [[menu.help.quick_start_guide]] | [CD Draw সম্পর্কে](../welcome/about-and-updates.md) |
+| [[menu.help.user_guide]] | [CD Draw সম্পর্কে](../welcome/about-and-updates.md) |
 | [[menu.help.whats_new]] | [নতুন কী](../welcome/whats-new.md) |
 | [[menu.help.highlight_whats_new]] | [নতুন কী](../welcome/whats-new.md) |
-| [[menu.help.updates]] | [TraceDraw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |
-| [[menu.help.benchmark]] | [TraceDraw-এর অপশন](../customize/options-app.md#benchmark) |
-| [[menu.help.message_settings]] | [TraceDraw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |
-| [[menu.help.community]] | [TraceDraw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |
-| [[menu.help.support]] | [TraceDraw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |
-| [[menu.help.about]] | [TraceDraw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |
+| [[menu.help.benchmark]] | [CD Draw-এর অপশন](../customize/options-app.md#benchmark) |
+| [[menu.help.message_settings]] | [CD Draw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |
+| [[menu.help.about]] | [CD Draw সম্পর্কে ও আপডেট](../welcome/about-and-updates.md) |

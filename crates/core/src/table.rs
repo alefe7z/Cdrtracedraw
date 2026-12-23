@@ -5,7 +5,7 @@
 //! command, so all of it undoes as one step.
 
 use crate::document::{Table, TableCell, TextAlign, VerticalAlign};
-use crate::geometry::{BezPath, Point, Rect};
+use crate::geometry::{Affine, BezPath, Point, Rect};
 use crate::style::Stroke;
 use serde::{Deserialize, Serialize};
 
@@ -175,6 +175,117 @@ impl BorderSet {
     }
 }
 
+/// Which corners of a table are rounded (#4688).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum RoundCorners {
+    /// The four outer corners of the table.
+    #[default]
+    Outer,
+    /// The top left and top right corners.
+    Top,
+    /// The bottom left and bottom right corners.
+    Bottom,
+    /// Every cell's box: with separated borders the cells stand apart,
+    /// with shared borders they touch.
+    Cells,
+}
+
+impl RoundCorners {
+    pub const ALL: [RoundCorners; 4] = [
+        RoundCorners::Outer,
+        RoundCorners::Top,
+        RoundCorners::Bottom,
+        RoundCorners::Cells,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            RoundCorners::Outer => "table.round_outer",
+            RoundCorners::Top => "table.round_top",
+            RoundCorners::Bottom => "table.round_bottom",
+            RoundCorners::Cells => "table.round_cells",
+        }
+    }
+
+    /// Whether each table corner is rounded: top left, top right,
+    /// bottom left, bottom right.
+    fn table_corners(self) -> [bool; 4] {
+        match self {
+            RoundCorners::Outer => [true; 4],
+            RoundCorners::Top => [true, true, false, false],
+            RoundCorners::Bottom => [false, false, true, true],
+            RoundCorners::Cells => [false; 4],
+        }
+    }
+}
+
+/// Rounded corners of a table: the radius, mm, and which corners.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct TableRounding {
+    pub radius: f64,
+    #[serde(default)]
+    pub corners: RoundCorners,
+}
+
+/// Largest corner radius a table takes, mm.
+pub const MAX_TABLE_RADIUS: f64 = 200.0;
+
+/// The handle length of a cubic drawing a quarter circle, as a share of
+/// the radius.
+const QUARTER: f64 = 0.552_284_749_8;
+
+/// A quarter circle from `a` to `b` round the corner point `corner`.
+fn quarter(p: &mut BezPath, a: Point, corner: Point, b: Point) {
+    p.move_to(a);
+    p.curve_to(
+        a + (corner - a) * QUARTER,
+        b + (corner - b) * QUARTER,
+        b,
+    );
+}
+
+/// The outline of `r` with the corner radii `[tl, tr, bl, br]` (top is
+/// +y), clockwise from the top left.
+pub fn rounded_box(r: Rect, radii: [f64; 4]) -> BezPath {
+    let [tl, tr, bl, br] = radii.map(|v| v.max(0.0).min(r.width() / 2.0).min(r.height() / 2.0));
+    let mut p = BezPath::new();
+    p.move_to((r.x0 + tl, r.y1));
+    p.line_to((r.x1 - tr, r.y1));
+    if tr > 0.0 {
+        let (a, c, b) = (Point::new(r.x1 - tr, r.y1), Point::new(r.x1, r.y1), Point::new(r.x1, r.y1 - tr));
+        p.curve_to(a + (c - a) * QUARTER, b + (c - b) * QUARTER, b);
+    }
+    p.line_to((r.x1, r.y0 + br));
+    if br > 0.0 {
+        let (a, c, b) = (Point::new(r.x1, r.y0 + br), Point::new(r.x1, r.y0), Point::new(r.x1 - br, r.y0));
+        p.curve_to(a + (c - a) * QUARTER, b + (c - b) * QUARTER, b);
+    }
+    p.line_to((r.x0 + bl, r.y0));
+    if bl > 0.0 {
+        let (a, c, b) = (Point::new(r.x0 + bl, r.y0), Point::new(r.x0, r.y0), Point::new(r.x0, r.y0 + bl));
+        p.curve_to(a + (c - a) * QUARTER, b + (c - b) * QUARTER, b);
+    }
+    p.line_to((r.x0, r.y1 - tl));
+    if tl > 0.0 {
+        let (a, c, b) = (Point::new(r.x0, r.y1 - tl), Point::new(r.x0, r.y1), Point::new(r.x0 + tl, r.y1));
+        p.curve_to(a + (c - a) * QUARTER, b + (c - b) * QUARTER, b);
+    }
+    p.close_path();
+    p
+}
+
+/// The path of the stroke `s` in `groups`, added when missing.
+fn group(groups: &mut Vec<(Stroke, BezPath)>, s: Stroke) -> &mut BezPath {
+    let i = match groups.iter().position(|(g, _)| *g == s) {
+        Some(i) => i,
+        None => {
+            groups.push((s, BezPath::new()));
+            groups.len() - 1
+        }
+    };
+    &mut groups[i].1
+}
+
 /// What lies under the pointer near a table, for the Table tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TableHit {
@@ -201,6 +312,71 @@ pub fn blank_cell(row: u32, col: u32) -> TableCell {
         align: TextAlign::Left,
         borders: CellBorders::default(),
         valign: VerticalAlign::Top,
+        graphic: None,
+    }
+}
+
+/// How a cell's graphic takes the room inside the cell's margins (#4919).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum CellFit {
+    /// As large as it fits, its proportions kept.
+    #[default]
+    Fit,
+    /// Stretched to fill the room.
+    Stretch,
+    /// At its own size (cut by nothing: it may stand out of the cell).
+    Original,
+}
+
+/// A picture or drawing that belongs to a table cell (#4919): it moves,
+/// scales and turns with the table and follows its cell when rows and
+/// columns change.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct CellGraphic {
+    /// The object as it was put in, in its own place; only its box
+    /// matters, the cell decides where it is drawn.
+    pub shape: crate::Shape,
+    #[serde(default)]
+    pub fit: CellFit,
+}
+
+impl CellGraphic {
+    /// The object placed in `room` (the cell inside its margins, table
+    /// space) as `fit` and the alignments say. `None` when it has no size.
+    pub fn placed(&self, room: Rect, align: TextAlign, valign: VerticalAlign) -> Option<crate::Shape> {
+        let b = self.shape.bounds();
+        let (w, h) = (b.width(), b.height());
+        if !(w.is_finite() && h.is_finite() && w > 1e-9 && h > 1e-9) {
+            return None;
+        }
+        let (rw, rh) = (room.width().max(0.0), room.height().max(0.0));
+        let (sx, sy) = match self.fit {
+            CellFit::Fit => {
+                let k = (rw / w).min(rh / h);
+                (k, k)
+            }
+            CellFit::Stretch => (rw / w, rh / h),
+            CellFit::Original => (1.0, 1.0),
+        };
+        if !(sx > 1e-9 && sy > 1e-9) {
+            return None;
+        }
+        let (nw, nh) = (w * sx, h * sy);
+        let x = match align {
+            TextAlign::Center => room.x0 + (rw - nw) / 2.0,
+            TextAlign::Right => room.x1 - nw,
+            _ => room.x0,
+        };
+        // Table space has y up: the top is y1.
+        let y = match valign {
+            VerticalAlign::Center => room.y0 + (rh - nh) / 2.0,
+            VerticalAlign::Bottom => room.y0,
+            _ => room.y1 - nh,
+        };
+        let t = Affine::translate((x, y)) * Affine::scale_non_uniform(sx, sy) * Affine::translate((-b.x0, -b.y0));
+        let mut s = self.shape.clone();
+        s.transform_by(t);
+        Some(s)
     }
 }
 
@@ -208,6 +384,86 @@ pub fn blank_cell(row: u32, col: u32) -> TableCell {
 /// could align it otherwise (not written to files).
 pub fn is_top(v: &VerticalAlign) -> bool {
     *v == VerticalAlign::Top
+}
+
+// Keep tiny selections allocation-free. For larger selections, use one bit
+// per grid position only when it costs at most as much as the coordinates.
+const SMALL_SELECTION: usize = 32;
+
+enum CellSelection {
+    Dense { cols: usize, bits: Vec<u64> },
+    Sparse(std::collections::HashSet<(u32, u32)>),
+}
+
+impl CellSelection {
+    fn new(t: &Table, cells: &[(u32, u32)]) -> Self {
+        let cols = t.col_widths.len();
+        let rows = t.row_heights.len();
+        if let Some(size) = rows.checked_mul(cols).filter(|size| {
+            size.div_ceil(64) <= cells.len()
+                && cells
+                    .iter()
+                    .all(|&(r, c)| (r as usize) < rows && (c as usize) < cols)
+        }) {
+            let mut bits = vec![0; size.div_ceil(64)];
+            for &(r, c) in cells {
+                let i = r as usize * cols + c as usize;
+                if let Some(word) = bits.get_mut(i / 64) {
+                    *word |= 1 << (i % 64);
+                }
+            }
+            return Self::Dense { cols, bits };
+        }
+        Self::Sparse(cells.iter().copied().collect())
+    }
+
+    // Extents use the first matching anchor, like cell_index. Painting
+    // visits every matching cell, even if a file repeats an anchor.
+    fn matches(&mut self, cell: &TableCell, consume: bool) -> bool {
+        let key = (cell.row, cell.col);
+        match self {
+            Self::Sparse(set) if consume => set.remove(&key),
+            Self::Sparse(set) => set.contains(&key),
+            Self::Dense { cols, bits } => {
+                let col = cell.col as usize;
+                let Some(i) = (cell.row as usize)
+                    .checked_mul(*cols)
+                    .and_then(|i| i.checked_add(col))
+                    .filter(|_| col < *cols)
+                else {
+                    return false;
+                };
+                let Some(word) = bits.get_mut(i / 64) else {
+                    return false;
+                };
+                let mask = 1 << (i % 64);
+                let found = *word & mask != 0;
+                if consume {
+                    *word &= !mask;
+                }
+                found
+            }
+        }
+    }
+}
+
+fn offsets(sizes: &[f64], origin: f64, sign: f64) -> Vec<f64> {
+    let mut sum = -0.0;
+    std::iter::once(origin + sign * sum)
+        .chain(sizes.iter().map(|&size| {
+            sum += size;
+            origin + sign * sum
+        }))
+        .collect()
+}
+
+fn grid_rect(x: &[f64], y: &[f64], c: &TableCell) -> Option<Rect> {
+    Some(Rect::new(
+        *x.get(c.col as usize)?,
+        *y.get(c.row.checked_add(c.row_span)? as usize)?,
+        *x.get(c.col.checked_add(c.col_span)? as usize)?,
+        *y.get(c.row as usize)?,
+    ))
 }
 
 impl Table {
@@ -294,17 +550,52 @@ impl Table {
     /// First and last grid row and column the cells cover.
     pub fn span_of(&self, cells: &[(u32, u32)]) -> Option<(u32, u32, u32, u32)> {
         let mut out: Option<(u32, u32, u32, u32)> = None;
-        for &(r, c) in cells {
-            let Some(cell) = self.cell_index(r, c).and_then(|i| self.cells.get(i)) else {
-                continue;
-            };
+        let mut include = |cell: &TableCell| {
             let (r1, c1) = (cell.row + cell.row_span - 1, cell.col + cell.col_span - 1);
             out = Some(match out {
                 None => (cell.row, r1, cell.col, c1),
                 Some((a, b, x, y)) => (a.min(cell.row), b.max(r1), x.min(cell.col), y.max(c1)),
             });
+        };
+        if cells.len() <= SMALL_SELECTION {
+            for &(r, c) in cells {
+                if let Some(cell) = self.cell_index(r, c).and_then(|i| self.cells.get(i)) {
+                    include(cell);
+                }
+            }
+        } else {
+            let mut selection = CellSelection::new(self, cells);
+            self.cells
+                .iter()
+                .filter(|c| selection.matches(c, true))
+                .for_each(include);
         }
         out
+    }
+
+    /// Unspaced selection boxes in document order, including merged spans.
+    pub fn selected_cell_rects(&self, cells: &[(u32, u32)], mut visit: impl FnMut(Rect)) {
+        if cells.len() <= SMALL_SELECTION {
+            for cell in &self.cells {
+                if cells.contains(&(cell.row, cell.col)) {
+                    visit(self.cell_rect(cell));
+                }
+            }
+            return;
+        }
+        let mut selection = CellSelection::new(self, cells);
+        let axes = matches!(selection, CellSelection::Dense { .. }).then(|| {
+            (
+                offsets(&self.col_widths, self.rect.x0, 1.0),
+                offsets(&self.row_heights, self.rect.y1, -1.0),
+            )
+        });
+        for cell in &self.cells {
+            if selection.matches(cell, false) {
+                let rect = axes.as_ref().and_then(|(x, y)| grid_rect(x, y, cell));
+                visit(rect.unwrap_or_else(|| self.cell_rect(cell)));
+            }
+        }
     }
 
     /// The margins between a cell's edges and its text.
@@ -341,6 +632,68 @@ impl Table {
         Rect::new(x0, y0, x1, y1)
     }
 
+    /// The radius of the table's rounded corners as drawn: no larger
+    /// than the outer rows and columns, so no inner line meets a curve.
+    fn outer_radius(&self) -> f64 {
+        let Some(r) = self.rounding.filter(|r| r.corners != RoundCorners::Cells) else {
+            return 0.0;
+        };
+        if !r.radius.is_finite() || r.radius <= 0.0 {
+            return 0.0;
+        }
+        let first = |v: &[f64]| v.first().copied().unwrap_or(0.0);
+        let last = |v: &[f64]| v.last().copied().unwrap_or(0.0);
+        r.radius
+            .min(MAX_TABLE_RADIUS)
+            .min(first(&self.col_widths))
+            .min(last(&self.col_widths))
+            .min(first(&self.row_heights))
+            .min(last(&self.row_heights))
+            .min(self.rect.width() / 2.0)
+            .min(self.rect.height() / 2.0)
+            .max(0.0)
+    }
+
+    /// The radius of each rounded table corner: top left, top right,
+    /// bottom left, bottom right (0 where square).
+    pub fn corner_radii(&self) -> [f64; 4] {
+        let r = self.outer_radius();
+        match self.rounding {
+            Some(t) if r > 0.0 => t.corners.table_corners().map(|on| if on { r } else { 0.0 }),
+            _ => [0.0; 4],
+        }
+    }
+
+    /// Whether every cell's box is rounded.
+    fn cells_rounded(&self) -> bool {
+        self.rounding
+            .is_some_and(|r| r.corners == RoundCorners::Cells && r.radius.is_finite() && r.radius > 0.0)
+    }
+
+    /// The corner radii of a cell's box (top left, top right, bottom
+    /// left, bottom right): every corner when the cells are rounded, else
+    /// the table's rounded corners the cell lies in.
+    pub fn cell_corner_radii(&self, cell: &TableCell) -> [f64; 4] {
+        let b = self.cell_box(cell);
+        let room = (b.width() / 2.0).min(b.height() / 2.0).max(0.0);
+        if self.cells_rounded() {
+            let r = self.rounding.map_or(0.0, |r| r.radius.min(MAX_TABLE_RADIUS));
+            return [r.min(room); 4];
+        }
+        let [tl, tr, bl, br] = self.corner_radii();
+        let top = cell.row == 0;
+        let bottom = cell.row + cell.row_span >= self.rows();
+        let left = cell.col == 0;
+        let right = cell.col + cell.col_span >= self.cols();
+        [
+            if top && left { tl } else { 0.0 },
+            if top && right { tr } else { 0.0 },
+            if bottom && left { bl } else { 0.0 },
+            if bottom && right { br } else { 0.0 },
+        ]
+        .map(|v| v.min(room))
+    }
+
     fn resolve(&self, e: &EdgeBorder) -> Option<Stroke> {
         match e {
             EdgeBorder::Table => self.border.clone(),
@@ -353,55 +706,116 @@ impl Table {
     /// first, the table's border where a side has none of its own. A line
     /// shared by two cells takes the setting of the cell that has one (the
     /// cell below or to the right when both do). With separated borders
-    /// every cell draws its own box and the table its outline.
+    /// every cell draws its own box, closed when its sides share an
+    /// outline, and the table no outline of its own (#4687).
     pub fn border_paths(&self) -> Vec<(Stroke, BezPath)> {
         let mut groups: Vec<(Stroke, BezPath)> = Vec::new();
-        let mut add = |s: Option<Stroke>, a: Point, b: Point| {
+        // A run of points, closed into a box when `closed`.
+        fn add_run(groups: &mut Vec<(Stroke, BezPath)>, s: Option<Stroke>, pts: &[Point], closed: bool) {
             let Some(s) = s else {
                 return;
             };
-            if let Some((_, p)) = groups.iter_mut().find(|(g, _)| *g == s) {
-                p.move_to(a);
-                p.line_to(b);
-            } else {
-                let mut p = BezPath::new();
-                p.move_to(a);
-                p.line_to(b);
-                groups.push((s, p));
+            let p = group(groups, s);
+            p.move_to(pts[0]);
+            for q in &pts[1..] {
+                p.line_to(*q);
             }
-        };
-        if self.spacing.is_some() {
-            if let Some(b) = &self.border {
-                let r = self.rect;
-                let corners = [
-                    Point::new(r.x0, r.y1),
-                    Point::new(r.x1, r.y1),
-                    Point::new(r.x1, r.y0),
-                    Point::new(r.x0, r.y0),
-                ];
-                for i in 0..4 {
-                    add(Some(b.clone()), corners[i], corners[(i + 1) % 4]);
+            if closed {
+                p.close_path();
+            }
+        }
+        let cells_rounded = self.cells_rounded();
+        if self.spacing.is_some() || cells_rounded {
+            // Each cell is a box of its own, closed when its four sides
+            // share one outline; the table draws no outline round them,
+            // which lay half the spacing outside the outer cells and
+            // doubled their borders (#4687).
+            // The positions under another cell's span, found once (#4793).
+            let mut under: std::collections::HashSet<(u32, u32)> = std::collections::HashSet::new();
+            for c in &self.cells {
+                for r in c.row..c.row.saturating_add(c.row_span) {
+                    for k in c.col..c.col.saturating_add(c.col_span) {
+                        if (r, k) != (c.row, c.col) {
+                            under.insert((r, k));
+                        }
+                    }
                 }
             }
             for cell in &self.cells {
-                if self.covered(cell.row, cell.col) {
+                if under.contains(&(cell.row, cell.col)) {
                     continue;
                 }
                 let r = self.cell_box(cell);
                 let (tl, tr) = (Point::new(r.x0, r.y1), Point::new(r.x1, r.y1));
                 let (bl, br) = (Point::new(r.x0, r.y0), Point::new(r.x1, r.y0));
-                add(self.resolve(&cell.borders.top), tl, tr);
-                add(self.resolve(&cell.borders.right), tr, br);
-                add(self.resolve(&cell.borders.bottom), br, bl);
-                add(self.resolve(&cell.borders.left), bl, tl);
+                let sides = [
+                    self.resolve(&cell.borders.top),
+                    self.resolve(&cell.borders.right),
+                    self.resolve(&cell.borders.bottom),
+                    self.resolve(&cell.borders.left),
+                ];
+                let same = sides[0]
+                    .as_ref()
+                    .is_some_and(|s| sides.iter().all(|x| x.as_ref() == Some(s)));
+                let radii = self.cell_corner_radii(cell);
+                if radii.iter().any(|v| *v > 0.0) {
+                    // A rounded box (#4688): its own outline when the
+                    // sides share one, else the first side's.
+                    if let Some(s) = sides.iter().flatten().next().cloned() {
+                        let p = group(&mut groups, s);
+                        for el in rounded_box(r, radii).elements() {
+                            p.push(*el);
+                        }
+                    }
+                    continue;
+                }
+                if same {
+                    add_run(&mut groups, sides[0].clone(), &[tl, tr, br, bl], true);
+                    continue;
+                }
+                let [t, rt, b, l] = sides;
+                add_run(&mut groups, t, &[tl, tr], false);
+                add_run(&mut groups, rt, &[tr, br], false);
+                add_run(&mut groups, b, &[br, bl], false);
+                add_run(&mut groups, l, &[bl, tl], false);
             }
             return groups;
         }
-        let cell_at = |r: u32, c: u32| {
-            self.anchor_of(r, c)
-                .and_then(|(ar, ac)| self.cell_index(ar, ac))
-                .and_then(|i| self.cells.get(i))
+        let (rows, cols) = (self.rows(), self.cols());
+        // The cell covering each grid position, found once: asking the
+        // cells for each position of each line searched them all twice,
+        // which on a table of thousands of cells took most of a render
+        // (#4793). The same cell as `anchor_of` then `cell_index` find.
+        let owner: Vec<Option<usize>> = {
+            let mut first_at: std::collections::HashMap<(u32, u32), usize> =
+                std::collections::HashMap::with_capacity(self.cells.len());
+            for (i, c) in self.cells.iter().enumerate() {
+                first_at.entry((c.row, c.col)).or_insert(i);
+            }
+            let mut grid: Vec<Option<(u32, u32)>> = vec![None; rows as usize * cols as usize];
+            for c in &self.cells {
+                for r in c.row..c.row.saturating_add(c.row_span).min(rows) {
+                    for k in c.col..c.col.saturating_add(c.col_span).min(cols) {
+                        let at = &mut grid[r as usize * cols as usize + k as usize];
+                        if at.is_none() {
+                            *at = Some((c.row, c.col));
+                        }
+                    }
+                }
+            }
+            grid.into_iter()
+                .map(|a| a.and_then(|a| first_at.get(&a).copied()))
+                .collect()
         };
+        let cell_at = |r: u32, c: u32| {
+            if r >= rows || c >= cols {
+                return None;
+            }
+            owner[r as usize * cols as usize + c as usize].and_then(|i| self.cells.get(i))
+        };
+        // Where each line lies, worked out once.
+        let xs: Vec<f64> = (0..=cols).map(|k| self.col_x(k)).collect();
+        let ys: Vec<f64> = (0..=rows).map(|k| self.row_top(k)).collect();
         let pick = |before: Option<&TableCell>, after: Option<&TableCell>, s: CellSide| {
             // `after` is below or to the right of the line; its side facing
             // the line is `s`, the other cell's is the opposite one.
@@ -413,10 +827,17 @@ impl Table {
                 _ => self.border.clone(),
             }
         };
-        let (rows, cols) = (self.rows(), self.cols());
+        // Rounded table corners shorten the outer lines, joined by arcs
+        // (#4688).
+        let [r_tl, r_tr, r_bl, r_br] = self.corner_radii();
         // Horizontal lines: line k is the top of row k.
         for k in 0..=rows {
-            let y = self.row_top(k);
+            let y = ys[k as usize];
+            let (cut_l, cut_r) = match k {
+                0 => (r_tl, r_tr),
+                k if k == rows => (r_bl, r_br),
+                _ => (0.0, 0.0),
+            };
             let mut run: Option<(Option<Stroke>, f64)> = None;
             for j in 0..cols {
                 let above = if k > 0 { cell_at(k - 1, j) } else { None };
@@ -430,23 +851,34 @@ impl Table {
                 } else {
                     pick(above, below, CellSide::Top)
                 };
-                let x = self.col_x(j);
+                let x = xs[j as usize];
                 match &run {
                     Some((rs, _)) if *rs == s => {}
                     Some((rs, x0)) => {
-                        add(rs.clone(), Point::new(*x0, y), Point::new(x, y));
+                        add_run(&mut groups, rs.clone(), &[Point::new(*x0, y), Point::new(x, y)], false);
                         run = Some((s, x));
                     }
-                    None => run = Some((s, x)),
+                    None => run = Some((s, x + cut_l)),
                 }
             }
             if let Some((rs, x0)) = run {
-                add(rs, Point::new(x0, y), Point::new(self.col_x(cols), y));
+                add_run(
+                    &mut groups,
+                    rs,
+                    &[Point::new(x0, y), Point::new(xs[cols as usize] - cut_r, y)],
+                    false,
+                );
             }
         }
         // Vertical lines: line k is the left of column k.
         for k in 0..=cols {
-            let x = self.col_x(k);
+            let x = xs[k as usize];
+            // Y is up: the run starts at the top.
+            let (cut_t, cut_b) = match k {
+                0 => (r_tl, r_bl),
+                k if k == cols => (r_tr, r_br),
+                _ => (0.0, 0.0),
+            };
             let mut run: Option<(Option<Stroke>, f64)> = None;
             for i in 0..rows {
                 let left = if k > 0 { cell_at(i, k - 1) } else { None };
@@ -460,18 +892,47 @@ impl Table {
                 } else {
                     pick(left, right, CellSide::Left)
                 };
-                let y = self.row_top(i);
+                let y = ys[i as usize];
                 match &run {
                     Some((rs, _)) if *rs == s => {}
                     Some((rs, y0)) => {
-                        add(rs.clone(), Point::new(x, *y0), Point::new(x, y));
+                        add_run(&mut groups, rs.clone(), &[Point::new(x, *y0), Point::new(x, y)], false);
                         run = Some((s, y));
                     }
-                    None => run = Some((s, y)),
+                    None => run = Some((s, y - cut_t)),
                 }
             }
             if let Some((rs, y0)) = run {
-                add(rs, Point::new(x, y0), Point::new(x, self.row_top(rows)));
+                add_run(
+                    &mut groups,
+                    rs,
+                    &[Point::new(x, y0), Point::new(x, ys[rows as usize] + cut_b)],
+                    false,
+                );
+            }
+        }
+        // The arcs, in the outline of the outer line beside them (the
+        // top or bottom one, else the side).
+        let (x0, x1) = (xs[0], xs[cols as usize]);
+        let (top, bottom) = (ys[0], ys[rows as usize]);
+        let last_r = rows.saturating_sub(1);
+        let last_c = cols.saturating_sub(1);
+        for (r, row, col, horiz, side, corner, a, b) in [
+            (r_tl, 0, 0, CellSide::Top, CellSide::Left, Point::new(x0, top), Point::new(x0, top - r_tl), Point::new(x0 + r_tl, top)),
+            (r_tr, 0, last_c, CellSide::Top, CellSide::Right, Point::new(x1, top), Point::new(x1 - r_tr, top), Point::new(x1, top - r_tr)),
+            (r_br, last_r, last_c, CellSide::Bottom, CellSide::Right, Point::new(x1, bottom), Point::new(x1, bottom + r_br), Point::new(x1 - r_br, bottom)),
+            (r_bl, last_r, 0, CellSide::Bottom, CellSide::Left, Point::new(x0, bottom), Point::new(x0 + r_bl, bottom), Point::new(x0, bottom + r_bl)),
+        ] {
+            if r <= 0.0 {
+                continue;
+            }
+            let cell = cell_at(row, col);
+            let edge = |s: CellSide| match cell.map(|c| c.borders.side(s)) {
+                Some(e) if !e.is_table() => self.resolve(e),
+                _ => self.border.clone(),
+            };
+            if let Some(s) = edge(horiz).or_else(|| edge(side)) {
+                quarter(group(&mut groups, s), a, corner, b);
             }
         }
         groups
@@ -617,6 +1078,110 @@ impl Table {
             };
             c.row_span = (before + after).max(1);
         }
+    }
+
+    /// Whether the table can be cut above row `k` (0..=rows): no merged
+    /// cell runs across that line.
+    pub fn can_cut(&self, k: u32) -> bool {
+        k <= self.rows()
+            && self
+                .cells
+                .iter()
+                .all(|c| !(c.row < k && c.row + c.row_span > k))
+    }
+
+    /// Rows `from..to` as a table of their own, its top left corner where
+    /// the table's is (#4691). A merged cell cut by the range keeps its
+    /// text in the part holding its first row; rows above `from` it
+    /// covered are left out.
+    pub fn take_rows(&self, from: u32, to: u32) -> Table {
+        let rows = self.rows();
+        let to = to.min(rows);
+        let from = from.min(to.saturating_sub(1));
+        let mut t = self.clone();
+        for c in t.cells.iter_mut() {
+            if c.row < from && c.row + c.row_span > from {
+                c.text.clear();
+            }
+        }
+        if to < rows {
+            t.remove_rows(to, rows - to);
+        }
+        if from > 0 {
+            t.remove_rows(0, from);
+        }
+        t.source_xlsx = None;
+        t.refit();
+        t
+    }
+
+    /// Add the rows of `other` below this table's, leaving out its first
+    /// `skip` rows (a repeated header, #4691). Columns past this table's
+    /// are dropped and missing ones filled with empty cells; the columns
+    /// keep this table's widths.
+    pub fn append_rows(&mut self, other: &Table, skip: u32) {
+        let skip = skip.min(other.rows());
+        let base = self.rows();
+        let cols = self.cols();
+        self.row_heights
+            .extend(other.row_heights.iter().skip(skip as usize).copied());
+        for c in &other.cells {
+            if c.row < skip || c.col >= cols {
+                continue;
+            }
+            let mut c = c.clone();
+            c.row = c.row - skip + base;
+            c.col_span = c.col_span.min(cols - c.col).max(1);
+            self.cells.push(c);
+        }
+        for r in base..self.rows() {
+            for col in 0..cols {
+                if !self.covered(r, col) && self.cell_index(r, col).is_none() {
+                    self.cells.push(blank_cell(r, col));
+                }
+            }
+        }
+        self.refit();
+    }
+
+    /// Where to cut the table so each part fits: the first part in
+    /// `first` mm of height, the next ones in `room` mm each with the
+    /// first `header` rows repeated on top (#4691). Returns the row range
+    /// of each part (without the repeated rows); a part always takes at
+    /// least one row, and no cut goes through a merged cell.
+    pub fn flow_ranges(&self, first: f64, room: f64, header: u32) -> Vec<(u32, u32)> {
+        let rows = self.rows();
+        let header = header.min(rows.saturating_sub(1));
+        let head_h: f64 = self.row_heights.iter().take(header as usize).sum();
+        let mut out = Vec::new();
+        let mut from = 0u32;
+        while from < rows {
+            let fit = if out.is_empty() {
+                first
+            } else {
+                room - head_h
+            };
+            let mut used = 0.0;
+            let mut last_cut = None;
+            let mut k = from;
+            while k < rows {
+                used += self.row_heights[k as usize];
+                if used > fit + 1e-6 {
+                    break;
+                }
+                k += 1;
+                if self.can_cut(k) {
+                    last_cut = Some(k);
+                }
+            }
+            // Nothing fits: the smallest piece that can be cut off.
+            let to = last_cut.unwrap_or_else(|| {
+                (from + 1..=rows).find(|k| self.can_cut(*k)).unwrap_or(rows)
+            });
+            out.push((from, to));
+            from = to;
+        }
+        out
     }
 
     /// [`Table::remove_rows`] for columns.
@@ -928,6 +1493,42 @@ mod tests {
     use super::*;
     use crate::Color;
 
+    #[test]
+    fn selection_boxes_and_spans_match_direct_lookup() {
+        let mut t = grid(48, 48);
+        t.col_widths[1] = 3.125;
+        t.row_heights[2] = 8.6;
+        t.spacing = Some([2.0, 1.0]);
+        t.cells[0].col_span = 2;
+        t.cells.remove(1);
+        t.cells.reverse();
+        let all = t.all_cells();
+        for n in [0, 1, 30, 31, 64, all.len()] {
+            let mut selected = all[..n].to_vec();
+            if n > 1 {
+                selected.push((0, 0));
+                selected.push((0, 1));
+            }
+            let expected: Vec<_> = t
+                .cells
+                .iter()
+                .filter(|c| selected.contains(&(c.row, c.col)))
+                .map(|c| t.cell_rect(c))
+                .collect();
+            let mut actual = Vec::new();
+            t.selected_cell_rects(&selected, |r| actual.push(r));
+            assert_eq!(actual, expected);
+            let mut span = None;
+            for key in &selected {
+                if let Some((r, r1, c, c1)) = t.span_of(&[*key]) {
+                    let (a, b, x, y) = span.unwrap_or((r, r1, c, c1));
+                    span = Some((a.min(r), b.max(r1), x.min(c), y.max(c1)));
+                }
+            }
+            assert_eq!(t.span_of(&selected), span);
+        }
+    }
+
     fn grid(rows: u32, cols: u32) -> Table {
         Table::new(
             Rect::new(0.0, 0.0, cols as f64 * 10.0, rows as f64 * 10.0),
@@ -941,6 +1542,114 @@ mod tests {
         let mut s = Stroke::hairline(Color::rgb8(255, 0, 0));
         s.width = 0.5;
         s
+    }
+
+    fn text(t: &Table, r: u32, c: u32) -> String {
+        t.cell_index(r, c)
+            .map(|i| t.cells[i].text.iter().map(|s| s.text.as_str()).collect())
+            .unwrap_or_default()
+    }
+
+    fn put(t: &mut Table, r: u32, c: u32, v: &str) {
+        let i = t.cell_index(r, c).expect("cell");
+        t.cells[i].text = vec![crate::document::TextSpan::new(v, "Arial", 10.0)];
+    }
+
+    /// A table cut into parts keeps every row once, a merged cell across
+    /// the cut keeps its text in the first part, and the parts attach
+    /// back without the repeated header (#4691).
+    #[test]
+    fn a_table_splits_into_parts_and_attaches_back() {
+        let mut t = grid(6, 2);
+        for r in 0..6 {
+            put(&mut t, r, 0, &format!("r{r}"));
+        }
+        // Rows 2 and 3 of column 1 merged.
+        put(&mut t, 2, 1, "merged");
+        let i = t.cell_index(2, 1).expect("cell");
+        t.cells[i].row_span = 2;
+        t.cells.retain(|c| !(c.row == 3 && c.col == 1));
+        assert!(!t.can_cut(3) && t.can_cut(2) && t.can_cut(4));
+        let a = t.take_rows(0, 3);
+        let b = t.take_rows(3, 6);
+        assert_eq!((a.rows(), b.rows()), (3, 3));
+        assert_eq!(text(&a, 2, 1), "merged");
+        assert_eq!(text(&b, 0, 1), "", "the cut merged cell's text stays above");
+        assert_eq!(text(&b, 0, 0), "r3");
+        assert!((b.rect.height() - 30.0).abs() < 1e-9);
+        // A part with the header row repeated, attached back.
+        let mut part = t.take_rows(0, 1);
+        part.append_rows(&t.take_rows(4, 6), 0);
+        assert_eq!(text(&part, 0, 0), "r0");
+        assert_eq!(text(&part, 1, 0), "r4");
+        let mut whole = t.take_rows(0, 4);
+        whole.append_rows(&part, 1);
+        assert_eq!(whole.rows(), 6);
+        for r in 0..6 {
+            assert_eq!(text(&whole, r, 0), format!("r{r}"));
+        }
+        assert_eq!(whole.cells.len(), 12 - 1, "every grid place covered once");
+    }
+
+    /// Flowing a table: each part fits its room, the later ones leave
+    /// room for the repeated header, and a too tall row still goes on.
+    #[test]
+    fn a_table_flows_into_parts_that_fit() {
+        let t = grid(10, 2);
+        // 25 mm on the first page, 40 on the next with a 10 mm header.
+        let parts = t.flow_ranges(25.0, 40.0, 1);
+        assert_eq!(parts, vec![(0, 2), (2, 5), (5, 8), (8, 10)]);
+        let mut tall = grid(3, 1);
+        tall.row_heights[1] = 100.0;
+        assert_eq!(tall.flow_ranges(30.0, 30.0, 0), vec![(0, 1), (1, 2), (2, 3)]);
+    }
+
+    /// Rounded corners (#4688): the outer lines stop short of a rounded
+    /// corner and an arc joins them, no larger than the outer cells; the
+    /// corner cells' fills round with them; rounded cells each get a
+    /// rounded box.
+    #[test]
+    fn rounded_tables_round_their_corners() {
+        let mut t = grid(3, 3);
+        t.rounding = Some(TableRounding {
+            radius: 4.0,
+            corners: RoundCorners::Top,
+        });
+        assert_eq!(t.corner_radii(), [4.0, 4.0, 0.0, 0.0]);
+        let corner = t.cell_index(0, 0).map(|i| t.cells[i].clone()).expect("cell");
+        assert_eq!(t.cell_corner_radii(&corner), [4.0, 0.0, 0.0, 0.0]);
+        let (_, path) = t.border_paths().remove(0);
+        let curves = path
+            .elements()
+            .iter()
+            .filter(|e| matches!(e, crate::geometry::PathEl::CurveTo(..)))
+            .count();
+        assert_eq!(curves, 2);
+        // Nothing of the outline reaches the square corner.
+        let near = |p: Point| (p - Point::new(0.0, 30.0)).hypot() < 1.0;
+        assert!(path.elements().iter().all(|e| match e {
+            crate::geometry::PathEl::MoveTo(p) | crate::geometry::PathEl::LineTo(p) => !near(*p),
+            _ => true,
+        }));
+        // Too large a radius is held to the outer cells.
+        t.rounding = Some(TableRounding {
+            radius: 50.0,
+            corners: RoundCorners::Outer,
+        });
+        assert_eq!(t.corner_radii(), [10.0; 4]);
+        // Every cell rounded: nine closed boxes with four curves each.
+        t.rounding = Some(TableRounding {
+            radius: 2.0,
+            corners: RoundCorners::Cells,
+        });
+        let (_, path) = t.border_paths().remove(0);
+        let closes = path
+            .elements()
+            .iter()
+            .filter(|e| matches!(e, crate::geometry::PathEl::ClosePath))
+            .count();
+        assert_eq!(closes, 9);
+        assert_eq!(t.cell_corner_radii(&corner), [2.0; 4]);
     }
 
     /// Rows and columns removed from the end (the property bar's counts,
@@ -1060,8 +1769,10 @@ mod tests {
         assert!((black - 60.0).abs() < 1e-6, "{black}");
     }
 
+    /// Separated borders: each cell is a closed box of its own, and no
+    /// table outline doubles the outer cells' borders (#4687).
     #[test]
-    fn separated_borders_shrink_cells_and_draw_the_outline() {
+    fn separated_borders_make_a_closed_box_per_cell() {
         let mut t = grid(1, 2);
         t.spacing = Some([2.0, 4.0]);
         let c = t.cells[0].clone();
@@ -1069,8 +1780,29 @@ mod tests {
         assert_eq!(b, Rect::new(1.0, 2.0, 9.0, 8.0));
         let g = t.border_paths();
         let len: f64 = g.iter().map(|(_, p)| total(p)).sum();
-        // Table outline 60 + two boxes of 8 x 6.
-        assert!((len - (60.0 + 2.0 * 28.0)).abs() < 1e-6, "{len}");
+        // Two boxes of 8 x 6.
+        assert!((len - 2.0 * 28.0).abs() < 1e-6, "{len}");
+        let closes = g
+            .iter()
+            .flat_map(|(_, p)| p.elements().iter())
+            .filter(|e| matches!(e, crate::geometry::PathEl::ClosePath))
+            .count();
+        assert_eq!(closes, 2);
+    }
+
+    /// Expanded (as Convert to Curves does), a table with separated
+    /// borders gives one closed curve a cell (#4687).
+    #[test]
+    fn separated_borders_expand_to_closed_curves() {
+        let mut t = grid(3, 4);
+        t.spacing = Some([1.0, 1.0]);
+        let shape = crate::Shape::new(crate::ShapeId(1), crate::ShapeKind::Table(t));
+        let closed = shape
+            .expand(&[])
+            .iter()
+            .filter(|s| matches!(s.kind, crate::ShapeKind::Path { closed: true, .. }))
+            .count();
+        assert_eq!(closed, 12);
     }
 
     #[test]
@@ -1191,5 +1923,30 @@ mod tests {
         let b = t.block_cells((0, 0), (1, 1));
         assert_eq!(b, vec![(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (2, 0)]);
         assert_eq!(t.span_of(&b), Some((0, 2, 0, 2)));
+    }
+
+    /// #4793: a table of 100 x 100 cells with a merged block draws its
+    /// borders from the cells found once per grid position: every grid
+    /// line once, none inside the merged block, a cell's own border kept.
+    #[test]
+    fn a_large_table_with_a_merged_block_draws_each_border_once() {
+        let mut t = grid(100, 100);
+        // Merge rows 10-11, columns 20-22.
+        t.cells.retain(|c| {
+            !((10..=11).contains(&c.row) && (20..=22).contains(&c.col) && !(c.row == 10 && c.col == 20))
+        });
+        let i = t.cell_index(10, 20).unwrap();
+        t.cells[i].row_span = 2;
+        t.cells[i].col_span = 3;
+        let j = t.cell_index(50, 50).unwrap();
+        t.cells[j].borders.top = EdgeBorder::Stroke(Box::new(red()));
+        let g = t.border_paths();
+        let length: f64 = g.iter().map(|(_, p)| total(p)).sum();
+        // 101 lines each way of 1000 mm, less what lies inside the block:
+        // one horizontal line 30 mm long, two vertical ones 20 mm long.
+        let want = 2.0 * 101.0 * 1000.0 - 30.0 - 2.0 * 20.0;
+        assert!((length - want).abs() < 1e-6, "{length} vs {want}");
+        let red_len: f64 = g.iter().filter(|(s, _)| *s == red()).map(|(_, p)| total(p)).sum();
+        assert!((red_len - 10.0).abs() < 1e-6, "{red_len}");
     }
 }

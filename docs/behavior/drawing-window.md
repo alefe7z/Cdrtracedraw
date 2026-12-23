@@ -43,8 +43,9 @@
 ## Scrollbars
 
 - The vertical scrollbar runs down the right edge between the ruler and
-  the bottom row; the horizontal one fills the right part of the bottom
-  row. Both are 17 px: arrow buttons at the ends, a light track and a flat
+  the horizontal scrollbar; the horizontal one has a row of its own under
+  the drawing, from the left ruler to the Navigator button, and the page
+  row sits under it. Both are 17 px: arrow buttons at the ends, a light track and a flat
   grey thumb that darkens when hovered or dragged.
 - They cover the page plus one page size on every side, grown to include
   whatever is visible. Dragging the thumb pans; a click on the track pages
@@ -52,17 +53,17 @@
   repeats every 50 ms after 0.4 s while held.
 - View > Scrollbars (on by default, kept in the preferences as
   `show_scrollbars`) hides both (#1344): the drawing takes the vertical
-  bar's 17 px on the right, the bottom row keeps the document navigator,
-  the page tabs (now up to the corner, no splitter) and the Navigator
-  button in its corner. Panning stays with Space, the middle button, the
+  bar's 17 px on the right and the horizontal bar's row; the page row
+  stays under the drawing, with the Navigator button at its right end. Panning stays with Space, the middle button, the
   Pan tool and the wheel. Check:
   `ui::window_bars::tests::view_scrollbars_hides_and_shows_them`.
 
-## Bottom row
+## Page row
 
-From the left, after the ruler's width:
+Under the horizontal scrollbar, 22 px high, from the left edge:
 
-1. The document navigator: insert page before, first page, previous
+1. The document navigator (the insert buttons are a plus in a circle,
+   the "n of m" in the interface's text colour): insert page before, first page, previous
    page, "n of m", next page, last page, insert page after. The insert
    buttons add a page of the current size next to the current page and
    make it current, in one undo step (it was two: the page added at the
@@ -70,7 +71,9 @@ From the left, after the ruler's width:
    Multipage View button (four small pages) turns that view on and off
    like View > Multipage View; it is lit while the view is on (#1019,
    `pick_drag_tests::the_page_bar_turns_the_multipage_view_on_and_off`).
-2. The page tabs: one slanted tab per page, the current one white; a click
+2. The page tabs: one rounded tab per page, at least 100 px wide and 2 px
+   apart, the current one blue with white text (the high contrast
+   theme's highlight there); a click
    goes to the page, a double click renames it. The tabs that fit in the
    row are shown; when the current page changes (a tab, the navigator,
    PgUp and PgDn, Go To Page) they slide just enough for its tab to show
@@ -101,12 +104,11 @@ From the left, after the ruler's width:
    Page 2, Page 3 from left to right. A page with a name of its own
    (and a copy, "Page 2 (copy)") keeps it wherever it goes (#2374,
    #2355, `page_names::tests`).
-3. A dotted splitter: dragging it shares the row between the page tabs and
-   the horizontal scrollbar (45 % for the tabs by default).
-4. The horizontal scrollbar.
+
+The page tabs take the rest of the row; there is no splitter.
 
 The Navigator button (a magnifier over a cross) sits in the corner under
-the vertical scrollbar; see `zoom-and-pan.md`.
+the vertical scrollbar, beside the horizontal one; see `zoom-and-pan.md`.
 
 ## Windows
 

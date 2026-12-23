@@ -62,8 +62,9 @@ fn read_windows_picture() -> Result<Option<image::RgbaImage>, String> {
         match crate::win_clipboard::read_picture_result() {
             Ok(Some(bytes)) => {
                 return crate::files::decode_picture(&bytes)
-                    .map(|image| Some(image.into_rgba8()))
-                    .map_err(|error| error.to_string());
+                    .map_err(|error| error.to_string())
+                    .and_then(crate::files::rgba8_of)
+                    .map(Some);
             }
             Ok(None) => return Ok(None),
             Err(_) if attempt < 7 => std::thread::sleep(std::time::Duration::from_millis(50)),
@@ -115,14 +116,23 @@ fn read_native_paste_once(seq: Option<u32>, mark: Option<Mark>) -> Result<Prepar
         } else {
             Vec::new()
         };
+        // Cells copied in a spreadsheet: their HTML too, for their look
+        // (#5600).
+        let html = text
+            .as_deref()
+            .filter(|t| crate::table_clipboard::spreadsheet_cells(t))
+            .and_then(|_| cb.get().html().ok())
+            .filter(|h| h.to_ascii_lowercase().contains("<table"));
         Ok::<_, String>(ClipboardContent {
             text,
             files,
+            html,
             ..Default::default()
         })
     })
     .ok_or_else(|| "the system clipboard is unavailable".to_string())??;
     content.vector = read_vector();
+    with_mathml(&mut content);
     prepare_paste_content(content, seq, mark, read_native_image)
 }
 
@@ -138,15 +148,23 @@ fn prepare_paste_content(
     {
         return Ok(PreparedPaste::Internal);
     }
-    if content.files.is_empty() {
+    // Cells a spreadsheet copied come with a metafile of them: the cells
+    // make a table, not the metafile's drawing (#4633: the desktop paste
+    // read here took the metafile, so spreadsheet cells never pasted as
+    // a table on Windows).
+    let cells = pasted_cells(&content) || pasted_math(&content);
+    if content.files.is_empty() && !cells {
         if let Some(bytes) = content.vector.take() {
             if let Some(shapes) = parse_vector_shapes(&bytes) {
                 return Ok(PreparedPaste::Vector(shapes));
             }
         }
     }
+    // The picture of the cells is not read either: it was placed in
+    // their stead before the table was ever looked at (#4633: on macOS,
+    // where no metafile comes, the cells still pasted as a picture).
     let image_read = (|| {
-        if content.files.is_empty() && !content.is_svg() {
+        if content.files.is_empty() && !content.is_svg() && !cells {
             content.image = read_image()?;
         }
         Ok::<(), String>(())
@@ -195,6 +213,18 @@ fn read_native_image() -> Result<Option<image::RgbaImage>, String> {
     }
 }
 
+/// Whether the clipboard's text is cells a spreadsheet copied (with the
+/// vector picture it puts beside them, one row or column counts too), so
+/// the paste makes a table of them, not the picture (#4633, #4555).
+fn pasted_cells(content: &ClipboardContent) -> bool {
+    let had_vector = content.vector.is_some();
+    content.text.as_deref().is_some_and(|t| {
+        crate::table_clipboard::looks_tabular(t)
+            || t.contains('\t')
+            || (had_vector && crate::table_clipboard::spreadsheet_cells(t))
+    })
+}
+
 /// What the system clipboard currently offers.
 #[derive(Debug, Clone, Default)]
 pub struct ClipboardContent {
@@ -205,6 +235,9 @@ pub struct ClipboardContent {
     /// Vector data another drawing program copied: SVG, PDF or EMF bytes
     /// (#2514). Pasted as objects before the picture the same copy holds.
     pub vector: Option<Vec<u8>>,
+    /// The HTML a spreadsheet copies its cells as too, read only when the
+    /// text is cells: the table pasted keeps their look (#5600).
+    pub html: Option<String>,
 }
 
 impl ClipboardContent {
@@ -363,6 +396,7 @@ fn read_system_text_and_files() -> ClipboardContent {
         image: None,
         files,
         vector: None,
+        html: None,
     }
 }
 
@@ -438,8 +472,11 @@ fn read_system_image() -> Option<image::RgbaImage> {
 fn read_system_image() -> Option<image::RgbaImage> {
     let (_, uri) = split_documents(crate::android::clipboard::documents());
     let bytes = crate::android::documents::read(&uri?).ok()?;
-    match crate::files::decode_picture(&bytes) {
-        Ok(img) => Some(img.into_rgba8()),
+    match crate::files::decode_picture(&bytes)
+        .map_err(|e| e.to_string())
+        .and_then(crate::files::rgba8_of)
+    {
+        Ok(img) => Some(img),
         Err(e) => {
             log::warn!("the copied picture cannot be read: {e}");
             None
@@ -522,8 +559,19 @@ fn x11_offers_text_and_files() -> Option<(bool, bool)> {
 /// parts, which the text read stops after the first part, and then wait
 /// for the rest and answer nobody, so the picture never pasted and the
 /// window froze for the reads that waited (#1488).
+///
+/// On Linux the windowing layer reads the text only for a field that
+/// has the keyboard or an active table cell (see
+/// [`note_paste_reads_text_now`]): elsewhere the paste reads the
+/// clipboard off the window's thread, so a program that is slow to hand
+/// over its text (a chat message copied in a browser, #4636) no longer
+/// holds the window until the desktop calls it not responding.
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn paste_may_read_text() -> bool {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if !PASTE_READS_TEXT_NOW.load(std::sync::atomic::Ordering::Relaxed) {
+        return false;
+    }
     #[cfg(windows)]
     {
         #[cfg_attr(
@@ -540,6 +588,25 @@ pub fn paste_may_read_text() -> bool {
     }
     #[cfg(not(windows))]
     x11_offers_text_and_files().is_none_or(|(text, _)| text)
+}
+
+/// Whether a paste shortcut now goes to a field or a table cell, which
+/// take the text the windowing layer reads with the key; set each frame.
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+static PASTE_READS_TEXT_NOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Set each frame: whether a field or an active table cell has the
+/// keyboard (see [`paste_may_read_text`], #4636).
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+pub fn note_paste_reads_text_now(now: bool) {
+    PASTE_READS_TEXT_NOW.store(now, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether a paste into the text being edited reads the clipboard on a
+/// thread of its own (Linux, where the windowing layer no longer reads
+/// it with the key, #4636).
+fn text_read_off_thread() -> bool {
+    cfg!(all(unix, not(target_os = "macos"), not(target_os = "android"), not(test)))
 }
 
 /// The clipboard's text and files, not its picture (decoding one costs
@@ -571,13 +638,41 @@ fn read_text_and_files() -> ClipboardContent {
             image: None,
             files,
             vector: None,
+            html: None,
         }
     })
     .map(|mut content| {
         content.vector = read_vector();
+        with_mathml(&mut content);
         content
     })
     .unwrap_or_default()
+}
+
+/// The MathML an equation editor copied, in the content's text, when
+/// pasted equations become formulas (#5573) and the text is not already
+/// an equation (Windows keeps the MathML in a format of its own).
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+fn with_mathml(content: &mut ClipboardContent) {
+    if !crate::math_paste::enabled() || pasted_math(content) {
+        return;
+    }
+    #[cfg(windows)]
+    if let Some(m) = crate::win_clipboard::read_mathml() {
+        content.text = Some(m);
+    }
+    #[cfg(not(windows))]
+    let _ = content;
+}
+
+/// Whether the clipboard's text is an equation that pastes as a formula
+/// (#5573, with the option on): it wins over the picture beside it.
+fn pasted_math(content: &ClipboardContent) -> bool {
+    crate::math_paste::enabled()
+        && content
+            .text
+            .as_deref()
+            .is_some_and(|t| crate::math_paste::formula_source(t).is_some())
 }
 
 /// Vector data on the clipboard, as another drawing program copies it
@@ -700,8 +795,9 @@ fn read_image() -> Option<image::RgbaImage> {
     #[cfg(windows)]
     if let Some(img) = crate::win_clipboard::read_picture()
         .and_then(|bytes| crate::files::decode_picture(&bytes).ok())
+        .and_then(|img| crate::files::rgba8_of(img).ok())
     {
-        return Some(img.into_rgba8());
+        return Some(img);
     }
     let from_library = with_clipboard(|cb| cb.get_image().ok())
         .flatten()
@@ -742,6 +838,55 @@ fn copy_picture_dpi(width_mm: f64, height_mm: f64) -> f64 {
         return DPI;
     }
     DPI.min(MOST_PX * 25.4 / side).max(1.0)
+}
+
+/// `img` as a device-independent bitmap (`CF_DIB`): a 40-byte
+/// `BITMAPINFOHEADER`, then its rows bottom up, 32 bits a pixel (blue,
+/// green, red, unused), the see-through parts on white, as programs that
+/// paste such bitmaps draw them opaque (#5552).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn dib_on_white(img: &image::RgbaImage) -> Vec<u8> {
+    let (w, h) = img.dimensions();
+    let mut out = Vec::with_capacity(40 + (w as usize) * (h as usize) * 4);
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&(w as i32).to_le_bytes());
+    out.extend_from_slice(&(h as i32).to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes()); // planes
+    out.extend_from_slice(&32u16.to_le_bytes()); // bits a pixel
+    out.extend_from_slice(&0u32.to_le_bytes()); // BI_RGB
+    out.extend_from_slice(&(w * h * 4).to_le_bytes());
+    out.extend_from_slice(&3780i32.to_le_bytes()); // 96 dpi in pixels a metre
+    out.extend_from_slice(&3780i32.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    for y in (0..h).rev() {
+        for x in 0..w {
+            let p = img.get_pixel(x, y).0;
+            let a = u32::from(p[3]);
+            let on_white = |c: u8| ((u32::from(c) * a + 255 * (255 - a) + 127) / 255) as u8;
+            out.extend_from_slice(&[on_white(p[2]), on_white(p[1]), on_white(p[0]), 255]);
+        }
+    }
+    out
+}
+
+/// `s` and the objects inside it (groups, clip frames) without effects:
+/// live effects, the ones switched off in the effect stack, and the drop
+/// shadow (#6628).
+pub fn strip_effects(s: &mut tracedraw_core::Shape) {
+    s.effects.clear();
+    s.parked_effects.clear();
+    s.shadow = None;
+    match &mut s.kind {
+        tracedraw_core::ShapeKind::Group { children } => {
+            children.iter_mut().for_each(strip_effects);
+        }
+        tracedraw_core::ShapeKind::ClipFrame { frame, contents } => {
+            strip_effects(frame);
+            contents.iter_mut().for_each(strip_effects);
+        }
+        _ => {}
+    }
 }
 
 /// Put text on the system clipboard (best effort); whether it went there.
@@ -856,8 +1001,11 @@ fn lone_picture(files: &[PastedFile]) -> Option<image::RgbaImage> {
     if !file.mime.starts_with("image/") {
         return None;
     }
-    match crate::files::decode_picture(&file.bytes) {
-        Ok(img) => Some(img.into_rgba8()),
+    match crate::files::decode_picture(&file.bytes)
+        .map_err(|e| e.to_string())
+        .and_then(crate::files::rgba8_of)
+    {
+        Ok(img) => Some(img),
         Err(e) => {
             log::warn!("the pasted picture cannot be read: {e}");
             None
@@ -880,6 +1028,36 @@ impl App {
             l.shapes = shapes;
         }
         Some(tracedraw_io::svg::page_to_svg(&tmp, 0))
+    }
+
+    /// Edit > Copy Without Effects (#6628): copy the selected objects as
+    /// Copy does, but without the effects applied to them (live effects
+    /// such as bevel, contour, extrude, envelope or blend, those switched
+    /// off in the effect stack, and drop shadows), also on the objects
+    /// inside groups and clip frames: a paste gives the plain text or
+    /// shape. The objects in the drawing keep their effects; fill,
+    /// outline and transparency are copied as they are. Other programs
+    /// get the plain objects as SVG text.
+    pub fn copy_without_effects(&mut self) {
+        if self.editing_text() || self.selection.is_empty() {
+            return;
+        }
+        self.copy();
+        let mut tmp = tracedraw_core::Document::new("clipboard", self.page_size());
+        tmp.symbols = self.doc().symbols.clone();
+        let Some(cb) = self.clipboard.as_mut() else {
+            return;
+        };
+        for s in cb.shapes.iter_mut() {
+            strip_effects(s);
+        }
+        let layer = tmp.pages[0].layers[0].id;
+        if let Ok(l) = tmp.layer_mut(layer) {
+            l.shapes = cb.shapes.clone();
+        }
+        let svg = tracedraw_io::svg::page_to_svg(&tmp, 0);
+        let written = write_text(&svg);
+        self.mark_system_clipboard(written.then_some(svg.as_str()));
     }
 
     /// Copy to the internal clipboard and, as SVG, to the system clipboard.
@@ -970,9 +1148,10 @@ impl App {
     }
 
     /// Windows (#1539): the copy as an enhanced metafile, a PDF and SVG,
-    /// all at once: CorelDRAW and office programs paste the metafile (or
-    /// the PDF) as objects, with their colours, outlines and text. The
-    /// metafile and the PDF are the size of the selection. The SVG text
+    /// then a picture (#5552), all at once: CorelDRAW and office programs
+    /// paste the metafile (or the PDF) as objects, with their colours,
+    /// outlines and text. The metafile and the PDF are the size of the
+    /// selection. The SVG text
     /// goes too only when there is no metafile ([`svg_text_beside`]).
     #[cfg(windows)]
     fn offer_copy(&self, svg: &str) -> bool {
@@ -984,10 +1163,32 @@ impl App {
         let picture = alone.is_some();
         if let Some(alone) = alone {
             items.push(Item::Metafile(tracedraw_io::emf::page_to_emf(&alone, 0)));
+            // An old metafile of our own, fine-grained: the one Windows
+            // would make from the enhanced one is at the screen's pixels,
+            // and programs that paste it drew curves as steps (#4835).
+            if let Some(page) = alone.pages.first() {
+                items.push(Item::OldMetafile(
+                    tracedraw_io::emf::page_to_wmf(&alone, 0),
+                    page.size.width,
+                    page.size.height,
+                ));
+            }
             items.push(Item::Named(
                 "Portable Document Format",
                 tracedraw_io::pdf::document_to_pdf(&alone),
             ));
+            // A picture too, PNG and a bitmap, after the vector formats
+            // (programs take the first they read): the programs that
+            // paste pictures only found nothing to paste (#5552).
+            if let Some(page) = alone.pages.first() {
+                let dpi = copy_picture_dpi(page.size.width, page.size.height);
+                if let Some((png, _, _)) = crate::ops2::render_alone_png(&alone, dpi, true, true) {
+                    if let Ok(img) = image::load_from_memory(&png) {
+                        items.push(Item::Dib(dib_on_white(&img.to_rgba8())));
+                    }
+                    items.push(Item::Named("PNG", png));
+                }
+            }
         }
         if svg_text_beside(picture) {
             items.push(Item::Text(svg.to_string()));
@@ -1015,6 +1216,15 @@ impl App {
         }
         let area = self.view.visible_page_rect(r);
         let dpi = r.width() as f64 / area.width().max(1e-9) * 25.4;
+        // Options > Edit > "Copy Visible Area takes only the selection"
+        // (#5411): the selected objects' box, at the window's zoom.
+        let area = match self.settings.copy_area_selection {
+            true => self
+                .selection_bounds()
+                .filter(|b| b.width() > 0.0 && b.height() > 0.0 && b.is_finite())
+                .unwrap_or(area),
+            false => area,
+        };
         let [r, g, b, _] = self.desktop_color().to_array();
         let pm = tracedraw_render::render_area_image_on_desk(self.doc(), self.page, area, dpi, Some([r, g, b]))?;
         let mut img = image::RgbaImage::new(pm.width(), pm.height());
@@ -1267,18 +1477,39 @@ impl App {
     }
 
     /// The selected object drawn on top of the others: on the highest
-    /// layer, then the latest in it.
+    /// layer, then the latest in it; an object inside a group or clip
+    /// frame counts where it is drawn in it. Only objects lying on a
+    /// layer were found, so with one inside a group selected the paste
+    /// went over the whole group (#5058).
     fn topmost_selected(&self) -> Option<ShapeId> {
+        /// Where `id` is drawn within `s` (0 for `s` itself), depth first.
+        fn order_in(s: &tracedraw_core::Shape, id: ShapeId, n: &mut usize) -> Option<usize> {
+            let at = *n;
+            *n += 1;
+            if s.id == id {
+                return Some(at);
+            }
+            let inner: Vec<&tracedraw_core::Shape> = match &s.kind {
+                ShapeKind::Group { children } => children.iter().collect(),
+                ShapeKind::ClipFrame { frame, contents } => {
+                    std::iter::once(frame.as_ref()).chain(contents).collect()
+                }
+                _ => Vec::new(),
+            };
+            inner.into_iter().find_map(|c| order_in(c, id, n))
+        }
         let doc = self.doc();
         let layers: Vec<_> = doc.all_layers().map(|l| l.id).collect();
         self.selection
             .iter()
             .filter_map(|&id| {
-                let (layer, i) = doc.locate(id).ok()?;
-                Some((layers.iter().position(|l| *l == layer)?, i, id))
+                let top = doc.top_level_of(id)?;
+                let (layer, i) = doc.locate(top).ok()?;
+                let deep = order_in(doc.find_shape(top)?, id, &mut 0)?;
+                Some((layers.iter().position(|l| *l == layer)?, i, deep, id))
             })
-            .max_by_key(|&(l, i, _)| (l, i))
-            .map(|(_, _, id)| id)
+            .max_by_key(|&(l, i, d, _)| (l, i, d))
+            .map(|(_, _, _, id)| id)
     }
 
     /// Centre what a paste selected on `at`, when given and the paste
@@ -1351,6 +1582,7 @@ impl App {
                     image: None,
                     files: stored.clone(),
                     vector: None,
+                    html: None,
                 },
                 || image,
             );
@@ -1360,6 +1592,7 @@ impl App {
                 image,
                 files: stored.clone(),
                 vector: None,
+                html: None,
             });
         }
         for path in &stored {
@@ -1379,6 +1612,10 @@ impl App {
         // While a text is being edited: into the text at the caret
         // (#1377).
         if self.editing_text() {
+            if text.as_deref().is_none_or(str::is_empty) && text_read_off_thread() {
+                self.start_text_paste_read(system_text);
+                return;
+            }
             self.text_paste(text);
             return;
         }
@@ -1407,6 +1644,7 @@ impl App {
                 let before = self.selection.clone();
                 self.paste();
                 self.move_pasted_to(&before, at);
+                self.place_pasted_in_focus(&before);
                 return;
             }
             let mark = self.clipboard.as_ref().map(|cb| cb.system);
@@ -1429,6 +1667,27 @@ impl App {
                 );
             }
             self.move_pasted_to(&before, at);
+            self.place_pasted_in_focus(&before);
+        }
+    }
+
+    /// The object a paste goes just in front of while a group is in
+    /// focus: the group's topmost object, so what is pasted joins the
+    /// group being edited (#6856). It went on the layer, outside the
+    /// group, faded behind it and out of reach until focus mode was
+    /// left, as copies made with Duplicate did before #5105.
+    fn focus_paste_reference(&self) -> Option<ShapeId> {
+        let id = self.focus_target()?;
+        match &self.doc().find_shape(id)?.kind {
+            ShapeKind::Group { children } => children.last().map(|c| c.id),
+            _ => None,
+        }
+    }
+
+    /// [`App::focus_paste_reference`] applied to what a paste selected.
+    fn place_pasted_in_focus(&mut self, before: &[ShapeId]) {
+        if let Some(reference) = self.focus_paste_reference() {
+            self.place_pasted_above(before, reference);
         }
     }
 
@@ -1450,7 +1709,7 @@ impl App {
             at,
             center: at.unwrap_or_else(|| self.page_rect().center()),
             mark: self.clipboard.as_ref().map(|cb| cb.system),
-            above: None,
+            above: self.focus_paste_reference(),
         };
         match std::thread::Builder::new()
             .name("clipboard-paste".into())
@@ -1466,7 +1725,56 @@ impl App {
     }
 
     pub fn clipboard_paste_busy(&self) -> bool {
-        self.clipboard_paste.is_some() || handed_awaited()
+        self.clipboard_paste.is_some() || self.text_paste_read.is_some() || handed_awaited()
+    }
+
+    /// Read the clipboard's text with `read` on a thread of its own for
+    /// the text being edited; [`App::poll_text_paste_read`] puts it in at
+    /// the caret when it comes (#4636).
+    pub(crate) fn start_text_paste_read(
+        &mut self,
+        read: impl FnOnce() -> Option<String> + Send + 'static,
+    ) {
+        if self.text_paste_read.is_some() {
+            return;
+        }
+        let Some(shape) = self.text_edit.as_ref().map(|te| te.shape) else {
+            return;
+        };
+        let (send, ready) = std::sync::mpsc::channel();
+        match std::thread::Builder::new()
+            .name("clipboard-text".into())
+            .spawn(move || {
+                let _ = send.send(read());
+            }) {
+            Ok(_) => {
+                self.text_paste_read = Some((ready, shape));
+                self.status = tr("status.pasting");
+            }
+            Err(_) => self.text_paste(None),
+        }
+    }
+
+    /// The text read for the text being edited, put in at the caret if
+    /// that text is still being edited. Whether the read still runs.
+    pub fn poll_text_paste_read(&mut self) -> bool {
+        let Some((ready, shape)) = self.text_paste_read.as_ref() else {
+            return false;
+        };
+        let shape = *shape;
+        let text = match ready.try_recv() {
+            Ok(text) => text,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return true,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => None,
+        };
+        self.text_paste_read = None;
+        if self.status == tr("status.pasting") {
+            self.status.clear();
+        }
+        if self.text_edit.as_ref().is_some_and(|te| te.shape == shape) && self.editing_text() {
+            self.text_paste_text(text.filter(|t| !t.is_empty()));
+        }
+        false
     }
 
     #[cfg(test)]
@@ -1601,14 +1909,21 @@ impl App {
         // Vector data a drawing program copied with a picture of it:
         // objects, not the picture; the picture when the data cannot be
         // read (#2514).
-        if content.files.is_empty() {
+        // Cells a spreadsheet copied come with a metafile or PDF of them
+        // too: the cells make a table, not that picture of them (#4633).
+        // One column of cells has no tab: with the metafile beside it, its
+        // lines each ended make cells too, in their own characters (#4555:
+        // Cyrillic cells came in as the metafile's question marks).
+        let cells = pasted_cells(&content);
+        let math = pasted_math(&content);
+        if content.files.is_empty() && !cells && !math {
             if let Some(bytes) = content.vector.take() {
                 if self.paste_vector(&bytes) {
                     return;
                 }
             }
         }
-        if content.image.is_none() && content.files.is_empty() && !content.is_svg() {
+        if content.image.is_none() && content.files.is_empty() && !content.is_svg() && !math {
             content.image = take_image();
         }
         self.paste_from_unmarked(content);
@@ -1622,6 +1937,7 @@ impl App {
             image,
             files,
             vector,
+            html,
         } = content;
         self.paste_with(
             None,
@@ -1630,6 +1946,7 @@ impl App {
                 image: None,
                 files,
                 vector,
+                html,
             },
             || image,
         );
@@ -1666,6 +1983,15 @@ impl App {
             }
             return;
         }
+        // An equation an equation editor copied (MathML or the backslash
+        // syntax): a formula object, with the option on (#5573).
+        if pasted_math(&content) {
+            if let Some(src) = content.text.as_deref().and_then(crate::math_paste::formula_source) {
+                if self.paste_formula(src).is_some() {
+                    return;
+                }
+            }
+        }
         // A drawing a CAD program copied as DXF text (Cadcraft, #3544):
         // its objects, not a text of its codes.
         let dxf = content.text.as_deref().filter(|t| is_dxf_text(t));
@@ -1675,16 +2001,32 @@ impl App {
         // Cells copied in a spreadsheet come with a picture of them too:
         // the cells make a table, which the picture had always won over
         // (#4336).
-        let cells = content
-            .text
-            .as_deref()
-            .is_some_and(crate::table_clipboard::looks_tabular);
+        // With the picture, one row or one column of cells counts too
+        // (cells, each line ended): a spreadsheet offers both, a picture
+        // copied with a caption does not end its lines so (#4422).
+        let with_picture = content.image.is_some() || content.vector.is_some();
+        let cells = content.text.as_deref().is_some_and(|t| {
+            crate::table_clipboard::looks_tabular(t)
+                || (with_picture && crate::table_clipboard::spreadsheet_cells(t))
+        });
         if content.is_svg() {
             if let Some(t) = content.text {
                 self.paste_as_svg(&t);
             }
         } else if let (true, Some(t)) = (cells, content.text.as_deref()) {
-            self.paste_as_text_or_table(t);
+            // With the cells' look when the copy holds it (#5600).
+            let styled = content
+                .html
+                .as_deref()
+                .and_then(crate::html_table::parse)
+                .filter(|h| h.rows.len() == crate::table_clipboard::parse_tsv(t).len());
+            match styled {
+                Some(h) => self.paste_table(h.to_table()),
+                None => {
+                    let rows = crate::table_clipboard::parse_tsv(t);
+                    self.paste_rows_as_table(&rows);
+                }
+            }
         } else if let Some(img) = content.image {
             self.paste_as_bitmap(img);
         } else if let Some(t) = content.text {
@@ -1834,14 +2176,16 @@ impl App {
     /// TIFF for a Lab one, else a PNG), link the object to it and open the system editor (on
     /// Android, an editing app through "open with").
     pub fn edit_bitmap_externally(&mut self) {
-        if crate::files::WEB {
-            // A browser cannot hand a file to another program.
-            self.status = tr("status.not_in_browser");
-            return;
-        }
         let Some(id) = self.selected_bitmap() else {
             return;
         };
+        // On macOS the system's program for pictures is a viewer, where
+        // the picture cannot be edited (#4169): with no editor chosen yet,
+        // the editor is picked first (Edit Bitmap With), and kept.
+        if cfg!(target_os = "macos") && self.settings.bitmap_editor.trim().is_empty() {
+            self.edit_bitmap_with();
+            return;
+        }
         let Some(s) = self.doc().find_shape(id).cloned() else {
             return;
         };
@@ -1892,9 +2236,12 @@ impl App {
         if crate::files::WEB || cfg!(target_os = "android") || self.selected_bitmap().is_none() {
             return;
         }
-        crate::files::Dialog::new()
-            .set_title(tr("menu.bitmaps.edit_bitmap_with"))
-            .pick_file(self, |app, path| app.edit_bitmap_in(&path));
+        let mut dialog = crate::files::Dialog::new().set_title(tr("menu.bitmaps.edit_bitmap_with"));
+        // The programs, as Finder lists them (an app is picked as a file).
+        if cfg!(target_os = "macos") {
+            dialog = dialog.set_directory("/Applications");
+        }
+        dialog.pick_file(self, |app, path| app.edit_bitmap_in(&path));
     }
 
     /// Keep `program` as the image editor and open the selected picture
@@ -2013,10 +2360,27 @@ impl App {
         let Some(s) = self.doc().find_shape(id).cloned() else {
             return false;
         };
-        let ShapeKind::Bitmap { rect, .. } = s.kind else {
+        let ShapeKind::Bitmap {
+            rect,
+            width_px: old_w,
+            height_px: old_h,
+            ..
+        } = s.kind
+        else {
             return false;
         };
         let (w, h) = picture.rgba.dimensions();
+        // A picture cropped or resized in the other program keeps the size
+        // of its pixels about the same centre, instead of being stretched
+        // over the old frame (#4552).
+        let rect = if (w, h) != (old_w, old_h) && old_w > 0 && old_h > 0 {
+            let c = rect.center();
+            let nw = rect.width() * f64::from(w) / f64::from(old_w);
+            let nh = rect.height() * f64::from(h) / f64::from(old_h);
+            tracedraw_core::geometry::Rect::new(c.x - nw / 2.0, c.y - nh / 2.0, c.x + nw / 2.0, c.y + nh / 2.0)
+        } else {
+            rect
+        };
         let Some((png, inks)) = picture.into_png() else {
             return false;
         };
@@ -2058,10 +2422,7 @@ impl App {
     /// a save in the outside editor shows here at once. Desktop only.
     /// `now` is the frame's time; `ctx` keeps a frame coming while the
     /// watch is on.
-    pub fn watch_linked_bitmaps(&mut self, ctx: Option<&egui::Context>, now: web_time::Instant) {
-        if crate::files::WEB {
-            return;
-        }
+    pub fn watch_linked_bitmaps(&mut self, ctx: Option<&egui::Context>, now: std::time::Instant) {
         let gap = std::time::Duration::from_secs(1);
         if let Some(last) = self.linked_checked {
             let since = now.duration_since(last);
@@ -2070,6 +2431,7 @@ impl App {
                     if !self.linked_mtimes.is_empty()
                         || !self.object_files.is_empty()
                         || !self.table_files.is_empty()
+                        || !self.embedded_out.is_empty()
                     {
                         ctx.request_repaint_after(gap - since);
                     }
@@ -2083,6 +2445,8 @@ impl App {
         self.watch_object_files();
         // A table's workbook saved in the spreadsheet program (#4145).
         self.watch_table_files();
+        // An embedded file saved in its program (#4491).
+        self.watch_embedded_files();
         let linked: Vec<(ShapeId, String)> = self
             .doc()
             .all_layers()
@@ -2110,7 +2474,10 @@ impl App {
             }
         }
         if let Some(ctx) = ctx {
-            if !self.linked_mtimes.is_empty() || !self.object_files.is_empty() {
+            if !self.linked_mtimes.is_empty()
+                || !self.object_files.is_empty()
+                || !self.embedded_out.is_empty()
+            {
                 ctx.request_repaint_after(gap);
             }
         }
@@ -2173,6 +2540,73 @@ mod tests {
         assert!(svg_text_beside(false));
     }
 
+    /// Copy Without Effects (#6628): the copy, and what pastes from it,
+    /// has no live effect, effect switched off or drop shadow, also on an
+    /// object inside a group; the originals keep theirs, and the fill and
+    /// transparency are copied.
+    #[test]
+    fn copy_without_effects_leaves_the_effects_behind() {
+        use tracedraw_core::document::{Shadow, ShapeKind};
+        use tracedraw_core::live::Effect;
+        let mut app = App::headless();
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: tracedraw_core::geometry::Rect::new(10.0, 10.0, 40.0, 30.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("a layer");
+        app.select(vec![id]);
+        app.apply_fill(tracedraw_core::style::Fill::Solid(tracedraw_core::color::Color::BLACK));
+        app.run(tracedraw_core::Command::SetEffects {
+            shape: id,
+            effects: vec![Effect::Feather { radius: 2.0 }],
+        });
+        app.run(tracedraw_core::Command::SetShadow {
+            shapes: vec![id],
+            shadow: Some(Shadow::default()),
+        });
+        app.run(tracedraw_core::Command::SetOpacity {
+            shapes: vec![id],
+            opacity: 0.5,
+        });
+        let plain = |s: &tracedraw_core::Shape| {
+            s.effects.is_empty() && s.parked_effects.is_empty() && s.shadow.is_none()
+        };
+        app.copy_without_effects();
+        let cb = app.clipboard.clone().expect("copied");
+        assert_eq!(cb.shapes.len(), 1);
+        assert!(plain(&cb.shapes[0]));
+        assert!((cb.shapes[0].opacity - 0.5).abs() < 1e-9, "transparency kept");
+        assert!(matches!(cb.shapes[0].fill, tracedraw_core::style::Fill::Solid(_)));
+        let original = app.doc().find_shape(id).expect("kept").clone();
+        assert!(!original.effects.is_empty() && original.shadow.is_some());
+        let before: Vec<_> = app.doc().all_layers().flat_map(|l| l.shapes.iter().map(|s| s.id)).collect();
+        app.paste();
+        let pasted: Vec<_> = app
+            .doc()
+            .all_layers()
+            .flat_map(|l| l.shapes.iter())
+            .filter(|s| !before.contains(&s.id))
+            .cloned()
+            .collect();
+        assert_eq!(pasted.len(), 1);
+        assert!(plain(&pasted[0]));
+        // Inside a group too; plain Copy still takes the effects.
+        let mut group = original.clone();
+        group.kind = ShapeKind::Group {
+            children: vec![original.clone()],
+        };
+        strip_effects(&mut group);
+        let ShapeKind::Group { children } = &group.kind else {
+            panic!("a group");
+        };
+        assert!(plain(&group) && plain(&children[0]));
+        app.select(vec![id]);
+        app.copy();
+        assert!(!app.clipboard.expect("copied").shapes[0].effects.is_empty());
+    }
+
     /// Copy Visible Area (#3527) takes the picture the drawing window
     /// shows, at the window's size, with the shapes in it drawn.
     #[test]
@@ -2198,6 +2632,37 @@ mod tests {
         assert!(img.pixels().any(|p| p.0[3] == 255 && p.0[0] < 20), "the rectangle shows");
         app.canvas_rect = egui::Rect::NOTHING;
         assert!(app.visible_area_image().is_none());
+    }
+
+    /// #5411: with its option on and objects selected, Copy Visible Area
+    /// takes the selection's box only, at the window's zoom.
+    #[test]
+    fn the_visible_area_can_take_only_the_selection() {
+        use tracedraw_core::document::ShapeKind;
+        let mut app = App::headless();
+        app.canvas_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+        let page = app.page_rect();
+        app.view.fit(page, app.canvas_rect);
+        let small = tracedraw_core::geometry::Rect::new(
+            page.x0,
+            page.y0,
+            page.x0 + page.width() / 4.0,
+            page.y0 + page.height() / 4.0,
+        );
+        let id = app
+            .new_shape(ShapeKind::Rect {
+                rect: small,
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("a layer");
+        app.select(vec![id]);
+        let whole = app.visible_area_image().expect("a picture").dimensions();
+        app.settings.copy_area_selection = true;
+        let part = app.visible_area_image().expect("a picture").dimensions();
+        assert!(part.0 < whole.0 / 2 && part.1 < whole.1 / 2, "{part:?} {whole:?}");
+        app.select(Vec::new());
+        assert_eq!(app.visible_area_image().expect("a picture").dimensions(), whole);
     }
 
     /// Copy Visible Area keeps the colour round the page (#4027): a dark
@@ -2670,6 +3135,43 @@ mod tests {
         assert_eq!(order.last(), Some(&top));
     }
 
+    /// Paste Above Selection with an object inside a group selected puts
+    /// the copy in that group, just in front of the object, not over the
+    /// whole group (#5058).
+    #[test]
+    fn paste_above_selection_inside_a_group_lands_beside_the_object() {
+        let mut app = App::headless();
+        let rect = |app: &mut App, x: f64| {
+            app.new_shape(ShapeKind::Rect {
+                rect: tracedraw_core::geometry::Rect::new(x, 10.0, x + 20.0, 30.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("rect")
+        };
+        let (a, b, c) = (
+            rect(&mut app, 0.0),
+            rect(&mut app, 30.0),
+            rect(&mut app, 60.0),
+        );
+        app.run(Command::Group {
+            shapes: vec![a, b, c],
+        });
+        let group = app.doc().top_level_of(a).expect("grouped");
+        app.select(vec![c]);
+        app.copy();
+        app.select(vec![a]);
+        app.paste_above_selection();
+        app.complete_internal_paste_for_test();
+        let pasted = app.selection.clone();
+        assert_eq!(pasted.len(), 1);
+        let children: Vec<ShapeId> = match &app.doc().find_shape(group).expect("group").kind {
+            ShapeKind::Group { children } => children.iter().map(|s| s.id).collect(),
+            other => panic!("not a group: {other:?}"),
+        };
+        assert_eq!(children, vec![a, pasted[0], b, c], "just in front of A");
+    }
+
     fn png_file(name: &str) -> PastedFile {
         let mut bytes = Vec::new();
         image::RgbaImage::from_pixel(5, 4, image::Rgba([200, 30, 30, 255]))
@@ -2897,7 +3399,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
     fn copied_file_paths_lose_the_line_end() {
         use std::path::PathBuf;
         assert_eq!(
@@ -2927,6 +3428,48 @@ mod tests {
             above: None,
         });
         send
+    }
+
+    /// #6856: with a group in focus a paste joins the group, in front of
+    /// its other objects, as one undo step with the paste; out of focus
+    /// mode it goes on the layer as before.
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    #[test]
+    fn a_paste_while_a_group_is_in_focus_joins_the_group() {
+        let mut app = App::headless();
+        let mut rect = |x| {
+            app.new_shape(ShapeKind::Rect {
+                rect: tracedraw_core::geometry::Rect::new(x, 0.0, x + 10.0, 10.0),
+                radius: 0.0,
+                corners: None,
+            })
+            .expect("rectangle")
+        };
+        let (a, b, outside) = (rect(0.0), rect(20.0), rect(40.0));
+        app.select(vec![a, b]);
+        app.group_selection();
+        let group = app.selection[0];
+        let shape = app.doc().find_shape(outside).expect("source").clone();
+        app.select(vec![group]);
+        app.bring_into_focus();
+        assert_eq!(app.focus_paste_reference(), Some(b));
+        let send = pending_paste(&mut app, None);
+        app.clipboard_paste.as_mut().expect("pending").above = app.focus_paste_reference();
+        let steps = app.engine.history_labels().0.len();
+        send.send(Ok(PreparedPaste::Vector(vec![shape.clone()])))
+            .expect("finished paste");
+        assert!(!app.poll_clipboard_paste());
+        let pasted = app.selection[0];
+        assert_eq!(app.doc().ancestors(pasted), vec![group]);
+        let ShapeKind::Group { children } = &app.doc().find_shape(group).expect("group").kind else {
+            panic!("a group");
+        };
+        let order: Vec<_> = children.iter().map(|c| c.id).collect();
+        assert_eq!(order, vec![a, b, pasted]);
+        assert_eq!(app.engine.history_labels().0.len(), steps + 1, "one step");
+        // Out of focus mode: nothing to go in front of.
+        app.exit_focus();
+        assert_eq!(app.focus_paste_reference(), None);
     }
 
     #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
@@ -3109,6 +3652,45 @@ mod tests {
         assert_eq!(shape_count(&app), 1);
         assert!(!is_bitmap(&app));
         assert_ne!(app.status, tr("status.pasting"));
+    }
+
+    /// #4633: cells a spreadsheet copied, with the metafile of them it
+    /// puts beside them, paste as a table on the desktop too; the paste
+    /// read there took the metafile's drawing.
+    #[test]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    fn spreadsheet_cells_with_their_metafile_paste_as_a_table_on_the_desktop() {
+        let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect x="10" y="10" width="30" height="20"/></svg>"#;
+        // The last: cells with a picture of them and no metafile, as a
+        // spreadsheet copies them on macOS.
+        for (text, vector) in [
+            ("Name\tQty\r\nPen\t3\r\n", true),
+            ("Pen\r\nInk\r\nPaper\r\n", true),
+            ("Name\tQty\nPen\t3\n", false),
+        ] {
+            let mut app = App::headless();
+            let send = pending_paste(&mut app, None);
+            let prepared = prepare_paste_content(
+                ClipboardContent {
+                    text: Some(text.into()),
+                    vector: vector.then(|| svg.to_vec()),
+                    ..Default::default()
+                },
+                None,
+                None,
+                || Ok(picture().image),
+            );
+            assert!(matches!(prepared, Ok(PreparedPaste::External { .. })), "{text:?}");
+            send.send(prepared).unwrap_or_else(|_| panic!("receiver"));
+            app.poll_clipboard_paste();
+            let kinds: Vec<bool> = app
+                .doc()
+                .all_layers()
+                .flat_map(|l| l.shapes.iter())
+                .map(|s| matches!(s.kind, ShapeKind::Table { .. }))
+                .collect();
+            assert_eq!(kinds, vec![true], "{text:?}: one table");
+        }
     }
 
     #[test]
@@ -3507,7 +4089,8 @@ mod linked_watch_tests {
         let path = dir.join("scan.png");
         std::fs::write(&path, png(4, 3)).expect("png");
         let mut app = App::headless();
-        assert!(app.settings.formats.import_link_pictures, "on by default");
+        assert!(!app.settings.formats.import_link_pictures, "off by default");
+        app.settings.formats.import_link_pictures = true;
         app.import_bitmap(&path);
         let linked = *app.selection.first().expect("imported");
         assert_eq!(app.bitmap_link(linked), Some(path.display().to_string()));
@@ -3617,9 +4200,6 @@ mod linked_watch_tests {
     /// seen for the first time is only remembered (#284).
     #[test]
     fn a_linked_bitmap_is_read_again_when_its_file_changes() {
-        if crate::files::WEB {
-            return;
-        }
         let dir = std::env::temp_dir().join(format!("tracedraw-link-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("picture.png");
@@ -3642,7 +4222,7 @@ mod linked_watch_tests {
             ShapeKind::Bitmap { width_px, .. } => *width_px,
             _ => 0,
         };
-        let t0 = web_time::Instant::now();
+        let t0 = std::time::Instant::now();
         app.watch_linked_bitmaps(None, t0);
         assert_eq!(width(&app), 2, "first sight: remembered, not read");
         // The file changes (its time stamp moved on by two seconds).
@@ -3729,5 +4309,39 @@ mod corel_tests {
             (b.width() - 30.0).abs() < 0.1 && (b.height() - 20.0).abs() < 0.1,
             "{b:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod dib_tests {
+    use super::*;
+
+    /// #5552: the bitmap put beside the vector formats on the Windows
+    /// clipboard reads as the picture: rows the right way up, colours in
+    /// place, the see-through parts white.
+    #[test]
+    fn the_copied_bitmap_reads_as_the_picture() {
+        let mut img = image::RgbaImage::from_pixel(3, 2, image::Rgba([0, 0, 0, 0]));
+        img.put_pixel(0, 0, image::Rgba([255, 0, 0, 255]));
+        img.put_pixel(2, 1, image::Rgba([0, 0, 255, 255]));
+        img.put_pixel(1, 0, image::Rgba([0, 0, 0, 128]));
+        let dib = dib_on_white(&img);
+        assert_eq!(dib.len(), 40 + 3 * 2 * 4);
+        // As a BMP file: the 14-byte file header, then the DIB.
+        let mut bmp = Vec::new();
+        bmp.extend_from_slice(b"BM");
+        bmp.extend_from_slice(&((14 + dib.len()) as u32).to_le_bytes());
+        bmp.extend_from_slice(&[0; 4]);
+        bmp.extend_from_slice(&(14u32 + 40).to_le_bytes());
+        bmp.extend_from_slice(&dib);
+        let back = image::load_from_memory_with_format(&bmp, image::ImageFormat::Bmp)
+            .expect("a bitmap")
+            .to_rgb8();
+        assert_eq!(back.dimensions(), (3, 2));
+        assert_eq!(back.get_pixel(0, 0).0, [255, 0, 0]);
+        assert_eq!(back.get_pixel(2, 1).0, [0, 0, 255]);
+        assert_eq!(back.get_pixel(2, 0).0, [255, 255, 255]);
+        let half = back.get_pixel(1, 0).0;
+        assert!(half.iter().all(|v| (126..=128).contains(v)), "{half:?}");
     }
 }

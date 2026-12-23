@@ -1,7 +1,7 @@
 # Converting objects to bitmaps
 
 [[menu.bitmaps > menu.bitmaps.convert_to_bitmap]] (also
-[[menu.object > menu.object.convert_to_bitmap]]) turns the selected objects
+[[menu.object > menu.object.convert > menu.object.convert_to_bitmap]]) turns the selected objects
 into one bitmap. Use it to flatten complex artwork, or to prepare objects for
 bitmap effects. It is one undo step.
 
@@ -22,4 +22,5 @@ bitmap effects. It is one undo step.
   Black and White is 1-bit and has no transparency, so it always comes out
   on white and the box can't be ticked.
 
-The dialog box shows how large the bitmap will be, uncompressed.
+The dialog box shows how large the bitmap will be, uncompressed, in KB and,
+from 1 MB, in MB.

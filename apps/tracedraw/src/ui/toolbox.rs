@@ -22,11 +22,8 @@ use egui::{Pos2, Rect, Sense, Stroke, Ui, Vec2};
 const FLYOUT_SWITCH_REST: f64 = 0.35;
 
 /// Tools after which a flyout draws a separator.
-const SEPARATE_AFTER: [Tool; 7] = [
+const SEPARATE_AFTER: [Tool; 4] = [
     Tool::FreeformPick,
-    Tool::SegmentDelete,
-    Tool::Eraser,
-    Tool::CommonShapes,
     Tool::SegmentDimension,
     Tool::RoundedConnector,
     Tool::AreaFill,
@@ -52,12 +49,85 @@ pub fn group_visible(app: &App, gi: usize) -> bool {
         .any(|id| id == group.tools[0].id())
 }
 
+/// Whether `tool` was left out of its flyout with the "+" menu.
+pub fn tool_hidden(app: &App, tool: Tool) -> bool {
+    crate::ui::simple::hides_tool(app, tool.id())
+        || app
+            .settings
+            .toolbox_hidden_tools
+            .iter()
+            .any(|id| id == tool.id())
+}
+
+/// The tools group `gi`'s flyout lists, in order: those not left out
+/// with the "+" menu (every one of them, should all be left out).
+pub fn shown_tools(app: &App, gi: usize) -> Vec<Tool> {
+    let Some(group) = GROUPS.get(gi) else {
+        return Vec::new();
+    };
+    let shown: Vec<Tool> = group
+        .tools
+        .iter()
+        .copied()
+        .filter(|t| !tool_hidden(app, *t))
+        .collect();
+    if shown.is_empty() {
+        group.tools.to_vec()
+    } else {
+        shown
+    }
+}
+
+/// Shows `tool` in its flyout again, or leaves it out. The last tool a
+/// flyout shows stays.
+fn set_tool_shown(app: &mut App, tool: Tool, on: bool) {
+    app.settings.toolbox_hidden_tools.retain(|id| id != tool.id());
+    if on {
+        return;
+    }
+    let Some(gi) = GROUPS.iter().position(|g| g.tools.contains(&tool)) else {
+        return;
+    };
+    if shown_tools(app, gi).len() > 1 {
+        app.settings.toolbox_hidden_tools.push(tool.id().to_string());
+    }
+}
+
+/// A click on `tool`'s row of the "+" menu, in group `gi`'s section
+/// (#4473): leaves the tool out of its flyout or shows it again.
+/// Unticking the last tool the flyout shows hides the whole flyout, as
+/// its header does; ticking a tool of a hidden flyout shows the flyout
+/// with that tool.
+fn tool_row_clicked(app: &mut App, gi: usize, tool: Tool) {
+    let shown = !tool_hidden(app, tool);
+    if !group_visible(app, gi) {
+        set_group_visible(app, gi, true);
+        set_tool_shown(app, tool, true);
+    } else if shown && shown_tools(app, gi).len() == 1 {
+        set_group_visible(app, gi, false);
+    } else {
+        set_tool_shown(app, tool, !shown);
+    }
+}
+
+/// The name of group `gi` in the "+" menu.
+pub fn group_name(gi: usize) -> String {
+    GROUPS
+        .get(gi)
+        .map(|g| tr(&format!("toolbox.group.{}", g.tools[0].id())))
+        .unwrap_or_default()
+}
+
 /// The keys that pick `tool` now, joined: the user's from Options >
 /// Customization > Commands, else its built-in one. The toolbox showed
 /// the built-in key alone, so a key given to another tool still showed
 /// on the tool that lost it, and not on the one that took it (#3099).
 pub fn tool_keys(app: &App, tool: Tool) -> String {
-    crate::shortcuts::keys_for(&app.settings.shortcuts, tool.id(), tool.shortcut()).join(", ")
+    let mut keys = crate::shortcuts::keys_for(&app.settings.shortcuts, tool.id(), tool.shortcut());
+    for key in &mut keys {
+        *key = crate::shortcuts::display(std::mem::take(key));
+    }
+    keys.join(", ")
 }
 
 /// The tooltip of a tool: its name and shortcut (`keys`, see
@@ -516,7 +586,7 @@ pub(crate) fn commands(
         // A toggle command (Snap To Objects, Page Border) shows pushed in
         // while it is on, picture or not (#4208).
         let on = match tool {
-            Some(t) => app.tool == t,
+            Some(t) => app.toolbox_tool() == t,
             None => crate::ui::menus::command_on(app, ui.ctx(), id).unwrap_or(false),
         };
         crate::theme::paint_icon_button(ui.painter(), rect, resp.hovered(), on);
@@ -691,18 +761,23 @@ fn tool_button(
     let size = Vec2::new(button_width(app), side);
     // The button shows the tool last used in this group, even while a
     // tool of another group is active.
-    let shown = if group.tools.contains(&app.tool) {
-        app.tool
+    let listed = shown_tools(app, gi);
+    let tool_now = app.toolbox_tool();
+    let shown = if group.tools.contains(&tool_now) {
+        tool_now
     } else {
         app.toolbox_last
             .get(gi)
             .copied()
-            .filter(|t| group.tools.contains(t))
-            .unwrap_or(group.tools[0])
+            .filter(|t| listed.contains(t))
+            .unwrap_or(listed[0])
     };
-    let active = group.tools.contains(&app.tool);
+    let active = group.tools.contains(&tool_now);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
-    let has_flyout = group.tools.len() > 1;
+    #[cfg(test)]
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(egui::Id::new(("lookup_tool", shown.id())), rect));
+    let has_flyout = listed.len() > 1;
     let arrow_zone = Rect::from_min_max(rect.right_bottom() - Vec2::splat(10.0), rect.max);
     // The active tool's button stands out with an accent frame;
     // hovering tints a button blue.
@@ -811,7 +886,10 @@ fn tool_button(
         if pressed {
             ui.ctx().data_mut(|d| d.insert_temp(flyout_press_id, true));
         }
-        if (resp.clicked() && on_arrow) || pressed || switch {
+        // Options > Display > Open lists on hover: a rest on the button
+        // opens its list.
+        let rested = app.flyout_open.is_none() && crate::ui::hover_open::rested(&resp);
+        if (resp.clicked() && on_arrow) || pressed || switch || rested {
             app.flyout_open = Some(gi);
         }
     }
@@ -835,9 +913,10 @@ fn tool_button(
         }
     }
     // Double-clicking a tool button: Pick selects every object, Shape
-    // every node, Zoom fits the drawing, Rectangle adds a frame around
+    // every node, Text every text object (with Shift, added to the
+    // selection), Zoom fits the drawing, Rectangle adds a frame around
     // the page (with Shift, around the selection).
-    if resp.double_clicked() {
+    if resp.double_clicked() && !crate::ui::bar_items::customization_open(app) {
         match shown {
             Tool::Pick => app.select_all(),
             Tool::Zoom => app.zoom_to_fit(),
@@ -845,6 +924,9 @@ fn tool_button(
             Tool::Rectangle => app.add_page_frame(),
             // The Shape tool selects every node of the selected curves.
             Tool::Shape => app.select_all_nodes(),
+            // The Text tool selects every text object in reach; with
+            // Shift it adds them to the selection (#4575).
+            Tool::Text => app.select_all_text(ui.input(|i| i.modifiers.shift)),
             _ => {}
         }
     }
@@ -853,6 +935,14 @@ fn tool_button(
     }
     if primary_released {
         ui.ctx().data_mut(|d| d.remove::<bool>(flyout_press_id));
+    }
+}
+
+fn tools_for_flyout(group: &crate::tools::ToolGroup) -> &[Tool] {
+    if group.tools.first() == Some(&Tool::Pick) {
+        &[Tool::Pick, Tool::FreeformPick]
+    } else {
+        group.tools
     }
 }
 
@@ -894,7 +984,29 @@ fn flyout(app: &mut App, ui: &mut Ui, gi: usize, button: Rect, dock: crate::ui::
             egui::Align2::LEFT_TOP,
         ),
     };
-    let shown = app.toolbox_last.get(gi).copied().unwrap_or(group.tools[0]);
+    // The selection reference has two rows. Free Transform remains available
+    // through command customization and its existing tool implementation.
+    let selection = gi == 0;
+    // Every flyout is the reference's list: 22 px rows, the picture, the
+    // name and the shortcut, the button's tool on a framed tile, no check
+    // mark and no separators (docs/reference/ui-reference.md).
+    let compact = true;
+    // The tools the toolbox customization leaves in this group (0.60),
+    // within the reference's list.
+    let flyout_tools = tools_for_flyout(group);
+    let mut listed: Vec<Tool> = shown_tools(app, gi)
+        .into_iter()
+        .filter(|t| flyout_tools.contains(t))
+        .collect();
+    if listed.is_empty() {
+        listed = flyout_tools.to_vec();
+    }
+    let shown = app
+        .toolbox_last
+        .get(gi)
+        .copied()
+        .filter(|t| listed.contains(t))
+        .unwrap_or(listed[0]);
     let (fly_icon, fly_row) = flyout_metrics();
     let mut close = false;
     let area = egui::Area::new(egui::Id::new(("flyout", gi)))
@@ -907,30 +1019,53 @@ fn flyout(app: &mut App, ui: &mut Ui, gi: usize, button: Rect, dock: crate::ui::
                 .inner_margin(egui::Margin::symmetric(2, 3))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(0.0, 0.0);
-                    let row_w = group
-                        .tools
-                        .iter()
-                        .map(|t| {
-                            let name = ui.painter().layout_no_wrap(
-                                t.name(),
+                    // Wide enough for each row's name and its shortcut
+                    // side by side: a long shortcut (Ctrl+Alt+Space) was
+                    // drawn over the name.
+                    let width_of = |text: String| {
+                        ui.painter()
+                            .layout_no_wrap(
+                                text,
                                 egui::FontId::proportional(12.0),
                                 Tokens::text(),
-                            );
-                            name.size().x
+                            )
+                            .size()
+                            .x
+                    };
+                    let row_w = listed
+                        .iter()
+                        .map(|t| {
+                            let keys = tool_keys(app, *t);
+                            let keys_w = if keys.is_empty() {
+                                0.0
+                            } else {
+                                width_of(keys) + 24.0
+                            };
+                            (width_of(t.name()) + 98.0).max(width_of(t.name()) + keys_w + 36.0)
                         })
                         .fold(0.0_f32, f32::max)
-                        + 98.0
                         + fly_icon;
-                    for t in group.tools {
+                    for t in listed.iter() {
                         let (r, rr) =
                             ui.allocate_exact_size(Vec2::new(row_w, fly_row), Sense::click());
+                        let tool_now = app.toolbox_tool();
                         let current =
-                            *t == app.tool || (*t == shown && !group.tools.contains(&app.tool));
+                            *t == tool_now || (*t == shown && !group.tools.contains(&tool_now));
                         if rr.hovered() {
                             ui.painter().rect_filled(r, 0.0, Tokens::tool_hover());
                         }
                         // A check mark beside the tool the button shows.
-                        if current {
+                        if current && compact {
+                            let tile = Rect::from_min_size(r.min, Vec2::new(22.0, r.height()));
+                            ui.painter().rect_filled(tile, 0.0, Tokens::tool_hover());
+                            ui.painter().rect_stroke(
+                                tile,
+                                0.0,
+                                Stroke::new(1.0, Tokens::control_border()),
+                                egui::StrokeKind::Inside,
+                            );
+                        }
+                        if current && !compact {
                             let c = Pos2::new(r.min.x + 9.0, r.center().y);
                             let s = Stroke::new(1.4, Tokens::icon());
                             ui.painter().line_segment(
@@ -950,7 +1085,11 @@ fn flyout(app: &mut App, ui: &mut Ui, gi: usize, button: Rect, dock: crate::ui::
                             ui.painter(),
                             icon,
                             *t,
-                            icons::tool_color(*t, Tokens::icon()),
+                            if selection {
+                                Tokens::icon()
+                            } else {
+                                icons::tool_color(*t, Tokens::icon())
+                            },
                         );
                         ui.painter().text(
                             Pos2::new(r.min.x + 28.0 + fly_icon, r.center().y),
@@ -977,7 +1116,7 @@ fn flyout(app: &mut App, ui: &mut Ui, gi: usize, button: Rect, dock: crate::ui::
                             }
                             close = true;
                         }
-                        if SEPARATE_AFTER.contains(t) {
+                        if !compact && SEPARATE_AFTER.contains(t) {
                             let (sr, _) =
                                 ui.allocate_exact_size(Vec2::new(row_w, 7.0), Sense::hover());
                             ui.painter().hline(
@@ -1010,7 +1149,8 @@ fn flyout(app: &mut App, ui: &mut Ui, gi: usize, button: Rect, dock: crate::ui::
             p.x <= button.max.x + 2.0 && p.x >= button.min.x - 4.0
         }
     });
-    if close || clicked_elsewhere || (away && !over_toolbox) {
+    let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+    if close || escape || clicked_elsewhere || (away && !over_toolbox) {
         app.flyout_open = None;
     }
     // Where the pointer last was on this list's button, and where the list
@@ -1082,7 +1222,23 @@ fn in_wedge(a: Pos2, r: Rect, p: Pos2) -> bool {
 
 /// The "+" at the end of the toolbox: tick the flyouts to show.
 fn quick_customize(app: &mut App, ui: &mut Ui, horizontal: bool) {
+    // The one line of the docked toolbox, above its "+".
     ui.add_space(4.0);
+    if horizontal {
+        let (r, _) = ui.allocate_exact_size(Vec2::new(1.0, Tokens::tool_button()), Sense::hover());
+        ui.painter().vline(
+            r.center().x,
+            r.y_range().shrink(6.0),
+            Stroke::new(1.0, Tokens::border()),
+        );
+    } else {
+        let (r, _) = ui.allocate_exact_size(Vec2::new(button_width(app), 1.0), Sense::hover());
+        ui.painter().hline(
+            r.x_range().shrink(6.0),
+            r.center().y,
+            Stroke::new(1.0, Tokens::control_border()),
+        );
+    }
     let layout = if horizontal {
         egui::Layout::left_to_right(egui::Align::Center)
     } else {
@@ -1099,35 +1255,222 @@ fn quick_customize_button(app: &mut App, ui: &mut Ui) {
         egui::RichText::new("+")
             .size(flyout_metrics().0)
             .color(Tokens::text_dim()),
-        |ui| {
-            for (gi, group) in GROUPS.iter().enumerate() {
-                let mut on = group_visible(app, gi);
-                let label = group
-                    .tools
-                    .iter()
-                    .map(|t| t.name())
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                if ui.checkbox(&mut on, label).changed() {
-                    set_group_visible(app, gi, on);
-                }
-            }
-            ui.separator();
-            if ui.ibutton("toolbox.reset").clicked() {
-                app.settings.toolbox_hidden.clear();
-                app.settings.show_outline_flyout = false;
-                ui.close();
-            }
-            // Commands to drag onto the toolbox, or onto a toolbar of
-            // one's own docked beside it (#3723).
-            if ui.ibutton("bars.customize_options").clicked() {
-                open_commands_page(app);
-                ui.close();
-            }
-        },
+        |ui| quick_customize_menu(app, ui),
     )
     .response
     .rich_tip(tr("toolbox.quick_customize"));
+}
+
+/// The "+" menu: a section per flyout, its header (a check box, the
+/// flyout's picture and name) showing or hiding the flyout, then a row
+/// per tool of a flyout of several (a check box, the tool's picture,
+/// name and keys) keeping the tool in the flyout or leaving it out. The
+/// sections scroll; Reset and Customize... stay under them.
+pub(crate) fn quick_customize_menu(app: &mut App, ui: &mut Ui) {
+    let (icon, _) = flyout_metrics();
+    let row_h = (icon + 4.0).max(22.0);
+    let font = egui::FontId::proportional(12.0);
+    let head_font = theme::bold(12.0);
+    // One width for every row: the widest name with its keys.
+    let width = ui.ctx().fonts_mut(|f| {
+        let mut w = |t: String, font: &egui::FontId| {
+            f.layout_no_wrap(t, font.clone(), egui::Color32::BLACK).size().x
+        };
+        let mut widest: f32 = 0.0;
+        for (gi, group) in GROUPS.iter().enumerate() {
+            widest = widest.max(QC_CHECK + icon + 2.0 * QC_GAP + w(group_name(gi), &head_font));
+            if group.tools.len() > 1 {
+                for t in group.tools {
+                    let keys = tool_keys(app, *t);
+                    let k = if keys.is_empty() { 0.0 } else { w(keys, &font) + 24.0 };
+                    widest = widest
+                        .max(QC_INDENT + QC_CHECK + icon + 2.0 * QC_GAP + w(t.name(), &font) + k);
+                }
+            }
+        }
+        widest + 2.0 * QC_PAD
+    });
+    ui.set_width(width);
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let max_h = (ui.ctx().content_rect().height() - 140.0).clamp(200.0, 640.0);
+    egui::ScrollArea::vertical()
+        .max_height(max_h)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (gi, group) in GROUPS.iter().enumerate() {
+                if gi > 0 {
+                    let (sr, _) = ui.allocate_exact_size(Vec2::new(width, 9.0), Sense::hover());
+                    ui.painter().hline(
+                        sr.x_range().shrink(4.0),
+                        sr.center().y,
+                        Stroke::new(1.0, Tokens::border()),
+                    );
+                }
+                let on = group_visible(app, gi);
+                let resp = qc_row(
+                    ui,
+                    QcRow {
+                        width,
+                        height: row_h + 2.0,
+                        indent: 0.0,
+                        on,
+                        enabled: true,
+                        tool: group.tools[0],
+                        name: group_name(gi),
+                        keys: String::new(),
+                        bold: true,
+                        dim: false,
+                    },
+                );
+                if resp.on_hover_text(tr("toolbox.group_tip")).clicked() {
+                    set_group_visible(app, gi, !on);
+                }
+                if group.tools.len() < 2 {
+                    continue;
+                }
+                for t in group.tools {
+                    let shown = !tool_hidden(app, *t);
+                    let enabled = true;
+                    let keys = tool_keys(app, *t);
+                    let resp = qc_row(
+                        ui,
+                        QcRow {
+                            width,
+                            height: row_h,
+                            indent: QC_INDENT,
+                            on: shown && on,
+                            enabled,
+                            tool: *t,
+                            name: t.name(),
+                            keys: keys.clone(),
+                            bold: false,
+                            dim: !on,
+                        },
+                    );
+                    let resp = resp.on_hover_ui(|ui| tool_tooltip(ui, *t, &keys));
+                    if enabled && resp.clicked() {
+                        tool_row_clicked(app, gi, *t);
+                    }
+                }
+            }
+        });
+    ui.separator();
+    if ui.ibutton("toolbox.reset").clicked() {
+        app.settings.toolbox_hidden.clear();
+        app.settings.toolbox_hidden_tools.clear();
+        app.settings.show_outline_flyout = false;
+        ui.close();
+    }
+    // Commands to drag onto the toolbox, or onto a toolbar of
+    // one's own docked beside it (#3723).
+    if ui.ibutton("bars.customize_options").clicked() {
+        open_commands_page(app);
+        ui.close();
+    }
+}
+
+/// The side of a check box in the "+" menu.
+const QC_CHECK: f32 = 14.0;
+/// The space between a row's check box, picture and name.
+const QC_GAP: f32 = 7.0;
+/// How far a tool's row sits in from its flyout's header.
+const QC_INDENT: f32 = 20.0;
+/// The space at each end of a row.
+const QC_PAD: f32 = 6.0;
+
+/// One row of the "+" menu.
+struct QcRow {
+    width: f32,
+    height: f32,
+    indent: f32,
+    on: bool,
+    enabled: bool,
+    tool: Tool,
+    name: String,
+    keys: String,
+    bold: bool,
+    /// The row of a tool whose flyout is hidden: drawn fainter.
+    dim: bool,
+}
+
+/// Draws a row of the "+" menu: the whole row is clickable.
+fn qc_row(ui: &mut Ui, row: QcRow) -> egui::Response {
+    let sense = if row.enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(row.width, row.height), sense);
+    let p = ui.painter();
+    if resp.hovered() && row.enabled {
+        p.rect_filled(r, 2.0, Tokens::menu_hover());
+    }
+    let faint = row.dim || !row.enabled;
+    let text = if faint {
+        Tokens::menu_text_off()
+    } else {
+        Tokens::text()
+    };
+    let mut x = r.min.x + QC_PAD + row.indent;
+    // The check box.
+    let cb = Rect::from_min_size(
+        Pos2::new(x, r.center().y - QC_CHECK / 2.0),
+        Vec2::splat(QC_CHECK),
+    );
+    let wv = &ui.visuals().widgets;
+    let look = if !row.enabled {
+        &wv.noninteractive
+    } else if resp.hovered() {
+        &wv.hovered
+    } else {
+        &wv.inactive
+    };
+    p.rect(
+        cb,
+        2.0,
+        look.bg_fill,
+        Stroke::new(1.0, Tokens::control_border()),
+        egui::StrokeKind::Inside,
+    );
+    if row.on {
+        let c = cb.center();
+        let s = Stroke::new(1.6, text);
+        p.line_segment([c + Vec2::new(-3.5, 0.0), c + Vec2::new(-1.0, 3.0)], s);
+        p.line_segment([c + Vec2::new(-1.0, 3.0), c + Vec2::new(4.0, -3.5)], s);
+    }
+    x += QC_CHECK + QC_GAP;
+    let (icon, _) = flyout_metrics();
+    let ir = Rect::from_min_size(Pos2::new(x, r.center().y - icon / 2.0), Vec2::splat(icon));
+    let tint = if faint {
+        Tokens::menu_text_off()
+    } else {
+        icons::tool_color(row.tool, Tokens::icon())
+    };
+    icons::draw(p, ir, row.tool, tint);
+    x += icon + QC_GAP;
+    let font = if row.bold {
+        theme::bold(12.0)
+    } else {
+        egui::FontId::proportional(12.0)
+    };
+    p.text(
+        Pos2::new(x, r.center().y),
+        egui::Align2::LEFT_CENTER,
+        &row.name,
+        font,
+        text,
+    );
+    if !row.keys.is_empty() {
+        p.text(
+            Pos2::new(r.max.x - QC_PAD - 4.0, r.center().y),
+            egui::Align2::RIGHT_CENTER,
+            &row.keys,
+            egui::FontId::proportional(12.0),
+            Tokens::text_dim(),
+        );
+    }
+    resp
 }
 
 /// The "+" menu > Customize...: Options > Customization > Commands on
@@ -1157,6 +1500,7 @@ fn set_group_visible(app: &mut App, gi: usize, on: bool) {
 /// showing its first tool, the default button size and icons only.
 pub fn reset_toolbox(app: &mut App) {
     app.settings.toolbox_hidden.clear();
+    app.settings.toolbox_hidden_tools.clear();
     app.settings.show_outline_flyout = false;
     app.settings.toolbox_button_size = None;
     app.settings.toolbox_captions = crate::settings::Captions::ImageOnly;
@@ -1166,6 +1510,59 @@ pub fn reset_toolbox(app: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The "+" menu leaves single tools out of their flyout; the last
+    /// one a flyout shows stays, and Reset brings every tool back.
+    #[test]
+    fn the_quick_menu_leaves_tools_out_of_their_flyout() {
+        let mut app = App::headless();
+        let zoom = GROUPS.iter().position(|g| g.tools[0] == Tool::Zoom).unwrap();
+        assert_eq!(shown_tools(&app, zoom), vec![Tool::Zoom, Tool::Pan]);
+        set_tool_shown(&mut app, Tool::Zoom, false);
+        assert!(tool_hidden(&app, Tool::Zoom));
+        assert_eq!(shown_tools(&app, zoom), vec![Tool::Pan]);
+        // Pan is the last one shown: it stays.
+        set_tool_shown(&mut app, Tool::Pan, false);
+        assert_eq!(shown_tools(&app, zoom), vec![Tool::Pan]);
+        set_tool_shown(&mut app, Tool::Zoom, true);
+        assert_eq!(shown_tools(&app, zoom), vec![Tool::Zoom, Tool::Pan]);
+        set_tool_shown(&mut app, Tool::Pan, false);
+        reset_toolbox(&mut app);
+        assert!(app.settings.toolbox_hidden_tools.is_empty());
+        // Every flyout has a name of its own in the menu.
+        let names: std::collections::HashSet<String> =
+            (0..GROUPS.len()).map(group_name).collect();
+        assert_eq!(names.len(), GROUPS.len());
+        assert!(names.iter().all(|n| !n.starts_with("toolbox.group")));
+    }
+
+    /// #4473: unticking the last tool a flyout shows in the "+" menu
+    /// hides the flyout; ticking one of its tools shows it again with
+    /// that tool.
+    #[test]
+    fn unticking_a_flyouts_last_tool_hides_the_flyout() {
+        let mut app = App::headless();
+        let zoom = GROUPS.iter().position(|g| g.tools[0] == Tool::Zoom).unwrap();
+        tool_row_clicked(&mut app, zoom, Tool::Zoom);
+        assert_eq!(shown_tools(&app, zoom), vec![Tool::Pan]);
+        assert!(group_visible(&app, zoom));
+        tool_row_clicked(&mut app, zoom, Tool::Pan);
+        assert!(!group_visible(&app, zoom), "the flyout is hidden");
+        tool_row_clicked(&mut app, zoom, Tool::Zoom);
+        assert!(group_visible(&app, zoom));
+        assert_eq!(shown_tools(&app, zoom), vec![Tool::Zoom, Tool::Pan]);
+    }
+
+    /// The Outline flyout is off at first, as the toolbox hides it until
+    /// it is ticked here or in Options.
+    #[test]
+    fn the_outline_flyout_starts_unticked() {
+        let mut app = App::headless();
+        let outline = GROUPS.iter().position(|g| g.hidden).unwrap();
+        assert!(!group_visible(&app, outline));
+        set_group_visible(&mut app, outline, true);
+        assert!(app.settings.show_outline_flyout);
+    }
 
     /// #3099: the toolbox names the keys a tool has now. A key given to
     /// another tool in Options leaves the tool that lost it without one,
@@ -1235,6 +1632,25 @@ mod tests {
         flyout_pointer_frame(ctx, app, vec![egui::Event::PointerMoved(pos)], 0.5);
         flyout_pointer_frame(ctx, app, vec![flyout_press(pos, true)], 0.02);
         flyout_pointer_frame(ctx, app, vec![flyout_press(pos, false)], 0.02);
+    }
+
+    #[test]
+    fn pick_command_lookup_clicks_rectangle_without_switching_tools() {
+        let mut app = App::headless();
+        let ctx = crate::theme::ui_context();
+        let before = app.tool;
+        app.open_options_page(crate::ui::options::OptionsPage::Commands);
+        let buttons = flyout_pointer_frame(&ctx, &mut app, vec![], 0.01);
+        click_flyout_button(&ctx, &mut app, buttons[2].center());
+        assert_eq!(app.tool, before);
+        assert_eq!(
+            app.shortcut_editor.selected.as_deref(),
+            Some(Tool::Rectangle.id())
+        );
+        assert!(app.shortcut_editor.keys_tab);
+        app.dialog = crate::ui::dialogs::Dialog::None;
+        click_flyout_button(&ctx, &mut app, buttons[2].center());
+        assert_eq!(app.tool, Tool::Rectangle);
     }
 
     /// Hovering switches the list; a click on its button chooses the
@@ -1391,6 +1807,18 @@ mod tests {
         assert_eq!(app.tool, original);
     }
 
+    #[test]
+    fn selection_flyout_has_only_the_two_reference_tools() {
+        assert_eq!(
+            tools_for_flyout(&GROUPS[0]),
+            &[Tool::Pick, Tool::FreeformPick]
+        );
+        assert!(Tool::ALL.contains(&Tool::FreeTransform));
+        for group in GROUPS.iter().skip(1) {
+            assert_eq!(tools_for_flyout(group), group.tools);
+        }
+    }
+
     /// The buttons follow the default button size, or the toolbox's
     /// own; captions widen them by the widest tool name.
     #[test]
@@ -1489,7 +1917,9 @@ mod tests {
     /// between the two, and the Rectangle flyout follows it.
     #[test]
     fn the_variable_outline_button_sits_under_the_brush_tools() {
-        let brushes = group_of(Tool::BrushStrokes);
+        // CD Draw keeps Artistic Media in the Curve flyout (the owner's
+        // reference); the brush flyout is the Painterly brush's.
+        let brushes = group_of(Tool::PainterlyBrush);
         let vo = group_of(Tool::VariableOutline);
         assert_eq!(vo, brushes + 1);
         assert_eq!(GROUPS[vo].tools, &[Tool::VariableOutline]);

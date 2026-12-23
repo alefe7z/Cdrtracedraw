@@ -179,11 +179,11 @@ mod tests {
         app.zoom_to_fit();
         app.toggle_recording();
         let script = app.script_source.clone();
-        let fitted = app.view.zoom;
+        let fitted = app.view.zoom();
         app.view
             .fit(Rect::new(0.0, 0.0, 600.0, 600.0), app.canvas_rect);
         crate::scripting::run(&mut app, &script).unwrap();
-        assert!((app.view.zoom - fitted).abs() < 1e-3, "{script}");
+        assert!((app.view.zoom() - fitted).abs() < 1e-3, "{script}");
     }
 
     /// A script's Zoom To Fit fits the objects in the window, as F4 does;
@@ -191,9 +191,9 @@ mod tests {
     #[test]
     fn scripts_and_macros_zoom_to_fit_the_objects() {
         let mut app = app_with_square();
-        let before = app.view.zoom;
+        let before = app.view.zoom();
         crate::scripting::run(&mut app, "Application.ZoomToFit();").unwrap();
-        assert!(app.view.zoom > before * 4.0, "{before} {}", app.view.zoom);
+        assert!(app.view.zoom() > before * 4.0, "{before} {}", app.view.zoom());
         let area = app.view.visible_page_rect(app.canvas_rect);
         assert!(area.contains(Point::new(160.0, 130.0)), "{area:?}");
 
@@ -201,18 +201,18 @@ mod tests {
             .fit(Rect::new(0.0, 0.0, 600.0, 600.0), app.canvas_rect);
         crate::scripting::run_vgcore(&mut app, "ActiveWindow.ActiveView.ToFitAllObjects();", "Macro")
             .unwrap();
-        assert!(app.view.zoom > before * 4.0, "{before} {}", app.view.zoom);
+        assert!(app.view.zoom() > before * 4.0, "{before} {}", app.view.zoom());
 
         // Zoom To Page and Zoom To Selection, from both.
         crate::scripting::run(&mut app, "Application.ZoomToPage();").unwrap();
-        let page = app.view.zoom;
+        let page = app.view.zoom();
         assert!(page < before * 4.0, "{page}");
         crate::scripting::run_vgcore(&mut app, "ActiveDocument.ActiveLayer.Shapes.Item(1).CreateSelection(); ActiveWindow.ActiveView.ToFitSelection();", "Macro")
             .unwrap();
-        assert!(app.view.zoom > page * 4.0, "{page} {}", app.view.zoom);
+        assert!(app.view.zoom() > page * 4.0, "{page} {}", app.view.zoom());
         crate::scripting::run_vgcore(&mut app, "ActiveWindow.ActiveView.ToFitPage();", "Macro")
             .unwrap();
-        assert!((app.view.zoom - page).abs() < 1e-3);
+        assert!((app.view.zoom() - page).abs() < 1e-3);
     }
 
     /// #4269: a macro that zooms to the selection and then clears it
@@ -221,14 +221,14 @@ mod tests {
     fn zoom_to_selection_then_clear_selection_still_zooms() {
         let mut app = app_with_square();
         crate::scripting::run(&mut app, "Application.ZoomToPage();").unwrap();
-        let page = app.view.zoom;
+        let page = app.view.zoom();
         crate::scripting::run_vgcore(
             &mut app,
             "ActiveDocument.ActiveLayer.Shapes.Item(1).CreateSelection(); ActiveWindow.ActiveView.ToFitSelection(); ActiveDocument.ClearSelection();",
             "Macro",
         )
         .unwrap();
-        assert!(app.view.zoom > page * 4.0, "{page} {}", app.view.zoom);
+        assert!(app.view.zoom() > page * 4.0, "{page} {}", app.view.zoom());
         assert!(app.selection.is_empty());
     }
 }

@@ -1,6 +1,6 @@
 # Yenilikler
 
-TraceDraw'ın her sürümü özellikler ve düzeltmeler ekler. Bu sayfa neyin
+CD Draw'ın her sürümü özellikler ve düzeltmeler ekler. Bu sayfa neyin
 değiştiğini nasıl öğreneceğinizi açıklar ve son sürümlerin öne çıkanlarını
 listeler.
 
@@ -17,15 +17,13 @@ listeler.
   [[menu.help > menu.help.highlight_whats_new]] komutunu açın: her yeni
   komutun sonunda, ona giden bir alt menünün okunun yanında ve yeni bir komut
   içeren menünün başlığının üstünde küçük bir nokta görünür. Komutu
-  kapattığınızda işaretler kaybolur ve TraceDraw bir sonraki başlatılışında
+  kapattığınızda işaretler kaybolur ve CD Draw bir sonraki başlatılışında
   komut yine kapalıdır.
-- Her sürümün değişikliklerinin tam listesi projenin
-  [değişiklik günlüğündedir](https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md).
 
 ## Son sürümlerin öne çıkanları {#highlights}
 
 - **Ekstrüzyon, gölgeler ve bir dizi düzeltme.** [[menu.effects > menu.effects.extrude]] uzayda döndürülmüş bir gövdeyi yerinde tutar ve metindeki eğimler artık katlanmaz; gölgeler halkaların deliklerini korur ve ekstrüde edilmiş bir nesneden gövdesiyle birlikte düşer; [[menu.edit > menu.edit.select_similar]] grupların içine bakar; [[menu.bitmaps > menu.bitmaps.convert_to_bitmap]] resmin yığındaki yerini korur; [[menu.view > menu.view.navigator]] N tuşlu bir menü komutudur; .cdr dosyaları tablolarıyla açılır ve Tayca dosya adları harflerini gösterir.
-- **CNC takım yolları, dışa aktarma ve seçim.** [[menu.tools > menu.tools.tracecut]] bir CNC freze için G-kodu üretir ve kuşgözleri, parmak geçmeli kutular ve bükümlü kasetler çizer; [[menu.file > menu.file.export]] önce dosyayı sorar, sonra biçimin seçeneklerini gösterir, [[menu.file > menu.file.export_with_options]] ise bunları her zaman gösterir; [[menu.edit > menu.edit.select_similar]] ve [[menu.edit > menu.edit.invert_selection]] seçimi değiştirir; [[menu.object > menu.object.insert > menu.object.add_dimensions]] seçimin ölçülerini ekler; yordamsal dolgular, OpenType düğmeleri ve Laoca arayüz yenidir.
+- **CNC takım yolları, dışa aktarma ve seçim.** [[menu.tools > menu.tools.tracecut]] bir CNC freze için G-kodu üretir ve kuşgözleri, parmak geçmeli kutular ve bükümlü kasetler çizer; [[menu.file > menu.file.export_group > menu.file.export]] önce dosyayı sorar, sonra biçimin seçeneklerini gösterir, [[menu.file > menu.file.export_group > menu.file.export_with_options]] ise bunları her zaman gösterir; [[menu.edit > menu.edit.select_similar]] ve [[menu.edit > menu.edit.invert_selection]] seçimi değiştirir; [[menu.object > menu.object.insert > menu.object.add_dimensions]] seçimin ölçülerini ekler; yordamsal dolgular, OpenType düğmeleri ve Laoca arayüz yenidir.
 - **Karşılıklı sayfalar ve bağlı metin.** [[menu.layout > menu.layout.facing_pages]] sayfaları yan yana çift sayfa olarak gösterir; [[menu.text > menu.text.link_content]] metinleri bağlar, böylece birine yazmak diğerlerini değiştirir; çok sayfalı bir PDF hangi sayfaların içe aktarılacağını sorar; [[menu.edit > menu.edit.step_and_repeat]] bir sayfayı kopyalarla doldurabilir.
 - **Dokunma ve telefonlar.** Standart çubuktaki Shift, Ctrl ve Alt düğmeleri
   parmak için basılı kalır; Android'de arayüz kamera çentiğinden ve yuvarlak
@@ -51,7 +49,7 @@ listeler.
   yanında küçük olarak çizer; listenin üzerinde Ctrl+tekerlek veya alttaki
   kaydırıcı boyutu ayarlar. Bkz. [Nesneleri ve katmanları düzenleme](../objects/objects-and-layers.md#objects-docker).
 - **Kendi dilinizde Yardım.** Her **?** düğmesi ve <kbd>F1</kbd>, önünüzdeki
-  iletişim kutusu, panel veya araç hakkındaki Yardım sayfasını TraceDraw'ın
+  iletişim kutusu, panel veya araç hakkındaki Yardım sayfasını CD Draw'ın
   ayarlı olduğu dilde açar.
 - **Belge özellikleri.** [[menu.file > menu.file.document_properties]] bir
   çizimin dilini, başlığını, konusunu, yazarını, telif hakkını, etiketlerini,

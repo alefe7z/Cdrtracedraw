@@ -1,43 +1,41 @@
-# Opcje TraceDraw
+# Opcje CD Draw
 
 [[menu.tools > menu.tools.options > menu.tools.options_app]] (<kbd>Ctrl+J</kbd>)
 określa sposób działania programu. Wybierz stronę z listy po lewej stronie.
 
 ## Ogólne {#general}
 
-![Strona Ogólne opcji TraceDraw](../../img/customize-options-app-general.png)
+![Strona Ogólne opcji CD Draw](../../img/customize-options-app-general.png)
 
 - [[options.on_startup]]: wyświetl ekran powitalny, utwórz nowy dokument lub
   otwórz ostatnio edytowany dokument.
 - [[options.show_new_document_dialog]] (włączone): pytaj o ustawienia nowego
   rysunku; zobacz [Tworzenie rysunku](../get-started/new-document.md).
 - [[options.show_splash]] (włączone).
-- [[options.hardware_acceleration]] (włączone): okno jest rysowane kartą graficzną wybraną obok (na początku [[options.gpu_automatic]]); wyłączone, programowym rendererem komputera. Działa od następnego uruchomienia. Jeśli okno nie może się tak otworzyć, TraceDraw uruchamia się ponownie z rendererem programowym, potem z OpenGL, i zapamiętuje ten, który zadziałał.
+- [[options.hardware_acceleration]] (włączone): okno jest rysowane kartą graficzną wybraną obok (na początku [[options.gpu_automatic]]); wyłączone, programowym rendererem komputera. Działa od następnego uruchomienia. Jeśli okno nie może się tak otworzyć, CD Draw uruchamia się ponownie z rendererem programowym, potem z OpenGL, i zapamiętuje ten, który zadziałał.
 - [[options.undo_levels]]: ile kroków można cofnąć (domyślnie 150).
 
 ## Wyświetlanie {#display}
 
-![Strona Wyświetlanie opcji TraceDraw](../../img/customize-options-app-display.png)
+![Strona Wyświetlanie opcji CD Draw](../../img/customize-options-app-display.png)
 
 - [[menu.view.proof_colors]]: pokazuj kolory tak, jak zostaną wydrukowane.
 - [[options.show_tooltips]] (włączone), [[options.hide_bbox_curve_tools]]
   i [[options.node_tracking]] (wyłączone: po włączeniu narzędzie [[tool.pick]]
   może przeciągać węzły zaznaczonej krzywej).
 - [[options.full_screen_preview]]: [[options.show_page_border]].
-- [[options.wheel_default_action]]: [[options.wheel_zoom]] (domyślnie) lub
-  [[options.wheel_scroll]].
 - [[options.open_view]]: [[options.open_view_page]] (domyślnie),
   [[options.open_view_objects]], [[options.open_view_width]],
   [[options.open_view_height]], [[options.open_view_actual]], [[options.open_view_percent]] lub
   [[options.open_view_saved]] (strona, miejsce i powiększenie zapamiętane
-  przy każdym zapisie pliku TraceDraw).
+  przy każdym zapisie pliku CD Draw).
 - [[options.ruler_calibration]]: przyłóż linijkę do ekranu i zmieniaj wartość
   [[options.screen_resolution]], aż podziałki się pokryją, aby powiększenie 100%
   pokazywało rzeczywiste rozmiary. [[options.reset]] przywraca 96.
 
 ## Edycja {#edit}
 
-![Strona Edycja opcji TraceDraw](../../img/customize-options-app-edit.png)
+![Strona Edycja opcji CD Draw](../../img/customize-options-app-edit.png)
 
 - [[options.constrain_angle]]: krok kąta z <kbd>Ctrl</kbd> podczas obracania
   i rysowania (domyślnie 15 stopni).
@@ -48,7 +46,7 @@ określa sposób działania programu. Wybierz stronę z listy po lewej stronie.
 
 ## Węzły i uchwyty {#nodes-and-handles}
 
-![Strona Węzły i uchwyty opcji TraceDraw](../../img/customize-options-app-nodes-and-handles.png)
+![Strona Węzły i uchwyty opcji CD Draw](../../img/customize-options-app-nodes-and-handles.png)
 
 - [[options.node_size]]: mały, średni lub duży.
 - [[options.node_shape]] dla węzłów [[options.node_cusp]],
@@ -61,7 +59,7 @@ określa sposób działania programu. Wybierz stronę z listy po lewej stronie.
 
 ## Ramka przycinania {#clip-frame}
 
-![Strona Ramka przycinania opcji TraceDraw](../../img/customize-options-app-clip-frame.png)
+![Strona Ramka przycinania opcji CD Draw](../../img/customize-options-app-clip-frame.png)
 
 - [[options.auto_center]]: [[options.auto_center_outside]] (domyślnie),
   [[options.auto_center_always]] lub [[options.auto_center_never]].
@@ -71,7 +69,7 @@ Zobacz [Umieszczanie obiektów w ramce](../objects/clip-frames.md).
 
 ## Przyciąganie {#snapping}
 
-![Strona Przyciąganie opcji TraceDraw](../../img/customize-options-app-snapping.png)
+![Strona Przyciąganie opcji CD Draw](../../img/customize-options-app-snapping.png)
 
 - [[options.snap_to_objects]], [[options.snap_to_page]],
   [[options.snap_to_guidelines]], [[options.snap_to_grid]], siatka linii
@@ -85,7 +83,7 @@ Zobacz [Przyciąganie](../pages-layout/snapping.md).
 
 ## Zapisywanie {#save}
 
-![Strona Zapisywanie opcji TraceDraw](../../img/customize-options-app-save.png)
+![Strona Zapisywanie opcji CD Draw](../../img/customize-options-app-save.png)
 
 - [[options.backup]]: [[options.backup_before_save]] (włączone) zachowuje
   poprzedni plik jako `backup_of_<name>`, [[options.backup_to]]
@@ -97,7 +95,7 @@ Zobacz [Przyciąganie](../pages-layout/snapping.md).
 
 ## Tekst {#text}
 
-![Strona Tekst opcji TraceDraw](../../img/customize-options-app-text.png)
+![Strona Tekst opcji CD Draw](../../img/customize-options-app-text.png)
 
 Strona ma pięć kart.
 

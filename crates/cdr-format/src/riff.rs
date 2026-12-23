@@ -18,11 +18,24 @@
 //!   Kaitai Struct description of the format.
 
 use crate::{Error, Result};
+pub use bytes::Bytes;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 /// A buffer a tree reads from, shared with whoever keeps records of it
 /// (see [`crate::raw`]).
 pub type SharedBytes = Arc<Vec<u8>>;
+
+/// Keep the same allocation when a caller already shares an owned vector.
+pub(crate) fn shared_buffer(bytes: SharedBytes) -> Bytes {
+    struct Owner(SharedBytes);
+    impl AsRef<[u8]> for Owner {
+        fn as_ref(&self) -> &[u8] {
+            self.0.as_slice()
+        }
+    }
+    Bytes::from_owner(Owner(bytes))
+}
 
 #[derive(Debug, Clone)]
 pub struct Chunk {
@@ -78,7 +91,7 @@ pub struct Tree {
     pub root: Chunk,
     /// Out-of-line buffers, indexed from 1 (0 is the main buffer): first the
     /// external data streams of version 16+ files, then inflated `cmpr` streams.
-    pub streams: Vec<SharedBytes>,
+    pub streams: Vec<Bytes>,
 }
 
 /// Parsing context shared down the chunk tree.
@@ -90,13 +103,22 @@ struct Ctx {
     /// Major format version; 0 when unknown (treated as recent).
     version: u16,
     /// Bytes inflated from compressed blocks so far, against
-    /// [`MAX_INFLATED_TOTAL`].
+    /// [`inflate_total_cap`].
     inflated: std::cell::Cell<u64>,
 }
 
 /// The most all the compressed blocks of one file may inflate to
-/// together; blocks past it are skipped with a warning.
-const MAX_INFLATED_TOTAL: u64 = 1 << 30;
+/// together; blocks past it are skipped with a warning. The app raises
+/// this from the free RAM it sees before opening a large drawing.
+pub static INFLATE_TOTAL_CAP: AtomicU64 = AtomicU64::new(1 << 30);
+
+pub fn set_inflate_total_cap(bytes: u64) {
+    INFLATE_TOTAL_CAP.store(bytes.clamp(1 << 30, 8 << 30), Ordering::Relaxed);
+}
+
+fn inflate_total_cap() -> u64 {
+    INFLATE_TOTAL_CAP.load(Ordering::Relaxed)
+}
 
 /// Size of a redirect record (version 16+).
 const REDIRECT_LEN: usize = 16;
@@ -153,11 +175,24 @@ pub fn parse(main: &[u8]) -> Result<Tree> {
 /// `version` is the major format version; redirects are only recognised
 /// from 16 on.
 pub fn parse_with_externals(main: &[u8], externals: Vec<Vec<u8>>, version: u16) -> Result<Tree> {
-    parse_with_shared(main, externals.into_iter().map(Arc::new).collect(), version)
+    parse_with_buffers(
+        main,
+        externals.into_iter().map(Bytes::from).collect(),
+        version,
+    )
 }
 
 /// [`parse_with_externals`] with the external streams already shared.
 pub fn parse_with_shared(main: &[u8], externals: Vec<SharedBytes>, version: u16) -> Result<Tree> {
+    parse_with_buffers(
+        main,
+        externals.into_iter().map(shared_buffer).collect(),
+        version,
+    )
+}
+
+/// Parse with immutable buffers, including disk-backed drawing streams.
+pub fn parse_with_buffers(main: &[u8], externals: Vec<Bytes>, version: u16) -> Result<Tree> {
     if main.len() < 12 || &main[0..4] != b"RIFF" {
         return Err(Error::NotCdr);
     }
@@ -206,7 +241,7 @@ fn parse_children(
     stream: usize,
     mut pos: usize,
     end: usize,
-    streams: &mut Vec<SharedBytes>,
+    streams: &mut Vec<Bytes>,
     ctx: &Ctx,
     sizes: Option<&[u32]>,
     depth: usize,
@@ -326,7 +361,7 @@ fn inflate_cmpr(
     buf: &[u8],
     pos: usize,
     end: usize,
-    streams: &mut Vec<SharedBytes>,
+    streams: &mut Vec<Bytes>,
     ctx: &Ctx,
     depth: usize,
 ) -> Vec<Chunk> {
@@ -335,10 +370,9 @@ fn inflate_cmpr(
     };
     let first = pos + 16;
     let second = first.saturating_add(c0 as usize);
-    if ctx.inflated.get() >= MAX_INFLATED_TOTAL {
-        log::warn!(
-            "cmpr block at {first} skipped: the file has inflated past {MAX_INFLATED_TOTAL} bytes"
-        );
+    let cap = inflate_total_cap();
+    if ctx.inflated.get() >= cap {
+        log::warn!("cmpr block at {first} skipped: the file has inflated past {cap} bytes");
         return Vec::new();
     }
     let Some(chunks) = inflate_cpng(buf, first, second.min(end)) else {
@@ -359,7 +393,7 @@ fn inflate_cmpr(
         log::warn!("cmpr sizes pool at {second} missing; chunk stream skipped");
         return Vec::new();
     }
-    let inflated = Arc::new(chunks);
+    let inflated = Bytes::from(chunks);
     streams.push(inflated.clone());
     let idx = streams.len();
     let len = inflated.len();

@@ -22,7 +22,6 @@ paneli ve onu açıklayan sayfayı listeler.
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -56,6 +55,6 @@ paneli ve onu açıklayan sayfayı listeler.
   panelleri katlar.
 - Bir panelin başlık çubuğundaki kapatma düğmesi onu sekmelerden çıkarır;
   daraltma düğmesi panel alanını katlar.
-- Açık bıraktığınız paneller TraceDraw bir sonraki açılışta geri gelir.
+- Açık bıraktığınız paneller CD Draw bir sonraki açılışta geri gelir.
 - Panel kısayolları açıp kapatır: paneli öndeyken kısayoluna basmak panelleri
   gizler.

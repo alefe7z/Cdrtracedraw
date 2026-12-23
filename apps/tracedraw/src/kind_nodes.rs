@@ -409,7 +409,7 @@ pub fn drag_constrained(
                 let delta = value - c.edge_bulge(edge);
                 let was = c;
                 for (i, b) in c.bulge.iter_mut().enumerate() {
-                    *b = (was.edge_bulge(i) + delta).clamp(0.0, 1.0);
+                    *b = (was.edge_bulge(i) + delta).clamp(-1.0, 1.0);
                 }
                 c.bulge[edge] = value;
             }
@@ -701,6 +701,45 @@ pub fn chosen_corners(
     out
 }
 
+/// The corners of the rectangle `id` among the chosen ones.
+pub fn chosen_of(
+    selected: &[(tracedraw_core::ShapeId, usize)],
+    id: tracedraw_core::ShapeId,
+) -> [bool; 4] {
+    let mut out = [false; 4];
+    for &(sid, c) in selected {
+        if sid == id && c < 4 {
+            out[c] = true;
+        }
+    }
+    out
+}
+
+/// The rectangle `s` with its corners `chosen` grown by `delta` page
+/// units (never below square), fitted to its sides as corners dragged
+/// together are: a chosen corner dragged on another rectangle changes
+/// these by the same amount (#6163).
+pub fn corners_grown(s: &Shape, chosen: [bool; 4], delta: f64) -> Option<ShapeKind> {
+    if !matches!(s.kind, ShapeKind::Rect { .. }) || !chosen.iter().any(|c| *c) {
+        return None;
+    }
+    let (rect, _) = s.kind.rect_corners()?;
+    let rect = rect.abs();
+    let page = s.drawn_page_corners()?;
+    let mut next = page;
+    for (i, r) in next.radii.iter_mut().enumerate() {
+        if chosen[i] {
+            *r = (page.radii[i] + delta).max(0.0);
+        }
+    }
+    let kind = s.with_page_corners(next)?;
+    let (_, c) = kind.rect_corners()?;
+    Some(ShapeKind::rect_with_corners(
+        rect,
+        c.fitted(rect, axis_scale(s.transform)),
+    ))
+}
+
 /// The corners of the rectangles among `shapes` with a corner node for
 /// which `inside` holds (page space), as the Shape tool chooses them.
 pub fn corners_where(
@@ -893,7 +932,7 @@ mod tests {
 
     /// The handle in the middle of an edge bows every edge by the same
     /// amount; with Ctrl only the edge dragged (#2188). The handle sits
-    /// on the bowed edge, and a drag back inside straightens it.
+    /// on the bowed edge, and a drag across the edge reverses the bow.
     #[test]
     fn an_edge_handle_bows_the_edges() {
         let s = rect(Corners::default());
@@ -927,7 +966,25 @@ mod tests {
         )
         .unwrap();
         let (_, c) = kind.rect_corners().unwrap();
-        assert_eq!(c.bulge, [0.0; 4]);
+        assert!(c.bulge[Corners::EDGE_TOP] < 0.0);
+        assert_eq!(c.bulge[Corners::EDGE_BOTTOM], 0.0);
+        let inside = Point::new(20.0, 20.0 - full / 2.0);
+        let kind = drag(&s, top, inside, false, [false; 4], &mut turn).unwrap();
+        let (_, c) = kind.rect_corners().unwrap();
+        assert!(c.bulge.iter().all(|b| (b + 0.5).abs() < 1e-9));
+        let inward = Shape::new(ShapeId(1), kind);
+        let (_, at) = edge_handles(&inward)[Corners::EDGE_TOP];
+        assert!((at - inside).hypot() < 1e-9);
+        let flat = drag(
+            &inward,
+            top,
+            Point::new(20.0, 20.0),
+            false,
+            [false; 4],
+            &mut turn,
+        )
+        .unwrap();
+        assert!(!flat.rect_corners().unwrap().1.has_bulge());
         assert_eq!(label_for(&bowed, Some(top)), "Edge Bulge");
     }
 

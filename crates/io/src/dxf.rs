@@ -485,6 +485,41 @@ impl Ctx<'_> {
                 g.name = Some(name);
                 Some(g)
             }
+            // A dimension (#6822): its lines, arrows and text are drawn in
+            // the block it names (code 2, an anonymous "*D" block), already
+            // in place, so the block goes in as it is. A dimension without
+            // its block is left out as before.
+            "DIMENSION" if depth <= 16 => {
+                let name = e.s(2).unwrap_or("").to_string();
+                let Some((_, ents)) = self.blocks.get(&name).cloned() else {
+                    self.warn("DIMENSION entities without their block are not imported");
+                    return None;
+                };
+                let layer_color = e.s(8).and_then(|l| self.layer_colors.get(l).copied());
+                let mut children = Vec::new();
+                for be in &ents {
+                    if let Some(mut c) = self.convert(be, depth + 1) {
+                        if be.i(62) == Some(0) {
+                            let col = self.color_of(e, layer_color);
+                            if let Some(s) = c.stroke.as_mut() {
+                                s.color = col;
+                            }
+                            if matches!(c.fill, Fill::Solid(_)) {
+                                c.fill = Fill::Solid(col);
+                            }
+                        }
+                        children.push(c);
+                    }
+                }
+                if children.is_empty() {
+                    return None;
+                }
+                let mut g = Shape::new(ShapeId(self.ids.shape().0), ShapeKind::Group { children });
+                g.fill = Fill::None;
+                g.stroke = None;
+                g.name = Some("Dimension".into());
+                Some(g)
+            }
             "POLYLINE" | "VERTEX" | "SEQEND" | "ATTRIB" | "ATTDEF" | "DIMENSION" | "VIEWPORT"
             | "IMAGE" | "LEADER" | "MLINE" | "REGION" | "BODY" | "3DSOLID" | "XLINE" | "RAY" => {
                 if matches!(e.kind.as_str(), "DIMENSION" | "IMAGE" | "LEADER" | "MLINE") {
@@ -981,9 +1016,12 @@ fn parse_at_most(text: &str, ids: &mut IdSource, max_objects: usize) -> Result<I
     // Header: units and extents.
     let mut unit = 1.0;
     let mut ext: Option<(Point, Point)> = None;
+    let mut limits: Option<(Point, Point)> = None;
     if let Some(h) = section("HEADER") {
         let mut var = String::new();
         let (mut min, mut max) = (Point::ZERO, Point::ZERO);
+        let (mut lmin, mut lmax) = (Point::ZERO, Point::ZERO);
+        let (mut have_lmin, mut have_lmax) = (false, false);
         let (mut have_min, mut have_max) = (false, false);
         for p in h {
             if p.code == 9 {
@@ -1017,7 +1055,24 @@ fn parse_at_most(text: &str, ids: &mut IdSource, max_objects: usize) -> Result<I
                 } else if p.code == 20 {
                     max.y = p.value.trim().parse().unwrap_or(0.0);
                 }
+            } else if var == "$LIMMIN" {
+                if p.code == 10 {
+                    lmin.x = p.value.trim().parse().unwrap_or(0.0);
+                    have_lmin = true;
+                } else if p.code == 20 {
+                    lmin.y = p.value.trim().parse().unwrap_or(0.0);
+                }
+            } else if var == "$LIMMAX" {
+                if p.code == 10 {
+                    lmax.x = p.value.trim().parse().unwrap_or(0.0);
+                    have_lmax = true;
+                } else if p.code == 20 {
+                    lmax.y = p.value.trim().parse().unwrap_or(0.0);
+                }
             }
+        }
+        if have_lmin && have_lmax && lmax.x > lmin.x && lmax.y > lmin.y && lmax.x - lmin.x < 1e7 {
+            limits = Some((lmin, lmax));
         }
         if have_min && have_max && max.x > min.x && max.y > min.y && max.x - min.x < 1e7 {
             ext = Some((min, max));
@@ -1096,14 +1151,26 @@ fn parse_at_most(text: &str, ids: &mut IdSource, max_objects: usize) -> Result<I
             Point::new(bounds.x1, bounds.y1),
         ),
     };
-    let margin = 5.0;
+    // Limits the same as the extents (a page written out whole, as
+    // TraceDraw writes one) are the page itself: no margin around it, so
+    // a drawing exported and opened again keeps its page and its place
+    // on it; it came back 10 mm larger with everything 5 mm in.
+    let close = |a: f64, b: f64| (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0);
+    let page_itself = match (ext, limits) {
+        (Some((a, b)), Some((c, d))) => {
+            close(a.x, c.x) && close(a.y, c.y) && close(b.x, d.x) && close(b.y, d.y)
+        }
+        _ => false,
+    };
+    let margin = if page_itself { 0.0 } else { 5.0 };
     let shift = Affine::translate((-min.x + margin, -min.y + margin));
     for s in shapes.iter_mut() {
         s.transform = shift * s.transform;
     }
+    let least = if page_itself { 0.0 } else { 10.0 };
     let size = Size::new(
-        (max.x - min.x + 2.0 * margin).max(10.0),
-        (max.y - min.y + 2.0 * margin).max(10.0),
+        (max.x - min.x + 2.0 * margin).max(least),
+        (max.y - min.y + 2.0 * margin).max(least),
     );
     Ok(Imported {
         shapes,
@@ -1219,6 +1286,8 @@ struct Writer<'a> {
     unit: f64,
     /// How outlines' curves are written (#4012).
     curves: DxfCurves,
+    /// Text written as its letters' curves (#4807).
+    text_as_curves: bool,
 }
 
 impl Writer<'_> {
@@ -1369,6 +1438,13 @@ impl Writer<'_> {
             }
             PathEl::LineTo(p) => cur.push(p),
             PathEl::ClosePath => {
+                // A closed polyline joins its last vertex to its first:
+                // a last vertex back on the first (an ellipse's last
+                // curve ends there) made a zero-length closing segment
+                // (#6291).
+                if cur.len() > 2 && cur.first().zip(cur.last()).is_some_and(|(a, b)| (*a - *b).hypot() < 1e-9) {
+                    cur.pop();
+                }
                 closed = true;
                 flush(&mut cur, true, &mut out);
                 closed = false;
@@ -1422,8 +1498,9 @@ impl Writer<'_> {
         self.pair(210, "0");
         self.pair(220, "0");
         self.pair(230, "1");
-        // Planar; a closed subpath's ends meet at its first node.
-        self.pair(70, "8");
+        // Planar, and closed when the subpath is: its ends meet at its
+        // first node, and a reader takes it for a closed vector (#6291).
+        self.pair(70, if sub.closed { "9" } else { "8" });
         self.pair(71, "3");
         self.pair(72, &(3 * n + 5).to_string());
         self.pair(73, &(3 * n + 1).to_string());
@@ -1523,12 +1600,13 @@ impl Writer<'_> {
                 }
                 return;
             }
+            // As curves: the letters' outlines, as any other shape (#4807).
             ShapeKind::Text {
                 spans,
                 origin,
                 align,
                 ..
-            } => {
+            } if !self.text_as_curves => {
                 let text: String = spans.iter().map(|s| s.text.as_str()).collect();
                 let size_pt = spans.first().map(|s| s.size_pt).unwrap_or(12.0);
                 let color = match &shape.fill {
@@ -1630,7 +1708,13 @@ impl Writer<'_> {
                 }
                 DxfCurves::Splines => {
                     for sub in cubic_subpaths(&path) {
-                        self.spline(&sub, s.color, w);
+                        // Straight lines only: a polyline of the nodes, as
+                        // exact, and read as lines by every cutter (#6451).
+                        if let Some((pts, closed)) = straight_nodes(&sub) {
+                            self.lwpolyline(&pts, closed, s.color, w);
+                        } else {
+                            self.spline(&sub, s.color, w);
+                        }
                     }
                 }
             }
@@ -1749,6 +1833,33 @@ fn decode_unicode_escapes(s: &str) -> String {
 struct CubicSubpath {
     segments: Vec<[Point; 4]>,
     closed: bool,
+}
+
+/// The nodes of a subpath made of straight lines only (each segment's
+/// handles on the line between its ends), with whether it is closed;
+/// `None` when a segment bends.
+fn straight_nodes(sub: &CubicSubpath) -> Option<(Vec<Point>, bool)> {
+    let straight = |[a, b, c, d]: [Point; 4]| {
+        let v = d - a;
+        let len2 = v.hypot2();
+        if len2 < 1e-18 {
+            return (b - a).hypot() < 1e-9 && (c - a).hypot() < 1e-9;
+        }
+        [b, c].iter().all(|p| {
+            let w = *p - a;
+            let t = w.dot(v) / len2;
+            (-1e-9..=1.0 + 1e-9).contains(&t) && v.cross(w).abs() / len2.sqrt() < 1e-9
+        })
+    };
+    if !sub.segments.iter().all(|s| straight(*s)) {
+        return None;
+    }
+    let mut pts = vec![sub.segments.first()?[0]];
+    pts.extend(sub.segments.iter().map(|s| s[3]));
+    if sub.closed && pts.len() > 1 && (pts[pts.len() - 1] - pts[0]).hypot() < 1e-9 {
+        pts.pop();
+    }
+    Some((pts, sub.closed))
 }
 
 /// The subpaths of `path` as cubic segments (#4012). A closed subpath
@@ -2118,6 +2229,9 @@ pub struct DxfOptions {
     pub units: DxfUnits,
     /// How curves are written (#4012).
     pub curves: DxfCurves,
+    /// Text as the curves of its letters, for cutters and machines that
+    /// read no TEXT entities (#4807); otherwise TEXT entities.
+    pub text_as_curves: bool,
 }
 
 /// Write one page as an ASCII DXF of the AutoCAD 2000 dialect (AC1015),
@@ -2150,6 +2264,7 @@ pub fn page_to_dxf_with(doc: &Document, page_index: usize, opts: &DxfOptions) ->
         layer: "0".into(),
         unit,
         curves: opts.curves,
+        text_as_curves: opts.text_as_curves,
     };
     // The page in drawing units.
     let size = tracedraw_core::geometry::Size::new(page.size.width / unit, page.size.height / unit);
@@ -2557,6 +2672,28 @@ mod tests {
         assert!((b.x0 - 5.0).abs() < 1e-6, "{b:?}");
     }
 
+    /// #6822: a dimension comes in with what its block draws (the
+    /// measured line and its text), in place; one whose block is missing
+    /// is left out with a warning.
+    #[test]
+    fn dimensions_come_in_with_their_drawn_block() {
+        let text = "  0\nSECTION\n  2\nBLOCKS\n  0\nBLOCK\n  2\n*D1\n 10\n0\n 20\n0\n  0\nLINE\n  8\n0\n 10\n10\n 20\n20\n 11\n60\n 21\n20\n  0\nTEXT\n  8\n0\n 10\n30\n 20\n22\n 40\n3\n  1\n50\n  0\nENDBLK\n  0\nENDSEC\n  0\nSECTION\n  2\nENTITIES\n  0\nLINE\n  8\n0\n 10\n10\n 20\n0\n 11\n60\n 21\n0\n  0\nDIMENSION\n  8\n0\n  2\n*D1\n 10\n60\n 20\n20\n  0\nDIMENSION\n  8\n0\n  2\n*D9\n  0\nENDSEC\n  0\nEOF\n";
+        let mut ids = IdSource::default();
+        let imp = parse(text, &mut ids).expect("parse");
+        assert_eq!(imp.shapes.len(), 2, "{:?}", imp.warnings);
+        let ShapeKind::Group { children } = &imp.shapes[1].kind else {
+            panic!("the dimension as a group: {:?}", imp.shapes[1].kind);
+        };
+        assert_eq!(children.len(), 2);
+        assert!(children
+            .iter()
+            .any(|c| matches!(&c.kind, ShapeKind::Text { spans, .. } if spans[0].text == "50")));
+        // In place: as wide as the measured line, 20 above it.
+        let (line, dim) = (imp.shapes[0].bounds(), imp.shapes[1].bounds());
+        assert!((dim.x0 - line.x0).abs() < 1e-6, "{line:?} {dim:?}");
+        assert!(imp.warnings.iter().any(|w| w.contains("DIMENSION")), "{:?}", imp.warnings);
+    }
+
     /// Blocks that insert each other ten times over, eight levels deep,
     /// stand for a hundred million lines: reading stops at the most
     /// objects allowed, with a warning, instead of using up the memory.
@@ -2664,6 +2801,54 @@ mod tests {
             ShapeKind::Text { spans, .. } => assert_eq!(spans[0].text, "Hi there"),
             other => panic!("{other:?}"),
         }
+        // The page and the places on it come back as they were: the
+        // limits written are the page, with no margin added around it.
+        assert_eq!(back.size, Size::new(100.0, 50.0));
+        assert!((hb.x0 - 10.0).abs() < 1e-3 && (hb.y0 - 10.0).abs() < 1e-3, "{hb:?}");
+    }
+
+    /// #4807: with Text as curves the letters go out as filled curves, no
+    /// TEXT entity, for machines that read none.
+    #[test]
+    fn text_as_curves_writes_the_letters_outlines() {
+        let mut doc = Document::new("t", Size::new(100.0, 50.0));
+        let mut ids = doc.ids().clone();
+        let mut t = Shape::new(
+            ids.shape(),
+            ShapeKind::Text {
+                spans: vec![TextSpan::new("Hi", "Liberation Sans", 24.0)],
+                origin: Point::new(20.0, 30.0),
+                frame: None,
+                align: TextAlign::Left,
+                para: ParagraphStyle::default(),
+                on_path: None,
+            },
+        );
+        t.fill = Fill::Solid(Color::BLACK);
+        doc.pages[0].layers[0].shapes = vec![t];
+        doc.set_ids(ids);
+        let entities = |out: &str, kind: &str| {
+            out.lines()
+                .collect::<Vec<_>>()
+                .windows(2)
+                .filter(|w| w[0].trim() == "0" && w[1].trim() == kind)
+                .count()
+        };
+        let plain = page_to_dxf(&doc, 0);
+        assert_eq!(entities(&plain, "TEXT"), 1);
+        let curves = page_to_dxf_with(
+            &doc,
+            0,
+            &DxfOptions {
+                text_as_curves: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(entities(&curves, "TEXT"), 0);
+        assert!(entities(&curves, "HATCH") >= 1, "letters filled");
+        // The letters' outlines (as the font gives them) bound the hatch.
+        let vertices = |out: &str| out.lines().filter(|l| l.trim() == "10").count();
+        assert!(vertices(&curves) > vertices(&plain));
     }
 
     /// #4012: a curved outline goes out as arcs that follow it within a
@@ -2748,6 +2933,42 @@ mod tests {
             (bb.width() - want.width()).abs() < 0.05 && (bb.height() - want.height()).abs() < 0.05,
             "{bb:?} {want:?}"
         );
+    }
+
+    /// #6291: a closed outline goes out as a closed vector in every
+    /// curve mode, the closed flag set, and reads back closed; as lines,
+    /// an ellipse has no last vertex doubled on its first.
+    #[test]
+    fn closed_outlines_export_closed_in_every_curve_mode() {
+        let mut doc = Document::new("t", Size::new(100.0, 100.0));
+        let mut ids = doc.ids().clone();
+        let mut s = Shape::new(
+            ids.shape(),
+            ShapeKind::Ellipse {
+                rect: Rect::new(10.0, 10.0, 60.0, 40.0),
+                arc: None,
+            },
+        );
+        s.fill = Fill::None;
+        s.stroke = Some(Stroke::new(Color::BLACK, 0.5));
+        doc.pages[0].layers[0].shapes = vec![s];
+        doc.set_ids(ids);
+        for curves in [DxfCurves::Arcs, DxfCurves::Splines, DxfCurves::Lines] {
+            let out = page_to_dxf_with(&doc, 0, &DxfOptions { curves, ..Default::default() });
+            let back = parse(&out, &mut IdSource::default()).expect("reparse");
+            assert_eq!(back.shapes.len(), 1, "{curves:?}");
+            assert!(
+                matches!(back.shapes[0].kind, ShapeKind::Path { closed: true, .. }),
+                "{curves:?}: {:?}",
+                back.shapes[0].kind
+            );
+        }
+        let e = doc.pages[0].layers[0].shapes[0].page_path();
+        let polys = DxfWriterProbe::polylines(&e, 0.05);
+        assert_eq!(polys.len(), 1);
+        let (pts, closed) = &polys[0];
+        assert!(*closed);
+        assert!((pts[0] - pts[pts.len() - 1]).hypot() > 1e-6, "last vertex doubled on the first");
     }
 
     struct DxfWriterProbe;
@@ -3055,5 +3276,45 @@ mod export_view_tests {
         doc.pages[0].layers.push(hidden);
         let out = page_to_dxf(&doc, 0);
         assert!(!out.contains("HATCH"), "{out}");
+    }
+
+    /// Straight lines go out as polylines of their nodes in every curve
+    /// mode (#6451): written as splines, a cutter read a straight line
+    /// as a quarter of itself, and other programs showed extra nodes.
+    #[test]
+    fn straight_lines_stay_polylines_with_exact_curves() {
+        let mut doc = Document::default();
+        let layer = doc.pages[0].layers[0].id;
+        let mut line = tracedraw_core::BezPath::new();
+        line.move_to((20.0, 20.0));
+        line.line_to((120.0, 20.0));
+        let mut boxed = tracedraw_core::BezPath::new();
+        boxed.move_to((0.0, 0.0));
+        boxed.line_to((10.0, 0.0));
+        boxed.line_to((10.0, 10.0));
+        boxed.line_to((0.0, 10.0));
+        boxed.close_path();
+        for (i, (p, closed)) in [(line, false), (boxed, true)].into_iter().enumerate() {
+            let mut s = Shape::new(
+                tracedraw_core::ShapeId(i as u64 + 1),
+                ShapeKind::Path { path: p, closed },
+            );
+            s.fill = Fill::None;
+            s.stroke = Some(tracedraw_core::Stroke::new(Color::BLACK, 0.5));
+            doc.layer_mut(layer).unwrap().shapes.push(s);
+        }
+        let opts = DxfOptions {
+            curves: DxfCurves::Splines,
+            ..Default::default()
+        };
+        let out = page_to_dxf_with(&doc, 0, &opts);
+        assert!(!out.contains("SPLINE"), "{out}");
+        assert_eq!(out.matches("LWPOLYLINE").count(), 2, "{out}");
+        assert!(out.contains(" 90\n2\n 70\n0\n"), "{out}");
+        assert!(out.contains(" 90\n4\n 70\n1\n"), "{out}");
+        // A bent curve beside them is still one exact spline.
+        doc.layer_mut(layer).unwrap().shapes.push(curve(3, false));
+        let out = page_to_dxf_with(&doc, 0, &opts);
+        assert_eq!(out.matches("\nSPLINE\n").count(), 1, "{out}");
     }
 }

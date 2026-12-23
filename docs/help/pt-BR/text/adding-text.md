@@ -43,6 +43,10 @@ caracteres que você não mudou mantêm a formatação.
 | <kbd>Shift+F3</kbd> | muda maiúsculas e minúsculas (veja [Ferramentas de escrita](writing-tools.md#change-case)) |
 | Clique duplo | seleciona uma palavra |
 
+Com [[options.alt_arrows_scroll_typing]] ligado nas opções (desligado de
+início), <kbd>Alt</kbd> com uma seta rola a tela enquanto você digita, com
+<kbd>Shift</kbd> mais longe, e o cursor de digitação fica onde está.
+
 Um novo alinhamento mantém o texto artístico no lugar, no ponto de referência
 dos campos X e Y da barra de propriedades; em um quadro, ele vale para os
 parágrafos do cursor.
@@ -154,7 +158,7 @@ Com a ferramenta [[tool.shape]], o texto mostra um nó em cada caractere:
 arraste nós para mover caracteres, e arraste as setas nos cantos do texto para
 mudar o espaçamento entre caracteres, palavras e linhas. Os deslocamentos e o
 ângulo dos caracteres também podem ser digitados no painel [[docker.text]].
-[[menu.text > menu.text.straighten_text]] devolve os caracteres à linha, e
+[[menu.text > menu.text.baseline > menu.text.straighten_text]] devolve os caracteres à linha, e
 [[menu.text.align_to_baseline]] (<kbd>Alt+F12</kbd>) remove os deslocamentos
 verticais.
 
@@ -224,7 +228,7 @@ afastá-lo dele.
 - [[menu.text.make_web_compatible]] prepara o texto para páginas web.
 - [[menu.text > menu.text.convert]] alterna entre texto artístico e de
   parágrafo.
-- Converter texto em curvas ([[menu.object > menu.object.convert_to_curves]])
+- Converter texto em curvas ([[menu.object > menu.object.convert > menu.object.convert_to_curves]])
   mantém a aparência sem a fonte.
 - Arquivos de texto podem ser importados; veja
   [Importar arquivos](../file-formats/import.md).

@@ -185,7 +185,7 @@ pub fn distort_bar(app: &mut App, ui: &mut Ui) {
         app.add_distortion();
     }
     sep(ui);
-    dim(ui, tr("distort.hint"));
+    crate::ui::propbar::bar_hint(ui, tr("distort.hint"));
 }
 
 /// Where and how large the Distort handles are drawn, screen points
@@ -415,8 +415,8 @@ mod tests {
     fn distorted(mode: DistortMode) -> App {
         let mut app = App::headless();
         app.tool = crate::tools::Tool::Distort;
-        app.view.zoom = 3.0;
-        app.view.origin = egui::pos2(30.37, 110.61);
+        app.view.set_zoom(3.0);
+        app.view.set_origin(egui::pos2(30.37, 110.61));
         let id = app
             .new_shape(ShapeKind::Rect {
                 rect: Rect::new(0.0, 0.0, 40.0, 10.0),

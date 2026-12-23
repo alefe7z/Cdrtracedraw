@@ -812,15 +812,24 @@ impl WgpuWinitRunning<'_> {
                     true
                 }
             });
-            let vsync_secs = painter.paint_and_update_textures(
-                viewport_id,
-                pixels_per_point,
-                app.clear_color(&egui_ctx.global_style().visuals),
-                &clipped_primitives,
-                pending_deltas,
-                screenshot_commands,
-                window,
-            );
+            // TraceDraw: no frame is painted on a lost card (#5610).
+            let clear_color = app.clear_color(&egui_ctx.global_style().visuals);
+            let vsync_secs = super::card_lost::painted(|| {
+                painter.paint_and_update_textures(
+                    viewport_id,
+                    pixels_per_point,
+                    clear_color,
+                    &clipped_primitives,
+                    pending_deltas,
+                    screenshot_commands,
+                    window,
+                )
+            })
+            .unwrap_or_else(|| {
+                // The application's next frame deals with the loss.
+                egui_ctx.request_repaint();
+                0.0
+            });
 
             for action in viewport.actions_requested.drain(..) {
                 match action {
@@ -1072,6 +1081,11 @@ impl Viewport {
         match epi_integration::create_window(egui_ctx, event_loop, &self.builder) {
             Ok(window) => {
                 windows_id.insert(window.id(), viewport_id);
+                // TraceDraw: the windows of panels are owned by the main
+                // one (#6640).
+                if viewport_id == ViewportId::ROOT {
+                    super::tool_window::note_root(&window);
+                }
 
                 let window = Arc::new(window);
 
@@ -1119,6 +1133,8 @@ fn create_window(
 
     // TraceDraw: a maximized window is not given its size again (#787).
     let window = epi_integration::create_window(egui_ctx, event_loop, &viewport_builder)?;
+    // TraceDraw: the windows of panels are owned by this one (#6640).
+    super::tool_window::note_root(&window);
     epi_integration::apply_window_settings(&window, window_settings);
     Ok((window, viewport_builder))
 }
@@ -1241,15 +1257,18 @@ fn render_immediate_viewport(
     }
 
     let clipped_primitives = egui_ctx.tessellate(shapes, pixels_per_point);
-    painter.paint_and_update_textures(
-        ids.this,
-        pixels_per_point,
-        [0.0, 0.0, 0.0, 0.0],
-        &clipped_primitives,
-        &mut viewport.pending_delta,
-        vec![],
-        window,
-    );
+    // TraceDraw: no frame is painted on a lost card (#5610).
+    let _ = super::card_lost::painted(|| {
+        painter.paint_and_update_textures(
+            ids.this,
+            pixels_per_point,
+            [0.0, 0.0, 0.0, 0.0],
+            &clipped_primitives,
+            &mut viewport.pending_delta,
+            vec![],
+            window,
+        )
+    });
 
     egui_winit.handle_platform_output(window, platform_output);
 

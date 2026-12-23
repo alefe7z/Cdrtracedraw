@@ -48,4 +48,4 @@ object's 3D shape.
 3. Say how it should look, such as "vectorize this lettering cleanly and
    fill it with black".
 4. Click [[dialog.ok]]. The AI service redraws the sketch cleanly and
-   TraceDraw traces it into curves over the sketch.
+   CD Draw traces it into curves over the sketch.

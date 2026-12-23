@@ -33,6 +33,8 @@ title leaves focus mode; a click on a step goes back to that group.
   it in place, inside the frame (#2157,
   `pick_drag_tests::a_focused_clip_frame_picks_and_edits_its_contents`).
 - Everything else is drawn at the "Visibility of inactive objects"
+  (Tools > Options > CD Draw > Edit, 0 to 100 %, default 20 %; Reset restores
+  it). The focused object is drawn again at full strength on top.
   (Tools > Options > TraceDraw > Edit, 0 to 100 %, default 20 %; Reset restores
   it). The focused object is drawn again at full strength on top. The
   same setting fades the page while a clip frame's contents are edited.

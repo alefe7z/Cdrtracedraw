@@ -6,6 +6,71 @@ interface's look. Window > Workspace picks a built-in one (Standard, Minimal,
 Compact, Drawing, Publishing, Touch); the user's own setup can be
 kept in a file and brought back.
 
+## Custom
+
+Window > Workspace > Custom (also in Options > Workspace) is the user's
+own layout: the bars, where they sit and which show, the toolbox and the
+panels (the bars part of a workspace file, kept in
+`settings.custom_workspace`). Save Layout as Custom keeps the layout in
+use and ticks Custom; choosing Custom when none was kept yet keeps the one
+in use. While Custom is ticked, choosing a built-in workspace first keeps
+the layout as it was left, so Custom brings back the changes made in it;
+choosing Custom again puts it back. A workspace file does not carry it
+(`workspace_file::tests::the_custom_workspace_keeps_its_layout`).
+
+## Standard, Minimal and Compact
+
+Standard shows every bar, the panels and the rulers. Minimal keeps the
+bars and hides the panels and the rulers, for the biggest drawing
+window. Compact keeps the panels and hides the standard toolbar and the
+rulers; the property bar, the toolbox and the status bar stay (#4572,
+`app::tests::every_workspace_looks_different`). Each can be changed
+afterwards from Window > Toolbars and Window > Panels.
+
+## Short menus
+
+The long menus keep rarely used rows one step in, so each fits the
+window; no command is removed, and shortcuts, the command search and
+custom toolbars find them as before (#4565,
+`ui::menus::tests::long_menus_group_their_rows_into_submenus`):
+
+- File > Export holds Export, Export with Options, Export Presets, Send
+  To and Export as PDF.
+- View > View Quality holds Wireframe, Normal, Smooth Edges, Pixels and
+  the switch between wireframe and smooth edges.
+- Object > Effects holds Copy Effect, Clone Effect and Clear Effect;
+  Object > Transparency the three transparency commands; Object >
+  Convert what the selection can be turned into (curves, an ellipse, a
+  bitmap, its outline as an object, guidelines); Object > Fill and
+  Outline the outline offset, the thicker and thinner steps, Edit Fill
+  and Outline Pen; Object > Overprint the three overprint switches.
+- Text > Lists holds Bullets, Add or Remove Bullets and the list
+  levels; Text > Baseline holds Straighten Text and the two baseline
+  alignments; Text > Hyphenation holds Use Hyphenation and Custom
+  Optional Hyphens.
+- Effects > Bitmap Effects holds the seventeen groups of bitmap effects;
+  the effect panels stay on the menu itself.
+
+## Simple interface
+
+Window > Workspace > Simple Interface (also on the Welcome Screen, beside
+the workspaces; off at first, kept in `settings.simple_interface`) shows
+the everyday commands and tools only (#4569). The menu bar leaves out
+the rows listed in `ui::simple::HIDDEN_MENU_ROWS`: GitHub, Print Merge
+and Preflight in File; Paste Special and Step and Repeat in Edit; the
+separations and the pixel and baseline grids in View; Symmetry, Symbol,
+Weave, the knockout groups and the live combining in Object; and other
+specialist rows in every menu (the overprint switches, pixel snapping of
+outlines and the guideline conversions of Object; the mosaic, scatter
+and frame panels of Effects). The toolbox leaves out the tools in
+`ui::simple::HIDDEN_TOOLS`, such as the smear, twirl, mesh fill and
+3-point tools; a flyout keeps its other tools. Nothing is removed:
+shortcuts, the command search, toolbars and scripts still run every
+command, and turning the switch off brings every row and tool back. It
+works with any workspace
+(`ui::simple::tests::the_simple_interface_leaves_out_rows_and_tools`,
+`ui::simple::tests::the_simple_lists_name_real_rows_and_tools`).
+
 ## Touch
 
 For touch screens: the interface (bars, buttons, panels, menus and text)
@@ -56,9 +121,7 @@ nothing ends outside the screen).
 ## Kept across restarts
 
 Everything below is part of the preferences (`settings.json` in the
-configuration folder, or the browser's local storage under
-`tracedraw.settings`, which belongs to that browser on that computer)
-and comes back when TraceDraw starts again: every page of Options, where
+configuration folder) and comes back when CD Draw starts again: every page of Options, where
 each bar sits (`bars`), which bars show (`shown_bars`: standard toolbar,
 property bar, toolbox, status bar, panels, rulers, Text, Zoom and
 Transform toolbars), the tool each toolbox group shows, hidden flyouts,
@@ -75,6 +138,12 @@ pixel and baseline grids, objects that will not print, proof colours,
 overprints, the view mode) and the dockers' own choices (`panels`: the
 Color docker's model and views, Align To, Use Outline, Distribute To).
 
+The preferences are saved whenever they change, looked at once a second
+(so a change lasts even when CD Draw does not close normally), on
+Options' OK, and
+when CD Draw closes; not while Options is open, whose Cancel puts them
+back. Values out of range in a file edited by hand are brought into
+range, and names CD Draw does not know fall back to the defaults.
 The preferences are saved whenever they change, written at most once a
 second (so a change lasts even when TraceDraw does not close normally,
 and in the browser, where closing the tab saves nothing), on Options' OK,
@@ -108,12 +177,68 @@ front collapses the docker area to the column. The docker's close button (x) and
 forward; with none left the docker area closes. Collapse (the two
 triangles) only folds the area. A docker opened from a menu or its
 shortcut joins the column; Help > Hints opens Hints and, ticked, closes
-it. The column is kept when TraceDraw closes, so a docker closed stays
+it. The column is kept when CD Draw closes, so a docker closed stays
 closed the next time.
 Checks: `app::tests::a_closed_docker_stays_closed_the_next_time`.
 
 ## Properties docker
 
+Laid out after the owner's reference video (`ui/properties_docker.rs`).
+
+- A row of section buttons stays above what scrolls: the outline pen,
+  the fill bucket, the transparency checker, then the selected object's
+  own (QR code first, Rectangle, "fx", Character, Summary "i"). A button
+  opens its section, scrolls smoothly to it and stays lit. At the right:
+  make the selection's outline and fill the default for new objects (a
+  tray with an arrow), and Show only the section picked (a page with a
+  crossed eye).
+- Each section has a "^ Title" header (bold, no bar); a click closes it
+  ("v") or opens it. Closed sections are kept in the preferences
+  (`properties_closed`). F11 and the status bar's fill and outline go to
+  their section.
+- Measured on the owner's reference (dark theme): the docker's
+  background grey 38, its title bold; the section buttons 24 points, 8
+  apart, 3 points from the docker's edge, the outline, fill and
+  transparency ones drawn from the owner's SVG files
+  (`assets/icons/properties/`, `ui/prop_icons.rs`), the one in use on a
+  blue (#1C4670) rounded square. Section titles bold 12 points, text 12
+  points in grey #CACED4. Bodies start 6 points from the edge, rows 23
+  points tall and 9 apart; lists filled grey 60 with round corners and no
+  frame, a box typed in (the width) on the docker's grey with a grey line;
+  lists end in a thin "v"; lines between groups grey.
+- Outline: the colour (a list's frame with the swatch; no outline shows
+  a crossed white swatch), the width box with its list (None, Hairline,
+  0.1 to 10 mm), shown as "0,2 mm" (the language's decimal sign, the
+  unit after it, no spin arrows), and the unit by name, the line style list drawn as lines
+  with "..." for Edit Line Style, three dash fittings (as they come,
+  fitted to corners and ends, set in Edit Line Style; greyed for a solid
+  line). A small arrow (closed at first) hides or shows the lower rows, their labels
+  right-aligned: Miter limit, Corners, Line caps and Position as
+  pictures. Then Arrowheads (start and end lists, "..." to swap or
+  remove, Share attributes sets both), Variable Outline (a ruler with
+  the width nodes, the picked node's position, sides and total; greyed
+  without nodes; the flame picks the Variable Outline tool) and
+  Calligraphy (stretch in percent, angle, the nib drawn, reset; Behind
+  fill, Scale with object; Overprint outline greyed, it is set when
+  printing). Further outlines follow. With nothing selected the section
+  stops after the arrow: arrowheads, variable outline and calligraphy
+  belong to objects.
+- Fill: the kinds as pictures (a crossed box, a framed square, a
+  gradient, a grid, rings, a mesh) and their settings; with no fill, "The
+  default has no fill." (nothing selected) or "The object has no fill.".
+  Further fills follow.
+- Transparency: the merge mode across the section, the kinds as
+  pictures (none with a red dot, uniform, fountain, pattern, texture),
+  then the amount or the fountain's angle and what it applies to.
+- With nothing selected the Outline, Fill and Transparency sections set
+  what new objects (and the Transparency tool) start with.
+
+The docker keeps the width it has (340 points by default, or what the
+edge was dragged to): selecting an object never widens it, and its
+contents are laid out within it and clipped to it.
+Checks: `ui::properties_docker::tests`,
+`ui::dockers::tests::properties_sections_open_close_and_jump`,
+`ui::dockers::tests::properties_sections_fit_the_default_docker_width`;
 With objects selected: the first one's kind and box, a row of buttons,
 then its sections, in this order: Outline, Fill, Transparency, then
 what the kind has (Rectangle: its corners; a bitmap: its effects; text:
@@ -230,4 +355,4 @@ A file is never trusted:
   wrong shape, when it is imported, then nothing changes and the status
   bar says it is not a workspace file.
 - Given the status bar hidden and the Transform toolbar shown, when
-  TraceDraw starts again, then they are still hidden and shown.
+  CD Draw starts again, then they are still hidden and shown.

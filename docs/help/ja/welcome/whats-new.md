@@ -1,6 +1,6 @@
 # 新機能
 
-TraceDraw の各バージョンでは機能と修正が加わります。このページでは、変更点を
+CD Draw の各バージョンでは機能と修正が加わります。このページでは、変更点を
 知る方法と、最近のバージョンの主な新機能を紹介します。
 
 ## プログラム内で新機能を見る {#in-the-program}
@@ -14,16 +14,13 @@ TraceDraw の各バージョンでは機能と修正が加わります。この�
 - [[menu.help > menu.help.highlight_whats_new]] をオンにすると、このバージョン
   の新しいものがメニューで示されます。新しいコマンドの末尾、そこへ通じる
   サブメニューの矢印の横、新しいコマンドを含むメニューのタイトルの上に小さな
-  点が付きます。コマンドをオフにすると印は消え、TraceDraw を次に起動したとき
+  点が付きます。コマンドをオフにすると印は消え、CD Draw を次に起動したとき
   にはコマンドは再びオフになっています。
-- 各バージョンの変更点の完全な一覧は、プロジェクトの
-  [変更履歴](https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md)
-  にあります。
 
 ## 最近のバージョンの主な新機能 {#highlights}
 
 - **立体化、シャドウ、多数の修正。** [[menu.effects > menu.effects.extrude]] は空間で回転させた立体をその場に保ち、テキストのベベルは折り重ならなくなりました。シャドウはリングの穴を保ち、立体化したオブジェクトからは立体部分と一緒に落ちます。[[menu.edit > menu.edit.select_similar]] はグループの中も調べ、[[menu.bitmaps > menu.bitmaps.convert_to_bitmap]] は画像の重なり順の位置を保ちます。[[menu.view > menu.view.navigator]] は N キーのメニューコマンドになりました。.cdr ファイルは表とともに開き、タイ語のファイル名が正しく表示されます。
-- **CNC ツールパス、エクスポート、選択。** [[menu.tools > menu.tools.tracecut]] は CNC ルーター用の G コードを作成し、ハトメ、指継ぎの箱、折り曲げトレイを描きます。[[menu.file > menu.file.export]] は先にファイルを尋ね、その後で形式のオプションを表示し、[[menu.file > menu.file.export_with_options]] は常にオプションを表示します。[[menu.edit > menu.edit.select_similar]] と [[menu.edit > menu.edit.invert_selection]] で選択を変えられ、[[menu.object > menu.object.insert > menu.object.add_dimensions]] で選択範囲に寸法を付けられます。プロシージャル塗りつぶし、OpenType ボタン、ラオス語のインターフェースも加わりました。
+- **CNC ツールパス、エクスポート、選択。** [[menu.tools > menu.tools.tracecut]] は CNC ルーター用の G コードを作成し、ハトメ、指継ぎの箱、折り曲げトレイを描きます。[[menu.file > menu.file.export_group > menu.file.export]] は先にファイルを尋ね、その後で形式のオプションを表示し、[[menu.file > menu.file.export_group > menu.file.export_with_options]] は常にオプションを表示します。[[menu.edit > menu.edit.select_similar]] と [[menu.edit > menu.edit.invert_selection]] で選択を変えられ、[[menu.object > menu.object.insert > menu.object.add_dimensions]] で選択範囲に寸法を付けられます。プロシージャル塗りつぶし、OpenType ボタン、ラオス語のインターフェースも加わりました。
 - **見開きページとリンクされたテキスト。** [[menu.layout > menu.layout.facing_pages]] でページを見開きで並べて表示し、[[menu.text > menu.text.link_content]] でテキストをリンクして 1 つへの入力をほかにも反映します。複数ページの PDF は読み込むページを尋ね、[[menu.edit > menu.edit.step_and_repeat]] でページをコピーで埋められます。
 - **タッチとスマートフォン。** 標準ツールバーの Shift、Ctrl、Alt ボタンは指のために押されたままになります。Android ではインターフェースがカメラの切り欠きや角の丸みを避けます。iPad の Safari で Apple Pencil が使えます。
 - **ファイル。** .cdr ファイルは重なった曲線の塗りつぶし規則を保ち、タブ位置、段組みのテキスト、全ページ共通のガイドライン、マスターページのオブジェクトを保って開きます。
@@ -36,7 +33,7 @@ TraceDraw の各バージョンでは機能と修正が加わります。この�
   スライダーでサイズを変えられます。[オブジェクトとレイヤーの整理](../objects/objects-and-layers.md#objects-docker)を参照。
 - **お使いの言語でヘルプ。** すべての **?** ボタンと <kbd>F1</kbd> キーで、
   目の前のダイアログボックス、パネル、ツールについてのこのヘルプのページが、
-  TraceDraw に設定された言語で開きます。
+  CD Draw に設定された言語で開きます。
 - **ドキュメントのプロパティ。**
   [[menu.file > menu.file.document_properties]] は図面の言語、タイトル、
   件名、作成者、著作権、タグ、メモ、評価を、図面の内容の完全なレポートと

@@ -332,7 +332,7 @@ mod tests {
     fn the_first_node_is_kept_for_closing_with_auto_add_delete() {
         let mut app = App::headless();
         app.set_tool(Tool::Pen);
-        app.view.zoom = 4.0;
+        app.view.set_zoom(4.0);
         app.settings.curves.pen_auto_add_delete = true;
         app.curve = Some(sample());
         // Pick reach wider than the join reach: the gap between the two

@@ -90,6 +90,9 @@ pub trait RichTip {
 impl RichTip for Response {
     fn rich_tip(self, tip: impl AsRef<str>) -> Response {
         let tip = tip.as_ref().to_string();
+        crate::ui::help_strip::note(&self, &tip);
+        // The control is a command of its own, named by its tip.
+        crate::ui::control_commands::note_tip(&self, &tip);
         #[cfg(test)]
         record(&tip);
         self.on_hover_ui(|ui| show(ui, &tip))
@@ -103,6 +106,11 @@ impl RichTip for Response {
     }
 
     fn rich_tip_with(self, tip: impl FnOnce() -> String) -> Response {
+        if crate::ui::help_strip::is_on() && (self.hovered() || self.has_focus()) {
+            let tip = tip();
+            crate::ui::help_strip::note(&self, &tip);
+            return self.on_hover_ui(|ui| show(ui, &tip));
+        }
         self.on_hover_ui(|ui| show(ui, &tip()))
     }
 
@@ -142,12 +150,16 @@ pub fn named(resp: Response, name: &str) -> Response {
 /// The tip of `key`: its name, and the description kept under
 /// `key_desc` below it.
 pub fn keyed(key: &str) -> String {
-    format!("{}\n{}", tr(key), tr(&format!("{key}_desc")))
+    let name = tr(key);
+    crate::ui::control_commands::named_by(&name, key);
+    format!("{}\n{}", name, tr(&format!("{key}_desc")))
 }
 
 /// A tip named by `title_key` and described by `desc_key`.
 pub fn pair(title_key: &str, desc_key: &str) -> String {
-    format!("{}\n{}", tr(title_key), tr(desc_key))
+    let name = tr(title_key);
+    crate::ui::control_commands::named_by(&name, title_key);
+    format!("{}\n{}", name, tr(desc_key))
 }
 
 /// Draw `add`, then give everything it drew one rich tip: a field with
@@ -167,6 +179,8 @@ pub fn tip_over<R>(ui: &mut Ui, tip: impl AsRef<str>, add: impl FnOnce(&mut Ui) 
 
 /// A rich tip over `rect`, already drawn: see [`tip_over`].
 pub fn cover(ui: &mut Ui, rect: egui::Rect, id: egui::Id, tip: impl AsRef<str>) {
+    // The controls under the tip are a command of their own, by its name.
+    crate::ui::control_commands::note_group(ui, rect, tip.as_ref());
     // The pointer rests on the cover: in `rect`, on this layer (not on a
     // popup over it) and within the clip.
     let over = ui.rect_contains_pointer(rect);

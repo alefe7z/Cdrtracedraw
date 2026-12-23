@@ -35,7 +35,7 @@ cyan square as red, white as dark grey) (#3025,
 `bitmap_file::tests::cmyk_jpegs_of_other_programs_keep_their_inks`,
 squares written by libjpeg through ImageMagick and Pillow).
 
-A picture keeps the colour mode its file stores (Image > Mode and the
+A picture keeps the colour mode its file stores (Image > Color Mode and the
 status bar show it): a 1-bit file (PNG, BMP, TIFF) comes in Black and
 White (1-bit), a grey one (PNG, TIFF, a one-component JPEG) Grayscale,
 one with a palette (PNG, BMP of 4 or 8 bits, GIF, TIFF) Indexed (8-bit);
@@ -109,8 +109,7 @@ since it was last seen is read again on the spot, as Update from Link
 does (`App::watch_linked_bitmaps`; one undo step per change, the status
 bar says "Bitmap updated from its file"). So a save in the outside
 editor shows in the drawing at once. A file seen for the first time is
-only remembered; a file that cannot be read is left alone. The browser
-has no files to watch
+only remembered; a file that cannot be read is left alone
 (`clipboard::linked_watch_tests::a_linked_bitmap_is_read_again_when_its_file_changes`).
 
 ## Size

@@ -453,7 +453,7 @@ fn arrowhead(f: &[(u8, &[u8])], number: usize) -> Arrowhead {
 /// stays above. Our heads are turned round to face backwards at the start,
 /// which also swaps the sides, so the outline is flipped across the line
 /// first.
-fn start_head(head: Arrowhead) -> Arrowhead {
+pub(crate) fn start_head(head: Arrowhead) -> Arrowhead {
     match head {
         Arrowhead::Custom { path, name } => Arrowhead::Custom {
             path: Affine::scale_non_uniform(1.0, -1.0) * path,
@@ -857,6 +857,7 @@ impl Ctx {
                     .and_then(|i| self.fonts.get(i).cloned().flatten())
                     .unwrap_or_else(|| "Arial".into());
                 page.text.undrawn = page.text.undrawn.saturating_sub(1);
+                let mut made: Vec<(Point, String, Shape)> = Vec::new();
                 for (at, text) in lines {
                     let mut shape = Shape::new(
                         doc.ids_mut().shape(),
@@ -890,6 +891,9 @@ impl Ctx {
                             shape.fill = page.text.fill.clone().unwrap_or(Fill::None);
                         }
                     }
+                    made.push((at, text, shape));
+                }
+                for shape in joined_lines(made) {
                     push_shape(page, shape);
                 }
             }
@@ -1200,8 +1204,16 @@ impl Ctx {
     fn read_embedded(&mut self, d: &[u8], page: &mut PageBuild, doc: &mut Document) {
         let mut found = Vec::new();
         walk_chunks(d, 0, d.len(), 0, &mut found);
-        for c in found.iter().filter(|c| c.tag == *b"data") {
-            let image = decode_image(c.data).map(|(w, h, png)| (w, h, png.into()));
+        for (at, c) in found.iter().enumerate().filter(|(_, c)| c.tag == *b"data") {
+            // A `mask` chunk after the pixels, before the next image, holds
+            // the picture's transparency: a hatch drawn in red on a clear
+            // ground is a red picture on black with such a mask.
+            let mask = found[at + 1..]
+                .iter()
+                .take_while(|n| n.tag != *b"data")
+                .find(|n| n.tag == *b"mask")
+                .map(|n| n.data);
+            let image = decode_image(c.data, mask).map(|(w, h, png)| (w, h, png.into()));
             page.images.push(image.clone().ok());
             // Images that fill shapes (patterns) have no placement.
             if let Some(p) = page.pending_image.take() {
@@ -1226,7 +1238,10 @@ impl Ctx {
 /// length (u32 each), and after the header the rows, bottom row first,
 /// in blue, green, red order for 24 bits. A note says why an image is
 /// left out.
-fn decode_image(d: &[u8]) -> std::result::Result<(u32, u32, Vec<u8>), String> {
+fn decode_image(
+    d: &[u8],
+    mask: Option<&[u8]>,
+) -> std::result::Result<(u32, u32, Vec<u8>), String> {
     let unread = || "an image whose pixels could not be read was left out".to_string();
     if d.first() != Some(&2) {
         return Err("an image stored in an unknown way was left out".into());
@@ -1255,19 +1270,55 @@ fn decode_image(d: &[u8]) -> std::result::Result<(u32, u32, Vec<u8>), String> {
     if row < wu * 3 || row.checked_mul(hu).is_none_or(|n| pixels.len() < n) {
         return Err(unread());
     }
+    let alpha = mask.and_then(|m| decode_mask(m, w, h));
     let mut rgba = Vec::with_capacity(wu * hu * 4);
     for y in 0..hu {
         let src = pixels
             .get((hu - 1 - y) * row..)
             .and_then(|r| r.get(..wu * 3))
             .ok_or_else(unread)?;
-        for px in src.chunks_exact(3) {
+        for (x, px) in src.chunks_exact(3).enumerate() {
             if let [b, g, r] = px {
-                rgba.extend_from_slice(&[*r, *g, *b, 255]);
+                let a = alpha.as_ref().map_or(255, |a| a[y * wu + x]);
+                rgba.extend_from_slice(&[*r, *g, *b, a]);
             }
         }
     }
     Ok((w, h, encode_png(w, h, &rgba)))
+}
+
+/// An image's `mask` chunk: a u8 kind (3), a u16 length, then the same
+/// "RI" block as the pixels, 8 bits per pixel, bottom row first: how
+/// opaque each pixel is. The alpha of the `w` x `h` picture, top row
+/// first, or `None` when the mask does not fit the picture.
+fn decode_mask(d: &[u8], w: u32, h: u32) -> Option<Vec<u8>> {
+    if d.first() != Some(&3) {
+        return None;
+    }
+    let ri = d.get(3..)?;
+    if ri.get(0..2) != Some(b"RI".as_slice()) {
+        return None;
+    }
+    let mut c = Cur::at(ri, 10);
+    let header = c.u32()? as usize;
+    let (_model, _one) = (c.u32()?, c.u32()?);
+    let (mw, mh) = (c.u32()?, c.u32()?);
+    let _planes = c.u32()?;
+    let bpp = c.u32()?;
+    let row = c.u32()? as usize;
+    let (wu, hu) = (w as usize, h as usize);
+    if (mw, mh) != (w, h) || bpp != 8 || row < wu {
+        return None;
+    }
+    let pixels = ri.get(header..)?;
+    if row.checked_mul(hu).is_none_or(|n| pixels.len() < n) {
+        return None;
+    }
+    let mut alpha = Vec::with_capacity(wu * hu);
+    for y in 0..hu {
+        alpha.extend_from_slice(pixels.get((hu - 1 - y) * row..)?.get(..wu)?);
+    }
+    Some(alpha)
 }
 
 /// The open layer's shape lists (its own, then one per open group),
@@ -1395,6 +1446,57 @@ fn glyph_run(body: &[u8], unit_mm: f64, size_mm: f64) -> Vec<(Point, String)> {
         .map(|(at, u)| (at, String::from_utf16_lossy(&u)))
         .filter(|(_, t)| !t.trim().is_empty())
         .collect()
+}
+
+/// The lines of one text, each made a text of its own, joined again
+/// where they lie one under the other at the same left edge, an even step
+/// apart, with the same fill and outline (#5002: a block of text copied
+/// from another program came as one text per line). The step becomes the
+/// line spacing; other lines stay texts of their own.
+fn joined_lines(made: Vec<(Point, String, Shape)>) -> Vec<Shape> {
+    let mut out: Vec<Shape> = Vec::new();
+    // The text being joined: its first line's place, the step to the next
+    // line (once known) and the lines joined so far.
+    let mut open: Option<(Point, Option<f64>, usize)> = None;
+    for (at, text, shape) in made {
+        let joins = match (&open, out.last()) {
+            (Some((first, step, n)), Some(last)) => {
+                let down = first.y - at.y;
+                let even = match step {
+                    Some(step) => (down - step * *n as f64).abs() < 0.05,
+                    None => down > 0.05,
+                };
+                (at.x - first.x).abs() < 0.05
+                    && even
+                    && last.fill == shape.fill
+                    && last.stroke == shape.stroke
+            }
+            _ => false,
+        };
+        if !joins {
+            open = Some((at, None, 1));
+            out.push(shape);
+            continue;
+        }
+        let Some((first, step, n)) = open.as_mut() else {
+            continue;
+        };
+        let step = *step.get_or_insert(first.y - at.y);
+        *n += 1;
+        if let Some(Shape {
+            kind: ShapeKind::Text { spans, para, .. },
+            ..
+        }) = out.last_mut()
+        {
+            if let Some(last) = spans.last_mut() {
+                last.text.push('\n');
+                last.text.push_str(&text);
+            }
+            para.leading_pct = step / 25.4 * 72.0;
+            para.leading_unit = tracedraw_core::document::LeadingUnit::Points;
+        }
+    }
+    out
 }
 
 fn layer_name(f: &[(u8, &[u8])]) -> Option<String> {
@@ -2031,6 +2133,54 @@ pub(crate) mod tests {
         assert_eq!(rows.get(6..9), Some([0, 0, 255].as_slice()), "{rows:?}");
     }
 
+    /// The `mask` chunk of an image: 8 bits per pixel, bottom row first.
+    fn mask_chunk(w: u32, h: u32, rows_bottom_first: &[Vec<u8>]) -> Vec<u8> {
+        let row = (w as usize).div_ceil(4) * 4;
+        let mut px = Vec::new();
+        for r in rows_bottom_first {
+            let mut line = r.clone();
+            line.resize(row, 0);
+            px.extend_from_slice(&line);
+        }
+        let mut ri = b"RI".to_vec();
+        ri.extend_from_slice(&((78 + px.len()) as u32).to_le_bytes());
+        ri.extend_from_slice(&[0; 4]);
+        let mut header = vec![78u32, 5, 1, w, h, 1, 8, row as u32, px.len() as u32];
+        header.resize(17, 0);
+        for v in header {
+            ri.extend_from_slice(&v.to_le_bytes());
+        }
+        ri.resize(78, 0);
+        ri.extend_from_slice(&px);
+        let mut data = vec![3u8];
+        data.extend_from_slice(&((ri.len() + 2) as u16).to_le_bytes());
+        data.extend_from_slice(&ri);
+        data
+    }
+
+    #[test]
+    fn an_images_mask_gives_its_transparency() {
+        // Two pixels, blue below and red above; the mask keeps the red and
+        // clears the blue.
+        let embedded = image_data(1, 2, &[vec![[0, 0, 255]], vec![[255, 0, 0]]]);
+        let mut found = Vec::new();
+        walk_chunks(&embedded, 0, embedded.len(), 0, &mut found);
+        let data = found.iter().find(|c| c.tag == *b"data").expect("data").data;
+        let mask = mask_chunk(1, 2, &[vec![0], vec![255]]);
+        let (w, h, png) = decode_image(data, Some(&mask)).expect("image");
+        assert_eq!((w, h), (1, 2));
+        let rows = crate::parse::raw_rows(&png);
+        assert_eq!(rows.get(1..5), Some([255, 0, 0, 255].as_slice()), "{rows:?}");
+        // The cleared pixel keeps no colour worth reading, only its alpha.
+        assert_eq!(rows.get(9), Some(&0), "{rows:?}");
+        // A mask of another size is left out: the picture stays opaque.
+        let wrong = mask_chunk(2, 2, &[vec![0, 0], vec![255, 255]]);
+        let (_, _, png) = decode_image(data, Some(&wrong)).expect("image");
+        let rows = crate::parse::raw_rows(&png);
+        assert_eq!(rows.get(1..5), Some([255, 0, 0, 255].as_slice()), "{rows:?}");
+        assert_eq!(rows.get(6..10), Some([0, 0, 255, 255].as_slice()), "{rows:?}");
+    }
+
     #[test]
     fn what_is_not_read_is_reported() {
         let f = file(&[page(&[
@@ -2114,26 +2264,39 @@ pub(crate) mod tests {
         let (doc, rep) = open_bytes(&f, "t").expect("read");
         assert_eq!(rep.skipped_objects, 1, "{:?}", rep.warnings);
         let s = shapes(&doc);
-        assert_eq!(s.len(), 2);
-        for (shape, text, y) in [(s[0], "Hi", 70.0), (s[1], "Yo", 60.0)] {
-            let ShapeKind::Text { spans, frame, .. } = &shape.kind else {
-                panic!("{:?}", shape.kind);
-            };
-            assert!(frame.is_none());
-            assert_eq!(spans[0].text, text);
-            assert_eq!(spans[0].font_family, "Verdana");
-            assert!(
-                (spans[0].size_pt - 24.0).abs() < 1e-3,
-                "{}",
-                spans[0].size_pt
-            );
-            let at = shape.transform.translation();
-            assert!(
-                (at.x - 40.0).abs() < 1e-9 && (at.y - y).abs() < 1e-9,
-                "{at:?}"
-            );
-            assert_eq!(shape.fill, Fill::Solid(Color::rgb8(255, 0, 0)));
-        }
+        // The two lines, one under the other, make one text whose line
+        // spacing is their step, 10 mm (#5002).
+        assert_eq!(s.len(), 1);
+        let shape = s[0];
+        let ShapeKind::Text {
+            spans, frame, para, ..
+        } = &shape.kind
+        else {
+            panic!("{:?}", shape.kind);
+        };
+        assert!(frame.is_none());
+        assert_eq!(spans[0].text, "Hi\nYo");
+        assert_eq!(spans[0].font_family, "Verdana");
+        assert!(
+            (spans[0].size_pt - 24.0).abs() < 1e-3,
+            "{}",
+            spans[0].size_pt
+        );
+        assert_eq!(
+            para.leading_unit,
+            tracedraw_core::document::LeadingUnit::Points
+        );
+        assert!(
+            (para.leading_pct - 10.0 / 25.4 * 72.0).abs() < 1e-6,
+            "{}",
+            para.leading_pct
+        );
+        let at = shape.transform.translation();
+        assert!(
+            (at.x - 40.0).abs() < 1e-9 && (at.y - 70.0).abs() < 1e-9,
+            "{at:?}"
+        );
+        assert_eq!(shape.fill, Fill::Solid(Color::rgb8(255, 0, 0)));
         assert_eq!(
             font_name(&[(1, arial.as_slice())]).as_deref(),
             Some("Arial")
@@ -2204,6 +2367,75 @@ pub(crate) mod tests {
         assert_eq!(s.len(), 2, "{:?}", rep.warnings);
         assert_eq!(s[0].fill, Fill::Solid(Color::BLACK));
         assert_eq!(s[1].fill, Fill::Solid(Color::rgb8(255, 0, 0)));
+    }
+
+    /// #5002: the lines of a block of text, one under the other at one
+    /// left edge an even step apart, make one text with that line
+    /// spacing; a line elsewhere stays a text of its own.
+    #[test]
+    fn lines_of_one_block_make_one_text() {
+        let mut m = u16s(&[2]);
+        for v in [1.0f64, 0.0, 0.0, 1.0, 0.0, 0.0] {
+            m.extend_from_slice(&v.to_le_bytes());
+        }
+        let mut size = u16s(&[1]);
+        size.extend_from_slice(&84_667u32.to_le_bytes());
+        let mut r = Vec::new();
+        let mut n = 0u16;
+        let mut places: Vec<i32> = Vec::new();
+        let mut units: Vec<u16> = Vec::new();
+        for (t, x, y) in [
+            ("one", 0, 0),
+            ("two", 0, -100_000),
+            ("three", 0, -200_000),
+            ("far", 400_000, -300_000),
+        ] {
+            for (i, u) in t.encode_utf16().enumerate() {
+                units.push(u);
+                places.extend([x + i as i32 * 1000, y]);
+                n += 1;
+            }
+        }
+        r.extend_from_slice(&u16s(&[n]));
+        r.extend_from_slice(&u16s(&units));
+        r.extend_from_slice(&le(&places));
+        let pg = page(&[
+            begin_page(1_000_000, 1_000_000),
+            begin_layer("L", None),
+            instr(20, &[]),
+            instr(21, &[]),
+            instr(72, &[fld(1, &[0]), fld(2, &m)]),
+            instr(85, &[fld(1, &[0]), fld(2, &size)]),
+            instr(65, &[fld(1, &r)]),
+        ]);
+        let f = riff(&[cont(b'4'), pg, tables()].concat());
+        let (doc, rep) = open_bytes(&f, "t").expect("read");
+        let s = shapes(&doc);
+        assert_eq!(s.len(), 2, "{:?}", rep.warnings);
+        let ShapeKind::Text { spans, para, .. } = &s[0].kind else {
+            panic!("not a text: {:?}", s[0].kind);
+        };
+        assert_eq!(
+            tracedraw_core::document::spans_text(spans),
+            "one\ntwo\nthree"
+        );
+        assert_eq!(
+            para.leading_unit,
+            tracedraw_core::document::LeadingUnit::Points
+        );
+        let step_mm = para.leading_pct * 25.4 / 72.0;
+        let first_mm = (s[0].transform * Point::ZERO).y;
+        assert!(step_mm > 0.0, "{step_mm}");
+        let ShapeKind::Text { spans, .. } = &s[1].kind else {
+            panic!("not a text");
+        };
+        assert_eq!(tracedraw_core::document::spans_text(spans), "far");
+        // The far line sits three steps under the first.
+        let far_mm = (s[1].transform * Point::ZERO).y;
+        assert!(
+            ((first_mm - far_mm) - 3.0 * step_mm).abs() < 1e-6,
+            "{first_mm} {far_mm} {step_mm}"
+        );
     }
 
     #[test]

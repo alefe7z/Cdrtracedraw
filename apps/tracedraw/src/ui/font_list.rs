@@ -21,6 +21,38 @@ use tracedraw_text::{FamilyInfo, FontKind};
 
 /// Width of the list.
 const POPUP_W: f32 = 380.0;
+/// The most the list may be widened or lengthened by its corner, points.
+const MAX_GROW: [f32; 2] = [900.0, 1200.0];
+
+/// How much wider and longer than at first the list was dragged (#4791).
+fn grow(app: &App) -> Vec2 {
+    let [w, h] = app.settings.font_list_grow;
+    Vec2::new(w.clamp(0.0, MAX_GROW[0]), h.clamp(0.0, MAX_GROW[1]))
+}
+
+/// How tall the list of families is: as dragged by its corner, but
+/// never taller than the screen leaves the popup beside its field, with
+/// the preview and the corner under it (#5479).
+fn list_height(app: &App, st: &ListState) -> f32 {
+    let wanted = LIST_H + grow(app).y;
+    if st.room > 0.0 {
+        wanted.min((st.room - PREVIEW_H - 48.0).max(120.0))
+    } else {
+        wanted
+    }
+}
+
+/// The first words (at most three, and 40 characters) of the selected
+/// text, for the rows and preview of the font list (#4791).
+pub fn selected_sample(app: &App) -> Option<String> {
+    let text = app
+        .selected_shapes()
+        .iter()
+        .find_map(tracedraw_core::linked_text::text_of)?;
+    let words: Vec<&str> = text.split_whitespace().take(3).collect();
+    let sample: String = words.join(" ").chars().take(40).collect();
+    (!sample.is_empty()).then_some(sample)
+}
 /// Highest the list of families grows.
 const LIST_H: f32 = 300.0;
 /// Width of the filter's choices beside the list (#867).
@@ -37,9 +69,6 @@ pub const RECENT_MAX: usize = 20;
 pub const SAMPLE_SIZES: std::ops::RangeInclusive<f32> = 12.0..=40.0;
 /// The size samples start at.
 pub const DEFAULT_SAMPLE: f32 = 18.0;
-/// How long the pointer rests on a family to download (browser) before it
-/// is fetched for its picture.
-const REST_SECONDS: f64 = 0.4;
 /// Pictures kept before the oldest go.
 const MAX_PICTURES: usize = 1200;
 /// The longest a frame spends reading families for the filter (#867):
@@ -63,18 +92,16 @@ pub enum Show {
     All,
     Installed,
     Drawing,
-    Download,
 }
 
 impl Show {
-    const ALL: [Show; 4] = [Show::All, Show::Installed, Show::Drawing, Show::Download];
+    const ALL: [Show; 3] = [Show::All, Show::Installed, Show::Drawing];
 
     fn key(self) -> &'static str {
         match self {
             Show::All => "font_list.show_all",
             Show::Installed => "font_list.show_installed",
             Show::Drawing => "font_list.show_drawing",
-            Show::Download => "font_list.show_download",
         }
     }
 }
@@ -97,6 +124,7 @@ pub struct FontPreviews {
     /// The folders of the installed font files, read once (#867).
     folders: Option<Vec<std::path::PathBuf>>,
     /// Families to download that were asked for, each once.
+    #[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
     requested: Vec<String>,
 }
 
@@ -207,14 +235,6 @@ impl FontPreviews {
         self.pictures.insert(key, picture.clone());
         picture
     }
-
-    /// Ask for a family to download once.
-    fn request(&mut self, family: &str) {
-        if !self.requested.iter().any(|f| f == family) {
-            self.requested.push(family.to_string());
-            tracedraw_text::fonts().request_family(family);
-        }
-    }
 }
 
 /// The colour of text pictures shown on a white card (the preview, the
@@ -232,29 +252,45 @@ pub fn render_text(
     style: (bool, bool),
     em_px: f32,
 ) -> Option<(egui::ColorImage, f32)> {
-    let fonts = tracedraw_text::fonts();
-    if !fonts.has_family(family) || text.is_empty() || !em_px.is_finite() || em_px <= 0.0 {
-        return None;
-    }
     // At 72 pt the em is an inch: 25.4 mm.
     let mut span = TextSpan::new(text, family, 72.0);
     span.bold = style.0;
     span.italic = style.1;
+    render_span(&span, em_px)
+}
+
+/// [`render_text`] for a span of its own (its OpenType features too,
+/// #5525): the span's text in its font with `em_px` pixels to the em,
+/// whatever its size.
+pub fn render_span(span: &TextSpan, em_px: f32) -> Option<(egui::ColorImage, f32)> {
+    let fonts = tracedraw_text::fonts();
+    if !fonts.has_family(&span.font_family)
+        || span.text.is_empty()
+        || !em_px.is_finite()
+        || em_px <= 0.0
+    {
+        return None;
+    }
+    let mut plain = TextSpan::new(span.text.clone(), span.font_family.clone(), 72.0);
+    plain.bold = span.bold;
+    plain.italic = span.italic;
+    plain.features = span.features.clone();
+    let span = plain;
     let layout = fonts.outline(std::slice::from_ref(&span));
     let line = layout.lines.first()?;
     let scale = f64::from(em_px) / 25.4;
-    let ascent = line.ascent.abs().max(layout.bounds.y1.max(0.0));
-    let descent = line.descent.abs().max((-layout.bounds.y0).max(0.0));
-    let advance = line
-        .edges
-        .last()
-        .copied()
-        .unwrap_or(0.0)
-        .max(layout.bounds.x1);
+    // The ink's own box: the layout's bounds are the logical ones (they
+    // start at the pen, x = 0, and stop at the line's ascent), so a mark
+    // drawn left of its origin or far above the letters was cut off
+    // (#5241).
+    let ink = kurbo::Shape::bounding_box(&layout.path).union(layout.bounds);
+    let ascent = line.ascent.abs().max(ink.y1.max(0.0));
+    let descent = line.descent.abs().max((-ink.y0).max(0.0));
+    let advance = line.edges.last().copied().unwrap_or(0.0).max(ink.x1);
     // Ink left of the pen's start (a vowel sign drawn before the letter
     // it follows in a legacy font, #3906) widens the picture to the left
     // instead of being cut off.
-    let left = (-layout.bounds.x0).max(0.0);
+    let left = (-ink.x0).max(0.0);
     let pad = 1.0;
     let w = (((advance.max(0.0) + left) * scale).ceil() + 2.0 * pad).clamp(1.0, 2048.0) as u32;
     let h = (((ascent + descent) * scale).ceil() + 2.0 * pad).clamp(1.0, 1024.0) as u32;
@@ -313,14 +349,6 @@ fn listed_families(app: &App, show: Show, needed: bool) -> Vec<String> {
                 .cloned()
                 .collect()
         }
-        Show::Download => {
-            let fonts = tracedraw_text::fonts();
-            app.font_families
-                .iter()
-                .filter(|f| !fonts.has_family(f))
-                .cloned()
-                .collect()
-        }
     }
 }
 
@@ -376,6 +404,14 @@ enum Row {
 struct ListState {
     /// What was typed in the field since it took the focus.
     typed: Option<String>,
+    /// The field was given the keyboard back after a family was clicked
+    /// in the list: taking it does not open the list again (#6688).
+    refocused: bool,
+    /// The field took the keyboard on a press: the list opens when the
+    /// button comes up, as the click ends. Opened on the press, the click
+    /// ending on the field counted as one outside the list and closed it
+    /// at once (#6720).
+    open_on_click: bool,
     /// The row the arrow keys moved to.
     highlight: Option<usize>,
     /// The family whose styles show under it.
@@ -400,10 +436,17 @@ struct ListState {
     /// Where the filter button and its choices were drawn last, with
     /// their labels, for tests.
     filter_hits: Vec<(String, Rect)>,
+    /// The selected text's first words, when the rows and the preview
+    /// show it in each font instead of the names (#4791).
+    sample_text: Option<String>,
     /// How tall the list beside the filter's choices was drawn last: the
     /// choices scroll within it, the popup no taller than the list
     /// (#867).
     list_height: f32,
+    /// The most height the popup has on screen, above or below the field
+    /// (0: not known yet): the list is never taller than that, so its
+    /// resize corner and its last rows stay on screen (#5479).
+    room: f32,
 }
 
 /// A font list showing `current`, `width` points wide. Returns what was
@@ -462,6 +505,9 @@ fn font_list_with(
     st.filter_open = app.settings.font_filter_open;
     app.font_previews.refresh();
     let mut pick: Option<FontPick> = None;
+    // The family was taken with Enter (the field then lets the keyboard
+    // go), not clicked in the list.
+    let mut by_enter = false;
 
     // The field and its arrow.
     let mut text = st.typed.clone().unwrap_or_else(|| current.to_string());
@@ -485,6 +531,23 @@ fn font_list_with(
             ]
         })
     });
+    // Not being typed in, a name longer than the box shows from its
+    // start: the box kept the place of its last cursor, at the end, and
+    // showed "ial Black" for Arial Black (#4890).
+    if !ctx.memory(|m| m.has_focus(field_id)) {
+        if let Some(mut state) = egui::TextEdit::load_state(&ctx, field_id) {
+            let at_start = state
+                .cursor
+                .char_range()
+                .is_none_or(|r| r.primary == egui::text::CCursor::new(0) && r.secondary == egui::text::CCursor::new(0));
+            if !at_start {
+                state
+                    .cursor
+                    .set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(0))));
+                state.store(&ctx, field_id);
+            }
+        }
+    }
     let row = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         let field = ui.add(
@@ -514,13 +577,20 @@ fn font_list_with(
     });
     let (field, arrow) = row.inner;
     let anchor = field.rect.union(arrow.rect);
+    {
+        let screen = ctx.content_rect();
+        st.room = (screen.bottom() - anchor.bottom()).max(anchor.top() - screen.top()) - 12.0;
+    }
     // A family that came with the drawing (embedded in the file, not
     // installed) says so in the field while it shows that name (#518).
     if !field.has_focus() && st.typed.is_none() && is_embedded(current) {
         embedded_tag(ui.painter(), field.rect.shrink2(Vec2::new(3.0, 1.0)), true);
     }
     let was_open = egui::Popup::is_id_open(&ctx, popup_id);
-    if field.gained_focus() {
+    if field.gained_focus() && std::mem::take(&mut st.refocused) {
+        // Given back after a click in the list: the name is selected
+        // already and the list stays closed (#6688).
+    } else if field.gained_focus() {
         // Typing replaces the name.
         if let Some(mut state) = egui::TextEdit::load_state(&ctx, field_id) {
             let n = text.chars().count();
@@ -532,8 +602,21 @@ fn font_list_with(
                 )));
             state.store(&ctx, field_id);
         }
-        egui::Popup::open_id(&ctx, popup_id);
-        st.scroll = true;
+        if ctx.input(|i| i.pointer.any_down()) {
+            st.open_on_click = true;
+        } else {
+            egui::Popup::open_id(&ctx, popup_id);
+            st.scroll = true;
+        }
+    }
+    if std::mem::take(&mut st.open_on_click) {
+        if field.clicked() {
+            egui::Popup::open_id(&ctx, popup_id);
+            st.scroll = true;
+        } else if field.has_focus() && ctx.input(|i| i.pointer.any_down()) {
+            // Still held (or dragged to select): open when it comes up.
+            st.open_on_click = true;
+        }
     }
     if field.changed() {
         st.typed = Some(text.clone());
@@ -696,7 +779,8 @@ fn font_list_with(
             .settings
             .font_sample_px
             .clamp(*SAMPLE_SIZES.start(), *SAMPLE_SIZES.end());
-        let page = ((LIST_H / ((sample * 1.35 + 6.0).max(22.0) + 2.0)) as usize).max(1);
+        let page =
+            ((list_height(app, &st) / ((sample * 1.35 + 6.0).max(22.0) + 2.0)) as usize).max(1);
         let to = match (down, up, page_down, page_up, home, end) {
             (true, ..) => Some(st.highlight.map_or(0, |h| (h + 1).min(last))),
             (_, true, ..) => Some(st.highlight.map_or(0, |h| h.saturating_sub(1))),
@@ -713,6 +797,7 @@ fn font_list_with(
         }
         if enter {
             pick = st.highlight.and_then(|h| rows.get(h)).map(row_pick);
+            by_enter = pick.is_some();
         }
         if escape {
             egui::Popup::close_id(&ctx, popup_id);
@@ -721,22 +806,29 @@ fn font_list_with(
         }
     } else if field.lost_focus() && ctx.input(|i| i.key_pressed(Key::Enter)) {
         pick = st.highlight.and_then(|h| rows.get(h)).map(row_pick);
+        by_enter = pick.is_some();
     }
 
     // The list.
     let mut hovered_now: Option<(String, (bool, bool))> = None;
+    st.sample_text = if app.settings.font_list_show_text {
+        selected_sample(app)
+    } else {
+        None
+    };
+    let list_w = POPUP_W + grow(app).x;
     let shown = egui::Popup::new(popup_id, ctx.clone(), anchor, ui.layer_id())
         .open_memory(None)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .width(if st.filter_open {
-            POPUP_W + FILTER_W + 8.0
+            list_w + FILTER_W + 8.0
         } else {
-            POPUP_W
+            list_w
         })
         .show(|ui| {
             ui.horizontal_top(|ui| {
                 let list = ui.vertical(|ui| {
-                    ui.set_width(POPUP_W);
+                    ui.set_width(list_w);
                     list_body(
                         app,
                         ui,
@@ -787,11 +879,33 @@ fn font_list_with(
         egui::Popup::close_id(&ctx, popup_id);
         st.typed = None;
         st.expanded = None;
-        field.surrender_focus();
+        if by_enter {
+            field.surrender_focus();
+        } else {
+            // A family clicked in the list: the field keeps the keyboard,
+            // its name selected, so Down and Up go on to the next family
+            // as before the click; they nudged the selected text (#6688).
+            st.refocused = !field.has_focus();
+            ctx.memory_mut(|m| m.request_focus(field_id));
+            let mut state = egui::TextEdit::load_state(&ctx, field_id).unwrap_or_default();
+            state
+                .cursor
+                .set_char_range(Some(egui::text::CCursorRange::two(
+                    egui::text::CCursor::new(0),
+                    egui::text::CCursor::new(p.family.chars().count()),
+                )));
+            state.store(&ctx, field_id);
+        }
     }
     app.settings.font_filter_open = st.filter_open;
     ctx.data_mut(|d| d.insert_temp(id, st));
     (pick, live)
+}
+
+/// Who owns a font preview: the list `id_salt` in this place of the
+/// window, so two bars showing the same list never end each other's.
+fn list_owner(ui: &Ui, id_salt: &str) -> String {
+    format!("{id_salt}#{:?}", ui.make_persistent_id(("font_list", id_salt)))
 }
 
 /// A font list for the text settings (`app.text_font`, bold and
@@ -804,8 +918,11 @@ pub fn text_font_list(app: &mut App, ui: &mut Ui, id_salt: &str, width: f32) -> 
     let wheel = app.has_text_target() || id_salt == "options_default_font";
     let (pick, live) = font_list_with(app, ui, id_salt, &current, width, wheel);
     // Only the lists that set the text's font preview it; the one that
-    // owns the preview ends it when it closes.
-    let owner = id_salt.to_string();
+    // owns the preview ends it when it closes. The owner is this list
+    // where it stands: the property bar and the Text toolbar both show
+    // "propbar_font", and the closed one ended the open one's preview at
+    // every frame, so the text flickered between the two fonts (#5166).
+    let owner = list_owner(ui, id_salt);
     // The default font in Options is a setting, not the selection's.
     let live = live.filter(|_| id_salt != "options_default_font");
     if pick.is_some() {
@@ -848,6 +965,7 @@ pub fn text_font_list(app: &mut App, ui: &mut Ui, id_salt: &str, width: f32) -> 
 
 /// The font of new text (Options > Text > Display): it changes the
 /// default only, never the text selected (#449).
+#[allow(dead_code)] // 0.53, not used by CD Draw's screens yet
 pub fn default_font_list(app: &mut App, ui: &mut Ui, id_salt: &str, width: f32) {
     let current = app.text_default_font.clone();
     let (pick, _) = font_list_live(app, ui, id_salt, &current, width);
@@ -962,14 +1080,19 @@ fn list_body(
         };
         ui.label(egui::RichText::new(tr(why)).color(Tokens::text_dim()));
     }
+    let list_h = list_height(app, st);
+    // Beside the filter's choices the list keeps its height: a filter
+    // that leaves few fonts shrank it, and the choices beside it with it,
+    // to a sliver (#5479).
     let mut scroll = egui::ScrollArea::vertical()
         .id_salt(ui.id().with("families"))
-        .max_height(LIST_H)
-        .auto_shrink([false, true]);
+        .max_height(list_h)
+        .min_scrolled_height(if st.filter_open { list_h } else { 0.0 })
+        .auto_shrink([false, !st.filter_open]);
     if st.scroll {
         if let Some(h) = st.highlight {
             let y =
-                (h as f32 * (row_h + ui.spacing().item_spacing.y) - LIST_H / 2.0 + row_h).max(0.0);
+                (h as f32 * (row_h + ui.spacing().item_spacing.y) - list_h / 2.0 + row_h).max(0.0);
             scroll = scroll.vertical_scroll_offset(y);
         }
         st.scroll = false;
@@ -1033,6 +1156,9 @@ fn list_body(
                 .color(Tokens::text_dim()),
         );
     });
+    // The selected text in each font instead of the names (#4791).
+    ui.checkbox(&mut app.settings.font_list_show_text, tr("font_list.show_text"))
+        .rich_tip(crate::ui::tips::keyed("font_list.show_text"));
 
     // The preview of the family under the pointer (else the one in use).
     let keyed = st.highlight.and_then(|h| rows.get(h)).map(|r| match r {
@@ -1050,27 +1176,9 @@ fn list_body(
         .or_else(|| st.hovered.clone())
         .or(keyed)
         .unwrap_or_else(|| (current.to_string(), (false, false)));
-    preview(app, ui, &family, style, ppp);
-
-    // A family to download under the pointer for a moment is fetched.
-    let now = ctx.input(|i| i.time);
-    match hovered_now.as_ref().map(|(f, _)| f.clone()) {
-        Some(f) if !tracedraw_text::fonts().has_family(&f) => {
-            let since = match &st.rest {
-                Some((g, t)) if *g == f => *t,
-                _ => {
-                    st.rest = Some((f.clone(), now));
-                    now
-                }
-            };
-            if now - since >= REST_SECONDS {
-                app.font_previews.request(&f);
-            } else {
-                ctx.request_repaint_after(std::time::Duration::from_millis(120));
-            }
-        }
-        _ => st.rest = None,
-    }
+    let text = st.sample_text.clone().or_else(|| selected_sample(app));
+    preview(app, ui, &family, style, ppp, text.as_deref());
+    resize_grip(app, ui);
 }
 
 /// The i18n key of a style the filter offers.
@@ -1543,9 +1651,13 @@ fn draw_row(
     // The name in its own font; symbol fonts, families to download and
     // names it cannot draw in the interface font.
     let own = !info.as_ref().is_some_and(|i| i.symbol);
+    let drawn = match (row, st.sample_text.as_deref()) {
+        (Row::Family(_), Some(t)) => t,
+        _ => label,
+    };
     let picture = if own {
         app.font_previews
-            .picture(&ctx, family, label, style, sample * ppp)
+            .picture(&ctx, family, drawn, style, sample * ppp)
     } else {
         None
     };
@@ -1667,9 +1779,48 @@ fn kind_icon(painter: &egui::Painter, r: Rect, info: Option<&FamilyInfo>) -> Str
     tip
 }
 
+/// The corner under the list that widens and lengthens it (#4791); the
+/// size is kept for the next time.
+fn resize_grip(app: &mut App, ui: &mut Ui) {
+    let size = Vec2::splat(14.0);
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), size.y), Sense::hover());
+    let corner = Rect::from_min_size(rect.right_bottom() - size, size);
+    let resp = ui
+        .interact(corner, resp.id.with("grip"), Sense::drag())
+        .on_hover_cursor(egui::CursorIcon::ResizeNwSe)
+        .rich_tip(crate::ui::tips::keyed("font_list.resize"));
+    let c = if resp.hovered() || resp.dragged() {
+        Tokens::text()
+    } else {
+        Tokens::icon()
+    };
+    let p = ui.painter();
+    for k in [4.0, 8.0, 12.0] {
+        p.line_segment(
+            [corner.right_bottom() - Vec2::new(k, 1.0), corner.right_bottom() - Vec2::new(1.0, k)],
+            egui::Stroke::new(1.0, c),
+        );
+    }
+    if resp.dragged() {
+        let d = resp.drag_delta();
+        let g = grow(app) + d;
+        app.settings.font_list_grow = [g.x.clamp(0.0, MAX_GROW[0]), g.y.clamp(0.0, MAX_GROW[1])];
+    }
+    if resp.double_clicked() {
+        app.settings.font_list_grow = [0.0, 0.0];
+    }
+}
+
 /// The preview: the sample in the family (and style) between its top,
 /// baseline and bottom lines, and its name under it.
-fn preview(app: &mut App, ui: &mut Ui, family: &str, style: (bool, bool), ppp: f32) {
+fn preview(
+    app: &mut App,
+    ui: &mut Ui,
+    family: &str,
+    style: (bool, bool),
+    ppp: f32,
+    text: Option<&str>,
+) {
     let ctx = ui.ctx().clone();
     let (rect, _) =
         ui.allocate_exact_size(Vec2::new(ui.available_width(), PREVIEW_H), Sense::hover());
@@ -1688,7 +1839,7 @@ fn preview(app: &mut App, ui: &mut Ui, family: &str, style: (bool, bool), ppp: f
     let guide = egui::Stroke::new(1.0, Color32::from_rgb(0x9C, 0xC8, 0xF0));
     match app
         .font_previews
-        .picture(&ctx, family, SAMPLE, style, SAMPLE_PX * ppp)
+        .picture(&ctx, family, text.unwrap_or(SAMPLE), style, SAMPLE_PX * ppp)
     {
         Some(p) => {
             let size = p.texture.size_vec2() / ppp;
@@ -1766,6 +1917,22 @@ mod tests {
         assert_eq!(matching(&all, Some("  "), "Arial"), all);
     }
 
+    /// #5479: a list dragged long never runs off the screen, so its
+    /// corner can still be reached.
+    #[test]
+    fn a_long_list_fits_the_screen() {
+        let mut app = App::headless();
+        app.settings.font_list_grow = [0.0, 1200.0];
+        let mut st = ListState::default();
+        assert_eq!(list_height(&app, &st), LIST_H + 1200.0, "room not known");
+        st.room = 700.0;
+        let h = list_height(&app, &st);
+        assert!(h + PREVIEW_H + 48.0 <= 700.0 && h >= 120.0, "{h}");
+        // Room for it all: as dragged.
+        app.settings.font_list_grow = [0.0, 50.0];
+        assert_eq!(list_height(&app, &st), LIST_H + 50.0);
+    }
+
     /// A closed list on a bar clones no family name a frame; open, typed
     /// in, just left with Enter or turned with the wheel it holds them
     /// all (#616, #665).
@@ -1828,6 +1995,28 @@ mod tests {
         // be a lie), and so does no text.
         assert!(render_text("No Such Family 12345", "Abc", (false, false), 24.0).is_none());
         assert!(render_text(&family, "", (false, false), 24.0).is_none());
+    }
+
+    /// A glyph drawn left of its origin (a mark with no advance, as legacy
+    /// script fonts have) or far above the letters shows whole in its
+    /// picture, as much ink as the same glyph drawn where it belongs
+    /// (#5241). The two test fonts are the same but for that: in
+    /// TestLeftMark "B" sits left of its origin and "C" high above.
+    #[test]
+    fn a_glyph_beside_or_above_its_origin_is_drawn_whole() {
+        let _ = tracedraw_text::fonts().add_fonts(vec![
+            include_bytes!("../../../../crates/text/testdata/TestSymbol.ttf").to_vec(),
+            include_bytes!("../../../../crates/text/testdata/TestLeftMark.ttf").to_vec(),
+        ]);
+        let ink = |family: &str, t: &str| -> f32 {
+            let (image, _) = render_text(family, t, (false, false), 40.0).expect("drawn");
+            image.pixels.iter().map(|p| f32::from(p.a())).sum::<f32>()
+        };
+        for t in ["B", "C"] {
+            let (moved, home) = (ink("TestLeftMark", t), ink("TestSymbol", t));
+            assert!(home > 1000.0, "{t}: {home}");
+            assert!((moved - home).abs() / home < 0.05, "{t}: {moved} vs {home}");
+        }
     }
 
     /// The names in the list are drawn in the theme's text colour, light
@@ -2363,6 +2552,172 @@ mod live_tests {
         );
     }
 
+    /// #6720: a click on the font name field opens the list and it stays
+    /// open; it showed for a moment and closed, the click that opened it
+    /// counted as a click outside it.
+    #[test]
+    fn a_click_on_the_font_field_keeps_the_list_open() {
+        let mut app = App::headless();
+        let ctx = crate::theme::ui_context();
+        let current = app.text_font.clone();
+        let base = egui::Id::new("font_bar").with(("font_list", "field_click"));
+        let popup = base.with("popup");
+        let t = std::cell::Cell::new(0.0);
+        let run = |app: &mut App, events: Vec<egui::Event>| {
+            let mut events = Some(events);
+            for _ in 0..4 {
+                t.set(t.get() + 0.1);
+                let mut out = ctx.run_ui(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(800.0, 700.0),
+                        )),
+                        events: events.take().unwrap_or_default(),
+                        time: Some(t.get()),
+                        ..Default::default()
+                    },
+                    |ui| {
+                        crate::ui::keynav::frame(ui.ctx(), false);
+                        egui::Area::new(egui::Id::new("font_bar"))
+                            .fixed_pos(egui::pos2(100.0, 100.0))
+                            .show(ui.ctx(), |ui| {
+                                let _ = font_list_live(app, ui, "field_click", &current, 180.0);
+                            });
+                        crate::ui::keynav::end_frame(ui.ctx());
+                    },
+                );
+                out.textures_delta.clear();
+            }
+        };
+        run(&mut app, Vec::new());
+        let field = ctx
+            .viewport(|v| {
+                v.this_pass
+                    .widgets
+                    .get(base.with("field"))
+                    .map(|w| w.rect.center())
+            })
+            .expect("the field");
+        let button = |pressed| egui::Event::PointerButton {
+            pos: field,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        run(&mut app, vec![egui::Event::PointerMoved(field), button(true)]);
+        run(&mut app, vec![button(false)]);
+        assert!(egui::Popup::is_id_open(&ctx, popup), "the list stays open");
+        assert_eq!(ctx.memory(|m| m.focused()), Some(base.with("field")));
+        run(&mut app, Vec::new());
+        assert!(egui::Popup::is_id_open(&ctx, popup), "still open a moment later");
+    }
+
+    /// #6688: a family clicked in the list leaves the keyboard in the
+    /// field, its name selected, so Down goes on to the next family; the
+    /// field let it go and the arrows nudged the selected text instead.
+    #[test]
+    fn a_family_clicked_in_the_list_keeps_the_arrows_in_the_field() {
+        let mut app = App::headless();
+        let ctx = crate::theme::ui_context();
+        let current = std::cell::RefCell::new(app.text_font.clone());
+        let base = egui::Id::new("font_bar").with(("font_list", "click_keys"));
+        let popup = base.with("popup");
+        let t = std::cell::Cell::new(0.0);
+        let run = |app: &mut App, events: Vec<egui::Event>| -> Option<FontPick> {
+            let mut picked = None;
+            let mut events = Some(events);
+            for _ in 0..4 {
+                t.set(t.get() + 0.1);
+                let mut out = ctx.run_ui(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(800.0, 700.0),
+                        )),
+                        events: events.take().unwrap_or_default(),
+                        time: Some(t.get()),
+                        ..Default::default()
+                    },
+                    |ui| {
+                        crate::ui::keynav::frame(ui.ctx(), false);
+                        egui::Area::new(egui::Id::new("font_bar"))
+                            .fixed_pos(egui::pos2(100.0, 100.0))
+                            .show(ui.ctx(), |ui| {
+                                let cur = current.borrow().clone();
+                                let (p, _) = font_list_live(app, ui, "click_keys", &cur, 180.0);
+                                if let Some(p) = &p {
+                                    *current.borrow_mut() = p.family.clone();
+                                }
+                                picked = picked.take().or(p);
+                            });
+                        crate::ui::keynav::end_frame(ui.ctx());
+                    },
+                );
+                out.textures_delta.clear();
+            }
+            picked
+        };
+        let click = |app: &mut App, at: egui::Pos2| -> Option<FontPick> {
+            let button = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            let a = run(app, vec![egui::Event::PointerMoved(at), button(true)]);
+            let b = run(app, vec![button(false), egui::Event::PointerGone]);
+            a.or(b)
+        };
+        run(&mut app, Vec::new());
+        let families = matching(&listed_families(&app, Show::All, true), None, &current.borrow());
+        assert!(families.len() >= 3, "{families:?}");
+        let arrow = ctx
+            .viewport(|v| {
+                v.this_pass
+                    .widgets
+                    .get_layer(egui::LayerId::new(egui::Order::Middle, egui::Id::new("font_bar")))
+                    .find(|w| {
+                        (w.rect.width() - 18.0).abs() < 0.5
+                            && w.sense.senses_click()
+                            && !w.sense.senses_drag()
+                    })
+                    .map(|w| w.rect.center())
+            })
+            .expect("the arrow");
+        assert_eq!(click(&mut app, arrow), None);
+        assert!(egui::Popup::is_id_open(&ctx, popup));
+        // A wide row of the list, well inside it.
+        let rows: Vec<egui::Rect> = ctx.viewport(|v| {
+            v.this_pass
+                .widgets
+                .get_layer(egui::LayerId::new(egui::Order::Foreground, popup))
+                .filter(|w| w.sense.senses_click() && w.rect.width() > 250.0)
+                .map(|w| w.rect)
+                .collect()
+        });
+        let row = rows.get(rows.len() / 2).copied().expect("rows of the list");
+        let picked = click(&mut app, row.center()).expect("a family clicked");
+        assert!(!egui::Popup::is_id_open(&ctx, popup), "the list closes");
+        assert_eq!(ctx.memory(|m| m.focused()), Some(base.with("field")));
+        // Down: the family after the one clicked, the list still closed.
+        let next = run(
+            &mut app,
+            vec![egui::Event::Key {
+                key: Key::ArrowDown,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        )
+        .expect("Down steps on to the next family");
+        let at = families.iter().position(|f| *f == picked.family).expect("listed");
+        assert_eq!(next.family, families[(at + 1).min(families.len() - 1)]);
+        assert!(!egui::Popup::is_id_open(&ctx, popup));
+        assert_eq!(ctx.memory(|m| m.focused()), Some(base.with("field")));
+    }
+
     /// Selecting a text shows its font and size, but the font and size of
     /// new text (Options > Text > Display) stay as set, can be changed
     /// with the text selected, and are what is kept for the next session
@@ -2739,5 +3094,61 @@ mod live_tests {
         app.preview_text("propbar_font", Some(LiveText::Font(pick)));
         assert!(app.live_font.is_none());
         assert_eq!(text_of(&app, id).0, font);
+    }
+
+    /// The property bar and the Text toolbar both show the font list: the
+    /// closed one leaves the preview of the open one alone, where it ended
+    /// it at every frame and the text flickered between the fonts (#5166).
+    #[test]
+    fn a_closed_font_list_leaves_the_open_ones_preview() {
+        let mut app = App::headless();
+        app.start_text(Point::new(20.0, 50.0), None);
+        app.text_insert("Preview");
+        app.finish_text();
+        let id = *app.selection.first().expect("text");
+        app.select(vec![id]);
+        let ctx = crate::theme::ui_context();
+        let mut owners = Vec::new();
+        let mut frame = |app: &mut App, bars: &[(&str, f32)], owners: &mut Vec<String>| {
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(800.0, 600.0),
+                    )),
+                    ..Default::default()
+                },
+                |ui| {
+                    for (bar, y) in bars {
+                        egui::Area::new(egui::Id::new(bar))
+                            .fixed_pos(egui::pos2(10.0, *y))
+                            .show(ui.ctx(), |ui| {
+                                owners.push(list_owner(ui, "propbar_font"));
+                                text_font_list(app, ui, "propbar_font", 180.0);
+                            });
+                    }
+                },
+            );
+            out.textures_delta.clear();
+        };
+        let both = [("property_bar", 10.0), ("text_toolbar", 60.0)];
+        frame(&mut app, &both, &mut owners);
+        assert_eq!(owners.len(), 2);
+        assert_ne!(owners[0], owners[1], "each bar's list owns its preview");
+        // The property bar's list points at a family.
+        let pick = FontPick {
+            family: "Preview Family".into(),
+            style: None,
+        };
+        app.preview_text(&owners[0], Some(LiveText::Font(pick)));
+        assert_eq!(text_of(&app, id).0, "Preview Family");
+        // A frame of the Text toolbar, whose list stays closed: the
+        // preview is still there.
+        let mut ignored = Vec::new();
+        frame(&mut app, &both[1..], &mut ignored);
+        assert_eq!(text_of(&app, id).0, "Preview Family");
+        // The property bar's own list, closed, ends it.
+        frame(&mut app, &both[..1], &mut ignored);
+        assert!(app.live_font.is_none());
     }
 }

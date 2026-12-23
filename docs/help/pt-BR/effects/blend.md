@@ -99,5 +99,5 @@ Uma mistura salva como `.cdr` (versão 9 ou posterior) continua sendo uma mistur
 guarda os dois objetos e o registro da mistura entre eles, então o programa
 que abre o arquivo mostra os passos e deixa mudar a mistura. Os passos, o
 espaçamento e os dois objetos vão para o arquivo; aceleração, rotação, um caminho e a
-direção da cor voltam no TraceDraw (versão 14 ou posterior); outros programas começam
+direção da cor voltam no CD Draw (versão 14 ou posterior); outros programas começam
 com os seus padrões.

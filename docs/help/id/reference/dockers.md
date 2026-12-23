@@ -22,7 +22,6 @@ panel dan halaman yang menjelaskannya.
 | [[docker.color_styles]] |  | [→](../color/color-styles.md) |
 | [[docker.object_styles]] |  | [→](../templates-styles/object-styles.md) |
 | [[docker.find_replace]] | <kbd>Ctrl+F</kbd> | [→](../objects/find-replace.md) |
-| [[docker.ai_generate]] |  | [→](../customize/ai.md#generate) |
 | [[docker.export]] |  | [→](../web-graphics/export-docker.md) |
 | [[docker.comments]] |  | [→](../objects/comments.md) |
 | [[docker.scripts]] |  | [→](../customize/scripts.md) |
@@ -56,6 +55,6 @@ panel dan halaman yang menjelaskannya.
   melipat panel.
 - Tombol tutup di bilah judul panel mengeluarkannya dari tab; tombol ciutkan
   melipat area panel.
-- Panel yang Anda biarkan terbuka kembali saat TraceDraw dimulai lagi.
+- Panel yang Anda biarkan terbuka kembali saat CD Draw dimulai lagi.
 - Pintasan panel bersifat bolak-balik: menekannya saat panelnya di depan
   menyembunyikan panel.
