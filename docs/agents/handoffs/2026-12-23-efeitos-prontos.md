@@ -2,7 +2,7 @@
 
 ## 1. Metadados
 
-- **Status:** EM VERIFICAÇÃO
+- **Status:** CONCLUÍDO
 - **Objetivo:** galeria de efeitos prontos, como os filtros do Inkscape.
 - **Branch:** `claude/dazzling-gauss-f5ilgt`
 
@@ -24,9 +24,12 @@
 
 - `ready_effects` 3 ok; as 90 miniaturas conferidas numa folha única.
 - Na tela (Xvfb, pt-BR): galeria aberta e efeito aplicado, os dois por atalho.
+- `cargo test -p tracedraw --lib` (completa, com a fusão do outro agente): 5351 ok, 0 falhas, 90 ignorados. A primeira rodada abortou por estouro de pilha em `pick_drag_tests`: o estado novo aumentou `App`. Corrigido com `Box` em `ready_gallery` e `effect_picker`.
+- `tracedraw-cdr`: 545 ok.
 
 ## 5. Riscos, Pendências e Próxima Ação
 
+- **Pilha:** a folga dos testes é menor que 17 KB dos 2 MB. Todo campo novo de `App` deve ir em `Box`.
 - Não testado no Windows. Textos novos em inglês em 22 idiomas (`# mt`).
 - Em objeto sem preenchimento, a maioria só aparece no contorno.
 - Em `builtin_looks.rs` (anterior a este trabalho), o relevo usa intensidade 0,6 a 0,8, mas a escala é de 0 a 100; quase não aparece. Não alterado.

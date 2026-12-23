@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `0ef88bcea Merge branch 'claude/dazzling-gauss-f5ilgt' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt`
-- Commits on the branch: 3330
+- Last commit before this one: `74fedb10c Box the gallery and effect picker state: App stays within the test stack`
+- Commits on the branch: 3331
 
 ## Last 20 commits
 
+- `74fedb10c` 2026-12-23 14:30 Claude: Box the gallery and effect picker state: App stays within the test stack
 - `0ef88bcea` 2026-12-23 14:19 Claude: Merge branch 'claude/dazzling-gauss-f5ilgt' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `b787e6685` 2026-12-23 14:19 Claude: Ready Effects: a gallery of 90 editable looks
 - `9f9677be1` 2026-12-23 10:40 Alux7: Handoff: RecordTransparency Clippy fix verified, PR #2 test job green
@@ -27,13 +28,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `9393129a1` 2026-12-23 09:13 Claude: Object > Remove Fill Color and Remove Outline Color as commands
 - `39ffae055` 2026-12-23 09:00 Claude: Claim: commands to remove fill and outline colour
 - `bb52b0e0d` 2026-12-22 21:48 TraceDraw Maintainers: Repeat does the Transformations panel's Apply again
-- `6d41eea71` 2026-12-22 21:43 TraceDraw Maintainers: Edit a clip frame's contents while editing a symbol
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
 - `docs/agents/handoffs/README.md` (4)
+- `docs/agents/CONTEXT.md` (4)
 - `apps/tracedraw/src/ui/menus.rs` (4)
+- `apps/tracedraw/src/app.rs` (4)
 - `apps/tracedraw/lang/zh-TW.toml` (4)
 - `apps/tracedraw/lang/zh-CN.toml` (4)
 - `apps/tracedraw/lang/vi.toml` (4)
@@ -60,15 +61,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/ar.toml` (4)
 - `docs/features.md` (3)
 - `docs/agents/handoffs/2026-12-23-funcoes-do-inkscape.md` (3)
-- `apps/tracedraw/src/lib.rs` (3)
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Claude | Inkscape functions, stage 2: Ready Effects gallery (`ready_effects.rs`, `ui/ready_gallery.rs`, Effects menu) | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
+None.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/app.rs
+    M  docs/agents/CONTEXT.md
+    M  docs/agents/handoffs/2026-12-23-efeitos-prontos.md
     ?? docs/agents/STATUS.md.tmp
