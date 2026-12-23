@@ -101,7 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Claude | Inkscape functions, stage 2: turning and mirroring the view of the page (`view.rs`, canvas drawing and pointer, rulers, View menu) | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
+| Claude | Inkscape functions, stage 2: Ready Effects gallery (`ready_effects.rs`, `ui/ready_gallery.rs`, Effects menu) | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
 
 ## Notes for other agents
 

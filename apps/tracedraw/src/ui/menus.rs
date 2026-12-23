@@ -3187,6 +3187,9 @@ mod tests {
                         .iter()
                         .all(|l| l.shapes.is_empty())
                         || app.show_welcome
+                        // Each ready effect on a fresh drawing: piled on
+                        // the same objects, 90 of them took ever longer.
+                        || key.starts_with("menu.ready.")
                     {
                         app = mixed_app();
                     }
@@ -5349,6 +5352,25 @@ fn effects_menu(app: &mut App, ui: &mut Ui) {
                     if item_described(ui, op.key(), "", has) {
                         app.open_path_fx(op);
                     }
+                }
+            });
+        });
+        sub(ui, "menu.ready.menu", |ui| {
+            access::without(|| {
+                if check(ui, "menu.ready.gallery", "", app.ready_gallery.open) {
+                    app.ready_gallery.open = !app.ready_gallery.open;
+                }
+                sep(ui);
+                for (group, list) in crate::ready_effects::GROUPS {
+                    sub(ui, group, |ui| {
+                        access::without(|| {
+                            for r in *list {
+                                if item(ui, r.key, "", has) {
+                                    app.apply_ready_effect(r);
+                                }
+                            }
+                        });
+                    });
                 }
             });
         });

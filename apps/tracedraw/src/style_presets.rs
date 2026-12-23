@@ -166,7 +166,12 @@ pub fn sample_shape() -> Shape {
 /// at most, on a transparent background (premultiplied RGBA), with its
 /// pixel size.
 pub fn picture(preset: &StylePreset, shape: &Shape, px: u32) -> Option<(Vec<u8>, u32, u32)> {
-    let s = preset.dressed(shape);
+    shape_picture(preset.dressed(shape), px, 0.0)
+}
+
+/// A picture of `s` as it is, `px` pixels on its long side at most,
+/// with `room` mm more round it.
+pub fn shape_picture(s: Shape, px: u32, room: f64) -> Option<(Vec<u8>, u32, u32)> {
     let mut b = s.visual_bounds();
     if let Some(sh) = &s.shadow {
         let grow = sh.blur.abs();
@@ -177,7 +182,7 @@ pub fn picture(preset: &StylePreset, shape: &Shape, px: u32) -> Option<(Vec<u8>,
             b.y1 + sh.offset.y + grow,
         ));
     }
-    let pad = (b.width().max(b.height()) * 0.06).max(0.3);
+    let pad = (b.width().max(b.height()) * 0.06).max(0.3) + room;
     let b = b.inflate(pad, pad);
     let longest = b.width().max(b.height());
     if !(longest.is_finite() && longest > 0.0) {

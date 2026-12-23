@@ -375,6 +375,7 @@ PNG/PDF/SVG and cached CDR output keep its appearance. See
 | Shape Generator, technical shapes: gears with involute teeth (wheel, ring, rack), polyhedra, wireframe sphere, folding box, ruled grids (straight, logarithmic, polar, isometric), book cover with the spine from its pages | works |
 | Path Effects (Effects menu): fractalize, jitter, straighten, curves to straight lines, rubber stretch, nodes by length, dashes to curves, pencil sketch, ladder and faces between two curves, circles, ellipses and bisectors through nodes, ruler marks, node numbers, nodes and handles drawn, length and area written; preview on the page | works |
 | Previous Zoom and Next Zoom (View menu): the views before and after the last changes of zoom | works |
+| Ready Effects (Effects menu): a gallery of 90 looks in 10 groups made of editable effects, each a command | works |
 | Quick Colors (Effects menu): 14 colour changes that run at once, each a command | works |
 | Arrange: overlaps removed, on a circle, random places, restacked by position, trading places, crowds spread | works |
 | Text: random capitals, braille (Portuguese signs), single-line letters in seven fonts for cutters and engravers | works |

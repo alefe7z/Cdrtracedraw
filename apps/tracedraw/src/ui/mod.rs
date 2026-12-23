@@ -182,6 +182,7 @@ pub mod reference_mirror;
 pub mod split;
 pub mod transform_docker;
 pub mod path_fx_dialog;
+pub mod ready_gallery;
 pub mod transform_each;
 pub mod transparency_docker;
 pub mod shape_gen_docker;
@@ -1093,6 +1094,7 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
         clip_bar::show(app, &ctx);
         focus_bar::show(app, &ctx);
         effect_picker::show(app, &ctx);
+        ready_gallery::show(app, &ctx);
         crate::sprayer_presets::library_window(app, &ctx);
         crate::cut_tools::grid_cut_window(app, &ctx);
         crate::cut_tools::sector_cut_window(app, &ctx);

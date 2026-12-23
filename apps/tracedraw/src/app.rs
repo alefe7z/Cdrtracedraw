@@ -1983,6 +1983,7 @@ pub struct App {
     pub join_pending: Option<crate::join_tool::JoinEnd>,
     /// The formula settings used last, for the next new formula (#2183).
     pub last_formula: Option<crate::formula::FormulaSpec>,
+    pub ready_gallery: crate::ui::ready_gallery::ReadyGallery,
     /// The views Previous Zoom and Next Zoom go through.
     pub(crate) zoom_trail: Box<crate::zoom_trail::ZoomTrail>,
     /// Each path effect's settings used last.
@@ -4452,6 +4453,7 @@ impl App {
             dimension_points: Vec::new(),
             join_pending: None,
             last_formula: None,
+            ready_gallery: Default::default(),
             zoom_trail: Default::default(),
             last_path_fx: Vec::new(),
             last_transform_each: Default::default(),

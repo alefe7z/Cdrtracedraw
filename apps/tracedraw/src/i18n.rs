@@ -572,6 +572,7 @@ pub(crate) fn history_label(label: &str) -> String {
         "Wrap Paragraph Text" => "context.wrap_paragraph_text",
         "Wrap Style" => "context.wrap_style",
         "Spread Out" => "menu.object.spread_out",
+        "Ready Effect" => "menu.ready.menu",
         "Quick Color" => "menu.effects.quick_colors",
         "Random Case" => "menu.text.change_case",
         "Convert to Braille" => "menu.text.braille",
