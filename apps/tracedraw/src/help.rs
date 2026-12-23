@@ -152,6 +152,7 @@ pub fn dialog_topic(d: &Dialog, options: OptionsPage) -> &'static str {
         Dialog::PasteSpecial(_) => "objects/paste-special",
         Dialog::Barcode(_) => "objects/barcodes",
         Dialog::Formula(_) => "objects/formulas",
+        Dialog::FontMaker(_) => "text/fonts",
         Dialog::PathFx(_) => "objects/shape-generator",
         Dialog::TransformEach(_) => "objects/transforming#transform-each",
         Dialog::Flare(_) => "objects/light-flare",

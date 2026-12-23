@@ -217,7 +217,7 @@ impl App {
         // are on the page, and the move goes on from the pointer.
         if over.is_some() && self.page_drag_group.is_some() {
             if let Some(at) = self.pointer_screen {
-                let p = self.view.to_page(at);
+                let p = self.page_at(at);
                 self.start_move(p);
             }
         }

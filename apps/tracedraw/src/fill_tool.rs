@@ -1033,7 +1033,7 @@ pub fn node_bar(app: &mut App, ui: &mut egui::Ui) {
     let mut offset = ui.data(|d| d.get_temp::<egui::Vec2>(offset_id).unwrap_or_default());
     egui::Area::new(id)
         .order(egui::Order::Foreground)
-        .fixed_pos(at + egui::vec2(-12.0, 10.0) + offset)
+        .fixed_pos(app.shown_at(at) + egui::vec2(-12.0, 10.0) + offset)
         .show(ui.ctx(), |ui| {
             egui::Frame::popup(ui.style())
                 .inner_margin(egui::Margin::symmetric(4, 2))

@@ -24,6 +24,7 @@
 | DXF | linhas, polilinhas, arcos, elipses, splines, hachuras, texto, blocos |
 | EMF, WMF | caminhos, canetas, pincéis, texto, bitmaps, recortes |
 | PLT (HPGL) | traços de caneta de plotter |
+| CGM (binário), Xfig (.fig) | linhas, curvas, áreas, texto |
 | PSD, PSB | as camadas como bitmaps, com opacidade, visibilidade e máscaras |
 | PNG, JPEG, BMP, GIF, WebP, TIFF, JPEG XL | bitmaps |
 | TXT, RTF, DOCX | texto de parágrafo com a formatação |
@@ -42,6 +43,8 @@ imagens editáveis, ou como SVG, e abra esse arquivo.
 | PDF, AI | vetorial, para impressão e compartilhamento; PDF/X-1a, X-3 e X-4 |
 | EPS, PostScript (`.ps`), PRN | vetorial, para impressão |
 | DXF, PLT | vetorial, para CAD, plotters e plotters de recorte |
+| SVGZ, XAML, FXG, Synfig (.sif) | vetorial, para outros programas |
+| XCF | imagem do GIMP com camadas |
 | EMF, WMF | vetorial, para programas de escritório |
 | PNG, JPEG, WebP, GIF, BMP, TIFF, JPEG XL | bitmap |
 | PSD | bitmap, uma camada por camada do desenho |

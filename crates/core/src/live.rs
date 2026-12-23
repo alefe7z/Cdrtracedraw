@@ -320,6 +320,10 @@ pub enum Effect {
         #[serde(default)]
         seed: u32,
     },
+    /// A path effect kept editable: the outline changed, or drawn with
+    /// the curves made from it (see [`crate::path_fx::live_outline`]).
+    #[serde(rename = "livepath")]
+    LivePath(crate::path_fx::PathFx),
     /// Jitter Nodes, live: each node moved at random up to `across` mm
     /// across and `down` mm down, its handles with it, or each on its own
     /// too with `handles` (see [`crate::rough::jitter_nodes`]).
@@ -950,6 +954,7 @@ impl Effect {
                 | Effect::Combine { .. }
                 | Effect::Roughen { .. }
                 | Effect::JitterNodes { .. }
+                | Effect::LivePath(_)
                 | Effect::ShapeFrame { .. }
                 | Effect::RoundCorners { .. }
                 | Effect::Slice { .. }
@@ -964,7 +969,7 @@ impl Effect {
     fn costly_warp(&self) -> bool {
         match self {
             Effect::OffsetPath { smooth, merge, .. } => *merge || *smooth > 0.0,
-            Effect::Combine { .. } => true,
+            Effect::Combine { .. } | Effect::LivePath(_) => true,
             _ => false,
         }
     }
@@ -1377,6 +1382,7 @@ fn warp_outline(e: &Effect, p: &BezPath, b: Rect) -> Option<BezPath> {
             smooth,
             seed,
         } => Some(crate::rough::roughen(p, *size, *detail, *smooth, *seed)),
+        Effect::LivePath(fx) => Some(crate::path_fx::live_outline(fx, p, b, &[])),
         Effect::JitterNodes {
             across,
             down,
@@ -2058,6 +2064,24 @@ pub fn warp_box(shape: &Shape, at: usize) -> Rect {
     evaluate(&s).main.local_path().bounding_box()
 }
 
+/// Each outline cut into its own dashes, which then need no dashing.
+fn dashes_to_curves(shape: &mut Shape, fx: &crate::path_fx::PathFx) {
+    match &mut shape.kind {
+        ShapeKind::Group { children } => {
+            children.iter_mut().for_each(|c| dashes_to_curves(c, fx));
+        }
+        ShapeKind::ClipFrame { .. } | ShapeKind::Bitmap { .. } => {}
+        _ => {
+            let Some(stroke) = shape.stroke.as_mut().filter(|k| !k.dash.is_empty()) else {
+                return;
+            };
+            let dash: Vec<f64> = stroke.dash.iter().map(|d| d * stroke.width).collect();
+            stroke.dash.clear();
+            reshape(shape, &|p, b| crate::path_fx::live_outline(fx, p, b, &dash));
+        }
+    }
+}
+
 /// One outline warp (envelope, perspective, distortion) applied to
 /// `main` in the box of its outline; other effects change nothing.
 fn warp_shape(main: &mut Shape, effect: &Effect) {
@@ -2161,6 +2185,13 @@ fn warp_shape(main: &mut Shape, effect: &Effect) {
         } => {
             let (size, detail, smooth, seed) = (*size, *detail, *smooth, *seed);
             reshape(main, &|p, _| crate::rough::roughen(p, size, detail, smooth, seed));
+        }
+        Effect::LivePath(fx) => {
+            if fx.op == crate::path_fx::Op::Dashes {
+                dashes_to_curves(main, fx);
+            } else {
+                reshape(main, &|p, b| crate::path_fx::live_outline(fx, p, b, &[]));
+            }
         }
         Effect::JitterNodes {
             across,
@@ -2348,6 +2379,7 @@ fn evaluate_now_with_contour(
             | Effect::Combine { .. }
             | Effect::Roughen { .. }
             | Effect::JitterNodes { .. }
+            | Effect::LivePath(_)
             | Effect::ShapeFrame { .. }
             | Effect::RoundCorners { .. }
             | Effect::Slice { .. } => {

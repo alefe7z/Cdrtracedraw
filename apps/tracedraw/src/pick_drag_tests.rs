@@ -46,6 +46,49 @@ fn run_frame(
     out
 }
 
+/// View > Turn View: an object is picked and dragged where it shows, the
+/// drawing follows the hand, and a turned view paints inside its window.
+#[test]
+fn a_turned_view_takes_the_pointer_where_things_show() {
+    use crate::turned_view::Turned;
+    for (degrees, mirror) in [(90.0, false), (30.0, false), (0.0, true), (200.0, true)] {
+        let (ctx, mut app, id) = setup();
+        app.select(vec![]);
+        app.set_turned_view(Turned::new(degrees, mirror));
+        frame(&ctx, &mut app, vec![], Modifiers::NONE);
+        let canvas = app.canvas_rect;
+        let middle = |app: &App| {
+            let b = app.doc().find_shape(id).unwrap().bounds();
+            app.shown_at(app.view.to_screen(b.center()))
+        };
+        let from = middle(&app);
+        assert!(canvas.contains(from), "{from:?} {canvas:?}");
+        // Filled or not, its outline's middle point is on it.
+        app.select(vec![id]);
+        frame(&ctx, &mut app, vec![Event::PointerMoved(from)], Modifiers::NONE);
+        let press = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        frame(&ctx, &mut app, vec![press(from, true)], Modifiers::NONE);
+        let to = from + egui::vec2(40.0, 25.0);
+        for k in [0.3, 0.7, 1.0] {
+            let at = from + egui::vec2(40.0, 25.0) * k;
+            frame(&ctx, &mut app, vec![Event::PointerMoved(at)], Modifiers::NONE);
+        }
+        frame(&ctx, &mut app, vec![press(to, false)], Modifiers::NONE);
+        frame(&ctx, &mut app, vec![], Modifiers::NONE);
+        assert_eq!(app.selection, vec![id], "{degrees} {mirror}");
+        let now = middle(&app);
+        // Snapping may take it a few points off.
+        assert!((now - to).length() < 12.0, "{degrees} {mirror}: {now:?}, not {to:?}");
+        assert_eq!(app.canvas_rect, canvas);
+        assert_eq!(ctx.input(|i| i.pointer.latest_pos()), Some(to));
+    }
+}
+
 /// The hover hint and menu offer Fit Text to Path on the same target.
 /// Hovering, opening the menu and cancelling leave the drawing intact.
 #[test]

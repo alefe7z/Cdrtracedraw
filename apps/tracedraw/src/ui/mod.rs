@@ -182,6 +182,7 @@ pub mod reference_mirror;
 pub mod split;
 pub mod transform_docker;
 pub mod path_fx_dialog;
+pub mod font_maker_dialog;
 pub mod ready_gallery;
 pub mod transform_each;
 pub mod transparency_docker;
@@ -1270,6 +1271,18 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
 
     let response = ui.allocate_rect(canvas_rect, Sense::click_and_drag());
     let painter = ui.painter_at(canvas_rect);
+    // A turned view (View > Turn View): from here to the end of the pass
+    // the tools see an upright area and the pointer upright on it.
+    let turned = app.turned;
+    let shown = (response.clone(), painter.clone(), canvas_rect);
+    let pass = crate::turned_view::Pass::begin(app, ui, canvas_rect);
+    let (response, painter, canvas_rect) = match &pass {
+        Some(p) => {
+            let all = app.canvas_rect;
+            (p.response(&response), ui.painter().with_clip_rect(all), all)
+        }
+        None => (response, painter, canvas_rect),
+    };
 
     // Wheel: with the default setting the wheel zooms about the
     // pointer, Ctrl+wheel and Shift+wheel scroll horizontally (Ctrl+wheel
@@ -1475,14 +1488,14 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
                     .data(|d| d.get_temp::<bool>(notch_id))
                     .unwrap_or(false);
             if pixel_pan != egui::Vec2::ZERO && zoom_delta == 1.0 {
-                app.view.pan(pixel_pan);
+                app.view.pan(turned.back_vec(pixel_pan));
             } else if ctrl_pans {
                 if wheel_points != egui::Vec2::ZERO {
-                    app.view.pan(if wheel_points.y != 0.0 {
+                    app.view.pan(turned.back_vec(if wheel_points.y != 0.0 {
                         egui::vec2(wheel_points.y, wheel_points.x)
                     } else {
                         wheel_points
-                    });
+                    }));
                 }
             } else if ctrl_notches {
                 if notches != 0.0 {
@@ -1505,13 +1518,13 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
                 // system may send it sideways already); Alt+wheel scrolled
                 // sideways (#3087).
                 if mods.alt && scroll != egui::Vec2::ZERO {
-                    app.view.pan(scroll);
+                    app.view.pan(turned.back_vec(scroll));
                 } else if mods.shift && scroll != egui::Vec2::ZERO {
-                    app.view.pan(if scroll.y != 0.0 {
+                    app.view.pan(turned.back_vec(if scroll.y != 0.0 {
                         egui::vec2(scroll.y, scroll.x)
                     } else {
                         scroll
-                    });
+                    }));
                 } else if !mods.shift && (zoom_glide_notches != 0.0 || zoom_now_notches != 0.0) {
                     // A fast wheel zooms more a notch, with the option on
                     // (#1648).
@@ -1550,11 +1563,11 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
             } else if scroll != egui::Vec2::ZERO {
                 // Shift+wheel sideways; a system (Windows) that sends it
                 // sideways already is not turned back up and down (#4114).
-                app.view.pan(if mods.shift && scroll.y != 0.0 {
+                app.view.pan(turned.back_vec(if mods.shift && scroll.y != 0.0 {
                     egui::vec2(scroll.y, scroll.x)
                 } else {
                     scroll
-                });
+                }));
             }
         }
     }
@@ -1582,8 +1595,8 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
         app.touch_taps(ui.ctx(), canvas_rect);
     }
     if let Some(t) = two_fingers {
-        if response.rect.contains(t.center_pos) {
-            app.pan_drag(t.translation_delta, ui.ctx());
+        if response.rect.contains(turned.back(t.center_pos, canvas_rect.center())) {
+            app.pan_drag(turned.back_vec(t.translation_delta), ui.ctx());
         }
         if !matches!(app.drag, crate::app::Drag::None) {
             app.drag = crate::app::Drag::None;
@@ -1611,7 +1624,7 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
             canvas_rect.contains(*s)
                 && ui
                     .ctx()
-                    .layer_id_at(*s)
+                    .layer_id_at(turned.show(*s, canvas_rect.center()))
                     .is_none_or(|l| l == response.layer_id)
         };
         if let Some(s) = press.filter(on_canvas) {
@@ -1626,7 +1639,7 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
         }
     }
     if two_fingers.is_none()
-        && !rulers::ruler_drag(app, ui)
+        && (turned.active() || !rulers::ruler_drag(app, ui))
         && !split::input(app, &response)
         && !reference_mirror::input(app, &response)
         && !app.comments_pointer(&response)
@@ -1649,7 +1662,9 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
     canvas::draw_guides(app, &painter, canvas_rect);
     split::paint(app, &painter);
     reference_mirror::paint(app, &painter);
-    reference_mirror::overlay(app, ui, canvas_rect);
+    if pass.is_none() {
+        reference_mirror::overlay(app, ui, canvas_rect);
+    }
     rulers::draw_origin_drag(app, &painter, canvas_rect);
     canvas::draw_effect_nodes(app, &painter);
     envelope_ui::draw_envelopes(app, &painter);
@@ -1659,8 +1674,10 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
     distort_bar::draw_handles(app, &painter);
     extrude_bar::draw_handles(app, &painter);
     crop_bar::draw_area(app, &painter, canvas_rect);
-    crop_bar::canvas_buttons(app, ui, canvas_rect);
-    opentype_popup::canvas_button(app, ui, canvas_rect);
+    if pass.is_none() {
+        crop_bar::canvas_buttons(app, ui, canvas_rect);
+        opentype_popup::canvas_button(app, ui, canvas_rect);
+    }
     canvas::draw_docker_preview(app, &painter);
     crate::step_repeat::draw_preview(app, &painter);
     canvas::draw_live_guides(app, &painter, canvas_rect);
@@ -1668,8 +1685,25 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
     crate::brushes::draw_resize(app, &painter);
     let text_drop_target = app.right_drag_text_target(mods);
     app.draw_right_drag(&painter, mods, text_drop_target);
-    crate::touch_modifiers::keys_on_drawing(app, ui, canvas_rect);
-    crate::touch_bars::bars_on_drawing(app, ui, canvas_rect);
+    if pass.is_none() {
+        crate::touch_modifiers::keys_on_drawing(app, ui, canvas_rect);
+        crate::touch_bars::bars_on_drawing(app, ui, canvas_rect);
+    }
+    // The pass ends; what follows stands on the screen as ever.
+    let (response, painter, canvas_rect) = match pass {
+        Some(p) => {
+            p.end(app, ui);
+            let (_, _, canvas_rect) = shown;
+            reference_mirror::overlay(app, ui, canvas_rect);
+            crop_bar::canvas_buttons(app, ui, canvas_rect);
+            opentype_popup::canvas_button(app, ui, canvas_rect);
+            crate::touch_modifiers::keys_on_drawing(app, ui, canvas_rect);
+            crate::touch_bars::bars_on_drawing(app, ui, canvas_rect);
+            crate::turned_view::badge(app, ui);
+            shown
+        }
+        None => (response, painter, canvas_rect),
+    };
     context::context_menu(app, ui, &response);
     crate::drop_menu::drop_menu_ui(app, ui);
     crate::fill_tool::node_bar(app, ui);
@@ -1685,8 +1719,18 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
     window_bars::window_bars(app, ui, full, canvas_rect, ruler);
     help_strip::draw(app, ui, canvas_rect);
 
-    if app.show_rulers {
+    // Rulers measure upright: a turned view leaves them out.
+    if app.show_rulers && !turned.active() {
         rulers::rulers(app, ui, full);
+    } else if app.show_rulers {
+        let empty = Tokens::panel();
+        let top = egui::Rect::from_min_max(full.min, egui::pos2(full.max.x, canvas_rect.min.y));
+        // Down to the page row, beside the scrollbar.
+        let foot = full.max.y - window_bars::bottom(app.settings.show_scrollbars)
+            + if app.settings.show_scrollbars { sb } else { 0.0 };
+        let side = egui::Rect::from_min_max(full.min, egui::pos2(canvas_rect.min.x, foot));
+        ui.painter().rect_filled(top, 0.0, empty);
+        ui.painter().rect_filled(side, 0.0, empty);
     }
 
     // A right click during a move ends the windowing layer's drag (the
@@ -1706,7 +1750,14 @@ pub(crate) fn drawing_window(app: &mut App, ui: &mut Ui, full: egui::Rect) {
         let cursor = if text_drop_target.is_some() {
             cursors::ToolCursor::System(egui::CursorIcon::PointingHand)
         } else {
-            let c = cursors::for_tool_with_ctrl(app, shift, ctrl, primary, middle, pos);
+            let c = cursors::for_tool_with_ctrl(
+                app,
+                shift,
+                ctrl,
+                primary,
+                middle,
+                pos.map(|p| turned.back(p, canvas_rect.center())),
+            );
             cursors::with_builder_minus(app, c, alt)
         };
         if app.settings.crosshair_to_edges

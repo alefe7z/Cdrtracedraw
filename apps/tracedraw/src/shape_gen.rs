@@ -31,6 +31,7 @@
 //!
 //! Model space: millimetres, y up. See docs/behavior/shape-generator.md.
 
+pub use tracedraw_core::path_fx::{polygon, smooth_through, Rng};
 use tracedraw_core::geometry::{Affine, BezPath, Point, Rect, Vec2};
 
 /// The most curves one generation may make; past it the result is cut.
@@ -1304,34 +1305,7 @@ pub fn generate(settings: &ShapeGenSettings) -> Generated {
 
 // ----- random numbers and noise -----------------------------------------
 
-/// A small, fast generator (SplitMix64): the same seed always deals the
-/// same numbers on every platform.
-#[derive(Debug, Clone)]
-pub struct Rng(u64);
 
-impl Rng {
-    pub fn new(seed: u32, salt: u64) -> Rng {
-        Rng((seed as u64) << 32 ^ salt ^ 0x9E37_79B9_7F4A_7C15)
-    }
-    pub fn next_u64(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-    /// 0 to 1.
-    pub fn unit(&mut self) -> f64 {
-        (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
-    }
-    pub fn below(&mut self, n: u32) -> u32 {
-        if n == 0 {
-            0
-        } else {
-            (self.next_u64() % n as u64) as u32
-        }
-    }
-}
 
 fn hash3(seed: u32, x: i64, y: i64, z: i64) -> u64 {
     let mut h = (seed as u64).wrapping_mul(0x2545_F491_4F6C_DD1D);
@@ -1393,56 +1367,7 @@ fn fbm(seed: u32, x: f64, y: f64, z: f64) -> f64 {
 
 // ----- curve helpers -----------------------------------------------------
 
-/// A smooth curve through `pts` (Catmull-Rom as cubic Beziers); `closed`
-/// joins the last point to the first smoothly.
-pub fn smooth_through(pts: &[Point], closed: bool) -> BezPath {
-    let mut path = BezPath::new();
-    let n = pts.len();
-    if n == 0 {
-        return path;
-    }
-    path.move_to(pts[0]);
-    if n == 1 {
-        return path;
-    }
-    if n == 2 {
-        path.line_to(pts[1]);
-        if closed {
-            path.close_path();
-        }
-        return path;
-    }
-    let get = |i: isize| -> Point {
-        if closed {
-            pts[i.rem_euclid(n as isize) as usize]
-        } else {
-            pts[i.clamp(0, n as isize - 1) as usize]
-        }
-    };
-    let segs = if closed { n } else { n - 1 };
-    for i in 0..segs as isize {
-        let (p0, p1, p2, p3) = (get(i - 1), get(i), get(i + 1), get(i + 2));
-        let c1 = p1 + (p2 - p0) / 6.0;
-        let c2 = p2 - (p3 - p1) / 6.0;
-        path.curve_to(c1, c2, p2);
-    }
-    if closed {
-        path.close_path();
-    }
-    path
-}
 
-pub(crate) fn polygon(pts: &[Point]) -> BezPath {
-    let mut path = BezPath::new();
-    if let Some((first, rest)) = pts.split_first() {
-        path.move_to(*first);
-        for p in rest {
-            path.line_to(*p);
-        }
-        path.close_path();
-    }
-    path
-}
 
 /// A circular arc from angle `a0` to `a1` (radians) as cubic Beziers of
 /// at most a quarter turn each; `start` adds the move to its first point.

@@ -1,6 +1,7 @@
 # Path effects, quick colours and arrangements
 
-`apps/tracedraw/src/path_fx.rs`; dialog `ui/path_fx_dialog.rs`; preview
+`crates/core/src/path_fx.rs` (what each makes), `apps/tracedraw/src/path_fx.rs`
+(the app); dialog `ui/path_fx_dialog.rs`; preview
 `dialog_preview.rs`. Every row is a command that can take a shortcut and
 has no access letter, so the letters of the older rows stay.
 
@@ -22,3 +23,10 @@ has no access letter, so the letters of the older rows stay.
 - Single-line text (`single_line.rs`): SVG fonts of one stroke. The size
   is the first character's; paragraph text wraps at its frame. Text on a
   path is laid straight.
+- Keep editable: the effect goes on each selected object as
+  `Effect::LivePath` instead of changing its curve; several stack in
+  order. Its values are in the Effects panel, under its name. Number
+  Nodes and Write Length and Area make texts and are always new objects;
+  a live Ruler has no numbers. Lengths grow with the object. Two-curve
+  effects take the first two sub-paths of one object.
+- Knot cuts one strand at each crossing, over and under in turn.

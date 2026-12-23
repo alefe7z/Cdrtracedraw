@@ -146,7 +146,7 @@ impl App {
         let on = self.drop_on(pointer);
         let at = pointer
             .filter(|_| on == DropOn::Drawing)
-            .map(|p| self.view.to_page(p));
+            .map(|p| self.page_at(p));
         (on, at)
     }
 

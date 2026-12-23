@@ -9,15 +9,8 @@ use tracedraw_core::geometry::{Affine, BezPath, Point};
 use tracedraw_core::{Shape, ShapeKind, TextAlign};
 
 /// The fonts' names, as the menu lists them (names are not translated).
-pub const NAMES: &[&str] = &[
-    "path_fx.font_readability",
-    "path_fx.font_tech",
-    "path_fx.font_nixish",
-    "path_fx.font_osmotron",
-    "path_fx.font_allure",
-    "path_fx.font_sans",
-    "path_fx.font_script",
-];
+#[cfg(test)]
+use tracedraw_core::path_fx::SINGLE_LINE_FONTS as NAMES;
 
 const FILES: [&str; 7] = [
     include_str!("../assets/fonts/single-line/EMSReadability.svg"),

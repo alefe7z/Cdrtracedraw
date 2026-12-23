@@ -229,6 +229,11 @@ mod palette;
 mod palm;
 mod parallel_lines;
 mod path_fx;
+#[cfg(test)]
+mod more_formats_tests;
+mod turned_view;
+mod font_maker;
+mod web_page;
 mod ready_effects;
 mod zoom_trail;
 mod pen;

@@ -1254,6 +1254,36 @@ impl PointerState {
         !self.pointer_events.is_empty() || self.delta != Vec2::ZERO
     }
 
+    /// TraceDraw: every position moved by `f`, a turn or a mirroring of the
+    /// screen, so that a turned drawing takes the pointer as if it were
+    /// upright.
+    pub fn map_positions(&mut self, f: impl Fn(Pos2) -> Pos2) {
+        let zero = f(Pos2::ZERO);
+        let dir = |v: Vec2| f(v.to_pos2()) - zero;
+        for p in [
+            &mut self.latest_pos,
+            &mut self.interact_pos,
+            &mut self.press_origin,
+            &mut self.last_click_pos,
+        ] {
+            *p = p.map(&f);
+        }
+        self.delta = dir(self.delta);
+        self.motion = self.motion.map(dir);
+        self.velocity = dir(self.velocity);
+        self.direction = dir(self.direction);
+        for e in &mut self.pointer_events {
+            match e {
+                PointerEvent::Moved(p) | PointerEvent::Pressed { position: p, .. } => *p = f(*p),
+                PointerEvent::Released { click, .. } => {
+                    if let Some(c) = click {
+                        c.pos = f(c.pos);
+                    }
+                }
+            }
+        }
+    }
+
     /// How much the pointer moved compared to last frame, in points.
     #[inline(always)]
     pub fn delta(&self) -> Vec2 {

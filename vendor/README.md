@@ -227,6 +227,10 @@ change marked `TraceDraw:` in a comment.
   `LICENSE-APACHE` at tag 0.36.2, as for eframe.
 - Upstream: drop the copy when moving to egui 0.37 or later, after
   checking that the test still passes there.
+- Change: `PointerState::map_positions` (`input_state/mod.rs`) moves every
+  position the pointer state holds, for View > Turn View
+  (`apps/tracedraw/src/turned_view.rs`): the tools take the pointer as if
+  the turned drawing were upright. An addition; nothing in egui calls it.
 
 ## winit 0.30.13
 

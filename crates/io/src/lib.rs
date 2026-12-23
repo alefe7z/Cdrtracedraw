@@ -11,6 +11,7 @@ pub mod eps;
 pub mod eps_import;
 pub mod fig;
 pub mod flat;
+pub mod font_file;
 pub mod ggr;
 pub mod html;
 mod on_white;

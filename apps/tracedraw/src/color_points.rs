@@ -347,7 +347,7 @@ pub fn point_bar(app: &mut App, ui: &mut egui::Ui) {
     let mut changed = false;
     egui::Area::new(bar)
         .order(egui::Order::Foreground)
-        .fixed_pos(at + egui::vec2(-10.0, 12.0))
+        .fixed_pos(app.shown_at(at) + egui::vec2(-10.0, 12.0))
         .show(ui.ctx(), |ui| {
             egui::Frame::popup(ui.style())
                 .inner_margin(egui::Margin::symmetric(4, 2))

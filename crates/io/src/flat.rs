@@ -335,7 +335,7 @@ fn m(v: f64) -> String {
 }
 
 /// `M x y L ... C ... Z`, as XAML, FXG and Path2D all read it.
-fn data(p: &BezPath) -> String {
+pub(crate) fn data(p: &BezPath) -> String {
     let mut out = String::new();
     for e in p.elements() {
         if !out.is_empty() {

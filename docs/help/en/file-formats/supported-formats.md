@@ -22,6 +22,7 @@
 | DXF | lines, polylines, arcs, ellipses, splines, hatches, text, blocks |
 | EMF, WMF | paths, pens, brushes, text, bitmaps, clips |
 | PLT (HPGL) | plotter pen strokes |
+| CGM (binary), Xfig (.fig) | lines, curves, areas, text |
 | PSD, PSB | the layers as bitmaps, with opacity, visibility and masks |
 | PNG, JPEG, BMP, GIF, WebP, TIFF, JPEG XL | bitmaps |
 | TXT, RTF, DOCX | paragraph text with its formatting |
@@ -40,6 +41,8 @@ pictures editable, or as SVG, and open that file.
 | PDF, AI | vector, for print and sharing; PDF/X-1a, X-3 and X-4 |
 | EPS, PostScript (`.ps`), PRN | vector, for print |
 | DXF, PLT | vector, for CAD, plotters and cutters |
+| SVGZ, XAML, FXG, Synfig (.sif) | vector, for other programs |
+| XCF | GIMP picture with layers |
 | EMF, WMF | vector, for office programs |
 | PNG, JPEG, WebP, GIF, BMP, TIFF, JPEG XL | bitmap |
 | PSD | bitmap, one layer per layer of the drawing |

@@ -2002,6 +2002,13 @@ pub struct App {
     pub(crate) zoom_trail: Box<crate::zoom_trail::ZoomTrail>,
     /// Each path effect's settings used last.
     pub last_path_fx: Vec<crate::path_fx::PathFx>,
+    /// Path effects stay on the objects, editable, rather than change
+    /// their curves.
+    pub path_fx_live: bool,
+    /// The view turned or mirrored on screen (View > Turn View).
+    pub turned: crate::turned_view::Turned,
+    /// Font from Objects as set last.
+    pub last_font_maker: Option<Box<crate::font_maker::FontMaker>>,
     /// The Transform Each settings used last.
     pub last_transform_each: crate::ui::transform_each::TransformEach,
     /// The Light Flare settings used last.
@@ -4470,6 +4477,9 @@ impl App {
             ready_gallery: Default::default(),
             zoom_trail: Default::default(),
             last_path_fx: Vec::new(),
+            path_fx_live: false,
+            turned: Default::default(),
+            last_font_maker: None,
             last_transform_each: Default::default(),
             last_flare: Default::default(),
             last_calendar: Default::default(),

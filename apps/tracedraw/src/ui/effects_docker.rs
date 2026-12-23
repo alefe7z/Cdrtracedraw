@@ -51,6 +51,7 @@ pub fn effect_key(e: &Effect) -> &'static str {
         Effect::OffsetPath { .. } => "effect.offset_path",
         Effect::Combine { .. } => "effect.combine",
         Effect::Roughen { .. } => "effect.roughen",
+        Effect::LivePath(fx) => fx.op.key(),
         Effect::JitterNodes { .. } => "effect.jitter_nodes",
         Effect::Scribble { .. } => "effect.scribble",
         Effect::ShapeFrame { .. } => "effect.shape_frame",
@@ -631,6 +632,7 @@ pub fn stack_rows(app: &mut App, ui: &mut Ui, shape: &Shape) {
     let mut edit = None;
     let mut change = None;
     let mut dropped = None;
+    let mut values = None;
     for (i, (effect, on)) in stack.iter().enumerate() {
         ui.horizontal(|ui| {
             if eye_button(ui, *on)
@@ -639,7 +641,7 @@ pub fn stack_rows(app: &mut App, ui: &mut Ui, shape: &Shape) {
             {
                 change = Some(Change::Toggle(i));
             }
-            let name = egui::RichText::new(tr(effect_key(effect)));
+            let name = egui::RichText::new(tr(effect_key(effect)).trim_end_matches('.'));
             // The name can be dragged onto another object on the page,
             // which gets a copy of the effect (#4243).
             let label = ui
@@ -710,6 +712,20 @@ pub fn stack_rows(app: &mut App, ui: &mut Ui, shape: &Shape) {
                 }
             });
         });
+        // A live path effect has its settings right under its name.
+        if let Effect::LivePath(fx) = effect {
+            let mut fx = fx.clone();
+            ui.push_id(("live_path", i), |ui| {
+                ui.indent("live_path_values", |ui| {
+                    if crate::ui::path_fx_dialog::fields(app.units, ui, &mut fx) {
+                        values = Some((i, fx.clone()));
+                    }
+                });
+            });
+        }
+    }
+    if let Some((i, fx)) = values {
+        app.set_live_path_fx(shape, i, fx);
     }
     if let Some((tab, tool)) = edit {
         app.open_docker(tab);
@@ -753,7 +769,7 @@ impl App {
         if !self.canvas_rect.contains(at) || !self.has_document() || self.show_welcome {
             return false;
         }
-        let Some(id) = self.hit_test_inside(self.view.to_page(at)) else {
+        let Some(id) = self.hit_test_inside(self.page_at(at)) else {
             return false;
         };
         if id == src.id {

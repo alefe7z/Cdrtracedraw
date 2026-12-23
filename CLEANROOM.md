@@ -312,3 +312,11 @@ functions and the options they offer (2026-12-23). `path_fx.rs`,
 and the SVG font format; no Inkscape code was copied or translated. The
 single-line fonts are data files under their own licences, listed in
 `ATTRIBUTION.md`.
+
+For the later stages of the same day (Object Brush, live path effects,
+turned view, web slices, fonts and formats) the source served the same
+way. Formats were written from their own descriptions: XAML and FXG
+element names, Synfig's `.sif` as read by the `synfig` program, GIMP's
+`devel-docs/xcf.txt`, ISO/IEC 8632-3 (CGM binary encoding), the Xfig 3.2
+format description, the OpenType table layouts and SVG 1.1 Fonts. No
+Inkscape code was copied or translated.

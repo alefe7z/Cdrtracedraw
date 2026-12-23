@@ -158,6 +158,7 @@ fn scale_drawn(e: &mut Effect, f: f64) {
             times(smooth, f);
         }
         Effect::Roughen { size, .. } => times(size, f),
+        Effect::LivePath(fx) => fx.scale(f),
         Effect::JitterNodes { across, down, .. } => {
             times(across, f);
             times(down, f);

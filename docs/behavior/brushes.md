@@ -162,3 +162,11 @@ keeps a corner where the stroke ends, so the outline is drawn out to a
 point instead of a round tongue
 (`effects::tests::the_pointed_smudge_tip_draws_a_point`,
 `brushes::tests::the_smudge_tip_on_the_bar_draws_a_point`).
+
+## Object Brush
+
+`apps/tracedraw/src/object_brush.rs`. Works on whole objects under the
+nib: the selected ones, or with nothing selected every one it touches.
+Alt does the opposite of the work chosen. A stroke is one undo step. Spot
+and registration colours are not changed. Each work is also a command
+(Effects > Object Brush).

@@ -455,7 +455,7 @@ fn drop_item(app: &mut App, ctx: &egui::Context, uid: u64, tiles: &[(u64, Rect)]
         return;
     };
     if app.canvas_rect.contains(pos) {
-        let at = app.view.to_page(pos);
+        let at = app.page_at(pos);
         app.shelf_place(uid, Some(at));
         return;
     }

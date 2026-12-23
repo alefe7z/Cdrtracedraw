@@ -61,7 +61,7 @@ impl App {
         if !self.canvas_rect.contains(at) || !self.has_document() || self.show_welcome {
             return ColorTarget::Nothing;
         }
-        let p = self.view.to_page(at);
+        let p = self.page_at(at);
         if self.shadow_handle_at(p) == Some(crate::shadow_tool::ShadowHandle::End) {
             if let Some((id, ..)) = self.selected_shadow() {
                 return ColorTarget::Shadow(id);
@@ -124,7 +124,7 @@ impl App {
     /// nothing took it.
     pub fn drop_color(&mut self, color: Option<Color>, at: Pos2) -> bool {
         if let Some(c) = color {
-            if self.drop_on_fill_line(c, self.view.to_page(at)) || self.drop_on_color_point(c, at) {
+            if self.drop_on_fill_line(c, self.page_at(at)) || self.drop_on_color_point(c, at) {
                 return true;
             }
         }

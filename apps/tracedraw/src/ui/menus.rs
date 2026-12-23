@@ -3732,6 +3732,11 @@ fn file_menu(app: &mut App, ui: &mut Ui) {
         if item(ui, "menu.file.export_for_office", "", doc) {
             app.dialog = Dialog::Export(crate::ui::dialogs::ExportState::office());
         }
+        access::without(|| {
+            if item_described(ui, "menu.file.export_web_page", "", doc) {
+                app.export_web_page();
+            }
+        });
     });
 }
 
@@ -3977,6 +3982,29 @@ fn view_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.view.multipage_pages", "", app.has_document()) {
         app.dialog = app.multipage_pages_dialog();
     }
+    // The drawing turned or mirrored on screen alone.
+    access::without(|| {
+        sub(ui, "menu.view.turn", |ui| {
+            let step = crate::turned_view::STEP;
+            for (key, by) in [
+                ("menu.view.turn_cw", step),
+                ("menu.view.turn_ccw", -step),
+                ("menu.view.turn_right", 90.0),
+                ("menu.view.turn_left", -90.0),
+                ("menu.view.turn_half", 180.0),
+            ] {
+                if item_described(ui, key, "", true) {
+                    app.turn_view(by);
+                }
+            }
+            if item_described(ui, "menu.view.turn_mirror", "", true) {
+                app.mirror_view();
+            }
+            if item_described(ui, "menu.view.turn_upright", "", app.turned.active()) {
+                app.set_turned_view(Default::default());
+            }
+        });
+    });
     sep(ui);
     if item(ui, "menu.view.zoom_in", "Ctrl++", true) {
         app.zoom_step(true);
@@ -5972,6 +6000,10 @@ fn text_menu(app: &mut App, ui: &mut Ui) {
         }
         if item_described(ui, "menu.text.single_line", "", is_text) {
             app.open_path_fx(crate::path_fx::Op::SingleLine);
+        }
+        let any = !app.selection.is_empty();
+        if item_described(ui, "menu.text.font_maker", "", any) {
+            app.dialog = Dialog::FontMaker(app.last_font_maker.clone().unwrap_or_default());
         }
     });
     // The size as the height of the capitals (#4094).
