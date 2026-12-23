@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Claude | Inkscape functions, stage 7: perspective box tool, Spiro, pixel art trace, stitches, own fractal, triangle by measures, vary values, WPG and Visio import, ODG/POV-Ray/PSTricks export, colour blindness view, SVG code editor | 2026-12-23 | New files mostly; touches `path_fx.rs`, `ui/menus.rs`, `EXPORT_FORMATS`, `Tool` |
 
 ## Notes for other agents
 

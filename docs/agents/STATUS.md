@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `f41ae18eb Editable path effects, web pages from slices, fonts from objects, turned view`
-- Commits on the branch: 3334
+- Last commit before this one: `574db3ba5 Handoff: Inkscape stages 3 to 6 verified, claim closed`
+- Commits on the branch: 3335
 
 ## Last 20 commits
 
+- `574db3ba5` 2026-12-23 17:11 Claude: Handoff: Inkscape stages 3 to 6 verified, claim closed
 - `f41ae18eb` 2026-12-23 16:57 Claude: Editable path effects, web pages from slices, fonts from objects, turned view
 - `1ac35ffde` 2026-12-23 15:53 Claude: Object Brush; XAML, FXG, Synfig, XCF, SVGZ and canvas export; CGM and Xfig import
 - `a00e18cd6` 2026-12-23 14:51 Claude: Handoff: Ready Effects verified, claim closed
@@ -27,48 +28,47 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `32cbff267` 2026-12-23 10:37 Claude: Merge upstream TraceDraw v0.63.0 and later commits (bb52b0e0d)
 - `fb8870add` 2026-12-23 07:15 Alefe Miranda Silveira: Document animation and rig interface concepts
 - `fca794805` 2026-12-23 09:39 Claude: Claim: merge upstream v0.63.0
-- `02e7f3d09` 2026-12-23 09:27 Claude: Handoff: remove fill and outline colour commands
 
 ## Files changed in the last 10 commits
 
-- `apps/tracedraw/src/app.rs` (5)
-- `docs/agents/CONTEXT.md` (4)
-- `apps/tracedraw/src/ui/menus.rs` (4)
-- `apps/tracedraw/src/lib.rs` (4)
-- `apps/tracedraw/lang/zh-TW.toml` (4)
-- `apps/tracedraw/lang/zh-CN.toml` (4)
-- `apps/tracedraw/lang/vi.toml` (4)
-- `apps/tracedraw/lang/uk.toml` (4)
-- `apps/tracedraw/lang/tr.toml` (4)
-- `apps/tracedraw/lang/ru.toml` (4)
-- `apps/tracedraw/lang/pt-BR.toml` (4)
-- `apps/tracedraw/lang/pl.toml` (4)
-- `apps/tracedraw/lang/nl.toml` (4)
-- `apps/tracedraw/lang/lo.toml` (4)
-- `apps/tracedraw/lang/ko.toml` (4)
-- `apps/tracedraw/lang/ja.toml` (4)
-- `apps/tracedraw/lang/it.toml` (4)
-- `apps/tracedraw/lang/id.toml` (4)
-- `apps/tracedraw/lang/hu.toml` (4)
-- `apps/tracedraw/lang/hi.toml` (4)
-- `apps/tracedraw/lang/fr.toml` (4)
-- `apps/tracedraw/lang/es.toml` (4)
-- `apps/tracedraw/lang/eo.toml` (4)
-- `apps/tracedraw/lang/en.toml` (4)
-- `apps/tracedraw/lang/de.toml` (4)
-- `apps/tracedraw/lang/cs.toml` (4)
-- `apps/tracedraw/lang/bn.toml` (4)
-- `apps/tracedraw/lang/ar.toml` (4)
-- `docs/features.md` (3)
-- `apps/tracedraw/src/path_fx.rs` (3)
+- `docs/agents/CONTEXT.md` (5)
+- `apps/tracedraw/src/app.rs` (4)
+- `docs/agents/handoffs/README.md` (3)
+- `apps/tracedraw/src/ui/menus.rs` (3)
+- `apps/tracedraw/src/lib.rs` (3)
+- `apps/tracedraw/lang/zh-TW.toml` (3)
+- `apps/tracedraw/lang/zh-CN.toml` (3)
+- `apps/tracedraw/lang/vi.toml` (3)
+- `apps/tracedraw/lang/uk.toml` (3)
+- `apps/tracedraw/lang/tr.toml` (3)
+- `apps/tracedraw/lang/ru.toml` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/pl.toml` (3)
+- `apps/tracedraw/lang/nl.toml` (3)
+- `apps/tracedraw/lang/lo.toml` (3)
+- `apps/tracedraw/lang/ko.toml` (3)
+- `apps/tracedraw/lang/ja.toml` (3)
+- `apps/tracedraw/lang/it.toml` (3)
+- `apps/tracedraw/lang/id.toml` (3)
+- `apps/tracedraw/lang/hu.toml` (3)
+- `apps/tracedraw/lang/hi.toml` (3)
+- `apps/tracedraw/lang/fr.toml` (3)
+- `apps/tracedraw/lang/es.toml` (3)
+- `apps/tracedraw/lang/eo.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
+- `apps/tracedraw/lang/de.toml` (3)
+- `apps/tracedraw/lang/cs.toml` (3)
+- `apps/tracedraw/lang/bn.toml` (3)
+- `apps/tracedraw/lang/ar.toml` (3)
+- `docs/features.md` (2)
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Claude | Inkscape functions, stage 7: perspective box tool, Spiro, pixel art trace, stitches, own fractal, triangle by measures, vary values, WPG and Visio import, ODG/POV-Ray/PSTricks export, colour blindness view, SVG code editor | 2026-12-23 | New files mostly; touches `path_fx.rs`, `ui/menus.rs`, `EXPORT_FORMATS`, `Tool` |
 
 ## Uncommitted when generated
 
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-23-inkscape-etapas-3-a-6.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
