@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `6c2f5a653 Request installers [exe]`
-- Commits on the branch: 3150
+- Last commit before this one: `a5f857997 Fill panel follows the object's colour; eyedropper takes any colour on the page`
+- Commits on the branch: 3151
 
 ## Last 20 commits
 
+- `a5f857997` 2026-12-22 14:14 Claude: Fill panel follows the object's colour; eyedropper takes any colour on the page
 - `6c2f5a653` 2026-12-22 12:30 Claude: Request installers [exe]
 - `134414835` 2026-12-21 15:23 Claude: Fit Split Objects in: boxed state, tips, panel catalog, translations
 - `c7624e1fb` 2026-12-21 13:59 Claude: Merge branch 'codex/split-objects' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
@@ -23,24 +24,27 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `f38d45deb` 2026-12-20 13:02 Claude: Give the new Color docker controls tips and translate Current
 - `98b316752` 2026-12-20 12:31 Claude: Merge branch 'codex/color-dock-v2' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `b3c4d556b` 2026-12-20 12:28 Claude: Merge remote-tracking branch 'origin/claude/dazzling-gauss-f5ilgt' into claude/dazzling-gauss-f5ilgt
-- `f3d261905` 2026-12-20 12:28 Claude: Every Options page is a command that can take a shortcut
 
 ## Files changed in the last 10 commits
 
+- `docs/agents/handoffs/README.md` (4)
 - `docs/agents/CONTEXT.md` (4)
-- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-21-partir-implementacao.md` (2)
 - `apps/tracedraw/src/ui/split.rs` (2)
 - `apps/tracedraw/src/settings.rs` (2)
 - `apps/tracedraw/src/app.rs` (2)
 - `docs/agents/handoffs/partir-objetos-tela.png` (1)
+- `docs/agents/handoffs/2026-12-22-painel-preenchimento-e-conta-gotas.md` (1)
 - `docs/agents/handoffs/2026-12-21-integracao-partir-objetos.md` (1)
 - `apps/tracedraw/src/ui/mod.rs` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/ui/dockers2.rs` (1)
 - `apps/tracedraw/src/ui/dockers.rs` (1)
 - `apps/tracedraw/src/ui/docker_catalog.rs` (1)
+- `apps/tracedraw/src/ui/color_panel.rs` (1)
+- `apps/tracedraw/src/pick_drag_tests.rs` (1)
 - `apps/tracedraw/src/help.rs` (1)
+- `apps/tracedraw/src/eyedropper.rs` (1)
 - `apps/tracedraw/src/cut_tools.rs` (1)
 - `apps/tracedraw/lang/zh-TW.toml` (1)
 - `apps/tracedraw/lang/zh-CN.toml` (1)
@@ -53,21 +57,14 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/nl.toml` (1)
 - `apps/tracedraw/lang/lo.toml` (1)
 - `apps/tracedraw/lang/ko.toml` (1)
-- `apps/tracedraw/lang/ja.toml` (1)
-- `apps/tracedraw/lang/it.toml` (1)
-- `apps/tracedraw/lang/id.toml` (1)
-- `apps/tracedraw/lang/hu.toml` (1)
 
 ## Open claims (from CONTEXT.md)
 
-None.
+| Agent | Area / files | Since | Note |
+| --- | --- | --- | --- |
+| Claude | ui/menus.rs (Object menu), lang/*.toml | 2026-12-23 | commands to remove the fill and the outline colour |
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/src/eyedropper.rs
-    M  apps/tracedraw/src/pick_drag_tests.rs
-    M  apps/tracedraw/src/ui/color_panel.rs
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-22-painel-preenchimento-e-conta-gotas.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp

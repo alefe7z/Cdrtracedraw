@@ -101,6 +101,7 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
+| Claude | ui/menus.rs (Object menu), lang/*.toml | 2026-12-23 | commands to remove the fill and the outline colour |
 
 ## Notes for other agents
 
