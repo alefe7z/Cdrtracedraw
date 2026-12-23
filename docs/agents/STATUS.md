@@ -4,12 +4,15 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `b787e6685 Ready Effects: a gallery of 90 editable looks`
-- Commits on the branch: 3327
+- Last commit before this one: `0ef88bcea Merge branch 'claude/dazzling-gauss-f5ilgt' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt`
+- Commits on the branch: 3330
 
 ## Last 20 commits
 
+- `0ef88bcea` 2026-12-23 14:19 Claude: Merge branch 'claude/dazzling-gauss-f5ilgt' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
 - `b787e6685` 2026-12-23 14:19 Claude: Ready Effects: a gallery of 90 editable looks
+- `9f9677be1` 2026-12-23 10:40 Alux7: Handoff: RecordTransparency Clippy fix verified, PR #2 test job green
+- `ab1162e77` 2026-12-23 10:21 Alux7: Box the mask in RecordTransparency so the workspace Clippy gate passes
 - `739974749` 2026-12-23 13:17 Claude: Handoff: Inkscape functions stage 1 verified; claim stage 2
 - `57fe23147` 2026-12-23 12:59 Claude: Previous Zoom and Next Zoom; an icon for the path effects' Another button
 - `2bdfdc0ef` 2026-12-23 12:38 Claude: Path effects, quick colours, arrangements, technical shapes and single-line text
@@ -25,13 +28,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `39ffae055` 2026-12-23 09:00 Claude: Claim: commands to remove fill and outline colour
 - `bb52b0e0d` 2026-12-22 21:48 TraceDraw Maintainers: Repeat does the Transformations panel's Apply again
 - `6d41eea71` 2026-12-22 21:43 TraceDraw Maintainers: Edit a clip frame's contents while editing a symbol
-- `8be8a71b2` 2026-12-22 21:26 TraceDraw Maintainers: .cdr save: test a transparent curve inside a clip frame
-- `88da22b92` 2026-12-22 20:56 TraceDraw Maintainers: Wireframe: the Shape tool picks a segment only on its thin line
-- `a303202a2` 2026-12-22 20:08 TraceDraw Maintainers: Corner scaling mirrors along the diagonal; one Backspace per press
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (5)
+- `docs/agents/handoffs/README.md` (4)
 - `apps/tracedraw/src/ui/menus.rs` (4)
 - `apps/tracedraw/lang/zh-TW.toml` (4)
 - `apps/tracedraw/lang/zh-CN.toml` (4)
@@ -58,7 +59,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/lang/bn.toml` (4)
 - `apps/tracedraw/lang/ar.toml` (4)
 - `docs/features.md` (3)
-- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/handoffs/2026-12-23-funcoes-do-inkscape.md` (3)
 - `apps/tracedraw/src/lib.rs` (3)
 
@@ -70,7 +70,5 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  crates/cdr/src/parse.rs
-    A  docs/agents/handoffs/2026-12-23-clippy-record-transparency.md
-    M  docs/agents/handoffs/README.md
+    M  apps/tracedraw/src/app.rs
     ?? docs/agents/STATUS.md.tmp

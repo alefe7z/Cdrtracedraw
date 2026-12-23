@@ -1983,7 +1983,7 @@ pub struct App {
     pub join_pending: Option<crate::join_tool::JoinEnd>,
     /// The formula settings used last, for the next new formula (#2183).
     pub last_formula: Option<crate::formula::FormulaSpec>,
-    pub ready_gallery: crate::ui::ready_gallery::ReadyGallery,
+    pub ready_gallery: Box<crate::ui::ready_gallery::ReadyGallery>,
     /// The views Previous Zoom and Next Zoom go through.
     pub(crate) zoom_trail: Box<crate::zoom_trail::ZoomTrail>,
     /// Each path effect's settings used last.
@@ -2548,7 +2548,7 @@ pub struct App {
     /// View > Draw in Perspective.
     pub perspective: Option<crate::perspective_draw::Session>,
     /// Effects > Effect Picker.
-    pub effect_picker: crate::ui::effect_picker::EffectPicker,
+    pub effect_picker: Box<crate::ui::effect_picker::EffectPicker>,
     /// The Comments docker's state.
     pub comments: crate::comments::CommentsState,
     /// The Painterly Brush tool's brush and size.
