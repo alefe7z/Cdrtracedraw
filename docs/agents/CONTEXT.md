@@ -432,3 +432,4 @@ Newest first, one line per finished task: date, agent, what, commit.
   (`52895ef`).
 Codex codex/animation-rig – timing, fixed pivots and PNG interchange. See handoffs/2026-12-23-motion-interchange.md.
 Codex codex/animation-rig – two-link IK and FK plus moving hinge tested, see handoffs/2026-12-23-arm.md
+Codex codex/vectorcraft-extension – retícula, repetição e inspeção de curva. Ver handoffs/2026-12-23-vectorcraft.md.
