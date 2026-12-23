@@ -101,7 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Claude | Inkscape functions, stages 3 to 6: Object Brush (`object_brush.rs`), formats (`crates/io` flat, xcf, cgm, fig, slim_svg), web slices, SVG fonts, live path effects, turned view | 2026-12-23 | Large `App` fields are boxed now; the test stack has about 290 KB to spare |
 
 ## Notes for other agents
 
@@ -202,6 +201,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-23 Claude: [Inkscape functions, stages 3 to 6: Object Brush, live path effects, more formats, web slices, fonts from objects, turned view](handoffs/2026-12-23-inkscape-etapas-3-a-6.md); full suite 5363 ok. Drops from panels onto the page go through `App::page_at`.
 - 2026-12-23 Claude: [Inkscape functions, stage 2: Ready Effects gallery, 90 editable looks](handoffs/2026-12-23-efeitos-prontos.md); full suite 5351 ok. New `App` fields must be boxed (test stack).
 - 2026-12-23 Claude: [functions of Inkscape 1.4.4, stage 1: path effects, quick colours, arrangements, technical shapes, single-line text, braille, previous and next zoom](handoffs/2026-12-23-funcoes-do-inkscape.md); full suite 5348 ok.
 - 2026-12-23 Claude: [Edit > Repeat Size: the selected objects take the size of the last object worked on](handoffs/2026-12-23-repetir-tamanho.md); full suite 5324 ok.
