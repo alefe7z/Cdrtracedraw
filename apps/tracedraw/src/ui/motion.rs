@@ -1,5 +1,9 @@
 //! Immutable frame evaluation. Transforms are relative to the original page.
 mod physics;
+mod timing;
+use timing::Timing;
+#[cfg(not(target_os = "android"))]
+mod sequence;
 #[cfg(not(target_os = "android"))]
 mod video;
 use crate::{app::App, i18n::tr};
@@ -18,6 +22,8 @@ struct Pose {
     deg: f64,
     scale: f64,
     alpha: f64,
+    #[serde(default)]
+    timing: Timing,
     smooth: bool,
     #[serde(default)]
     handles: Option<[f64; 2]>,
@@ -30,6 +36,7 @@ impl Default for Pose {
             deg: 0.,
             scale: 100.,
             alpha: 100.,
+            timing: Timing::Curve,
             smooth: false,
             handles: None,
         }
@@ -56,10 +63,8 @@ impl Track {
         if l == r {
             return a;
         }
-        let mut t = (f - l) as f64 / (r - l) as f64;
-        if a.smooth {
-            t = ease(t, a.handles.unwrap_or([0., 1.]))
-        }
+        let t = (f - l) as f64 / (r - l) as f64;
+        let t = a.progress(t);
         let mix = |x: f64, y: f64| x + (y - x) * t;
         Pose {
             x: mix(a.x, b.x),
@@ -67,6 +72,7 @@ impl Track {
             deg: mix(a.deg, b.deg),
             scale: mix(a.scale, b.scale),
             alpha: mix(a.alpha, b.alpha),
+            timing: a.timing,
             smooth: a.smooth,
             handles: a.handles,
         }
@@ -78,6 +84,8 @@ struct Clip {
     world: physics::World,
     fps: u32,
     end: u32,
+    #[serde(default)]
+    ping_pong: bool,
     repeat: bool,
     tracks: Vec<(ShapeId, Track)>,
 }
@@ -87,6 +95,7 @@ impl Default for Clip {
             world: Default::default(),
             fps: 30,
             end: 90,
+            ping_pong: false,
             repeat: true,
             tracks: vec![],
         }
@@ -192,6 +201,7 @@ pub struct Player {
     tab: usize,
     copied: Option<Pose>,
     open: bool,
+    reverse: bool,
     playing: bool,
     frame: u32,
     clock: f64,
@@ -223,6 +233,7 @@ fn sync(app: &mut App) {
         app.motion.frame = 0;
         app.motion.playing = false;
         app.motion.texture = None;
+        app.motion.reverse = false;
         app.motion.clock = 0.;
     }
 }
@@ -233,7 +244,8 @@ fn encode(doc: &Document, page: PageId, c: &Clip, file: std::fs::File) -> Result
         enc.set_repeat(Repeat::Infinite)
             .map_err(|e| e.to_string())?
     }
-    for f in 0..=c.end {
+    for (index, f) in c.sequence().enumerate() {
+        let index = index as u32;
         let frame = c.frame(doc, page, f).ok_or_else(|| tr("anim.invalid"))?;
         let pm = tracedraw_render::render_whole_page_image(&frame, page, 800.)
             .ok_or_else(|| tr("anim.invalid"))?;
@@ -252,7 +264,7 @@ fn encode(doc: &Document, page: PageId, c: &Clip, file: std::fs::File) -> Result
             buf,
             0,
             0,
-            image::Delay::from_numer_denom_ms((ticks(f + 1) - ticks(f)) * 10, 1),
+            image::Delay::from_numer_denom_ms((ticks(index + 1) - ticks(index)) * 10, 1),
         ))
         .map_err(|e| e.to_string())?;
     }
@@ -261,11 +273,18 @@ fn encode(doc: &Document, page: PageId, c: &Clip, file: std::fs::File) -> Result
 fn export(app: &mut App, c: &Clip, format: &'static str) {
     #[cfg(not(target_os = "android"))]
     if app.motion.job.is_none() {
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(format.to_uppercase(), &[format])
-            .set_file_name(format!("animation.{format}"))
-            .save_file()
-        else {
+        let path = if format == "png" {
+            rfd::FileDialog::new()
+                .set_title(tr("anim.folder"))
+                .pick_folder()
+                .map(|dir| dir.join(format!("CD-Draw-{}fps", c.fps)))
+        } else {
+            rfd::FileDialog::new()
+                .add_filter(format.to_uppercase(), &[format])
+                .set_file_name(format!("animation.{format}"))
+                .save_file()
+        };
+        let Some(path) = path else {
             return;
         };
         let (tx, rx) = std::sync::mpsc::channel();
@@ -275,6 +294,9 @@ fn export(app: &mut App, c: &Clip, format: &'static str) {
         let clip = c.clone();
         std::thread::spawn(move || {
             let result = (|| {
+                if format == "png" {
+                    return sequence::write(&doc, page, &clip, &path);
+                }
                 let file = std::fs::OpenOptions::new()
                     .write(true)
                     .create_new(true)
@@ -335,13 +357,15 @@ pub(crate) fn command(app: &mut App, key: &str) {
         }
         "menu.anim.play" => {
             app.motion.playing = !app.motion.playing;
-            if f == c.end {
+            if app.motion.playing && f == c.end && !c.ping_pong {
                 app.motion.frame = 0
             }
             return;
         }
         "menu.anim.stop" => {
             app.motion.playing = false;
+            app.motion.reverse = false;
+            app.motion.clock = 0.;
             app.motion.frame = 0;
             return;
         }
@@ -352,12 +376,13 @@ pub(crate) fn command(app: &mut App, key: &str) {
             app.motion.playing = false;
             return;
         }
-        "menu.anim.export" | "menu.anim.mp4" | "menu.anim.webm" => {
+        "menu.anim.export" | "menu.anim.png" | "menu.anim.mp4" | "menu.anim.webm" => {
             if !cfg!(test) {
                 export(
                     app,
                     &c,
                     match key {
+                        "menu.anim.png" => "png",
                         "menu.anim.mp4" => "mp4",
                         "menu.anim.webm" => "webm",
                         _ => "gif",
@@ -472,11 +497,15 @@ pub fn menu(app: &mut App, ui: &mut Ui) {
         "menu.anim.clear",
         "menu.anim.physics",
         "menu.anim.export",
+        "menu.anim.png",
         "menu.anim.mp4",
         "menu.anim.webm",
     ] {
         if cfg!(target_os = "android")
-            && matches!(key, "menu.anim.export" | "menu.anim.mp4" | "menu.anim.webm")
+            && matches!(
+                key,
+                "menu.anim.export" | "menu.anim.png" | "menu.anim.mp4" | "menu.anim.webm"
+            )
         {
             continue;
         }
@@ -594,12 +623,14 @@ fn ruler(app: &mut App, ui: &mut Ui, c: &mut Clip) {
                 i == 2 && p.playing,
             ) {
                 if i == 2 {
-                    if p.frame >= c.end {
+                    if !p.playing && p.frame >= c.end && !c.ping_pong {
                         p.frame = 0
                     }
                     p.playing = !p.playing
                 } else {
                     p.playing = false;
+                    p.reverse = false;
+                    p.clock = 0.;
                     p.frame = match i {
                         0 => 0,
                         1 => p.frame.saturating_sub(1),
@@ -616,7 +647,16 @@ fn ruler(app: &mut App, ui: &mut Ui, c: &mut Clip) {
         ui.add(NumField::new(&mut c.fps).range(1..=60).width(50.));
         ui.label(tr("anim.end"));
         ui.add(NumField::new(&mut c.end).range(1..=3600).width(68.));
-        ui.checkbox(&mut c.repeat, tr("anim.loop"));
+        if ui.checkbox(&mut c.repeat, tr("anim.loop")).changed() {
+            c.ping_pong = false;
+            p.reverse = false;
+        }
+        if ui.checkbox(&mut c.ping_pong, tr("anim.ping")).changed() {
+            p.reverse = false;
+            if c.ping_pong {
+                c.repeat = true;
+            }
+        }
         if ui.selectable_label(p.preview, tr("anim.preview")).clicked() {
             p.preview = !p.preview;
             if !p.preview {
@@ -637,15 +677,7 @@ fn ruler(app: &mut App, ui: &mut Ui, c: &mut Clip) {
         p.clock += ui.input(|i| i.stable_dt) as f64 * c.fps as f64;
         let advance = p.clock.floor() as u32;
         p.clock -= advance as f64;
-        p.frame += advance;
-        if p.frame > c.end {
-            if c.repeat {
-                p.frame %= c.end + 1
-            } else {
-                p.frame = c.end;
-                p.playing = false
-            }
-        }
+        (p.frame, p.reverse, p.playing) = c.advance(p.frame, p.reverse, advance);
         ui.ctx().request_repaint();
     }
     p.frame = p.frame.min(c.end);
@@ -794,30 +826,32 @@ fn graph(ui: &mut Ui, pose: &mut Pose) {
     } else {
         [1. / 3., 2. / 3.]
     };
-    for i in 0..2 {
-        let a = map((i + 1) as f64 / 3., h[i]);
-        let b = map(i as f64, i as f64);
-        let res = ui.interact(
-            Rect::from_center_size(a, vec2(20., 20.)),
-            ui.id().with(("handle", i)),
-            Sense::drag(),
-        );
-        if res.dragged() {
-            if let Some(pos) = res.interact_pointer_pos() {
-                h[i] = ((r.bottom() - pos.y) / r.height()).clamp(0., 1.) as f64;
-                pose.smooth = true;
-                pose.handles = Some(h);
+    if pose.timing == Timing::Curve {
+        for i in 0..2 {
+            let a = map((i + 1) as f64 / 3., h[i]);
+            let b = map(i as f64, i as f64);
+            let res = ui.interact(
+                Rect::from_center_size(a, vec2(20., 20.)),
+                ui.id().with(("handle", i)),
+                Sense::drag(),
+            );
+            if res.dragged() {
+                if let Some(pos) = res.interact_pointer_pos() {
+                    h[i] = ((r.bottom() - pos.y) / r.height()).clamp(0., 1.) as f64;
+                    pose.smooth = true;
+                    pose.handles = Some(h);
+                }
             }
+            p.line_segment([b, a], (1.2, BLUE));
+            p.circle_filled(a, 4., BLUE);
+            p.circle_stroke(a, 4., (1., C::WHITE));
+            p.circle_filled(b, 4., GOLD);
         }
-        p.line_segment([b, a], (1.2, BLUE));
-        p.circle_filled(a, 4., BLUE);
-        p.circle_stroke(a, 4., (1., C::WHITE));
-        p.circle_filled(b, 4., GOLD);
     }
     let pts = (0..=100)
         .map(|i| {
             let t = i as f64 / 100.;
-            map(t, ease(t, h))
+            map(t, pose.progress(t))
         })
         .collect();
     p.add(egui::Shape::line(pts, (2., GOLD)));
@@ -830,20 +864,46 @@ fn graph(ui: &mut Ui, pose: &mut Pose) {
         ] {
             if ui
                 .selectable_label(
-                    if pose.smooth {
-                        pose.handles.or(Some([0., 1.])) == v
-                    } else {
-                        v.is_none()
-                    },
+                    pose.timing == Timing::Curve
+                        && if pose.smooth {
+                            pose.handles.or(Some([0., 1.])) == v
+                        } else {
+                            v.is_none()
+                        },
                     tr(k),
                 )
                 .clicked()
             {
+                pose.timing = Timing::Curve;
                 pose.smooth = v.is_some();
                 pose.handles = v;
             }
         }
+        for (label, timing) in [
+            ("anim.hold", Timing::Hold),
+            ("anim.power", Timing::Power(-2.)),
+            ("anim.b_in", Timing::BounceIn),
+            ("anim.b_out", Timing::Bounce),
+            ("anim.b_both", Timing::BounceBoth),
+        ] {
+            if ui
+                .selectable_label(
+                    std::mem::discriminant(&pose.timing) == std::mem::discriminant(&timing),
+                    tr(label),
+                )
+                .clicked()
+            {
+                pose.timing = timing;
+            }
+        }
     });
+    if let Timing::Power(c) = &mut pose.timing {
+        ui.horizontal(|ui| {
+            ui.label(tr("anim.factor"));
+            ui.add(NumField::new(c).width(80.).range(-10.0..=10.0));
+        });
+        ui.weak(tr("anim.factor_help"));
+    }
 }
 fn mechanics(ui: &mut Ui, teeth: [u32; 2], angle: f64) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 134.), Sense::hover());
@@ -979,7 +1039,9 @@ fn inspector(app: &mut App, ui: &mut Ui, c: &mut Clip) {
     if app.motion.tab < 2 {
         ui.strong(tr("anim.interpolation"));
         graph(ui, &mut pose);
-        ui.weak(tr("anim.handles"));
+        if pose.timing == Timing::Curve {
+            ui.weak(tr("anim.handles"));
+        }
         if pose != old {
             c.track_mut(id).keys.insert(f, pose);
             app.motion.playing = false;
@@ -1194,7 +1256,7 @@ pub fn workspace(app: &mut App, ui: &mut Ui) {
 mod tests {
     use super::*;
     use tracedraw_core::{geometry::Rect, ShapeKind};
-    fn rect(app: &mut App, x: f64) -> ShapeId {
+    pub(super) fn rect(app: &mut App, x: f64) -> ShapeId {
         app.new_shape(ShapeKind::Rect {
             rect: Rect::new(x, 10., x + 10., 20.),
             radius: 0.,

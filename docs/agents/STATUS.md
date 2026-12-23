@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/animation-rig`
-- Last commit before this one: `6c9b79370 Document physics and video setup and test results`
-- Commits on the branch: 3640
+- Last commit before this one: `ef04f2660 Update the agents' status file`
+- Commits on the branch: 3641
 
 ## Last 20 commits
 
@@ -24,11 +24,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `6c2f5a653` 2026-12-22 12:30 Claude: Request installers [exe]
 - `134414835` 2026-12-21 15:23 Claude: Fit Split Objects in: boxed state, tips, panel catalog, translations
 - `c7624e1fb` 2026-12-21 13:59 Claude: Merge branch 'codex/split-objects' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
-- `893070da2` 2026-12-21 10:50 Alefe Miranda Silveira: Record publication of the split objects branch
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/handoffs/README.md` (3)
 - `apps/tracedraw/src/ui/motion.rs` (3)
 - `apps/tracedraw/lang/pt-BR.toml` (3)
 - `apps/tracedraw/lang/en.toml` (3)
@@ -39,13 +38,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-23-motor-menu.png` (1)
 - `docs/agents/handoffs/2026-12-23-motor-gear.png` (1)
 - `docs/agents/handoffs/2026-12-23-fisica-video.md` (1)
-- `docs/agents/handoffs/2026-12-23-animacao.md` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-ui.md` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-ui-motor.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-ui-menu.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-ui-gear.png` (1)
-- `docs/agents/handoffs/2026-12-23-animacao-tempo.png` (1)
-- `docs/agents/handoffs/2026-12-23-animacao-rig.png` (1)
 - `crates/core/src/document.rs` (1)
 - `apps/tracedraw/src/ui/motion/video.rs` (1)
 - `apps/tracedraw/src/ui/motion/physics.rs` (1)
@@ -62,4 +58,18 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  ATTRIBUTION.md
+    A  THIRD_PARTY_MOTION.md
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/ui/motion.rs
+    M  apps/tracedraw/src/ui/motion/physics.rs
+    A  apps/tracedraw/src/ui/motion/sequence.rs
+    A  apps/tracedraw/src/ui/motion/timing.rs
+    M  apps/tracedraw/src/ui/motion/video.rs
+     M docs/agents/CONTEXT.md
+    A  scripts/animation/README.md
+    A  scripts/animation/blender_sequence.py
+    A  scripts/animation/godot_frames.gd
+    A  scripts/animation/sequence_level.py
     ?? docs/agents/STATUS.md.tmp

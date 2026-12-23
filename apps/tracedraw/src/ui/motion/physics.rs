@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub(super) struct Body {
+    #[serde(default)]
+    anchor: Option<[f64; 2]>,
     fixed: bool,
     mass: f64,
     friction: f64,
@@ -16,6 +18,7 @@ pub(super) struct Body {
 impl Default for Body {
     fn default() -> Self {
         Self {
+            anchor: None,
             fixed: false,
             mass: 1.,
             friction: 0.5,
@@ -52,6 +55,7 @@ fn bake(doc: &Document, page: PageId, clip: &mut Clip) -> Result<(), String> {
     let mut bodies = RigidBodySet::new();
     let mut colliders = ColliderSet::new();
     let mut moving = vec![];
+    let mut joints = ImpulseJointSet::new();
     for (id, config) in &world.items {
         let (layer, shape) = doc.shape(*id).map_err(|_| tr("anim.body_invalid"))?;
         if layer.locked
@@ -115,6 +119,19 @@ fn bake(doc: &Document, page: PageId, clip: &mut Clip) -> Result<(), String> {
         let handle = bodies.insert(builder.translation(origin).build());
         colliders.insert_with_parent(collider.build(), handle, &mut bodies);
         if !config.fixed {
+            if let Some([x, y]) = config.anchor {
+                if ![x, y].iter().all(|n| n.is_finite() && n.abs() <= 10000.) {
+                    return Err(tr("anim.body_invalid"));
+                }
+                let offset = Vector::new(x, y) / 1000.;
+                let base = bodies.insert(
+                    RigidBodyBuilder::fixed()
+                        .translation(origin + offset)
+                        .build(),
+                );
+                let joint = RevoluteJointBuilder::new().local_anchor2(Point::from(offset));
+                joints.insert(base, handle, joint, true);
+            }
             moving.push((
                 *id,
                 handle,
@@ -129,7 +146,7 @@ fn bake(doc: &Document, page: PageId, clip: &mut Clip) -> Result<(), String> {
     let mut islands = IslandManager::new();
     let mut broad = BroadPhaseMultiSap::new();
     let mut narrow = NarrowPhase::new();
-    let mut joints = ImpulseJointSet::new();
+
     let mut multi = MultibodyJointSet::new();
     let mut ccd = CCDSolver::new();
     let steps = 120u32.div_ceil(clip.fps);
@@ -209,6 +226,15 @@ pub(super) fn panel(app: &mut App, ui: &mut Ui, c: &mut Clip, id: ShapeId) {
             }
         }
     });
+    if let Some((_, b)) = world.items.iter_mut().find(|x| x.0 == id && !x.1.fixed) {
+        let mut pinned = b.anchor.is_some();
+        if ui.checkbox(&mut pinned, tr("anim.pin")).changed() {
+            b.anchor = pinned.then_some([0., 0.]);
+        }
+        if pinned {
+            ui.weak(tr("anim.pinhelp"));
+        }
+    }
     egui::Grid::new("body_properties")
         .spacing([8., 8.])
         .show(ui, |ui| {
@@ -222,6 +248,10 @@ pub(super) fn panel(app: &mut App, ui: &mut Ui, c: &mut Clip, id: ShapeId) {
                 field("anim.friction", &mut b.friction, 0., 2., "");
                 field("anim.bounce", &mut b.bounce, 0., 1., "");
                 if !b.fixed {
+                    if let Some([x, y]) = &mut b.anchor {
+                        field("anim.pin_x", x, -10000., 10000., " mm");
+                        field("anim.pin_y", y, -10000., 10000., " mm");
+                    }
                     field("anim.mass", &mut b.mass, 0.001, 10000., " kg");
                     field("anim.vx", &mut b.vx, -10000., 10000., " mm/s");
                     field("anim.vy", &mut b.vy, -10000., 10000., " mm/s");
@@ -253,6 +283,27 @@ pub(super) fn panel(app: &mut App, ui: &mut Ui, c: &mut Clip, id: ShapeId) {
 mod tests {
     use super::*;
     use tracedraw_core::{geometry::Rect, ShapeKind};
+    #[test]
+    fn pin_drives_pendulum() {
+        let mut app = App::headless();
+        let id = super::super::tests::rect(&mut app, 10.);
+        let mut c = Clip {
+            end: 4,
+            ..Default::default()
+        };
+        c.world.items.push((
+            id,
+            Body {
+                anchor: Some([-20., 0.]),
+                ..Default::default()
+            },
+        ));
+        bake(app.doc(), app.page, &mut c).unwrap();
+        let pose = c.track(id).unwrap().at(4);
+        assert!(pose.deg.abs() > 1.);
+        let angle = pose.deg.to_radians();
+        assert!((pose.x + 20. - 20. * angle.cos()).hypot(pose.y - 20. * angle.sin()) < 1.);
+    }
     #[test]
     fn gravity_floor_and_existing_keys() {
         let mut app = App::headless();

@@ -94,7 +94,7 @@ pub(super) fn encode(
     });
     let sent = (|| {
         let mut initial = Some(first);
-        for f in 0..=c.end {
+        for f in c.sequence() {
             let pm = match initial.take() {
                 Some(p) => p,
                 None => render(f)?,
