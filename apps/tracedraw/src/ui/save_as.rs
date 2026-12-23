@@ -1,7 +1,8 @@
 //! File > Save As (and Save of a drawing without a file): the Save
 //! Drawing dialog. One window chooses the folder (path bar, Up, New folder,
 //! shortcuts and the folder's contents), the file name, the type
-//! (CD Draw or `.cdr`), the version of either (the newest first), whether
+//! (CD Draw, `.cdr` or one of the export formats), the version of either
+//! of the drawing's own formats (the newest first), whether
 //! the CMYK profile goes along, and the document's title,
 //! subject and rating, and asks before replacing a file. See
 //! docs/behavior/files.md.
@@ -11,7 +12,7 @@ use crate::app::App;
 use crate::files::{self, DirEntry, Place};
 use crate::i18n::{tr, trf};
 use crate::theme::Tokens;
-use crate::ui::dialogs::{enter_pressed, window};
+use crate::ui::dialogs::{enter_pressed, window, EXPORT_FORMATS};
 use crate::ui::options::{combo, grid, row_label};
 use crate::ui::tips::RichTip;
 use egui::{Context, RichText, Sense, Ui};
@@ -35,6 +36,47 @@ const TYPE_AHEAD_PAUSE: f64 = 1.0;
 pub const TDRAW: &str = "tdraw";
 pub const CDR: &str = "cdr";
 
+/// A type of the Save Drawing dialog: one of the drawing's own formats,
+/// or an export format (an index into [`EXPORT_FORMATS`]) written by the
+/// export pipeline, after which the drawing keeps its own file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveType {
+    TDraw,
+    Cdr,
+    Export(usize),
+}
+
+/// Every type the dialog offers, in the order shown: CD Draw, CDR, then
+/// the export formats in their own order.
+pub fn save_types() -> Vec<SaveType> {
+    let mut out = vec![SaveType::TDraw, SaveType::Cdr];
+    out.extend((0..EXPORT_FORMATS.len()).map(SaveType::Export));
+    out
+}
+
+/// A type's line in the dialog's list ("CD Draw (*.tdraw)").
+pub fn save_type_label(ty: SaveType) -> String {
+    match ty {
+        SaveType::TDraw => "CD Draw (*.tdraw)".to_string(),
+        SaveType::Cdr => tr("file.cdr_files"),
+        SaveType::Export(i) => {
+            let (name, ext) = EXPORT_FORMATS[i.min(EXPORT_FORMATS.len() - 1)];
+            format!("{name} (*.{ext})")
+        }
+    }
+}
+
+/// The extensions of every type offered, with the other spellings the
+/// export formats take ("jpeg", "tiff", "htm"): a name ending in one of
+/// them takes the chosen type's extension instead.
+fn type_extensions() -> Vec<&'static str> {
+    let mut out = vec![TDRAW, CDR];
+    for (_, ext) in EXPORT_FORMATS {
+        out.extend(crate::ui::dialogs::export_extensions(ext));
+    }
+    out
+}
+
 /// The dialog's state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SaveAsState {
@@ -46,6 +88,11 @@ pub struct SaveAsState {
     pub name: String,
     /// `.cdr` rather than CD Draw.
     pub cdr: bool,
+    /// An export format as the type instead (an index into
+    /// [`EXPORT_FORMATS`]): the file is written by the export pipeline
+    /// and the drawing keeps its own file. `cdr` is left as it was, for
+    /// when a native type is chosen again.
+    pub format: Option<usize>,
     pub version: u16,
     /// The `.tdraw` format version.
     pub tdraw_version: u32,
@@ -187,6 +234,7 @@ impl SaveAsState {
             dir: dir.clone(),
             name: String::new(),
             cdr,
+            format: None,
             // A drawing opened from a .cdr file starts at its own version,
             // as Save keeps it; any other at the version Options > Global >
             // File Formats sets (#613).
@@ -271,24 +319,44 @@ impl SaveAsState {
         st
     }
 
+    /// The chosen type.
+    pub fn save_type(&self) -> SaveType {
+        match self.format {
+            Some(i) => SaveType::Export(i),
+            None if self.cdr => SaveType::Cdr,
+            None => SaveType::TDraw,
+        }
+    }
+
     /// The chosen type's extension.
     pub fn extension(&self) -> &'static str {
-        if self.cdr {
-            CDR
-        } else {
-            TDRAW
+        match self.format {
+            Some(i) => EXPORT_FORMATS[i.min(EXPORT_FORMATS.len() - 1)].1,
+            None if self.cdr => CDR,
+            None => TDRAW,
         }
     }
 
     /// The name with the chosen type's extension (one it already has of
-    /// either type is replaced). Typed in any script: the direction marks
+    /// any type offered is replaced). Typed in any script: the direction marks
     /// a right-to-left keyboard leaves and what no file name can hold
     /// go first ([`files::clean_file_name`]).
     pub fn file_name(&self) -> String {
         let clean = files::clean_file_name(&self.name);
         let name = clean.as_str();
         let lower = name.to_ascii_lowercase();
-        let stem = [TDRAW, CDR]
+        // A name that already ends with an extension the chosen export
+        // format takes ("photo.jpeg" for JPEG) keeps it, as in Export.
+        if let Some(i) = self.format {
+            let (_, ext) = EXPORT_FORMATS[i.min(EXPORT_FORMATS.len() - 1)];
+            if crate::ui::dialogs::export_extensions(ext)
+                .iter()
+                .any(|e| lower.ends_with(&format!(".{e}")))
+            {
+                return name.to_string();
+            }
+        }
+        let stem = type_extensions()
             .iter()
             .find_map(|ext| {
                 lower
@@ -322,7 +390,12 @@ impl SaveAsState {
     /// only (#1401): its Save As writes one document where the picker
     /// says.
     pub fn packaged(&self) -> bool {
-        self.package && !self.selected_only && !self.cdr && !files::WEB && !files::ANDROID
+        self.package
+            && !self.selected_only
+            && !self.cdr
+            && self.format.is_none()
+            && !files::WEB
+            && !files::ANDROID
     }
 
     /// Show `dir` (a folder that cannot be read shows empty).
@@ -484,10 +557,28 @@ impl SaveAsState {
     }
 
     /// The type changed: the name takes its extension.
-    pub fn set_cdr(&mut self, cdr: bool) {
-        self.cdr = cdr;
+    pub fn set_type(&mut self, ty: SaveType) {
+        match ty {
+            SaveType::TDraw => {
+                self.cdr = false;
+                self.format = None;
+            }
+            SaveType::Cdr => {
+                self.cdr = true;
+                self.format = None;
+            }
+            SaveType::Export(i) => {
+                self.format = Some(i.min(EXPORT_FORMATS.len() - 1));
+            }
+        }
         self.name = self.file_name();
         self.replace = None;
+    }
+
+    /// One of the drawing's own types changed: the name takes its
+    /// extension.
+    pub fn set_cdr(&mut self, cdr: bool) {
+        self.set_type(if cdr { SaveType::Cdr } else { SaveType::TDraw });
     }
 
     /// The entries shown: folders, and files of the chosen type, folders
@@ -615,18 +706,26 @@ impl App {
     }
 
     /// Save As through the system's save dialog (#2965): the folder and
-    /// name the Save Drawing dialog would offer, TraceDraw and CorelDRAW
-    /// as the types (the drawing's own first), the versions the Options
+    /// name the Save Drawing dialog would offer, every type it offers
+    /// (the drawing's own first), the versions the Options
     /// set; the system asks before replacing a file.
     fn system_save_as(&mut self) {
         let mut st = SaveAsState::new(self);
-        let tdraw = ("CD Draw (*.tdraw)", TDRAW);
-        let cdr = ("CorelDRAW (*.cdr)", CDR);
-        let (first, second) = if st.cdr { (cdr, tdraw) } else { (tdraw, cdr) };
-        let mut d = files::Dialog::new()
-            .add_filter(first.0, &[first.1])
-            .add_filter(second.0, &[second.1])
-            .set_file_name(st.file_name());
+        let own = st.save_type();
+        let mut types = vec![own];
+        types.extend(save_types().into_iter().filter(|t| *t != own));
+        let mut d = files::Dialog::new();
+        for ty in types {
+            d = match ty {
+                SaveType::TDraw => d.add_filter("CD Draw (*.tdraw)", &[TDRAW]),
+                SaveType::Cdr => d.add_filter("CorelDRAW (*.cdr)", &[CDR]),
+                SaveType::Export(i) => {
+                    let (name, ext) = EXPORT_FORMATS[i];
+                    d.add_filter(name, &crate::ui::dialogs::export_extensions(ext))
+                }
+            };
+        }
+        let mut d = d.set_file_name(st.file_name());
         if files::is_dir(&st.dir) {
             d = d.set_directory(st.dir.clone());
         }
@@ -637,7 +736,10 @@ impl App {
                 .unwrap_or("")
                 .to_ascii_lowercase();
             if ext == CDR || ext == TDRAW {
+                st.format = None;
                 st.cdr = ext == CDR;
+            } else if let Some(i) = crate::ui::dialogs::export_format_of(&path) {
+                st.format = Some(i);
             }
             if let Some(dir) = path.parent() {
                 st.dir = dir.to_path_buf();
@@ -649,9 +751,10 @@ impl App {
                 .unwrap_or_default();
             // The system dialog asked about replacing already.
             st.package = false;
-            if app.settings.system_save_options {
+            if app.settings.system_save_options && st.format.is_none() {
                 // The version and the options of the type chosen, in a
-                // short window (#5237).
+                // short window (#5237). An export format has no rows
+                // there: its file is written at once.
                 st.system_chosen = Some(st.target());
                 app.dialog = crate::ui::dialogs::Dialog::SaveAs(st);
                 return;
@@ -665,6 +768,11 @@ impl App {
     /// As starts the next time for a drawing without a file (#4195: a
     /// `.cdr` version chosen went back to the default each time).
     fn remember_save_type(&mut self, st: &SaveAsState) {
+        if st.format.is_some() {
+            // An export format is not the drawing's own type: what Save
+            // As starts at for a drawing without a file stays as it was.
+            return;
+        }
         if st.selected_only && st.has_selection {
             return;
         }
@@ -720,6 +828,7 @@ impl App {
             self.apply_save_as_properties(st);
             self.remember_save_type(st);
             let cdr = st.cdr;
+            let format = st.format;
             let version = st.version;
             let (embed_profile, embed_fonts) = (st.embed_profile, st.embed_fonts);
             let (tdraw_embed_fonts, tdraw_version) = (st.tdraw_embed_fonts, st.tdraw_version);
@@ -728,7 +837,9 @@ impl App {
                 .add_filter(st.extension().to_uppercase(), &[st.extension()])
                 .set_file_name(st.file_name())
                 .save_file(self, move |app, path| {
-                    if selected_only {
+                    if let Some(format) = format {
+                        app.save_export_to(path, format, selected_only);
+                    } else if selected_only {
                         app.cdr_embed_profile = embed_profile;
                         app.cdr_embed_fonts = embed_fonts;
                         app.tdraw_embed_fonts = tdraw_embed_fonts;
@@ -764,7 +875,9 @@ impl App {
         if !files::WEB {
             self.settings.last_dir = Some(st.dir.clone());
         }
-        if st.selected_only && st.has_selection {
+        if let Some(format) = st.format {
+            self.save_export_to(path, format, st.selected_only && st.has_selection);
+        } else if st.selected_only && st.has_selection {
             self.cdr_embed_profile = st.embed_profile;
             self.cdr_embed_fonts = st.embed_fonts;
             self.tdraw_embed_fonts = st.tdraw_embed_fonts;
@@ -783,6 +896,36 @@ impl App {
             }
         }
         true
+    }
+
+    /// The export choices Save As writes an export format with: the
+    /// ones the Export dialog would start with for that format, the
+    /// last export of this session or the ones Options > Global > File
+    /// Formats sets, with that format's own last choices recalled (#617).
+    fn save_as_export_state(&self, format: usize) -> crate::ui::dialogs::ExportState {
+        let mut st = self
+            .last_export
+            .clone()
+            .unwrap_or_else(|| self.settings.formats.state());
+        st.remember = true;
+        self.recall_export_format(&mut st, format);
+        st
+    }
+
+    /// Save As in an export format: the file is written by the export
+    /// pipeline with the format's own choices (Selected only among them,
+    /// when ticked and something is selected), and the drawing keeps
+    /// its own file and its unsaved state: the exported file does not
+    /// become the drawing's. The outcome is said on the status line, as
+    /// an export says it.
+    pub fn save_export_to(&mut self, path: PathBuf, format: usize, selected_only: bool) {
+        self.note_recorded_line(&crate::scripting::export_script_line(&path, selected_only));
+        let mut st = self.save_as_export_state(format);
+        st.set_selection_only(selected_only);
+        self.status = match crate::export::export(self, &path, &st) {
+            Ok(msg) => msg,
+            Err(e) => format!("{}: {e}", tr("dialog.export_failed")),
+        };
     }
 
     /// The properties of the Save Drawing dialog go with the file (one
@@ -1569,34 +1712,26 @@ fn fields(ui: &mut Ui, st: &mut SaveAsState) {
         }
         ui.end_row();
         row_label(ui, &tr("dialog.save_as_type"));
-        let mut cdr = st.cdr;
-        if combo(
-            ui,
-            "save_as_type",
-            &mut cdr,
-            &[false, true],
-            |cdr| {
-                if cdr {
-                    tr("file.cdr_files")
-                } else {
-                    "CD Draw (*.tdraw)".to_string()
-                }
-            },
-            260.0,
-        ) {
-            st.set_cdr(cdr);
+        let types = save_types();
+        let mut ty = st.save_type();
+        if combo(ui, "save_as_type", &mut ty, &types, save_type_label, 260.0) {
+            st.set_type(ty);
         }
         ui.end_row();
         // With one .tdraw format version there is nothing to choose or to
-        // tell: the row stays, empty, so the dialog keeps its size.
-        let one_tdraw = !st.cdr && tdraw_version_choices().len() == 1;
-        if one_tdraw {
+        // tell: the row stays, empty, so the dialog keeps its size. An
+        // export format has no version to choose either.
+        let export = st.format.is_some();
+        let one_tdraw = !export && !st.cdr && tdraw_version_choices().len() == 1;
+        if one_tdraw || export {
             ui.label("");
         } else {
             row_label(ui, &tr("dialog.cdr_version"));
         }
         ui.horizontal(|ui| {
-            if st.cdr {
+            if export {
+                // Nothing to choose: the export's own choices write it.
+            } else if st.cdr {
                 combo(
                     ui,
                     "save_as_version",
@@ -1626,7 +1761,7 @@ fn fields(ui: &mut Ui, st: &mut SaveAsState) {
         .rich_tip(tr("dialog.save_selected_only_tip"))
         .rich_disabled_tip(tr("dialog.save_selected_only_none"));
         ui.end_row();
-        if st.cdr {
+        if st.cdr && !export {
             // Profiles are stored in the package of version 16 and later.
             let can = st.version >= 16;
             ui.label("");
@@ -1681,7 +1816,7 @@ fn fields(ui: &mut Ui, st: &mut SaveAsState) {
                 });
             });
             ui.end_row();
-        } else {
+        } else if !export {
             // The installed fonts the text uses go into the file, where
             // their licence allows it (fonts that came with a drawing go
             // either way).
@@ -2207,12 +2342,29 @@ mod tests {
         let asked = files::test_save::asked();
         assert_eq!(asked.len(), 1);
         let exts: Vec<String> = asked[0].filters().iter().flat_map(|(_, e)| e.clone()).collect();
-        assert_eq!(exts, ["tdraw", "cdr"]);
+        // The drawing's own type first, then CDR, then every export
+        // format in its order, with the spellings each one takes.
+        assert_eq!(
+            exts,
+            [
+                "tdraw", "cdr", "svg", "pdf", "png", "jpg", "jpeg", "bmp", "tif", "tiff",
+                "webp", "gif", "eps", "ai", "dxf", "html", "htm", "emf", "wmf", "plt", "psd",
+                "ps", "prn", "jxl", "ico"
+            ]
+        );
         let bytes = std::fs::read(dir.join("poster.cdr")).expect("saved");
         // A CorelDRAW file: its RIFF data, alone or in its zip package.
         let corel = b"application/x-vnd.corel";
         assert!(bytes.starts_with(b"RIFF") || bytes.windows(corel.len()).any(|w| w == corel));
         assert_eq!(app.settings.last_dir.as_deref(), Some(dir.as_path()));
+        // An export format chosen there is written at once through the
+        // export pipeline, and the drawing keeps its .cdr file.
+        files::test_save::answer(Some(dir.join("poster.svg")));
+        app.save_as_dialog();
+        files::test_save::finish(&mut app);
+        let svg = std::fs::read_to_string(dir.join("poster.svg")).expect("exported");
+        assert!(svg.contains("<svg"), "{svg:.60}");
+        assert_eq!(app.file.as_deref(), Some(dir.join("poster.cdr").as_path()));
         // Cancel saves nothing.
         files::test_save::answer(None);
         app.save_as_dialog();
@@ -2978,6 +3130,122 @@ mod tests {
         let (doc, _) = tracedraw_cdr::open_bytes(&bytes, "t").expect("a .cdr drawing");
         assert_eq!(total(&doc), 1, "only the selection");
         assert_eq!(app.file, None);
+    }
+
+    /// Save As offers every export format as a type, after CD Draw and
+    /// CDR and in the Export list's order; a type's line names the
+    /// format and its extension.
+    #[test]
+    fn save_as_offers_every_export_format_as_a_type() {
+        let types = save_types();
+        assert_eq!(types.len(), 2 + EXPORT_FORMATS.len());
+        assert_eq!(types[0], SaveType::TDraw);
+        assert_eq!(types[1], SaveType::Cdr);
+        for (i, (name, ext)) in EXPORT_FORMATS.iter().enumerate() {
+            assert_eq!(types[2 + i], SaveType::Export(i), "{ext}");
+            assert_eq!(
+                save_type_label(types[2 + i]),
+                format!("{name} (*.{ext})")
+            );
+        }
+        assert_eq!(save_type_label(SaveType::TDraw), "CD Draw (*.tdraw)");
+        assert!(save_type_label(SaveType::Cdr).contains("(*.cdr)"));
+    }
+
+    /// Choosing an export format in Save As changes the name's
+    /// extension at once; finishing writes the file through the export
+    /// pipeline (an SVG holds its text, a PNG its magic bytes) while
+    /// the drawing keeps its own file and its unsaved state, and an
+    /// existing file is asked about first, as for the native types.
+    #[test]
+    fn save_as_offers_and_writes_the_export_formats() {
+        let dir = temp_dir("save-as-formats");
+        let at = |ext: &str| {
+            EXPORT_FORMATS
+                .iter()
+                .position(|(_, e)| *e == ext)
+                .expect(ext)
+        };
+        let mut app = drawing();
+        app.save_as_dialog();
+        let st = state(&mut app);
+        st.open_dir(dir.clone());
+        // The extension follows the type.
+        st.name = "poster.tdraw".into();
+        st.set_type(SaveType::Export(at("svg")));
+        assert_eq!(st.save_type(), SaveType::Export(at("svg")));
+        assert_eq!(st.extension(), "svg");
+        assert_eq!(st.file_name(), "poster.svg");
+        assert_eq!(st.target(), dir.join("poster.svg"));
+        st.set_type(SaveType::Export(at("png")));
+        assert_eq!(st.file_name(), "poster.png");
+        st.set_type(SaveType::Export(at("pdf")));
+        assert_eq!(st.file_name(), "poster.pdf");
+        assert_eq!(st.target(), dir.join("poster.pdf"));
+        // An extension the format also takes stays as typed.
+        st.set_type(SaveType::Export(at("jpg")));
+        st.name = "photo.jpeg".into();
+        assert_eq!(st.file_name(), "photo.jpeg");
+        // And the drawing's own types take the name back.
+        st.set_cdr(true);
+        assert_eq!(st.file_name(), "photo.cdr");
+        st.set_cdr(false);
+        assert_eq!(st.file_name(), "photo.tdraw");
+        // Writing an SVG: the file appears, the drawing keeps no file
+        // and stays unsaved.
+        st.open_dir(dir.clone());
+        st.name = "poster".into();
+        st.set_type(SaveType::Export(at("svg")));
+        let mut st = st.clone();
+        assert!(app.finish_save_as(&mut st));
+        let svg = std::fs::read_to_string(dir.join("poster.svg")).expect("an SVG file");
+        assert!(svg.contains("<svg"), "{svg:.60}");
+        assert_eq!(app.file, None, "the drawing keeps its own file");
+        assert!(app.has_unsaved(), "and its unsaved state");
+        assert!(app.status.contains("poster.svg"), "{}", app.status);
+        // Writing a PNG: its magic bytes.
+        app.save_as_dialog();
+        let st = state(&mut app);
+        st.open_dir(dir.clone());
+        st.name = "poster".into();
+        st.set_type(SaveType::Export(at("png")));
+        let mut st = st.clone();
+        assert!(app.finish_save_as(&mut st));
+        let png = std::fs::read(dir.join("poster.png")).expect("a PNG file");
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(app.file, None);
+        // An existing export file asks before replacing; finishing
+        // again with Replace set writes it.
+        app.save_as_dialog();
+        let mut st = state(&mut app).clone();
+        st.open_dir(dir.clone());
+        st.name = "poster".into();
+        st.set_type(SaveType::Export(at("png")));
+        assert!(!app.finish_save_as(&mut st));
+        assert_eq!(
+            st.replace.as_deref(),
+            Some(dir.join("poster.png").as_path())
+        );
+        assert!(app.finish_save_as(&mut st));
+        assert!(dir.join("poster.png").is_file());
+        // Selected only goes along with an export format: the pipeline
+        // writes the selection, the drawing keeps everything.
+        let mut app = drawing();
+        let shape = app.doc().pages[0].layers[0].shapes[0].id;
+        app.select(vec![shape]);
+        app.save_as_dialog();
+        let st = state(&mut app);
+        assert!(st.has_selection);
+        st.open_dir(dir.clone());
+        st.name = "part".into();
+        st.selected_only = true;
+        st.set_type(SaveType::Export(at("svg")));
+        let mut st = st.clone();
+        assert!(app.finish_save_as(&mut st));
+        let svg = std::fs::read_to_string(dir.join("part.svg")).expect("an SVG file");
+        assert!(svg.contains("<svg"), "{svg:.60}");
+        assert_eq!(app.file, None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// An object selected inside a group comes out alone, where the page

@@ -13,6 +13,7 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 - 2026-12-23 · [Funções do Inkscape, etapa 7: caixa em perspectiva, pixel art, Visio e mais](2026-12-23-inkscape-etapa-7.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Funções do Inkscape, etapas 3 a 6: pincel, efeitos editáveis, formatos, web, fontes e vista girada](2026-12-23-inkscape-etapas-3-a-6.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Funções do Inkscape, etapa 2: efeitos prontos](2026-12-23-efeitos-prontos.md) · `claude/dazzling-gauss-f5ilgt`
+- 2026-12-23 · [Salvar como: todos os formatos de exportação como tipo](2026-12-23-salvar-como-formatos.md) · `claude/save-as-export-formats` · PR #3 integrada na `main` (`1b04f628`)
 - 2026-12-23 · [Clippy: máscara da transparência em Box (PR #2 verde)](2026-12-23-clippy-record-transparency.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Funções do Inkscape 1.4.4, etapa 1](2026-12-23-funcoes-do-inkscape.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Repetir tamanho](2026-12-23-repetir-tamanho.md) · `claude/dazzling-gauss-f5ilgt`
