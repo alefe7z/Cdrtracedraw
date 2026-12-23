@@ -183,6 +183,7 @@ pub mod motion;
 pub(crate) mod vector_screen;
 pub(crate) mod vector_repeat;
 pub(crate) mod vector_inspect;
+pub(crate) mod mechanical;
 pub mod transform_docker;
 pub mod transform_each;
 pub mod transparency_docker;
@@ -1075,6 +1076,7 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
         vector_screen::show(app, &ctx);
         vector_repeat::show(app, &ctx);
         vector_inspect::show(app, &ctx);
+        mechanical::show(app, &ctx);
     }
     egui::CentralPanel::default()
         .frame(Frame::NONE)

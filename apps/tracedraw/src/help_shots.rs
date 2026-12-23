@@ -1227,3 +1227,31 @@ fn vector_screen_shot() {
         canvas.save(&std::path::PathBuf::from(dir).join("inspect.png"), canvas.drawn_box().unwrap());
     });
 }
+
+#[test]
+#[ignore = "Render mechanical construction on two selected edges"]
+fn mechanical_shot() {
+    let Some(dir) = std::env::var_os("VECTOR_SHOTS") else { return };
+    crate::i18n::with_thread_language("pt-BR", || {
+        use tracedraw_core::{ShapeKind, geometry::Rect};
+        let mut app = App::headless();
+        app.settings.theme = "dark".into();
+        app.settings.language = "pt-BR".into();
+        let id = app.new_shape(ShapeKind::Rect {
+            rect: Rect::new(10., 10., 40., 30.), radius: 0., corners: None,
+        }).unwrap();
+        app.select(vec![id]);
+        let mut shooter = Shooter::new();
+        let mut capture = None;
+        for i in 0..4 {
+            capture = Some(shooter.frame_sized(&mut app, [960, 900], |app, ctx| {
+                if i == 0 {
+                    assert!(crate::ui::menus::run_command(app, ctx, "mech.circle"));
+                }
+                crate::ui::mechanical::show(app, ctx);
+            }));
+        }
+        let canvas = capture.unwrap();
+        canvas.save(&std::path::PathBuf::from(dir).join("mechanical.png"), canvas.drawn_box().unwrap());
+    });
+}

@@ -1607,6 +1607,7 @@ fn studio_menu(app: &mut App, ui: &mut Ui) {
     });
     sub(ui, "menu.studio.patterns", |ui| super::vector_repeat::menu(app, ui));
     super::vector_inspect::menu(app, ui);
+    sub(ui, "menu.studio.mechanical", |ui| super::mechanical::menu(app, ui));
 }
 
 /// Top-level menus in display order. Keep existing keys stable for shortcuts.
@@ -2103,7 +2104,7 @@ mod tests {
         super::ROWS.with(|r| r.borrow_mut().clear());
         run_frame(&ctx, |ui| super::studio_menu(&mut app, ui));
         let keys: Vec<String> = super::ROWS.with(|r| r.borrow().iter().map(|(k, _)| k.clone()).collect());
-        assert_eq!(keys, ["menu.studio.silk_screen", "menu.studio.patterns", "menu.studio.inspect"]);
+        assert_eq!(keys, ["menu.studio.silk_screen", "menu.studio.patterns", "menu.studio.inspect", "menu.studio.mechanical"]);
     }
 
     fn run_frame(ctx: &Context, f: impl FnOnce(&mut Ui)) {
