@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/animation-rig`
-- Last commit before this one: `ef04f2660 Update the agents' status file`
-- Commits on the branch: 3641
+- Last commit before this one: `0256ec928 Add motion easing, reflected playback, fixed pivots and PNG interchange adapters`
+- Commits on the branch: 3642
 
 ## Last 20 commits
 
+- `0256ec928` 2026-12-23 12:39 Alefe Miranda Silveira: Add motion easing, reflected playback, fixed pivots and PNG interchange adapters
 - `6c9b79370` 2026-12-23 09:14 Alefe Miranda Silveira: Document physics and video setup and test results
 - `eea34d865` 2026-12-23 09:14 Alefe Miranda Silveira: Bake 2D rigid body simulations and export MP4 and WebM through FFmpeg
 - `d89ca11eb` 2026-12-23 08:42 Alefe Miranda Silveira: Record animation workspace screenshots and verification
@@ -27,12 +28,18 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
+- `apps/tracedraw/src/ui/motion.rs` (4)
+- `apps/tracedraw/lang/pt-BR.toml` (4)
+- `apps/tracedraw/lang/en.toml` (4)
 - `docs/agents/handoffs/README.md` (3)
-- `apps/tracedraw/src/ui/motion.rs` (3)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
+- `apps/tracedraw/src/ui/motion/video.rs` (2)
+- `apps/tracedraw/src/ui/motion/physics.rs` (2)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `apps/tracedraw/src/help_shots.rs` (2)
+- `scripts/animation/sequence_level.py` (1)
+- `scripts/animation/godot_frames.gd` (1)
+- `scripts/animation/blender_sequence.py` (1)
+- `scripts/animation/README.md` (1)
 - `docs/agents/handoffs/2026-12-23-motor.md` (1)
 - `docs/agents/handoffs/2026-12-23-motor-motor.png` (1)
 - `docs/agents/handoffs/2026-12-23-motor-menu.png` (1)
@@ -43,12 +50,14 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-23-animacao-ui-menu.png` (1)
 - `docs/agents/handoffs/2026-12-23-animacao-ui-gear.png` (1)
 - `crates/core/src/document.rs` (1)
-- `apps/tracedraw/src/ui/motion/video.rs` (1)
-- `apps/tracedraw/src/ui/motion/physics.rs` (1)
+- `apps/tracedraw/src/ui/motion/timing.rs` (1)
+- `apps/tracedraw/src/ui/motion/sequence.rs` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
 - `apps/tracedraw/src/app.rs` (1)
 - `apps/tracedraw/Cargo.toml` (1)
+- `THIRD_PARTY_MOTION.md` (1)
 - `Cargo.lock` (1)
+- `ATTRIBUTION.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -58,18 +67,9 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  ATTRIBUTION.md
-    A  THIRD_PARTY_MOTION.md
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/ui/motion.rs
-    M  apps/tracedraw/src/ui/motion/physics.rs
-    A  apps/tracedraw/src/ui/motion/sequence.rs
-    A  apps/tracedraw/src/ui/motion/timing.rs
-    M  apps/tracedraw/src/ui/motion/video.rs
-     M docs/agents/CONTEXT.md
-    A  scripts/animation/README.md
-    A  scripts/animation/blender_sequence.py
-    A  scripts/animation/godot_frames.gd
-    A  scripts/animation/sequence_level.py
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-23-motion-interchange.md
+    M  docs/agents/handoffs/README.md
+    A  docs/agents/handoffs/motion-interchange-menu.png
+    A  docs/agents/handoffs/motion-interchange-motor.png
     ?? docs/agents/STATUS.md.tmp
