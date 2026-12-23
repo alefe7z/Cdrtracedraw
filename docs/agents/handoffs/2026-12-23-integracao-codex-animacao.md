@@ -36,6 +36,6 @@
 - Não testado no Windows. MP4 e WebM pedem o FFmpeg instalado; GIF e PNG não.
 - A animação é gravada no `.tdraw`; outros formatos não a guardam.
 - Prévia não aceita edição direta. Física usa o contorno convexo e trava a tela enquanto calcula.
-- `fix/blend-docker-layout` (10/12, um commit) não é do Codex e continua fora.
+- `fix/blend-docker-layout` (10/12, um commit, assinado pelo Codex) muda a aparência do painel Mesclagem e continua fora até o dono decidir.
 - Não há ramo nem pull request com o nome "Muse" no GitHub.
 - **Próxima ação:** o dono escolher ícones para os botões dos painéis de animação.

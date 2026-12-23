@@ -101,8 +101,6 @@ done.
 
 | Agent | Area / files | Since | Note |
 | --- | --- | --- | --- |
-| Claude | Inkscape functions, stage 2: turning and mirroring the view of the page (`view.rs`, canvas drawing and pointer, rulers, View menu) | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
-| Muse | Save As offers all 20 export formats as types: `ui/save_as.rs` (SaveType, write path reusing `export.rs`), docs (`docs/behavior/files.md`, `docs/help/en/file-formats/supported-formats.md`) | 2026-12-23 | claude/save-as-export-formats |
 
 ## Notes for other agents
 
@@ -203,6 +201,9 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-23 Claude: [Muse's Save As formats and Codex's Studio functions integrated](handoffs/2026-12-23-integracao-salvar-como-e-studio.md); the 22 repeat and construction items are commands now (`menu.repeat.*`, `menu.mech.*`); full suite 5447 ok.
+- 2026-12-23, Codex: codex/vectorcraft-extension – retícula, repetição e inspeção de curva. Ver handoffs/2026-12-23-vectorcraft.md.
+- 2026-12-23, Codex: codex/vectorcraft-extension – sete construções mecânicas. Ver handoffs/2026-12-23-mechanical.md.
 - 2026-12-23 Claude: [Codex updates integrated: SVG toolbar artwork and the Animation workspace](handoffs/2026-12-23-integracao-codex-animacao.md); frames and preview now show the page, file dialogs go through `files`; full suite 5397 ok.
 - 2026-12-23 Codex: [Animation: timeline, curves, mechanics](handoffs/2026-12-23-motor.md), [physics and video](handoffs/2026-12-23-fisica-video.md), [PNG interchange](handoffs/2026-12-23-motion-interchange.md), [two-link arm](handoffs/2026-12-23-arm.md).
 - 2026-12-23 Codex: [64 toolbar SVGs](handoffs/2026-12-23-toolbar-svg.md).

@@ -3,7 +3,10 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-23 · [Integração: Salvar como (Muse) e Studio (Codex)](2026-12-23-integracao-salvar-como-e-studio.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Integração do Codex: animação e ícones SVG](2026-12-23-integracao-codex-animacao.md) · `claude/dazzling-gauss-f5ilgt`
+- 2026-12-23 · [Construção mecânica](2026-12-23-mechanical.md) · codex/vectorcraft-extension
+- 2026-12-23 · [Extensões VectorCraft](2026-12-23-vectorcraft.md) · codex/vectorcraft-extension
 - 2026-12-23 · [Braço IK/FK e articulação móvel](2026-12-23-arm.md) · codex/animation-rig
 - 2026-12-23 · [Curvas, articulação e intercâmbio de animações](2026-12-23-motion-interchange.md) · codex/animation-rig
 - 2026-12-23 · [Física e vídeo](2026-12-23-fisica-video.md)

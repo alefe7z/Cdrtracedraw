@@ -2349,7 +2349,7 @@ mod tests {
             [
                 "tdraw", "cdr", "svg", "pdf", "png", "jpg", "jpeg", "bmp", "tif", "tiff",
                 "webp", "gif", "eps", "ai", "dxf", "html", "htm", "emf", "wmf", "plt", "psd",
-                "ps", "prn", "jxl", "ico"
+                "ps", "prn", "jxl", "ico", "svgz", "xaml", "fxg", "sif", "xcf", "odg", "pov", "tex"
             ]
         );
         let bytes = std::fs::read(dir.join("poster.cdr")).expect("saved");

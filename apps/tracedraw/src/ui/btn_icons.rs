@@ -1844,6 +1844,12 @@ mod tests {
         // Codex's Symmetry and Repeat panel keeps its text buttons until
         // the owner chooses pictures for them (rule 3).
         "ui/reference_mirror.rs",
+        // So do the Studio windows (halftone, repeats, path inspector,
+        // mechanical constructions).
+        "ui/vector_screen.rs",
+        "ui/vector_repeat.rs",
+        "ui/vector_inspect.rs",
+        "ui/mechanical.rs",
         // So do the Animation panels.
         "ui/motion.rs",
         "ui/motion/arm.rs",

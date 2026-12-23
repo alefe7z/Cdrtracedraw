@@ -1621,14 +1621,14 @@ pub(crate) mod invoke {
 }
 
 
-/// Studio and Modules: the Silk Screen submenu, empty until the owner
-/// says what goes in it.
-fn studio_menu(_app: &mut App, ui: &mut Ui) {
+/// Additional vector artwork tools for silk screen printing.
+fn studio_menu(app: &mut App, ui: &mut Ui) {
     sub(ui, "menu.studio.silk_screen", |ui| {
-        if !invoke::active() {
-            ui.weak(tr("menu.no_commands"));
-        }
+        super::vector_screen::menu(app, ui);
     });
+    sub(ui, "menu.studio.patterns", |ui| super::vector_repeat::menu(app, ui));
+    super::vector_inspect::menu(app, ui);
+    sub(ui, "menu.studio.mechanical", |ui| super::mechanical::menu(app, ui));
 }
 
 /// Top-level menus in display order. Keep existing keys stable for shortcuts.
@@ -2087,18 +2087,15 @@ mod tests {
         assert!(find("menu.text.grammar").is_some(), "the grammar checker");
         assert!(find("menu.text.grammatik").is_none(), "the old key is gone");
         // The commands come in menu order, as the bar shows the menus.
-        let empty = ["menu.studio_modules"];
+        let screen = find("menu.studio.vector_screen").expect("Vector halftone");
+        assert_eq!(screen.path, ["menu.studio_modules", "menu.studio.silk_screen"]);
         let first = |menu: &str| {
             entries
                 .iter()
                 .position(|e| e.path.first().map(String::as_str) == Some(menu))
         };
-        for k in &empty {
-            assert!(first(k).is_none(), "{k} lists no placeholder command");
-        }
         let order: Vec<usize> = keys
             .iter()
-            .filter(|k| !empty.contains(k))
             .map(|k| first(k).unwrap_or_else(|| panic!("{k} has no command")))
             .collect();
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
@@ -2128,7 +2125,22 @@ mod tests {
         super::ROWS.with(|r| r.borrow_mut().clear());
         run_frame(&ctx, |ui| super::studio_menu(&mut app, ui));
         let keys: Vec<String> = super::ROWS.with(|r| r.borrow().iter().map(|(k, _)| k.clone()).collect());
-        assert_eq!(keys, ["menu.studio.silk_screen"]);
+        assert_eq!(keys, ["menu.studio.silk_screen", "menu.studio.patterns", "menu.studio.inspect", "menu.studio.mechanical"]);
+    }
+
+    /// Every Studio item takes a shortcut, each repeat and construction too.
+    #[test]
+    fn studio_items_are_commands() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        // One frame first: the fonts load with it.
+        run_frame(&ctx, |_| {});
+        let keys: Vec<String> = commands(&mut app, &ctx).into_iter().map(|e| e.key).collect();
+        let count = |start: &str| keys.iter().filter(|k| k.starts_with(start)).count();
+        assert_eq!((count("menu.repeat."), count("menu.mech.")), (15, 7));
+        for k in ["menu.studio.vector_screen", "menu.studio.inspect"] {
+            assert!(keys.iter().any(|x| x == k), "{k}");
+        }
     }
 
     fn run_frame(ctx: &Context, f: impl FnOnce(&mut Ui)) {

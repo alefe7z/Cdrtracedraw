@@ -4,11 +4,15 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `ae24cf4c7 Merge codex/animation-rig: Animation menu, timeline, physics and video`
-- Commits on the branch: 3360
+- Last commit before this one: `a97c7a222 Merge main: Save As offers every export format`
+- Commits on the branch: 3365
 
 ## Last 20 commits
 
+- `a97c7a222` 2026-12-23 22:49 Claude: Merge main: Save As offers every export format
+- `d8dbdaeac` 2026-12-23 19:46 Alux7: docs: handoff report for Save As export formats (PR #3)
+- `1b04f6284` 2026-12-23 19:45 Alux7: Merge pull request #3 from alefe7z/claude/save-as-export-formats
+- `1a936e502` 2026-12-23 19:17 Alux7: Save As: offer every export format as a type
 - `ae24cf4c7` 2026-12-23 21:23 Claude: Merge codex/animation-rig: Animation menu, timeline, physics and video
 - `fc92b4989` 2026-12-23 20:11 Claude: Merge codex/toolbar-svg: SVG artwork for the toolbars
 - `ee627cffe` 2026-12-23 19:35 Claude: Visio text: more units, roomier frames; handoff of the Inkscape stage 7
@@ -23,56 +27,94 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `0256ec928` 2026-12-23 12:39 Alefe Miranda Silveira: Add motion easing, reflected playback, fixed pivots and PNG interchange adapters
 - `a00e18cd6` 2026-12-23 14:51 Claude: Handoff: Ready Effects verified, claim closed
 - `74fedb10c` 2026-12-23 14:30 Claude: Box the gallery and effect picker state: App stays within the test stack
-- `0ef88bcea` 2026-12-23 14:19 Claude: Merge branch 'claude/dazzling-gauss-f5ilgt' of https://github.com/alefe7z/Cdrtracedraw into claude/dazzling-gauss-f5ilgt
-- `b787e6685` 2026-12-23 14:19 Claude: Ready Effects: a gallery of 90 editable looks
-- `994b7c272` 2026-12-23 10:41 Alefe Miranda Silveira: Show the rendered Portuguese toolbar and document integrated test results
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/CONTEXT.md` (4)
 - `docs/agents/handoffs/README.md` (3)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
-- `docs/help/pt-BR/file-formats/supported-formats.md` (2)
 - `docs/help/en/file-formats/supported-formats.md` (2)
-- `docs/features.md` (2)
-- `docs/behavior/path-effects.md` (2)
-- `docs/behavior/more-formats.md` (2)
 - `crates/io/src/visio_bin.rs` (2)
 - `crates/io/src/visio.rs` (2)
-- `crates/io/src/lib.rs` (2)
-- `crates/core/src/path_fx.rs` (2)
-- `crates/core/src/lib.rs` (2)
-- `apps/tracedraw/src/ui/mod.rs` (2)
-- `apps/tracedraw/src/ui/menus.rs` (2)
-- `apps/tracedraw/src/ui/dialogs.rs` (2)
-- `apps/tracedraw/src/shape_gen.rs` (2)
-- `apps/tracedraw/src/more_formats_tests.rs` (2)
-- `apps/tracedraw/src/lib.rs` (2)
-- `apps/tracedraw/src/help.rs` (2)
-- `apps/tracedraw/src/app.rs` (2)
-- `apps/tracedraw/lang/zh-TW.toml` (2)
-- `apps/tracedraw/lang/zh-CN.toml` (2)
-- `apps/tracedraw/lang/vi.toml` (2)
-- `apps/tracedraw/lang/uk.toml` (2)
-- `apps/tracedraw/lang/tr.toml` (2)
-- `apps/tracedraw/lang/ru.toml` (2)
-- `apps/tracedraw/lang/pl.toml` (2)
-- `apps/tracedraw/lang/nl.toml` (2)
+- `docs/help/pt-BR/objects/transforming.md` (1)
+- `docs/help/pt-BR/lines-shapes/polygons-stars-spirals.md` (1)
+- `docs/help/pt-BR/file-formats/supported-formats.md` (1)
+- `docs/help/pt-BR/color/color-blindness.md` (1)
+- `docs/help/pt-BR/bitmaps/pixel-art.md` (1)
+- `docs/help/en/objects/transforming.md` (1)
+- `docs/help/en/lines-shapes/polygons-stars-spirals.md` (1)
+- `docs/help/en/color/color-blindness.md` (1)
+- `docs/help/en/bitmaps/pixel-art.md` (1)
+- `docs/help/contents.txt` (1)
+- `docs/features.md` (1)
+- `docs/behavior/vary-values.md` (1)
+- `docs/behavior/shape-generator.md` (1)
+- `docs/behavior/pixel-art.md` (1)
+- `docs/behavior/perspective-box.md` (1)
+- `docs/behavior/path-effects.md` (1)
+- `docs/behavior/object-code.md` (1)
+- `docs/behavior/more-formats.md` (1)
+- `docs/behavior/files.md` (1)
+- `docs/behavior/color-blindness-view.md` (1)
+- `docs/agents/handoffs/2026-12-23-salvar-como-formatos.md` (1)
+- `docs/agents/handoffs/2026-12-23-inkscape-etapas-3-a-6.md` (1)
+- `docs/agents/handoffs/2026-12-23-inkscape-etapa-7.md` (1)
+- `crates/io/src/wpg.rs` (1)
+- `crates/io/src/lib.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
-| Agent | Area / files | Since | Note |
-| --- | --- | --- | --- |
-| Claude | Inkscape functions, stage 2: turning and mirroring the view of the page (`view.rs`, canvas drawing and pointer, rulers, View menu) | 2026-12-23 | claude/dazzling-gauss-f5ilgt |
-| Muse | Save As offers all 20 export formats as types: `ui/save_as.rs` (SaveType, write path reusing `export.rs`), docs (`docs/behavior/files.md`, `docs/help/en/file-formats/supported-formats.md`) | 2026-12-23 | claude/save-as-export-formats |
+None.
 
 ## Uncommitted when generated
 
+    M  ATTRIBUTION.md
+    A  LICENSE-VectorCraft
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/hu.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/btn_icons.rs
+    A  apps/tracedraw/src/ui/mechanical.rs
+    M  apps/tracedraw/src/ui/menus.rs
+    M  apps/tracedraw/src/ui/mod.rs
     M  apps/tracedraw/src/ui/save_as.rs
+    A  apps/tracedraw/src/ui/vector_inspect.rs
+    A  apps/tracedraw/src/ui/vector_repeat.rs
+    A  apps/tracedraw/src/ui/vector_repeat/repeater_path.rs
+    A  apps/tracedraw/src/ui/vector_repeat/repeater_radial.rs
+    A  apps/tracedraw/src/ui/vector_repeat/repeater_scatter.rs
+    A  apps/tracedraw/src/ui/vector_screen.rs
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-23-salvar-como-formatos.md
+    M  docs/agents/handoffs/2026-12-23-integracao-codex-animacao.md
+    A  docs/agents/handoffs/2026-12-23-integracao-salvar-como-e-studio.md
+    A  docs/agents/handoffs/2026-12-23-mechanical.md
+    A  docs/agents/handoffs/2026-12-23-mechanical.png
+    A  docs/agents/handoffs/2026-12-23-vectorcraft-inspect.png
+    A  docs/agents/handoffs/2026-12-23-vectorcraft-repeat.png
+    A  docs/agents/handoffs/2026-12-23-vectorcraft-screen.png
+    A  docs/agents/handoffs/2026-12-23-vectorcraft.md
     M  docs/agents/handoffs/README.md
-    M  docs/behavior/files.md
-    M  docs/help/en/file-formats/supported-formats.md
+    A  docs/behavior/studio.md
+    M  docs/features.md
     ?? docs/agents/STATUS.md.tmp
