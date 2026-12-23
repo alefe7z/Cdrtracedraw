@@ -1,6 +1,6 @@
 //! Immutable frame evaluation. Transforms are relative to the original page.
 use crate::{app::App, i18n::tr};
-use egui::{Context, Ui};
+use egui::Ui;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use tracedraw_core::{
@@ -16,6 +16,8 @@ struct Pose {
     scale: f64,
     alpha: f64,
     smooth: bool,
+    #[serde(default)]
+    handles: Option<[f64; 2]>,
 }
 impl Default for Pose {
     fn default() -> Self {
@@ -26,6 +28,7 @@ impl Default for Pose {
             scale: 100.,
             alpha: 100.,
             smooth: false,
+            handles: None,
         }
     }
 }
@@ -52,7 +55,7 @@ impl Track {
         }
         let mut t = (f - l) as f64 / (r - l) as f64;
         if a.smooth {
-            t = t * t * (3. - 2. * t)
+            t = ease(t, a.handles.unwrap_or([0., 1.]))
         }
         let mix = |x: f64, y: f64| x + (y - x) * t;
         Pose {
@@ -62,6 +65,7 @@ impl Track {
             scale: mix(a.scale, b.scale),
             alpha: mix(a.alpha, b.alpha),
             smooth: a.smooth,
+            handles: a.handles,
         }
     }
 }
@@ -176,6 +180,10 @@ impl Clip {
 }
 #[derive(Default)]
 pub struct Player {
+    side: bool,
+    floating: bool,
+    preview: bool,
+    tab: usize,
     copied: Option<Pose>,
     open: bool,
     playing: bool,
@@ -281,6 +289,17 @@ pub(crate) fn command(app: &mut App, key: &str) {
         return;
     }
     sync(app);
+    if !app.motion.open || key == "menu.anim.open" {
+        app.motion.side = true;
+        app.motion.preview = true;
+    }
+    if matches!(
+        key,
+        "menu.anim.gear" | "menu.anim.parent" | "menu.anim.path" | "menu.anim.rig"
+    ) {
+        app.motion.tab = 2;
+        app.motion.side = true;
+    }
     app.motion.open = true;
     let Some(project) = read(app) else {
         app.status = tr("anim.invalid");
@@ -298,7 +317,12 @@ pub(crate) fn command(app: &mut App, key: &str) {
     }
     let f = app.motion.frame.min(c.end);
     match key {
-        "menu.anim.open" => return,
+        "menu.anim.open" | "menu.anim.rig" => return,
+        "menu.anim.curves" | "menu.anim.keys" => {
+            app.motion.tab = usize::from(key == "menu.anim.curves");
+            app.motion.side = true;
+            return;
+        }
         "menu.anim.play" => {
             app.motion.playing = !app.motion.playing;
             if f == c.end {
@@ -405,6 +429,9 @@ pub(crate) fn command(app: &mut App, key: &str) {
 pub fn menu(app: &mut App, ui: &mut Ui) {
     for key in [
         "menu.anim.open",
+        "menu.anim.keys",
+        "menu.anim.curves",
+        "menu.anim.rig",
         "menu.anim.play",
         "menu.anim.stop",
         "menu.anim.key",
@@ -423,18 +450,16 @@ pub fn menu(app: &mut App, ui: &mut Ui) {
         if cfg!(target_os = "android") && key == "menu.anim.export" {
             continue;
         }
+        if matches!(
+            key,
+            "menu.anim.play" | "menu.anim.key" | "menu.anim.check" | "menu.anim.export"
+        ) {
+            super::menus::sep(ui);
+        }
         if super::menus::item(ui, key, "", app.has_document()) {
             command(app, key)
         }
     }
-}
-fn values(ui: &mut Ui, label: &str, values: &mut [&mut f64]) {
-    ui.horizontal(|ui| {
-        ui.label(tr(label));
-        for val in values {
-            ui.add(egui::DragValue::new(*val).speed(0.2).range(-1e6..=1e6));
-        }
-    });
 }
 fn overlap(doc: &Document, a: ShapeId, b: ShapeId) -> Option<f64> {
     use tracedraw_core::shaping::{filled_area, overlay, FillRule, Op};
@@ -447,27 +472,138 @@ fn overlap(doc: &Document, a: ShapeId, b: ShapeId) -> Option<f64> {
         FillRule::EvenOdd,
     ))
 }
-fn editor(app: &mut App, ui: &mut Ui, c: &mut Clip) {
+use super::field::NumField;
+use egui::{pos2, vec2, Align2, Color32 as C, FontId, Rect, Sense, Stroke};
+const BLUE: C = C::from_rgb(45, 158, 250);
+const GOLD: C = C::from_rgb(251, 183, 49);
+fn ease(t: f64, h: [f64; 2]) -> f64 {
+    let u = 1. - t;
+    3. * u * u * t * h[0] + 3. * u * t * t * h[1] + t * t * t
+}
+fn icon(ui: &mut Ui, n: usize, label: &str, on: bool) -> bool {
+    let (r, res) = ui.allocate_exact_size(vec2(28., 26.), Sense::click());
+    let p = ui.painter();
+    let c = r.center();
+    let col = ui.visuals().text_color();
+    if on || res.hovered() {
+        p.rect_filled(
+            r,
+            3.,
+            if on {
+                ui.visuals().selection.bg_fill
+            } else {
+                ui.visuals().widgets.hovered.bg_fill
+            },
+        );
+    }
+    let line = |x, y, u, v| {
+        p.line_segment([c + vec2(x, y), c + vec2(u, v)], (1.6, col));
+    };
+    match n {
+        0 | 1 | 2 | 3 | 4 => {
+            let d = if n < 2 { -1. } else { 1. };
+            p.add(egui::Shape::convex_polygon(
+                vec![
+                    c + vec2(-4. * d, -6.),
+                    c + vec2(5. * d, 0.),
+                    c + vec2(-4. * d, 6.),
+                ],
+                col,
+                Stroke::NONE,
+            ));
+            if n != 2 {
+                let x = if n == 0 || n == 4 { 7. * d } else { -7. * d };
+                line(x, -6., x, 6.)
+            }
+        }
+        5 => {
+            for x in [-3., 3.] {
+                p.rect_filled(
+                    Rect::from_center_size(c + vec2(x, 0.), vec2(3., 12.)),
+                    0.,
+                    col,
+                );
+            }
+        }
+        6 => {
+            line(-5., -5., 5., 5.);
+            line(-5., 5., 5., -5.);
+        }
+        7 => {
+            p.circle_stroke(c, 7., (1.5, col));
+            p.circle_filled(c, 3., col);
+        }
+        _ => {
+            p.rect_stroke(
+                Rect::from_center_size(c, vec2(16., 13.)),
+                2.,
+                (1.4, col),
+                egui::StrokeKind::Inside,
+            );
+            line(-6., -2., 6., -2.);
+        }
+    }
+    res.on_hover_text(tr(label)).clicked()
+}
+fn ruler(app: &mut App, ui: &mut Ui, c: &mut Clip) {
     let p = &mut app.motion;
     ui.horizontal_wrapped(|ui| {
-        if ui.button(if p.playing { "Ⅱ" } else { "▶" }).clicked() {
-            if p.frame >= c.end {
-                p.frame = 0
+        ui.strong(tr("anim.time"));
+        ui.separator();
+        for i in 0..5 {
+            if icon(
+                ui,
+                if i == 2 && p.playing { 5 } else { i },
+                [
+                    "menu.anim.stop",
+                    "anim.prev",
+                    "menu.anim.play",
+                    "anim.next",
+                    "anim.last",
+                ][i],
+                i == 2 && p.playing,
+            ) {
+                if i == 2 {
+                    if p.frame >= c.end {
+                        p.frame = 0
+                    }
+                    p.playing = !p.playing
+                } else {
+                    p.playing = false;
+                    p.frame = match i {
+                        0 => 0,
+                        1 => p.frame.saturating_sub(1),
+                        3 => (p.frame + 1).min(c.end),
+                        _ => c.end,
+                    };
+                }
             }
-            p.playing = !p.playing
         }
-        if ui.button("■").clicked() {
-            p.playing = false;
-            p.frame = 0
-        }
+        ui.add(NumField::new(&mut p.frame).range(0..=c.end).width(65.));
+        ui.monospace(format!("{:.3} s", p.frame as f64 / c.fps as f64));
+        ui.separator();
         ui.label("FPS");
-        ui.add(egui::DragValue::new(&mut c.fps).range(1..=60));
+        ui.add(NumField::new(&mut c.fps).range(1..=60).width(50.));
         ui.label(tr("anim.end"));
-        ui.add(egui::DragValue::new(&mut c.end).range(1..=3600));
+        ui.add(NumField::new(&mut c.end).range(1..=3600).width(68.));
         ui.checkbox(&mut c.repeat, tr("anim.loop"));
+        if ui.selectable_label(p.preview, tr("anim.preview")).clicked() {
+            p.preview = !p.preview;
+            if !p.preview {
+                p.playing = false;
+            }
+        }
+        if icon(ui, 8, "anim.panel", p.side) {
+            p.side = !p.side
+        }
+        if icon(ui, 6, "anim.close", false) {
+            p.open = false;
+            p.playing = false;
+            p.texture = None;
+        }
     });
-    p.frame = p.frame.min(c.end);
     if p.playing {
+        p.preview = true;
         p.clock += ui.input(|i| i.stable_dt) as f64 * c.fps as f64;
         let advance = p.clock.floor() as u32;
         p.clock -= advance as f64;
@@ -476,91 +612,274 @@ fn editor(app: &mut App, ui: &mut Ui, c: &mut Clip) {
             if c.repeat {
                 p.frame %= c.end + 1
             } else {
-                p.playing = false;
-                p.frame = c.end
+                p.frame = c.end;
+                p.playing = false
             }
         }
         ui.ctx().request_repaint();
     }
-    if ui
-        .add(egui::Slider::new(&mut p.frame, 0..=c.end).text(tr("anim.frame")))
-        .changed()
-    {
-        p.playing = false
+    p.frame = p.frame.min(c.end);
+    ui.separator();
+    let w = ui.available_width();
+    let left = (w * 0.23).min(172.);
+    let rows = c
+        .tracks
+        .iter()
+        .filter_map(|(id, t)| {
+            app.doc().shape(*id).ok().map(|(_, s)| {
+                (
+                    *id,
+                    t,
+                    s.name.clone().unwrap_or_else(|| format!("#{}", id.0)),
+                )
+            })
+        })
+        .collect::<Vec<_>>();
+    if rows.is_empty() {
+        ui.label(tr("anim.select"));
     }
-    let f = p.frame;
-    let revision = app.engine.revision();
-    if p.texture.as_ref().map(|t| (t.0, t.1)) != Some((revision, f)) {
-        let image = c
-            .frame(app.doc(), app.page, f)
-            .and_then(|d| tracedraw_render::render_whole_page_image(&d, app.page, 520.));
-        app.motion.texture = image.map(|pm| {
-            let pixels = egui::ColorImage::from_rgba_premultiplied(
-                [pm.width() as usize, pm.height() as usize],
-                pm.data(),
+    egui::ScrollArea::vertical()
+        .id_salt("tracks")
+        .show(ui, |ui| {
+            let (r, res) = ui.allocate_exact_size(
+                vec2(w, 25. + 25. * rows.len() as f32),
+                Sense::click_and_drag(),
             );
-            (
-                revision,
-                f,
-                ui.ctx()
-                    .load_texture("animation", pixels, Default::default()),
-            )
-        });
-    }
-    if let Some((_, _, tex)) = &app.motion.texture {
-        ui.vertical_centered(|ui| {
-            ui.image((tex.id(), tex.size_vec2() * 0.55));
-        });
-    } else {
-        ui.label(tr("anim.invalid"));
-    }
-    for (id, t) in &c.tracks {
-        if let Ok((_, s)) = app.doc().shape(*id) {
-            let label = s.name.clone().unwrap_or_else(|| format!("#{}", id.0));
-            ui.horizontal_wrapped(|ui| {
-                if ui
-                    .selectable_label(app.selection.contains(id), label)
-                    .clicked()
-                {
-                    app.select(vec![*id]);
-                }
-                let (rect, response) = ui.allocate_exact_size(
-                    egui::vec2(ui.available_width().max(40.), 20.),
-                    egui::Sense::click_and_drag(),
+            let chart = Rect::from_min_max(
+                pos2(r.left() + left, r.top()),
+                pos2(r.right() - 18., r.bottom()),
+            );
+            if chart.width() < 20. {
+                return;
+            }
+            let x = |k: u32| chart.left() + chart.width() * k as f32 / c.end as f32;
+            let paint = ui.painter();
+            let fg = ui.visuals().text_color();
+            let faint = ui.visuals().widgets.noninteractive.bg_stroke;
+            paint.text(
+                r.min + vec2(8., 12.),
+                Align2::LEFT_CENTER,
+                tr("anim.layer"),
+                FontId::proportional(12.),
+                fg,
+            );
+            let divisions = ((chart.width() / 75.) as u32).clamp(1, 16).min(c.end);
+            for i in 0..=divisions {
+                let k = i * c.end / divisions;
+                paint.vline(x(k), r.y_range(), faint);
+                paint.text(
+                    pos2(x(k), r.top() + 11.),
+                    Align2::CENTER_CENTER,
+                    format!("{:.1}s", k as f32 / c.fps as f32),
+                    FontId::monospace(11.),
+                    fg,
                 );
-                let r = rect.shrink(6.);
-                let y = r.center().y;
-                let at = |k: u32| r.left() + r.width() * k as f32 / c.end as f32;
-                let col = if app.selection.contains(id) {
-                    egui::Color32::LIGHT_BLUE
-                } else {
-                    egui::Color32::GOLD
-                };
-                ui.painter().hline(r.x_range(), y, (1., col));
-                for &k in t.keys.range(..=c.end).map(|(k, _)| k) {
-                    let x = at(k);
-                    ui.painter().add(egui::Shape::convex_polygon(
-                        vec![
-                            egui::pos2(x - 5., y),
-                            egui::pos2(x, y - 5.),
-                            egui::pos2(x + 5., y),
-                            egui::pos2(x, y + 5.),
-                        ],
-                        col,
-                        egui::Stroke::NONE,
-                    ));
-                }
-                ui.painter()
-                    .vline(at(f), rect.y_range(), (2., egui::Color32::WHITE));
-                if let Some(pos) = response.interact_pointer_pos() {
-                    app.motion.frame = (((pos.x - r.left()) / r.width()).clamp(0., 1.)
+            }
+            if let Some(m) = res.interact_pointer_pos() {
+                if m.x >= chart.left() - 5. {
+                    app.motion.frame = (((m.x - chart.left()) / chart.width()).clamp(0., 1.)
                         * c.end as f32)
                         .round() as u32;
                     app.motion.playing = false;
                 }
-            });
-        }
+                if m.y >= r.top() + 25. {
+                    if let Some(row) = rows.get(((m.y - r.top() - 25.) / 25.) as usize) {
+                        app.select(vec![row.0]);
+                    }
+                }
+            }
+            for (i, (id, t, name)) in rows.iter().enumerate() {
+                let y = r.top() + 37.5 + i as f32 * 25.;
+                let col = [
+                    BLUE,
+                    GOLD,
+                    C::from_rgb(110, 205, 138),
+                    C::from_rgb(196, 137, 255),
+                ][i % 4];
+                if app.selection.contains(id) {
+                    paint.rect_filled(
+                        Rect::from_min_size(pos2(r.left(), y - 12.), vec2(left - 10., 24.)),
+                        2.,
+                        ui.visuals().selection.bg_fill,
+                    );
+                }
+                paint.hline(r.x_range(), y - 12.5, faint);
+                paint.circle_filled(pos2(r.left() + 10., y), 3., col);
+                paint
+                    .with_clip_rect(paint.clip_rect().intersect(Rect::from_min_max(
+                        r.min,
+                        pos2(chart.left() - 12., r.bottom()),
+                    )))
+                    .text(
+                        pos2(r.left() + 22., y),
+                        Align2::LEFT_CENTER,
+                        name,
+                        FontId::proportional(13.),
+                        fg,
+                    );
+                paint.hline(chart.x_range(), y, (1.5, col));
+                for &k in t.keys.keys().filter(|k| **k <= c.end) {
+                    let a = pos2(x(k), y);
+                    paint.add(egui::Shape::convex_polygon(
+                        vec![
+                            a + vec2(0., -6.),
+                            a + vec2(6., 0.),
+                            a + vec2(0., 6.),
+                            a + vec2(-6., 0.),
+                        ],
+                        col,
+                        (1., C::BLACK),
+                    ));
+                    paint.circle_filled(a, 1.6, C::WHITE);
+                }
+            }
+            let px = x(app.motion.frame);
+            paint.vline(px, r.y_range(), (2., BLUE));
+            let a = pos2(px, r.top() + 18.);
+            paint.add(egui::Shape::convex_polygon(
+                vec![a - vec2(6., 0.), a + vec2(6., 0.), a + vec2(0., 8.)],
+                BLUE,
+                Stroke::NONE,
+            ));
+        });
+}
+fn graph(ui: &mut Ui, pose: &mut Pose) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 163.), Sense::hover());
+    let r = rect.shrink2(vec2(16., 24.));
+    let p = ui.painter().clone();
+    let map = |x: f64, y: f64| {
+        pos2(
+            r.left() + r.width() * x as f32,
+            r.bottom() - r.height() * y as f32,
+        )
+    };
+    p.rect_filled(rect, 4., ui.visuals().extreme_bg_color);
+    for i in 0..=8 {
+        let a = map(i as f64 / 8., i as f64 / 8.);
+        p.hline(r.x_range(), a.y, (1., C::from_gray(74)));
+        p.vline(a.x, r.y_range(), (1., C::from_gray(74)));
     }
+    let mut h = if pose.smooth {
+        pose.handles.unwrap_or([0., 1.])
+    } else {
+        [1. / 3., 2. / 3.]
+    };
+    for i in 0..2 {
+        let a = map((i + 1) as f64 / 3., h[i]);
+        let b = map(i as f64, i as f64);
+        let res = ui.interact(
+            Rect::from_center_size(a, vec2(20., 20.)),
+            ui.id().with(("handle", i)),
+            Sense::drag(),
+        );
+        if res.dragged() {
+            if let Some(pos) = res.interact_pointer_pos() {
+                h[i] = ((r.bottom() - pos.y) / r.height()).clamp(0., 1.) as f64;
+                pose.smooth = true;
+                pose.handles = Some(h);
+            }
+        }
+        p.line_segment([b, a], (1.2, BLUE));
+        p.circle_filled(a, 4., BLUE);
+        p.circle_stroke(a, 4., (1., C::WHITE));
+        p.circle_filled(b, 4., GOLD);
+    }
+    let pts = (0..=100)
+        .map(|i| {
+            let t = i as f64 / 100.;
+            map(t, ease(t, h))
+        })
+        .collect();
+    p.add(egui::Shape::line(pts, (2., GOLD)));
+    ui.horizontal_wrapped(|ui| {
+        for (k, v) in [
+            ("anim.linear", None),
+            ("anim.ease", Some([0., 1.])),
+            ("anim.in", Some([0., 0.33])),
+            ("anim.out", Some([0.67, 1.])),
+        ] {
+            if ui
+                .selectable_label(
+                    if pose.smooth {
+                        pose.handles.or(Some([0., 1.])) == v
+                    } else {
+                        v.is_none()
+                    },
+                    tr(k),
+                )
+                .clicked()
+            {
+                pose.smooth = v.is_some();
+                pose.handles = v;
+            }
+        }
+    });
+}
+fn mechanics(ui: &mut Ui, teeth: [u32; 2], angle: f64) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 134.), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(r, 3., C::from_rgb(245, 247, 249));
+    let ratio = teeth[0] as f64 / teeth[1].max(1) as f64;
+    let factor = 56. / teeth[0].max(teeth[1]).max(1) as f32;
+    let radius = teeth.map(|n| (factor * n as f32).max(12.));
+    for i in 0..2 {
+        let center = r.center() + vec2(if i == 0 { -radius[1] } else { radius[0] }, 0.);
+        let n = teeth[i].clamp(6, 72);
+        let a = if i == 0 {
+            -angle / ratio.max(0.001)
+        } else {
+            angle
+        };
+        let col = if i == 0 {
+            C::from_rgb(0, 164, 167)
+        } else {
+            C::from_rgb(245, 144, 24)
+        };
+        for k in 0..n {
+            let dir = egui::Vec2::angled(
+                a.to_radians() as f32 + k as f32 * std::f32::consts::TAU / n as f32,
+            );
+            p.line_segment(
+                [
+                    center + dir * (radius[i] - 5.),
+                    center + dir * (radius[i] + 2.),
+                ],
+                (radius[i] * 3.3 / n as f32, col),
+            );
+        }
+        p.circle_filled(center, radius[i] - 3., col);
+        p.line_segment(
+            [
+                center,
+                center + egui::Vec2::angled(a.to_radians() as f32) * (radius[i] - 5.),
+            ],
+            (2., C::WHITE),
+        );
+        p.circle(center, 7., C::WHITE, (2., C::from_gray(70)));
+    }
+}
+fn inspector(app: &mut App, ui: &mut Ui, c: &mut Clip) {
+    let f = app.motion.frame;
+    ui.horizontal(|ui| {
+        ui.strong(tr("anim.properties"));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if icon(ui, 6, "anim.close", false) {
+                app.motion.side = false;
+            }
+            if icon(ui, 8, "anim.float", app.motion.floating) {
+                app.motion.floating = !app.motion.floating;
+            }
+        });
+    });
+    ui.separator();
+    ui.horizontal_wrapped(|ui| {
+        for (i, key) in ["anim.keys", "anim.curves", "anim.rig"].iter().enumerate() {
+            if ui.selectable_label(app.motion.tab == i, tr(key)).clicked() {
+                app.motion.tab = i
+            }
+        }
+    });
+    ui.separator();
     let Some(&id) = app.selection.first() else {
         ui.label(tr("anim.select"));
         return;
@@ -569,95 +888,211 @@ fn editor(app: &mut App, ui: &mut Ui, c: &mut Clip) {
         return;
     };
     let center = shape.bounds().center();
+    let name = shape.name.clone().unwrap_or_else(|| format!("#{}", id.0));
+    ui.horizontal(|ui| {
+        ui.strong(name);
+        ui.separator();
+        ui.label(format!("{}  {f}", tr("anim.frame")));
+    });
     let mut pose = c.track(id).map_or_else(Pose::default, |t| t.at(f));
     let old = pose;
+    ui.horizontal_wrapped(|ui| {
+        for (i, k) in ["anim.add", "anim.delete", "anim.copy", "anim.paste"]
+            .iter()
+            .enumerate()
+        {
+            if ui.button(tr(k)).clicked() {
+                match i {
+                    0 => {
+                        c.track_mut(id).keys.insert(f, pose);
+                    }
+                    1 => {
+                        c.track_mut(id).keys.remove(&f);
+                    }
+                    2 => app.motion.copied = Some(pose),
+                    _ => {
+                        if let Some(a) = app.motion.copied {
+                            pose = a;
+                            c.track_mut(id).keys.insert(f, a);
+                        }
+                    }
+                }
+            }
+        }
+    });
     ui.separator();
-    ui.horizontal(|ui| {
-        ui.strong(format!("#{}   /   {f}", id.0));
-        if ui.button(tr("menu.anim.key")).clicked() {
-            c.track_mut(id).keys.insert(f, pose);
-        }
-        if ui.button(tr("menu.anim.remove")).clicked() {
-            c.track_mut(id).keys.remove(&f);
-        }
-    });
-    values(ui, "anim.xy", &mut [&mut pose.x, &mut pose.y]);
-    values(ui, "anim.angle", &mut [&mut pose.deg]);
-    ui.horizontal(|ui| {
-        ui.label(tr("anim.scale"));
-        ui.add(egui::DragValue::new(&mut pose.scale).range(0.01..=10000.));
-        ui.label(tr("anim.alpha"));
-        ui.add(egui::DragValue::new(&mut pose.alpha).range(0..=100));
-    });
-    ui.checkbox(&mut pose.smooth, tr("anim.smooth"));
-    if pose != old {
-        c.track_mut(id).keys.insert(f, pose);
-        app.motion.playing = false
-    }
-    let end = c.end;
-    if c.track(id).is_some() {
-        let t = c.track_mut(id);
-        egui::CollapsingHeader::new(tr("anim.graph"))
-            .default_open(true)
+    if app.motion.tab == 0 {
+        egui::Grid::new("pose_fields")
+            .spacing([12., 10.])
             .show(ui, |ui| {
-                let (r, response) = ui.allocate_exact_size(
-                    egui::vec2(ui.available_width(), 72.),
-                    egui::Sense::click_and_drag(),
-                );
-                let low = t.keys.values().map(|k| k.deg).fold(0., f64::min);
-                let high = t.keys.values().map(|k| k.deg).fold(0., f64::max);
-                let pts = (0..=128)
-                    .map(|i| {
-                        let a = i as f32 / 128.;
-                        let value = t.at((a * end as f32).round() as u32).deg;
-                        egui::pos2(
-                            r.left() + a * r.width(),
-                            r.bottom()
-                                - ((value - low) / (high - low).max(0.001)) as f32 * r.height(),
-                        )
-                    })
-                    .collect();
-                ui.painter()
-                    .add(egui::Shape::line(pts, (1.5, egui::Color32::GOLD)));
-                let x = r.left() + r.width() * f as f32 / end as f32;
-                ui.painter()
-                    .vline(x, r.y_range(), (1., egui::Color32::LIGHT_BLUE));
-                if let Some(pos) = response.interact_pointer_pos() {
-                    app.motion.frame = (((pos.x - r.left()) / r.width()).clamp(0., 1.) * end as f32)
-                        .round() as u32;
-                    app.motion.playing = false;
+                for (label, v, suffix, min, max) in [
+                    ("anim.x", &mut pose.x, " mm", -1e6, 1e6),
+                    ("anim.y", &mut pose.y, " mm", -1e6, 1e6),
+                    ("anim.scale", &mut pose.scale, " %", 0.01, 10000.),
+                    ("anim.angle", &mut pose.deg, "°", -1e6, 1e6),
+                    ("anim.alpha", &mut pose.alpha, " %", 0., 100.),
+                ] {
+                    ui.label(tr(label));
+                    ui.add(NumField::new(v).range(min..=max).width(126.).suffix(suffix));
+                    ui.end_row();
                 }
             });
+        ui.separator();
+    }
+    if app.motion.tab < 2 {
+        ui.strong(tr("anim.interpolation"));
+        graph(ui, &mut pose);
+        ui.weak(tr("anim.handles"));
+        if pose != old {
+            c.track_mut(id).keys.insert(f, pose);
+            app.motion.playing = false;
+        }
+    } else {
+        let angle = c
+            .evaluate(app.doc(), id, f, &mut vec![])
+            .map(|v| v.1)
+            .unwrap_or_default();
+        let mut t = c.track(id).cloned().unwrap_or_else(|| Track {
+            teeth: [20, 40],
+            ..Default::default()
+        });
+        let before = t.clone();
+        if let Some(driver) = t.gear {
+            mechanics(ui, t.teeth, angle);
+            ui.label(format!("{} #{}", tr("anim.teeth"), driver.0));
+            ui.horizontal(|ui| {
+                for n in &mut t.teeth {
+                    ui.add(NumField::new(n).range(1..=10000).width(72.));
+                }
+                ui.strong(format!(
+                    "× {:.3}",
+                    -(t.teeth[0] as f64) / t.teeth[1].max(1) as f64
+                ));
+            });
+        }
+        ui.label(format!("{}   {:.2}°", tr("anim.angle"), angle));
+        if let Some(parent) = t.parent {
+            ui.label(format!("{} #{}", tr("menu.anim.parent"), parent.0));
+        }
+        if let Some(path) = t.path {
+            ui.label(format!("{} #{}", tr("menu.anim.path"), path.0));
+        }
+        ui.separator();
+        ui.strong(tr("anim.pivot"));
         let mut pivot = t.pivot.unwrap_or(center);
-        values(ui, "anim.pivot", &mut [&mut pivot.x, &mut pivot.y]);
+        ui.horizontal(|ui| {
+            for (name, v) in [("X", &mut pivot.x), ("Y", &mut pivot.y)] {
+                ui.label(name);
+                ui.add(NumField::new(v).width(86.).suffix(" mm"));
+            }
+        });
         if pivot != center || t.pivot.is_some() {
             t.pivot = Some(pivot)
         }
         let mut limited = t.limits.is_some();
         if ui.checkbox(&mut limited, tr("anim.limits")).changed() {
-            t.limits = limited.then_some([-90., 90.])
+            t.limits = limited.then_some([-90., 90.]);
         }
         if let Some([a, b]) = &mut t.limits {
-            values(ui, "anim.angle", &mut [a, b]);
-        }
-        if let Some(parent) = t.parent {
-            ui.label(format!("{} #{}", tr("menu.anim.parent"), parent.0));
-        }
-        if let Some(driver) = t.gear {
             ui.horizontal(|ui| {
-                ui.label(format!("{} #{}", tr("anim.teeth"), driver.0));
-                for n in &mut t.teeth {
-                    ui.add(egui::DragValue::new(n).range(1..=10000));
-                }
+                ui.label("Min");
+                ui.add(NumField::new(a).width(77.).suffix("°"));
+                ui.label("Max");
+                ui.add(NumField::new(b).width(77.).suffix("°"));
             });
         }
-        if let Some(path) = t.path {
-            ui.label(format!("{} #{}", tr("menu.anim.path"), path.0));
+        if ui.button(tr("menu.anim.unlink")).clicked() {
+            t.parent = None;
+            t.gear = None;
+            t.path = None;
         }
+        if before != t {
+            *c.track_mut(id) = t
+        }
+        ui.weak(tr("anim.pair"));
     }
-    ui.weak(tr("anim.pair"));
+    ui.separator();
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(tr("menu.anim.spin")).clicked() {
+            let end = c.end;
+            let t = c.track_mut(id);
+            let a = t.at(0);
+            t.keys.insert(0, a);
+            t.keys.insert(
+                end,
+                Pose {
+                    deg: a.deg + 360.,
+                    ..a
+                },
+            );
+        }
+        if !cfg!(target_os = "android")
+            && ui
+                .add_enabled(
+                    app.motion.job.is_none(),
+                    egui::Button::new(tr("menu.anim.export")).selected(true),
+                )
+                .clicked()
+        {
+            export(app, c);
+        }
+    });
 }
-pub fn window(app: &mut App, ctx: &Context) {
+pub fn preview(app: &mut App, ui: &mut Ui) -> bool {
+    if !app.motion.open || !app.motion.preview {
+        return false;
+    }
+    let Some(project) = read(app) else {
+        return false;
+    };
+    let c = project
+        .pages
+        .into_iter()
+        .find(|x| x.0 == app.page)
+        .map(|x| x.1)
+        .unwrap_or_default();
+    let f = app.motion.frame;
+    let rev = app.engine.revision();
+    if app.motion.texture.as_ref().map(|v| (v.0, v.1)) != Some((rev, f)) {
+        let image = c
+            .frame(app.doc(), app.page, f)
+            .and_then(|doc| tracedraw_render::render_whole_page_image(&doc, app.page, 1080.));
+        app.motion.texture = image.map(|pm| {
+            let pixels = egui::ColorImage::from_rgba_premultiplied(
+                [pm.width() as usize, pm.height() as usize],
+                pm.data(),
+            );
+            (
+                rev,
+                f,
+                ui.ctx()
+                    .load_texture("animation", pixels, Default::default()),
+            )
+        });
+    }
+    let r = ui.available_rect_before_wrap();
+    ui.painter().rect_filled(r, 0., C::from_gray(29));
+    if let Some((_, _, tex)) = &app.motion.texture {
+        let size = tex.size_vec2();
+        let scale = ((r.width() - 30.) / size.x)
+            .min((r.height() - 30.) / size.y)
+            .max(0.01);
+        let paper = Rect::from_center_size(r.center(), size * scale);
+        ui.painter().rect_filled(paper, 0., C::WHITE);
+        ui.painter().image(
+            tex.id(),
+            paper,
+            Rect::from_min_max(pos2(0., 0.), pos2(1., 1.)),
+            C::WHITE,
+        );
+    } else {
+        ui.label(tr("anim.invalid"));
+    }
+    true
+}
+
+pub fn workspace(app: &mut App, ui: &mut Ui) {
+    let ctx = ui.ctx().clone();
     if let Some(job) = &app.motion.job {
         match job.try_recv() {
             Ok(result) => {
@@ -685,17 +1120,33 @@ pub fn window(app: &mut App, ctx: &Context) {
     let before = c.clone();
     c.fps = c.fps.clamp(1, 60);
     c.end = c.end.clamp(1, 3600);
-    let mut open = true;
-    egui::Window::new(tr("menu.anim.open"))
-        .open(&mut open)
-        .vscroll(true)
-        .default_width(425.)
-        .default_height(795.)
-        .show(ctx, |ui| editor(app, ui, &mut c));
-    if !open {
-        app.motion.playing = false;
-        app.motion.open = false;
-        app.motion.texture = None
+    egui::Panel::bottom("motion_timeline")
+        .resizable(true)
+        .default_size(185.)
+        .min_size(108.)
+        .max_size((ui.available_height() * 0.55).max(108.))
+        .show(ui, |ui| ruler(app, ui, &mut c));
+    if app.motion.open && app.motion.side {
+        if app.motion.floating || ui.available_width() < 600. {
+            let mut open = true;
+            egui::Window::new(tr("anim.properties"))
+                .open(&mut open)
+                .default_width(330.)
+                .vscroll(true)
+                .show(&ctx, |ui| inspector(app, ui, &mut c));
+            if !open {
+                app.motion.side = false;
+            }
+        } else {
+            egui::Panel::right("motion_properties")
+                .default_size(338.)
+                .min_size(296.)
+                .max_size(480.)
+                .resizable(true)
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| inspector(app, ui, &mut c));
+                });
+        }
     }
     if before != c {
         save(app, project, c);
@@ -713,6 +1164,26 @@ mod tests {
             corners: None,
         })
         .unwrap()
+    }
+    #[test]
+    fn handles_change_sampling() {
+        let mut t = Track::default();
+        t.keys.insert(
+            0,
+            Pose {
+                smooth: true,
+                handles: Some([0., 0.]),
+                ..Default::default()
+            },
+        );
+        t.keys.insert(
+            10,
+            Pose {
+                x: 80.,
+                ..Default::default()
+            },
+        );
+        assert_eq!(t.at(5).x, 10.);
     }
     #[test]
     fn interpolate_and_hold() {

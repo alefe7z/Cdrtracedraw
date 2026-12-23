@@ -1091,7 +1091,8 @@ fn motion_shots_in_portuguese() {
         app.new_shape_styled(ShapeKind::Path { path, closed: true }, |s| {
             s.name = Some(name.to_owned());
             s.fill = Fill::Solid(color);
-        }).unwrap()
+        })
+        .unwrap()
     };
     let a = gear(43., 20, Color::rgb8(0, 166, 160), "Motor");
     let b = gear(136., 40, Color::rgb8(238, 147, 25), "Saída");
@@ -1101,18 +1102,44 @@ fn motion_shots_in_portuguese() {
     motion::command(&mut app, "menu.anim.gear");
     let mut shooter = Shooter::new();
     let dir = std::path::PathBuf::from(std::env::var("MOTION_SHOTS").unwrap());
+    app.show_dockers = false;
     for view in ["motor", "gear", "menu"] {
         app.select(vec![if view == "motor" { a } else { b }]);
-        for i in 0..5 {
-            let canvas = shooter.frame_sized(&mut app, [900, 1200], |app, ctx| {
+        motion::command(
+            &mut app,
+            if view == "gear" {
+                "menu.anim.rig"
+            } else {
+                "menu.anim.keys"
+            },
+        );
+        for i in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1500., 940.),
+                )),
+                time: Some(shooter.time),
+                ..Default::default()
+            };
+            shooter.time += 0.2;
+            let mut out = shooter.ctx.run_ui(input, |ui| {
+                crate::ui::root(&mut app, ui);
                 if view == "menu" {
-                    egui::Window::new("Animação").show(ctx, |ui| motion::menu(app, ui));
-                } else {
-                    motion::window(app, ctx);
+                    egui::Window::new("Animação")
+                        .fixed_pos(egui::pos2(300., 42.))
+                        .show(ui.ctx(), |ui| motion::menu(&mut app, ui));
                 }
             });
-            if i == 4 {
-                canvas.save(&dir.join(format!("{view}.png")), canvas.drawn_box().unwrap());
+            shooter.tex.apply(&out.textures_delta);
+            out.textures_delta.clear();
+            if i == 3 {
+                let prims = shooter
+                    .ctx
+                    .tessellate(std::mem::take(&mut out.shapes), out.pixels_per_point);
+                let mut canvas = Canvas::new(1500, 940);
+                canvas.paint(&shooter.tex, &prims);
+                canvas.save(&dir.join(format!("{view}.png")), (0, 0, 1500, 940));
             }
         }
     }

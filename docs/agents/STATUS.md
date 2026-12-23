@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/animation-rig`
-- Last commit before this one: `272fca8e0 Document animation research, captures and test results`
-- Commits on the branch: 3634
+- Last commit before this one: `2e1475b4f Update the agents' status file`
+- Commits on the branch: 3635
 
 ## Last 20 commits
 
@@ -66,4 +66,9 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/mod.rs
+    M  apps/tracedraw/src/ui/motion.rs
     ?? docs/agents/STATUS.md.tmp
