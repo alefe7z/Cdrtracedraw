@@ -36,6 +36,7 @@ tracedraw-vba-project.workspace = true
 tracedraw-tracecut.workspace = true
 kurbo.workspace = true
 tiny-skia.workspace = true
+resvg = { version = "0.48", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 encoding_rs.workspace = true

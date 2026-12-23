@@ -3,12 +3,13 @@
 Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
-- Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `2bdfdc0ef Path effects, quick colours, arrangements, technical shapes and single-line text`
-- Commits on the branch: 3324
+- Branch: `codex/toolbar-svg`
+- Last commit before this one: `57fe23147 Previous Zoom and Next Zoom; an icon for the path effects' Another button`
+- Commits on the branch: 3800
 
 ## Last 20 commits
 
+- `57fe23147` 2026-12-23 12:59 Claude: Previous Zoom and Next Zoom; an icon for the path effects' Another button
 - `2bdfdc0ef` 2026-12-23 12:38 Claude: Path effects, quick colours, arrangements, technical shapes and single-line text
 - `d1a7ec57b` 2026-12-23 11:55 Claude: Handoff: Repeat Size verified, claim closed
 - `a837fb0a4` 2026-12-23 11:34 Claude: Edit > Repeat Size: the size of the last object worked on
@@ -27,40 +28,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `a303202a2` 2026-12-22 20:08 TraceDraw Maintainers: Corner scaling mirrors along the diagonal; one Backspace per press
 - `ff4586631` 2026-12-22 19:23 TraceDraw Maintainers: CHANGELOG: .cdr paragraph lines keep their alignment (#5740)
 - `d001f9802` 2026-12-22 19:23 HrshD1eux: CDR export: keep paragraph alignment on lines written without frames
-- `437a637dc` 2026-12-22 19:18 TraceDraw Maintainers: Justified line breaks, paragraph to artistic lines, PDF lattice shading
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/CONTEXT.md` (5)
-- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (3)
+- `apps/tracedraw/src/ui/menus.rs` (3)
+- `apps/tracedraw/lang/zh-TW.toml` (3)
+- `apps/tracedraw/lang/zh-CN.toml` (3)
+- `apps/tracedraw/lang/vi.toml` (3)
+- `apps/tracedraw/lang/uk.toml` (3)
+- `apps/tracedraw/lang/tr.toml` (3)
+- `apps/tracedraw/lang/ru.toml` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/pl.toml` (3)
+- `apps/tracedraw/lang/nl.toml` (3)
+- `apps/tracedraw/lang/lo.toml` (3)
+- `apps/tracedraw/lang/ko.toml` (3)
+- `apps/tracedraw/lang/ja.toml` (3)
+- `apps/tracedraw/lang/it.toml` (3)
+- `apps/tracedraw/lang/id.toml` (3)
+- `apps/tracedraw/lang/hu.toml` (3)
+- `apps/tracedraw/lang/hi.toml` (3)
+- `apps/tracedraw/lang/fr.toml` (3)
+- `apps/tracedraw/lang/es.toml` (3)
+- `apps/tracedraw/lang/eo.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
+- `apps/tracedraw/lang/de.toml` (3)
+- `apps/tracedraw/lang/cs.toml` (3)
+- `apps/tracedraw/lang/bn.toml` (3)
+- `apps/tracedraw/lang/ar.toml` (3)
+- `docs/features.md` (2)
 - `docs/agents/handoffs/2026-12-23-repetir-tamanho.md` (2)
-- `apps/tracedraw/src/ui/menus.rs` (2)
-- `apps/tracedraw/src/i18n.rs` (2)
-- `apps/tracedraw/lang/zh-TW.toml` (2)
-- `apps/tracedraw/lang/zh-CN.toml` (2)
-- `apps/tracedraw/lang/vi.toml` (2)
-- `apps/tracedraw/lang/uk.toml` (2)
-- `apps/tracedraw/lang/tr.toml` (2)
-- `apps/tracedraw/lang/ru.toml` (2)
-- `apps/tracedraw/lang/pt-BR.toml` (2)
-- `apps/tracedraw/lang/pl.toml` (2)
-- `apps/tracedraw/lang/nl.toml` (2)
-- `apps/tracedraw/lang/lo.toml` (2)
-- `apps/tracedraw/lang/ko.toml` (2)
-- `apps/tracedraw/lang/ja.toml` (2)
-- `apps/tracedraw/lang/it.toml` (2)
-- `apps/tracedraw/lang/id.toml` (2)
-- `apps/tracedraw/lang/hu.toml` (2)
-- `apps/tracedraw/lang/hi.toml` (2)
-- `apps/tracedraw/lang/fr.toml` (2)
-- `apps/tracedraw/lang/es.toml` (2)
-- `apps/tracedraw/lang/eo.toml` (2)
-- `apps/tracedraw/lang/en.toml` (2)
-- `apps/tracedraw/lang/de.toml` (2)
-- `apps/tracedraw/lang/cs.toml` (2)
-- `apps/tracedraw/lang/bn.toml` (2)
-- `apps/tracedraw/lang/ar.toml` (2)
-- `docs/features.md` (1)
+- `docs/agents/handoffs/2026-12-23-funcoes-do-inkscape.md` (2)
 
 ## Open claims (from CONTEXT.md)
 
@@ -70,38 +70,40 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/ar.toml
-    M  apps/tracedraw/lang/bn.toml
-    M  apps/tracedraw/lang/cs.toml
-    M  apps/tracedraw/lang/de.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/eo.toml
-    M  apps/tracedraw/lang/es.toml
-    M  apps/tracedraw/lang/fr.toml
-    M  apps/tracedraw/lang/hi.toml
-    M  apps/tracedraw/lang/hu.toml
-    M  apps/tracedraw/lang/id.toml
-    M  apps/tracedraw/lang/it.toml
-    M  apps/tracedraw/lang/ja.toml
-    M  apps/tracedraw/lang/ko.toml
-    M  apps/tracedraw/lang/lo.toml
-    M  apps/tracedraw/lang/nl.toml
-    M  apps/tracedraw/lang/pl.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/lang/ru.toml
-    M  apps/tracedraw/lang/tr.toml
-    M  apps/tracedraw/lang/uk.toml
-    M  apps/tracedraw/lang/vi.toml
-    M  apps/tracedraw/lang/zh-CN.toml
-    M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/app.rs
-    M  apps/tracedraw/src/interaction.rs
-    M  apps/tracedraw/src/lib.rs
-    M  apps/tracedraw/src/path_fx.rs
-    M  apps/tracedraw/src/ui/btn_icons.rs
-    M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/path_fx_dialog.rs
-    A  apps/tracedraw/src/zoom_trail.rs
-    M  docs/agents/handoffs/2026-12-23-funcoes-do-inkscape.md
-    M  docs/features.md
+    M  Cargo.lock
+    M  apps/tracedraw/Cargo.toml
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/icons.rs
+    M  apps/tracedraw/src/ui/reference_icons.rs
+    M  assets/icons/reference-bar/README.md
+    M  assets/icons/reference-bar/abrir.svg
+    M  assets/icons/reference-bar/altura-pagina.svg
+    M  assets/icons/reference-bar/colar.svg
+    M  assets/icons/reference-bar/configuracoes.svg
+    M  assets/icons/reference-bar/copiar.svg
+    M  assets/icons/reference-bar/desfazer.svg
+    M  assets/icons/reference-bar/duplicacao-x.svg
+    M  assets/icons/reference-bar/duplicacao-y.svg
+    A  assets/icons/reference-bar/excluir.svg
+    M  assets/icons/reference-bar/exportar.svg
+    A  assets/icons/reference-bar/grade.svg
+    A  assets/icons/reference-bar/guias.svg
+    M  assets/icons/reference-bar/importar.svg
+    M  assets/icons/reference-bar/imprimir.svg
+    A  assets/icons/reference-bar/iniciar.svg
+    M  assets/icons/reference-bar/largura-pagina.svg
+    M  assets/icons/reference-bar/novo.svg
+    M  assets/icons/reference-bar/orientacao-horizontal.svg
+    M  assets/icons/reference-bar/orientacao-vertical.svg
+    M  assets/icons/reference-bar/pagina-atual.svg
+    M  assets/icons/reference-bar/painel-lateral.svg
+    M  assets/icons/reference-bar/passo-movimento.svg
+    M  assets/icons/reference-bar/pdf.svg
+    M  assets/icons/reference-bar/recortar.svg
+    M  assets/icons/reference-bar/refazer.svg
+    A  assets/icons/reference-bar/reguas.svg
+    M  assets/icons/reference-bar/salvar.svg
+    A  assets/icons/reference-bar/tela-cheia.svg
+    M  assets/icons/reference-bar/todas-paginas.svg
+     M docs/agents/CONTEXT.md
     ?? docs/agents/STATUS.md.tmp

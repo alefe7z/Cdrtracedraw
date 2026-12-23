@@ -801,6 +801,12 @@ fn plus_badge(painter: &Painter, c: Pos2, k: f32, enabled: bool, color: Color32)
 
 pub fn draw_action(painter: &Painter, r: Rect, a: Action, color: Color32) {
     let reference = match a {
+        Action::Delete => Some("excluir"),
+        Action::Fullscreen => Some("tela-cheia"),
+        Action::ShowRulers => Some("reguas"),
+        Action::ShowGrid => Some("grade"),
+        Action::ShowGuidelines => Some("guias"),
+        Action::Launch => Some("iniciar"),
         Action::Dockers => Some("painel-lateral"),
         Action::Template => Some("modelos"),
         Action::New => Some("novo"),

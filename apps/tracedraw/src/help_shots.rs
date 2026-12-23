@@ -823,7 +823,7 @@ fn reference_icon_matrix_shots() {
                             .enumerate()
                         {
                             let x = 12.0 + (i % 8) as f32 * 173.0;
-                            let y = 12.0 + (i / 8) as f32 * 142.0;
+                            let y = 12.0 + (i / 8) as f32 * 108.0;
                             painter.text(
                                 egui::pos2(x, y),
                                 egui::Align2::LEFT_TOP,
@@ -864,7 +864,7 @@ fn reference_icon_matrix_shots() {
                 }
                 capture.expect("icon matrix").save(
                     &dir.join(format!("icons-{theme}-{side:.0}-colored-{colored}.png")),
-                    (0, 0, W, 720),
+                    (0, 0, W, H),
                 );
             }
         }
