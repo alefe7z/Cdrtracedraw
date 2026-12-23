@@ -3,9 +3,9 @@
 Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
-- Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `fb8870add Document animation and rig interface concepts`
-- Commits on the branch: 3631
+- Branch: `codex/animation-rig`
+- Last commit before this one: `de057e410 Update the agents' status file`
+- Commits on the branch: 3632
 
 ## Last 20 commits
 
@@ -23,7 +23,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `481abd13a` 2026-12-21 10:36 Alefe Miranda Silveira: Add vector split docker, live preview and configurable commands
 - `ee592034b` 2026-12-21 10:18 Alefe Miranda Silveira: Claim object split docker
 - `ac0490299` 2026-12-21 10:15 Alefe Miranda Silveira: Specify multiple cuts and mechanical constraints for split docker concept
-- `19c3ca5ca` 2026-12-21 10:12 Alefe Miranda Silveira: Document split object docker concept with visual reference
 
 ## Files changed in the last 10 commits
 
@@ -66,4 +65,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/menus.rs
+    M  apps/tracedraw/src/ui/mod.rs
+    A  apps/tracedraw/src/ui/motion.rs
+    M  crates/core/src/document.rs
     ?? docs/agents/STATUS.md.tmp

@@ -2217,6 +2217,7 @@ pub struct App {
     pub transform: crate::ui::transform_docker::TransformForm,
     /// Object > Split Objects. Boxed: `App` is built on the stack and is
     /// close to its limit in tests.
+    pub motion: Box<crate::ui::motion::Player>,
     pub split: Box<crate::ui::split::State>,
     pub reference_mirror: crate::ui::reference_mirror::Mirror,
     /// Selected nodes: (shape, element index).
@@ -4528,6 +4529,7 @@ impl App {
             color_profile_key: None,
             gray_gain_key: 0.0,
             transform: Default::default(),
+            motion: Default::default(),
             split: Default::default(),
             reference_mirror: Default::default(),
             node_selection: Vec::new(),

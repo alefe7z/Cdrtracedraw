@@ -1051,3 +1051,69 @@ fn dock_color_v2_shot() {
         }
     }
 }
+
+#[test]
+#[ignore]
+fn motion_preview_shot() {
+    crate::i18n::with_thread_language("pt-BR", motion_shots_in_portuguese);
+}
+
+fn motion_shots_in_portuguese() {
+    use crate::ui::motion;
+    use tracedraw_core::{BezPath, Color, Fill, ShapeKind};
+    let mut app = App::headless();
+    app.settings.language = "pt-BR".into();
+    app.settings.theme = "dark".into();
+    app.show_welcome = false;
+    let mut gear = |x: f64, teeth: usize, color, name: &str| {
+        let mut path = BezPath::new();
+        for i in 0..teeth * 4 {
+            let angle = i as f64 * std::f64::consts::TAU / (teeth * 4) as f64;
+            let r = teeth as f64 * 1.55 + if i % 4 < 2 { 2.5 } else { -2.5 };
+            let pt = (x + r * angle.cos(), 148.0 + r * angle.sin());
+            if i == 0 {
+                path.move_to(pt);
+            } else {
+                path.line_to(pt);
+            }
+        }
+        path.close_path();
+        for i in 0..64 {
+            let a = -(i as f64) * std::f64::consts::TAU / 64.;
+            let pt = (x + 10. * a.cos(), 148. + 10. * a.sin());
+            if i == 0 {
+                path.move_to(pt);
+            } else {
+                path.line_to(pt);
+            }
+        }
+        path.close_path();
+        app.new_shape_styled(ShapeKind::Path { path, closed: true }, |s| {
+            s.name = Some(name.to_owned());
+            s.fill = Fill::Solid(color);
+        }).unwrap()
+    };
+    let a = gear(43., 20, Color::rgb8(0, 166, 160), "Motor");
+    let b = gear(136., 40, Color::rgb8(238, 147, 25), "Saída");
+    app.select(vec![a]);
+    motion::command(&mut app, "menu.anim.spin");
+    app.select(vec![b, a]);
+    motion::command(&mut app, "menu.anim.gear");
+    let mut shooter = Shooter::new();
+    let dir = std::path::PathBuf::from(std::env::var("MOTION_SHOTS").unwrap());
+    for view in ["motor", "gear", "menu"] {
+        app.select(vec![if view == "motor" { a } else { b }]);
+        for i in 0..5 {
+            let canvas = shooter.frame_sized(&mut app, [900, 1200], |app, ctx| {
+                if view == "menu" {
+                    egui::Window::new("Animação").show(ctx, |ui| motion::menu(app, ui));
+                } else {
+                    motion::window(app, ctx);
+                }
+            });
+            if i == 4 {
+                canvas.save(&dir.join(format!("{view}.png")), canvas.drawn_box().unwrap());
+            }
+        }
+    }
+}

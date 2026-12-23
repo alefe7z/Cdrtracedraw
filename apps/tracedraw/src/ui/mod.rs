@@ -179,6 +179,7 @@ pub mod toolbar;
 pub mod toolbox;
 pub mod reference_mirror;
 pub mod split;
+pub mod motion;
 pub mod transform_docker;
 pub mod transform_each;
 pub mod transparency_docker;
@@ -1101,6 +1102,7 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
     // Tools > Workflow: a window beside the main window, not a dialog
     // (#5144); a dialog opened after it blocks it with the rest.
     crate::ui::workflow::window(app, &ctx);
+    motion::window(app, &ctx);
     dialogs::show(app, &ctx);
     // A change this frame made to a master shows on its clones at once.
     let before = app.engine.revision();

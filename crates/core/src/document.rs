@@ -7196,6 +7196,9 @@ impl Document {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Metadata {
+    /// Versioned animation tracks keyed by page. Empty in static drawings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub animation_v1: Option<String>,
     /// The drawing's language (a language tag such as "en-US"; empty: not
     /// set).
     pub language: String,
