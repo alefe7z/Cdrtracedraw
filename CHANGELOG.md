@@ -6,6 +6,16 @@ full, row-by-row status.
 
 ## Unreleased
 
+- Fix: Opening .cdr: painterly brush borders listed together before their photos go round the photo each was drawn on, with its own colour and brush; they went round the wrong photos, two round the first one, and round the drawing after a photo that could not be read (#6946).
+- Fix: Shape tool: the rounded corners of curves imported from other programs or made from letters, whose arcs meet their sides a few tenths of a degree off, are found as rounded corners and can be made sharp again; their nodes were taken for sharp corners of their own, and rounding them cut a bump into the curve (#6924).
+- Fix: Saving as .cdr: paragraph text with bullets or numbers, which these files get as one artistic text a line, keeps each paragraph's bullet or number before its first line; they were left out (#6937).
+- Fix: Paragraph text in a right-to-left language (Hebrew, Arabic): a space typed after a word moves the caret a space to the left at once; it stayed by the last letter until the next word was typed (#6930).
+- Fix: Objects panel: a click or a right click on the row of an object on a hidden or locked layer no longer selects it, so it can no longer be moved or deleted from the list, as on the drawing (#6931).
+- Fix: Object > Clip to Frame > Extract Contents leaves the extracted objects selected, ready to move; the empty frame kept the selection, so an arrow key moved it and left the contents behind (#6944).
+- Fix: Undo after cutting every letter of a text just typed gives the letters back; the emptied text was taken away with its Cut, and Undo found nothing to undo or undid an older edit (#6943).
+- Fix: Saving as .cdr (version 16 and later): a text's baseline shift (superscripts, subscripts), the characters' own angle and sideways shift, and its character and word spacing go into the file and come back on opening; they went out as none (#6940, #6942, #6938).
+- Fix: .cdr opening: a version 18 file whose header says `CDRI`, as a file converter writes it, opens; it was "not a CDR file" (#1238).
+- Fix: Shape tool: Edit > Delete, and a key of your own for Delete, take a segment clicked on, as the Delete key does; they took its end node (#6829).
 - Fix: Edit > Repeat does the Transformations panel's Apply again, a move or its copies, on from where the last one left the selection; it said Repeat was not available, or repeated an older drag (#6918).
 - Fix: A clip frame among a symbol's objects can be edited while the symbol is: Edit Contents (the bar, the menu, the key or a Ctrl+click) did nothing there. Finishing it goes back to editing the symbol (#6916).
 - Fix: Wireframe: the Shape tool finds a curve's segment, and a polygon's side, only near the thin line drawn; a thick outline still widened the area that picked it, as the Pick tool no longer does since 0.63.0 (#6818).

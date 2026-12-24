@@ -201,6 +201,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-23 Claude: [TraceDraw fixes for 0.64.0 merged](handoffs/2026-12-23-fusao-upstream-0640.md) up to `404b631eb`, no conflicts; full suite 5450 ok.
 - 2026-12-23 Claude: [Muse's Save As formats and Codex's Studio functions integrated](handoffs/2026-12-23-integracao-salvar-como-e-studio.md); the 22 repeat and construction items are commands now (`menu.repeat.*`, `menu.mech.*`); full suite 5447 ok.
 - 2026-12-23, Codex: codex/vectorcraft-extension – retícula, repetição e inspeção de curva. Ver handoffs/2026-12-23-vectorcraft.md.
 - 2026-12-23, Codex: codex/vectorcraft-extension – sete construções mecânicas. Ver handoffs/2026-12-23-mechanical.md.

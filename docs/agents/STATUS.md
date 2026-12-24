@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `6db07525c Merge codex/vectorcraft-extension: Studio halftone, repeats, path inspector and constructions`
-- Commits on the branch: 3372
+- Last commit before this one: `a4d16637d Request installers [exe]`
+- Commits on the branch: 3373
 
 ## Last 20 commits
 
+- `a4d16637d` 2026-12-23 23:35 Claude: Request installers [exe]
 - `6db07525c` 2026-12-23 23:35 Claude: Merge codex/vectorcraft-extension: Studio halftone, repeats, path inspector and constructions
 - `a97c7a222` 2026-12-23 22:49 Claude: Merge main: Save As offers every export format
 - `d8dbdaeac` 2026-12-23 19:46 Alux7: docs: handoff report for Save As export formats (PR #3)
@@ -25,7 +26,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `fbf3cd840` 2026-12-23 17:58 Claude: Claim: Inkscape functions, stage 7
 - `574db3ba5` 2026-12-23 17:11 Claude: Handoff: Inkscape stages 3 to 6 verified, claim closed
 - `f41ae18eb` 2026-12-23 16:57 Claude: Editable path effects, web pages from slices, fonts from objects, turned view
-- `c95e8d66c` 2026-12-23 13:02 Alefe Miranda Silveira: Document arm controls and provide an editable example, GIF and screenshot
 
 ## Files changed in the last 10 commits
 
@@ -40,9 +40,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-23-salvar-como-formatos.md` (1)
 - `docs/agents/handoffs/2026-12-23-mechanical.png` (1)
 - `docs/agents/handoffs/2026-12-23-mechanical.md` (1)
-- `apps/tracedraw/src/ui/vector_screen.rs` (1)
-- `apps/tracedraw/src/ui/vector_repeat.rs` (1)
-- `apps/tracedraw/src/ui/vector_inspect.rs` (1)
 - `apps/tracedraw/src/ui/save_as.rs` (1)
 - `apps/tracedraw/src/ui/mod.rs` (1)
 - `apps/tracedraw/src/ui/menus.rs` (1)
@@ -57,4 +54,22 @@ None.
 
 ## Uncommitted when generated
 
+    M  CHANGELOG.md
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/field_focus_tests.rs
+    M  apps/tracedraw/src/interaction.rs
+    M  apps/tracedraw/src/ops2.rs
+    M  apps/tracedraw/src/pick_drag_tests.rs
+    M  apps/tracedraw/src/ui/objects_docker.rs
+    M  crates/cdr-format/src/container.rs
+    M  crates/cdr/src/parse.rs
+    M  crates/cdr/src/text.rs
+    M  crates/cdr/src/write.rs
+    M  crates/cdr/src/write/tests.rs
+    M  crates/core/src/corner_cut.rs
+    M  crates/core/src/document.rs
+    M  crates/text/src/lib.rs
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-23-fusao-upstream-0640.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
