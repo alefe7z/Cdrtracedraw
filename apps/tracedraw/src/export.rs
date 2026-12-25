@@ -418,6 +418,36 @@ pub(crate) fn prepare_export_document(
 }
 
 impl ExportWork {
+    /// The export of every page of `doc`, a drawing read on its own
+    /// (File > Convert Several Files), to files that replace none.
+    pub(crate) fn of_document(
+        mut doc: Document,
+        path: &Path,
+        st: &ExportState,
+        cmyk: Option<Vec<u8>>,
+    ) -> ExportWork {
+        let ext = EXPORT_FORMATS[st.format].1;
+        if doc.master.iter().any(|l| l.page_range.is_some()) {
+            let all: Vec<usize> = (0..doc.pages.len()).collect();
+            doc = doc.with_master_layers_on_pages(&all);
+        }
+        let own = doc.cmyk_profile.as_ref().map(|p| p.data.to_vec()).or(cmyk);
+        ExportWork {
+            profile: None,
+            condition: String::new(),
+            ext,
+            st: st.clone(),
+            path: path.to_path_buf(),
+            keep_existing_files: true,
+            title: doc.title.clone(),
+            icc: (st.color_mode_for(ext) == ExportColorMode::Cmyk).then_some(own).flatten(),
+            rgb_icc: None,
+            numbers: (1..=doc.pages.len()).collect(),
+            named_pages: false,
+            doc,
+        }
+    }
+
     /// Use the next available filename for each file the export writes.
     pub(crate) fn keeping_existing_files(mut self) -> Self {
         self.keep_existing_files = true;
@@ -446,6 +476,30 @@ impl ExportWork {
         if self.named_pages {
             return self.run_object_files(done);
         }
+        let path = self.path.clone();
+        let written = self.run_listing(done)?;
+        Ok(match (written.first(), written.last()) {
+            (Some(first), Some(last)) if written.len() > 1 => trf(
+                "status.exported_pages",
+                &[
+                    ("count", &written.len().to_string()),
+                    ("first", &first.display().to_string()),
+                    ("last", &last.display().to_string()),
+                ],
+            ),
+            _ => {
+                let path = written.first().map_or(path.as_path(), |p| p.as_path());
+                trf("status.exported", &[("path", &path.display().to_string())])
+            }
+        })
+    }
+
+    /// Make the files and write them, counting each one done in `done`:
+    /// where each went.
+    pub(crate) fn run_listing(
+        self,
+        done: &std::sync::atomic::AtomicUsize,
+    ) -> Result<Vec<std::path::PathBuf>, String> {
         let (doc, ext, st, path) = (&self.doc, self.ext, &self.st, self.path.as_path());
         let write = |path: &Path, bytes| write_export_file(path, bytes, self.keep_existing_files);
         if st.one_file_holds_the_pages(ext) {
@@ -453,10 +507,7 @@ impl ExportWork {
                 document_file_with(doc, ext, st, &self.title, self.profile, self.condition)?;
             let path = write(path, bytes)?;
             done.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            return Ok(trf(
-                "status.exported",
-                &[("path", &path.display().to_string())],
-            ));
+            return Ok(vec![path]);
         }
         let many = doc.pages.len() > 1;
         let mut written = Vec::with_capacity(doc.pages.len());
@@ -489,20 +540,7 @@ impl ExportWork {
             written.push(write(&target, bytes)?);
             done.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
-        Ok(match (written.first(), written.last()) {
-            (Some(first), Some(last)) if many => trf(
-                "status.exported_pages",
-                &[
-                    ("count", &written.len().to_string()),
-                    ("first", &first.display().to_string()),
-                    ("last", &last.display().to_string()),
-                ],
-            ),
-            _ => {
-                let path = written.first().map_or(path, |p| p.as_path());
-                trf("status.exported", &[("path", &path.display().to_string())])
-            }
-        })
+        Ok(written)
     }
 
     fn run_object_files(

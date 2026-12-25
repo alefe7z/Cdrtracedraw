@@ -96,3 +96,24 @@ letzten Exports beginnen, auch in der nächsten Sitzung. [[menu.file.export_for]
 Office-Dokumente; siehe [Für das Web exportieren](../web-graphics/export-for-web.md).
 Für PDF-Dateien mit Lesezeichen und Sicherheit verwenden Sie
 [Als PDF veröffentlichen](publish-pdf.md).
+
+## Mehrere Dateien umwandeln {#several-files}
+
+[[menu.file.batch_convert]] öffnet viele Zeichnungen nacheinander und speichert
+jede im gewählten Format: PDF, SVG, PNG, JPEG, TIFF, WebP, EPS, AI,
+DXF, PLT, EMF, PSD, TDRAW oder CDR in der Version, die ein
+älteres Programm braucht. Die neuen Dateien kommen neben das Original oder in
+einen Ordner; keine Datei wird ersetzt, ein vergebener Name bekommt eine Nummer.
+
+## Versionsverlauf {#versions}
+
+Bei jedem Speichern wird eine Kopie der Datei auf diesem Computer aufbewahrt.
+[[menu.file.version_history]] zeigt sie mit einem kleinen Bild. Eine Version
+lässt sich als neue Zeichnung öffnen, mit der Zeichnung vergleichen oder
+zurückholen; der jetzige Stand wird vorher selbst als Version aufbewahrt.
+[[menu.file.keep_version]] bewahrt eine auf, ohne die Datei zu überschreiben.
+
+## Zwei Versionen vergleichen {#compare}
+
+[[menu.file.compare]] wählt eine andere Datei der Zeichnung und zeigt Neues in
+Grün und Weggefallenes in Rot, oder beide Versionen nebeneinander.

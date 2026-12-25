@@ -96,3 +96,30 @@ da última exportação, também na sessão seguinte. [[menu.file.export_for]] t
 documentos de escritório; veja
 [Exportar para a web](../web-graphics/export-for-web.md). Para arquivos PDF com
 marcadores e segurança, use [Publicar em PDF](publish-pdf.md).
+
+## Converter vários arquivos {#several-files}
+
+[[menu.file.batch_convert]] abre vários desenhos, um depois do outro, e salva
+cada um no formato escolhido: PDF, SVG, PNG, JPEG, TIFF, WebP, EPS,
+AI, DXF, PLT, EMF, PSD, TDRAW ou CDR na versão que um
+programa mais antigo pede. Adicione arquivos ou uma pasta inteira, escolha o
+formato e clique em **Converter**. Os arquivos novos ficam ao lado de cada
+original ou em uma pasta só, e nenhum arquivo é substituído: um nome que já
+existe ganha um número. Um arquivo que não pôde ser lido fica marcado na lista
+e os outros continuam.
+
+## Histórico de versões {#versions}
+
+A cada vez que um desenho é salvo, uma cópia do arquivo fica guardada neste
+computador. [[menu.file.version_history]] mostra a lista com uma miniatura.
+Você pode abrir uma versão como desenho novo, comparar com o desenho da tela
+ou voltar para ela; o que o desenho tem naquele momento é guardado antes, para
+nada se perder. Uma versão com anotação, como "aprovado", nunca é removida
+sozinha. [[menu.file.keep_version]] guarda uma sem salvar por cima do arquivo.
+Ali mesmo você escolhe quantas versões cada desenho guarda (0 não guarda).
+
+## Comparar duas versões {#compare}
+
+[[menu.file.compare]] escolhe outro arquivo do desenho e mostra a página com o
+que é novo em verde e o que saiu em vermelho, ou as duas versões lado a lado
+com uma linha que você arrasta. A lista de lugares que mudaram leva até cada um.

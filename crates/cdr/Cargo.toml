@@ -21,5 +21,6 @@ tiny-skia.workspace = true
 web-time = "1"
 
 [dev-dependencies]
+tracedraw-text.workspace = true
 tracedraw-core = { workspace = true, features = ["test-profiles"] }
 tracedraw-cdr-format = { workspace = true, features = ["test-support"] }

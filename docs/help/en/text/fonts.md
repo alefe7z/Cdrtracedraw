@@ -185,3 +185,12 @@ To use the Font Manager:
 
 Fonts the drawing uses that are not installed are listed in orange above the
 cards.
+
+## Identifying a font {#identify}
+
+Select a word in curves, or a picture of it on a plain background, and use
+[[menu.text.identify_font]]. Type what the word says and the program compares
+it with every font of this computer, letter by letter, and lists the nearest
+with a sample and how alike they are. **Use** writes the word in that font over
+the selection. Only fonts on this computer can be found: nothing is sent
+anywhere.

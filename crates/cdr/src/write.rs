@@ -6244,7 +6244,7 @@ impl<'a> Writer<'a> {
             && self.clip_depth == 0
             && placed.nodes.len() == 1
             && self.next_usdn > usdn_before
-            && crate::kept_effects::clip_contents_kept(contents)
+            && (s.opacity_mask.is_some() || crate::kept_effects::clip_contents_kept(contents))
         {
             // The contents carry no static id, so the package's member
             // keeps the clip frame whole by the frame's (#3804); it holds
@@ -7389,6 +7389,10 @@ impl<'a> Writer<'a> {
             let shadow = s.shadow.as_ref().and_then(|_| self.shadow_picture(s));
             let mut plain = s.clone();
             plain.shadow = None;
+            // Further fills and outlines go out as an object each.
+            if let Some(layers) = plain.layers() {
+                return self.drawn_as(s, layers, 0, shadow, centre, depth);
+            }
             let mut heads = Vec::new();
             if let Some(st) = plain.stroke.as_mut() {
                 if crate::kept_effects::has_arrowheads(st) {

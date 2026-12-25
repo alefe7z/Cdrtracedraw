@@ -1892,6 +1892,20 @@ pub enum Dialog {
     TransformEach(crate::ui::transform_each::TransformEach),
     /// One value going over several objects (`vary_values`).
     VaryValues(crate::ui::vary_values::VaryValues),
+    /// Many drawings written in another format (`batch_convert`).
+    BatchConvert(Box<crate::batch_convert::Batch>),
+    /// The versions kept of the drawing (`version_history`).
+    Versions(Box<crate::version_history::State>),
+    /// Colours spread under their neighbours (`trapping`).
+    Trapping(crate::trapping::Trap),
+    /// The screens of a print on cloth (`shirt_separation`).
+    Cloth(Box<crate::shirt_separation::Separation>),
+    /// A page for the client to approve (`approval_sheet`).
+    Approval(Box<crate::approval_sheet::Approval>),
+    /// A price for the art (`quote`).
+    Quote(Box<crate::quote::Quote>),
+    /// The font of a word in curves or a picture (`identify_font`).
+    IdentifyFont(Box<crate::identify_font::State>),
     /// Copies in one of the seventeen symmetries (`clone_tiler`).
     CloneTiler(Box<crate::clone_tiler::CloneTiler>),
     /// The objects as SVG text (`svg_code`).
@@ -4114,6 +4128,13 @@ pub fn show(app: &mut App, ctx: &Context) {
         Dialog::FontMaker(st) => crate::ui::font_maker_dialog::dialog(app, ctx, st, &mut close),
         Dialog::PathFx(st) => crate::ui::path_fx_dialog::dialog(app, ctx, st, &mut close),
         Dialog::VaryValues(st) => crate::ui::vary_values::dialog(app, ctx, st, &mut close),
+        Dialog::BatchConvert(st) => crate::batch_convert::dialog(app, ctx, st, &mut close),
+        Dialog::Versions(st) => crate::version_history::dialog(app, ctx, st, &mut close),
+        Dialog::Trapping(st) => crate::trapping::dialog(app, ctx, st, &mut close),
+        Dialog::Cloth(st) => crate::shirt_separation::dialog(app, ctx, st, &mut close),
+        Dialog::Approval(st) => crate::approval_sheet::dialog(app, ctx, st, &mut close),
+        Dialog::Quote(st) => crate::quote::dialog(app, ctx, st, &mut close),
+        Dialog::IdentifyFont(st) => crate::identify_font::dialog(app, ctx, st, &mut close),
         Dialog::CloneTiler(st) => crate::clone_tiler::dialog(app, ctx, st, &mut close),
         Dialog::SvgCode(st) => crate::ui::svg_code::dialog(app, ctx, st, &mut close),
         Dialog::PixelArt(st) => crate::ui::pixel_vector_dialog::dialog(app, ctx, st, &mut close),
@@ -11517,6 +11538,13 @@ pub(crate) mod tests {
             Dialog::Formula(Default::default()),
             Dialog::TransformEach(Default::default()),
             Dialog::VaryValues(Default::default()),
+            Dialog::BatchConvert(Box::default()),
+            Dialog::Versions(Box::default()),
+            Dialog::Trapping(Default::default()),
+            Dialog::Cloth(Box::default()),
+            Dialog::Approval(Box::default()),
+            Dialog::Quote(Box::default()),
+            Dialog::IdentifyFont(Box::default()),
             Dialog::CloneTiler(Box::default()),
             Dialog::SvgCode(Box::default()),
             Dialog::PixelArt(Default::default()),

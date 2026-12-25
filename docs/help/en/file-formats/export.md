@@ -89,3 +89,29 @@ last export, in the next session too. [[menu.file.export_for]] has presets for t
 office documents; see [Exporting for the web](../web-graphics/export-for-web.md).
 For PDF files with bookmarks and security, use
 [Publishing to PDF](publish-pdf.md).
+
+## Converting several files {#several-files}
+
+[[menu.file.batch_convert]] opens many drawings, one after another, and saves
+each in the format you pick: PDF, SVG, PNG, JPEG, TIFF, WebP, EPS, AI,
+DXF, PLT, EMF, PSD, TDRAW, or CDR in the version an
+older program needs. Add files or a whole folder, choose the format and press
+**Convert**. The new files go beside each original or into one folder, and no
+file is ever replaced: a name already taken gets a number. A file that cannot
+be read is marked in the list and the others go on.
+
+## Version history {#versions}
+
+Each time a drawing is saved, a copy of the file is kept on this computer.
+[[menu.file.version_history]] lists them with a small picture. You can open a
+version as a new drawing, compare it with the drawing on screen, or go back to
+it; what the drawing holds at that moment is kept as a version first, so
+nothing is lost. A version with a note, such as "approved", is never removed
+by itself. [[menu.file.keep_version]] keeps one without saving over the file.
+You choose there how many versions each drawing keeps (0 keeps none).
+
+## Comparing two versions {#compare}
+
+[[menu.file.compare]] picks another file of the drawing and shows the page
+with what is new in green and what went in red, or both versions side by side
+with a line you drag. The list of places that changed takes you to each.

@@ -625,7 +625,12 @@ where the first text frame starts in its cell. An empty cell's text is
 not counted as a text left out. Not read: the four ids of argument
 40030 one by one, the scale of the text's `trfd` (whether it changes
 the size of the letters is not known: the sample's cells are empty),
-and tables are still written as groups.
+and tables are still written as groups. From version 14 the package's
+member `tracedraw/effects.json` keeps the table itself, so it opens here
+as a table again; so it does further fills and outlines (written as an
+object each), the points of a spline, a common shape's settings and an
+opacity mask. `tracedraw/document.json` keeps the comments, the time
+tracker, the drawing's data and its bleed, margins, grid and rulers.
 
 ## Version 8 text frames
 

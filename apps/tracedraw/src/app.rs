@@ -1484,7 +1484,7 @@ pub const LINE_DRAWINGS: &[&str] = &[
 ];
 
 /// [`parse_line_drawing`], each page of a file of several on its own.
-fn parse_line_pages(bytes: &[u8]) -> Result<Vec<tracedraw_io::plt::Imported>, String> {
+pub(crate) fn parse_line_pages(bytes: &[u8]) -> Result<Vec<tracedraw_io::plt::Imported>, String> {
     let mut ids = tracedraw_core::id::IdSource::default();
     if tracedraw_io::visio::is_visio(bytes) {
         return tracedraw_io::visio::parse_pages(bytes, &mut ids);
@@ -4348,6 +4348,8 @@ impl App {
         }
         // Nor the fonts: automated opens are never stopped by a question.
         app.ask_missing_fonts = false;
+        // Nor are versions kept of what tests save.
+        app.settings.backup.versions = 0;
         app
     }
 
@@ -12756,6 +12758,7 @@ impl App {
                     self.cdr_lossy_source = None;
                 }
                 self.file = Some(path.clone());
+                self.keep_saved_version(&path);
                 // A file that was not there to be held is now.
                 self.file_holds.written(&path);
                 // The drawing is the saved file's now, not the one it was
@@ -14149,7 +14152,7 @@ impl App {
     }
 
     /// Read an SVG file (plain or gzip-compressed) as text.
-    fn read_svg_text(path: &std::path::Path) -> std::result::Result<String, String> {
+    pub(crate) fn read_svg_text(path: &std::path::Path) -> std::result::Result<String, String> {
         let bytes = crate::files::read(path).map_err(|e| e.to_string())?;
         if bytes.len() > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b {
             use std::io::Read;
@@ -15344,7 +15347,7 @@ pub(crate) fn renumber_ink(c: Color, map: &[(u32, u32)]) -> Color {
 }
 
 /// Re-number a shape tree from an id source (documents built outside the engine).
-fn reid_with(mut s: Shape, ids: &mut tracedraw_core::id::IdSource) -> Shape {
+pub(crate) fn reid_with(mut s: Shape, ids: &mut tracedraw_core::id::IdSource) -> Shape {
     s.id = ids.shape();
     crate::textflow::without_links(&mut s.data);
     match &mut s.kind {

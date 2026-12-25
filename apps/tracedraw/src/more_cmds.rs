@@ -49,6 +49,18 @@ pub struct Kept {
     /// The bars shown before they were hidden.
     bars: Option<(crate::settings::ShownBars, bool)>,
     pub icons_open: bool,
+    /// File > Convert Several Files: its settings, files just picked and
+    /// the conversion under way.
+    pub batch: crate::batch_convert::Batch,
+    pub batch_added: Option<Vec<std::path::PathBuf>>,
+    pub batch_job: Option<crate::batch_convert::Job>,
+    /// File > Compare with Another Version: the comparison shown.
+    pub compare: Option<Box<crate::compare_files::Compare>>,
+    pub trap: crate::trapping::Trap,
+    pub cloth: Box<crate::shirt_separation::Separation>,
+    pub approval: Box<crate::approval_sheet::Approval>,
+    pub quote: Box<crate::quote::Quote>,
+    pub font_job: Option<crate::identify_font::Job>,
 }
 
 /// Which side of what was copied Paste Size gives.
@@ -1001,6 +1013,22 @@ pub(crate) fn file_items(app: &mut App, ui: &mut Ui) {
         if item_described(ui, "menu.file.layers_as_files", "", app.has_document()) {
             app.layers_as_files();
         }
+        if item_described(ui, "menu.file.batch_convert", "", true) {
+            app.open_batch_convert();
+        }
+        if item_described(ui, "menu.file.version_history", "", app.has_document()) {
+            app.dialog = crate::ui::dialogs::Dialog::Versions(Default::default());
+        }
+        if item_described(ui, "menu.file.keep_version", "", app.has_document() && app.file.is_some()) {
+            app.status = match app.keep_version_now("") {
+                Ok(true) => tr("versions.kept"),
+                Ok(false) => tr("versions.same"),
+                Err(e) => e,
+            };
+        }
+        if item_described(ui, "menu.file.compare", "", app.has_document()) {
+            app.compare_with_file();
+        }
     });
 }
 
@@ -1128,6 +1156,12 @@ pub(crate) fn object_items(app: &mut App, ui: &mut Ui) {
         if item_described(ui, "menu.object.arrange_network", "", app.selection.len() > 1) {
             app.arrange_network();
         }
+        if item_described(ui, "menu.object.approval", "", has) {
+            app.open_approval();
+        }
+        if item_described(ui, "menu.object.quote", "", has) {
+            app.open_quote();
+        }
         if item_described(ui, "menu.object.color_chart", "", app.has_document()) {
             app.color_chart();
         }
@@ -1162,6 +1196,9 @@ pub(crate) fn view_items(app: &mut App, ui: &mut Ui) {
 
 pub(crate) fn text_items(app: &mut App, ui: &mut Ui, is_text: bool) {
     access::without(|| {
+        if item_described(ui, "menu.text.identify_font", "", !app.selection.is_empty()) {
+            app.open_identify_font();
+        }
         if item_described(ui, "menu.text.fancy_letters", "", is_text) {
             app.fancy_letters();
         }

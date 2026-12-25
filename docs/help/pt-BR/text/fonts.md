@@ -182,3 +182,12 @@ Para usar o Gerenciador de fontes:
 
 As fontes que o desenho usa e que não estão instaladas aparecem em laranja
 acima dos cartões.
+
+## Identificar uma fonte {#identify}
+
+Selecione uma palavra em curvas, ou uma imagem dela em fundo liso, e use
+[[menu.text.identify_font]]. Digite o que está escrito e o programa compara com
+todas as fontes deste computador, letra por letra, e lista as mais parecidas
+com uma amostra e o quanto se parecem. **Usar** escreve a palavra nessa fonte
+por cima da seleção. Só fontes que estão neste computador podem ser achadas:
+nada é enviado para lugar nenhum.

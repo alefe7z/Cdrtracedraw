@@ -4611,6 +4611,7 @@ dependencies = [
  "tiny-skia",
  "tracedraw-cdr-format",
  "tracedraw-core",
+ "tracedraw-text",
  "ttf-parser",
  "web-time",
  "zip",

@@ -589,6 +589,7 @@ pub(crate) fn history_label(label: &str) -> String {
         "Arrange Network" => "menu.object.arrange_network",
         "Color Chart" => "menu.object.color_chart",
         "Vary Values" => "menu.object.vary_values",
+        "Trapping" => "menu.effects.trapping",
         "Object Code" => "menu.object.svg_code",
         "Pixel Art to Curves" => "menu.bitmaps.pixel_art",
         "Spiro Curve" => "menu.effects.path_spiro",

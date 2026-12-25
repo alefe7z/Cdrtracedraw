@@ -1068,6 +1068,9 @@ pub struct Settings {
     /// Options > Save.
     #[serde(default)]
     pub backup: BackupPrefs,
+    /// Object > Quote: the prices.
+    #[serde(default)]
+    pub quote: crate::quote::Prices,
     /// Options > Text: Ctrl+Numpad 8 and 2 change the font size by this
     /// many points.
     #[serde(default = "default_text_increment")]
@@ -2934,6 +2937,9 @@ pub struct BackupPrefs {
     pub minutes: u32,
     /// Where auto-backups go; none: the temporary folder.
     pub auto_dir: Option<PathBuf>,
+    /// File > Version History: how many versions of a drawing its saves
+    /// keep; 0 for none.
+    pub versions: u32,
 }
 
 impl Default for BackupPrefs {
@@ -2944,6 +2950,7 @@ impl Default for BackupPrefs {
             auto: true,
             minutes: 20,
             auto_dir: None,
+            versions: 20,
         }
     }
 }
@@ -3859,6 +3866,7 @@ impl Default for Settings {
             nodes: NodePrefs::default(),
             clip_frame: ClipFramePrefs::default(),
             backup: BackupPrefs::default(),
+            quote: Default::default(),
             text_increment_pt: default_text_increment(),
             default_tab_mm: default_tab_spacing(),
             treat_all_filled: false,

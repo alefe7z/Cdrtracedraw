@@ -185,3 +185,38 @@ de baixo continuam como estão. Um único Desfazer volta tudo.
   pasta de documentos, ou o anexa a um e-mail.
 - [[menu.file.publish_to_pdf]] grava um PDF com controle total das
   configurações; veja [Publicar em PDF](../file-formats/publish-pdf.md).
+
+## Sobreposição de cores (trapping) {#trapping}
+
+Quando duas cores chapadas se encontram e a impressão sai um pouco do registro,
+aparece um filete branco entre elas. [[menu.effects.trapping]] cria faixas
+finas em que a cor mais clara entra por baixo da mais escura. Escolha a largura
+(offset: 0,05 a 0,15 mm; serigrafia: 0,2 a 0,5 mm); as faixas aparecem na
+página antes do OK. São objetos próprios em um grupo, então você pode apagá-las
+depois. Funciona com cores chapadas: degradês e imagens ficam como estão.
+
+## Separação para estamparia {#cloth}
+
+[[menu.effects.cloth]] separa a arte selecionada para serigrafia de uma vez.
+Ela acha as cores principais, e você pode trocar o nome, mudar ou desligar cada
+uma. **Base branca** acrescenta uma tela embaixo das cores para tecido escuro,
+um pouco menor para não aparecer em volta. **Cores chapadas** faz áreas em
+curvas; **Retícula** faz pontos para fotos e degradês, na lineatura e no ângulo
+escolhidos. O resultado é um desenho novo com uma página por tela, no tamanho
+da estampa, com marcas de registro e o nome da tela.
+
+## Folha de aprovação {#approval}
+
+[[menu.object.approval]] põe a arte selecionada em uma página A4 para o
+cliente: medidas e escala, cores com os valores, fontes, observações, a arte no
+produto escolhido no painel Mockup, quadrinhos para marcar e linhas para
+assinar. A página abre como desenho novo e pode ser salva em PDF na hora.
+
+## Orçamento {#quote}
+
+[[menu.object.quote]] calcula o preço da arte selecionada. Preencha uma vez
+quanto custam seus materiais, a impressão, a máquina de corte e a mão de obra;
+isso fica guardado neste computador. Em cada pedido, informe a quantidade, os
+minutos de trabalho e se o contorno é cortado. A página do cliente mostra a
+arte, a medida, a quantidade e o preço, nunca seus custos nem o lucro. O
+material é contado pelo retângulo em volta da arte mais a perda escolhida.

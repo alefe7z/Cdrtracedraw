@@ -216,6 +216,25 @@ pub fn paint(app: &App, painter: &egui::Painter) {
             };
             paint_paths(app, painter, &paths);
         }
+        Dialog::Trapping(st) => {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            app.engine.revision().hash(&mut h);
+            app.selection.hash(&mut h);
+            format!("{st:?}").hash(&mut h);
+            let key = h.finish();
+            let id = egui::Id::new("trapping_preview");
+            type Kept = (u64, Arc<Vec<BezPath>>);
+            let kept = painter.ctx().data(|d| d.get_temp::<Kept>(id));
+            let paths = match kept {
+                Some((k, p)) if k == key => p,
+                _ => {
+                    let p = Arc::new(app.trapping_preview(st));
+                    painter.ctx().data_mut(|d| d.insert_temp(id, (key, p.clone())));
+                    p
+                }
+            };
+            paint_paths(app, painter, &paths);
+        }
         Dialog::CloneTiler(st) => {
             let mut h = std::collections::hash_map::DefaultHasher::new();
             app.engine.revision().hash(&mut h);

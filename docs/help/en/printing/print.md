@@ -178,3 +178,38 @@ stack. The objects beneath stay as they are. One undo step takes it back.
   folder, or attaches it to an email.
 - [[menu.file.publish_to_pdf]] writes a PDF with full control of its
   settings; see [Publishing to PDF](../file-formats/publish-pdf.md).
+
+## Trapping {#trapping}
+
+When two flat colors meet and the plates shift a little, a white line shows
+between them. [[menu.effects.trapping]] adds thin strips where the lighter
+color goes under the darker one. Set the width (offset: 0.05 to 0.15 mm; silk
+screen: 0.2 to 0.5 mm); the strips are drawn on the page before you press OK.
+They are objects of their own in one group, so you can delete them later. It
+works on solid fills: gradients and pictures are left alone.
+
+## Printing on cloth {#cloth}
+
+[[menu.effects.cloth]] separates the selected art for silk screen in one step.
+It finds the main colors, and you can rename, change or switch off each one.
+**White base** adds a screen under the colors for dark cloth, a little smaller
+so that it does not show around them. **Solid colors** makes areas in curves,
+**Halftone** makes dots for photos and gradients at the lines per inch and
+angle you set. The result is a new drawing with a page per screen, at the
+print's size, each with registration marks and its name.
+
+## Approval sheet {#approval}
+
+[[menu.object.approval]] puts the selected art on an A4 page for the client:
+measurements and scale, colors with their values, fonts, notes, a picture of
+the art on the product chosen in the Mockup panel, boxes to tick and lines to
+sign. The page opens as a new drawing, and can be saved as a PDF at once.
+
+## Quote {#quote}
+
+[[menu.object.quote]] works out a price for the selected art. Fill in once
+what your materials, printing, cutter and work cost; they are kept on this
+computer. For each order, set the quantity, the minutes of work and whether
+the outline is cut. The client's page shows the art, size, quantity and price,
+never your costs or profit. Material is counted by the box around the art plus
+the waste you set.

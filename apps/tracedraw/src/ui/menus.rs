@@ -1804,7 +1804,7 @@ pub(crate) mod replay {
 
     /// Items that would block on a native file chooser, start another
     /// program (an editor or the web browser) or close the window.
-    const SKIP: [&str; 23] = [
+    const SKIP: [&str; 24] = [
         "menu.tools.plugin_install",
         "menu.object.insert_object_add",
         "menu.object.insert_object_file",
@@ -1818,6 +1818,7 @@ pub(crate) mod replay {
         "menu.file.save_as",
         "menu.file.save_as_template",
         "menu.file.save_copy",
+        "menu.file.compare",
         "menu.file.import",
         "menu.file.combine_files",
         "menu.file.save_pages_as_files",
@@ -5408,6 +5409,12 @@ fn effects_menu(app: &mut App, ui: &mut Ui) {
     }
     // Effects on outlines and colours, each a command of its own.
     access::without(|| {
+        if item_described(ui, "menu.effects.trapping", "", has) {
+            app.open_trapping();
+        }
+        if item_described(ui, "menu.effects.cloth", "", has) {
+            app.open_cloth();
+        }
         if item_described(ui, "menu.effects.tiles", "", has) {
             let ctx = ui.ctx().clone();
             app.open_tiles(&ctx);

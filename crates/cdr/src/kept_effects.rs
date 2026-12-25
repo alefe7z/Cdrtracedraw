@@ -117,7 +117,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Vec<KeptEffect> {
                         || not_held(&k.source)
                         || paragraph_frame(&k.source)
                         || matches!(&k.source.kind, ShapeKind::ClipFrame { contents, .. }
-                            if clip_contents_kept(contents)))
+                            if k.source.opacity_mask.is_some() || clip_contents_kept(contents)))
             })
             .collect(),
         Ok(m) => {
@@ -234,14 +234,27 @@ pub(crate) fn clip_contents_kept(contents: &[Shape]) -> bool {
 /// one colour; repeats, inversion, the shaped kind, midpoints, blend
 /// settings and free nodes as the nearest plain fountain), a spot or
 /// registration colour in the fill or outline, an outline with a fill
-/// of its own, arrowheads, or overprint. Containers draw no
+/// of its own, arrowheads, overprint, or a table. Containers draw no
 /// fill or outline of their own and are not counted.
 pub(crate) fn not_held(s: &Shape) -> bool {
+    // A table is written as a group of its cells; kept, it opens here as
+    // a table again.
+    if matches!(s.kind, ShapeKind::Table(_)) {
+        return true;
+    }
+    // What a curve was made with, and further fills and outlines.
+    if s.spline.is_some()
+        || s.common_shape.is_some()
+        || s.qr.is_some()
+        || !s.extra_fills.is_empty()
+        || !s.extra_strokes.is_empty()
+    {
+        return true;
+    }
     if matches!(
         s.kind,
         ShapeKind::Group { .. }
             | ShapeKind::ClipFrame { .. }
-            | ShapeKind::Table(_)
             | ShapeKind::SymbolInstance { .. }
     ) {
         return false;
