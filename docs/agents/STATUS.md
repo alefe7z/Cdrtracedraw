@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `3c86b5a09 Record typography workflows, screenshots, checks and remaining integration work`
-- Commits on the branch: 3655
+- Last commit before this one: `8789dfba3 Build editable font projects from selected artwork, export via FontTools and FontForge, and guard WOFF2 decoding`
+- Commits on the branch: 3657
 
 ## Last 20 commits
 
+- `8789dfba3` 2026-12-25 06:56 Alefe Miranda Silveira: Build editable font projects from selected artwork, export via FontTools and FontForge, and guard WOFF2 decoding
 - `3c86b5a09` 2026-12-25 03:41 Alefe Miranda Silveira: Record typography workflows, screenshots, checks and remaining integration work
 - `0d600a107` 2026-12-25 03:41 Alefe Miranda Silveira: Add a typography hub with OpenType proofs, variable instances, font I/O and pinned source references
 - `a4cacd2e4` 2026-12-23 19:10 Alefe Miranda Silveira: Add seven non-destructive mechanical constructions with preview and handoff
@@ -21,29 +22,31 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `0256ec928` 2026-12-23 12:39 Alefe Miranda Silveira: Add motion easing, reflected playback, fixed pivots and PNG interchange adapters
 - `6c9b79370` 2026-12-23 09:14 Alefe Miranda Silveira: Document physics and video setup and test results
 - `eea34d865` 2026-12-23 09:14 Alefe Miranda Silveira: Bake 2D rigid body simulations and export MP4 and WebM through FFmpeg
-- `d89ca11eb` 2026-12-23 08:42 Alefe Miranda Silveira: Record animation workspace screenshots and verification
-- `8b09094a5` 2026-12-23 08:42 Alefe Miranda Silveira: Dock the animation timeline, inspector and interactive easing graph
 
 ## Files changed in the last 10 commits
 
 - `docs/agents/handoffs/README.md` (4)
 - `docs/agents/CONTEXT.md` (4)
+- `apps/tracedraw/lang/pt-BR.toml` (4)
+- `apps/tracedraw/lang/en.toml` (4)
 - `apps/tracedraw/src/ui/mod.rs` (3)
 - `apps/tracedraw/src/ui/menus.rs` (3)
 - `apps/tracedraw/src/help_shots.rs` (3)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
+- `scripts/typography/requirements.txt` (2)
+- `scripts/typography/font_io.py` (2)
+- `scripts/typography/build_family.py` (2)
+- `scripts/typography/README.md` (2)
 - `apps/tracedraw/src/ui/vector_screen.rs` (2)
 - `apps/tracedraw/src/ui/vector_repeat.rs` (2)
 - `apps/tracedraw/src/ui/vector_inspect.rs` (2)
+- `apps/tracedraw/src/ui/typography/files.rs` (2)
+- `apps/tracedraw/src/ui/typography.rs` (2)
 - `ATTRIBUTION.md` (2)
+- `scripts/typography/test_studio.py` (1)
 - `scripts/typography/test_font_io.py` (1)
 - `scripts/typography/test_build_family.py` (1)
-- `scripts/typography/requirements.txt` (1)
-- `scripts/typography/font_io.py` (1)
 - `scripts/typography/check_proof.py` (1)
-- `scripts/typography/build_family.py` (1)
-- `scripts/typography/README.md` (1)
+- `scripts/typography/Matriz.cdfont` (1)
 - `references/typography/ttf-parser` (1)
 - `references/typography/rustybuzz` (1)
 - `references/typography/notices/ttf-parser.txt` (1)
@@ -52,10 +55,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `references/typography/harfbuzz` (1)
 - `references/typography/freetype` (1)
 - `references/typography/fonttools` (1)
-- `references/typography/fontra` (1)
-- `references/typography/fontforge` (1)
-- `references/typography/fontbakery` (1)
-- `references/typography/fontations` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -66,3 +65,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 ## Uncommitted when generated
 
     ?? docs/agents/STATUS.md.tmp
+    ?? scripts/typography/__pycache__/
