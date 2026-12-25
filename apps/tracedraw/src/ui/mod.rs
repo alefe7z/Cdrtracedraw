@@ -185,6 +185,7 @@ pub(crate) mod vector_screen;
 pub(crate) mod vector_repeat;
 pub(crate) mod vector_inspect;
 pub(crate) mod mechanical;
+pub(crate) mod typography;
 pub mod transform_docker;
 pub mod path_fx_dialog;
 pub mod font_maker_dialog;
@@ -1084,6 +1085,7 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
         vector_repeat::show(app, &ctx);
         vector_inspect::show(app, &ctx);
         mechanical::show(app, &ctx);
+        typography::show(app, &ctx);
     }
     egui::CentralPanel::default()
         .frame(Frame::NONE)

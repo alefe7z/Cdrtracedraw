@@ -1,0 +1,48 @@
+[submodule "references/typography/Glyphr-Studio-2"]
+	path = references/typography/Glyphr-Studio-2
+	url = https://github.com/glyphr-studio/Glyphr-Studio-2.git
+	shallow = true
+[submodule "references/typography/fontforge"]
+	path = references/typography/fontforge
+	url = https://github.com/fontforge/fontforge.git
+	shallow = true
+[submodule "references/typography/font-manager"]
+	path = references/typography/font-manager
+	url = https://github.com/FontManager/font-manager.git
+	shallow = true
+[submodule "references/typography/fontra"]
+	path = references/typography/fontra
+	url = https://github.com/googlefonts/fontra.git
+	shallow = true
+[submodule "references/typography/harfbuzz"]
+	path = references/typography/harfbuzz
+	url = https://github.com/harfbuzz/harfbuzz.git
+	shallow = true
+[submodule "references/typography/fonttools"]
+	path = references/typography/fonttools
+	url = https://github.com/fonttools/fonttools.git
+	shallow = true
+[submodule "references/typography/fontbakery"]
+	path = references/typography/fontbakery
+	url = https://github.com/fonttools/fontbakery.git
+	shallow = true
+[submodule "references/typography/fontations"]
+	path = references/typography/fontations
+	url = https://github.com/googlefonts/fontations.git
+	shallow = true
+[submodule "references/typography/freetype"]
+	path = references/typography/freetype
+	url = https://github.com/freetype/freetype.git
+	shallow = true
+[submodule "references/typography/ttf-parser"]
+	path = references/typography/ttf-parser
+	url = https://github.com/harfbuzz/ttf-parser.git
+	shallow = true
+[submodule "references/typography/rustybuzz"]
+	path = references/typography/rustybuzz
+	url = https://github.com/harfbuzz/rustybuzz.git
+	shallow = true
+[submodule "references/typography/babelfont"]
+	path = references/typography/babelfont
+	url = https://github.com/simoncozens/babelfont.git
+	shallow = true

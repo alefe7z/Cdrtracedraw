@@ -1343,6 +1343,7 @@ menu.object.break_shadow_apart
 menu.object.break_shadows_apart
 menu.object.clip_frame_extract_selected
 menu.studio_modules
+menu.typography
 menu.text.case_lower
 menu.text.case_sentence
 menu.text.case_title

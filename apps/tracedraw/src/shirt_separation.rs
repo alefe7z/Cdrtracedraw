@@ -667,7 +667,7 @@ pub fn dialog(app: &mut App, ctx: &Context, st: &mut Separation, close: &mut boo
                 egui::Frame::group(ui.style()).show(ui, |ui| {
                     egui::ScrollArea::vertical().max_height(170.0).auto_shrink([false, true]).show(ui, |ui| {
                         let eye = |ui: &mut egui::Ui, shown: &mut Option<usize>, k: usize| {
-                            if ui.selectable_label(*shown == Some(k), "◉").rich_tip(keyed("cloth.look")).clicked() {
+                            if ui.selectable_label(*shown == Some(k), "👁").rich_tip(keyed("cloth.look")).clicked() {
                                 *shown = if *shown == Some(k) { None } else { Some(k) };
                             }
                         };

@@ -201,6 +201,8 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-25 Claude: [Codex's Typography Hub integrated](handoffs/2026-12-25-integracao-tipografia.md); hub buttons use `ibutton`, its texts are in all languages.
+- 2026-12-25 Claude: [Ten items](handoffs/2026-12-25-dez-itens.md): `.cdr` keeps more, batch conversion, version history, compare, trapping, cloth screens, approval sheet, quote, font finder, menu translations.
 - 2026-12-25 Claude: [Tiled copies, six path effects and the commands Inkscape had and we had not](handoffs/2026-12-25-ladrilhos-e-comandos.md) (`clone_tiler.rs`, `more_cmds.rs`); full suite 5464 ok.
 - 2026-12-23 Claude: [TraceDraw fixes for 0.64.0 merged](handoffs/2026-12-23-fusao-upstream-0640.md) up to `404b631eb`, no conflicts; full suite 5450 ok.
 - 2026-12-23 Claude: [Muse's Save As formats and Codex's Studio functions integrated](handoffs/2026-12-23-integracao-salvar-como-e-studio.md); the 22 repeat and construction items are commands now (`menu.repeat.*`, `menu.mech.*`); full suite 5447 ok.
@@ -443,3 +445,11 @@ Newest first, one line per finished task: date, agent, what, commit.
 - 2026-10-23, Claude: Print Preview window like the reference (`6027201`).
 - 2026-10-23, Claude: Print dialog with seven tabs, Windows printers
   (`52895ef`).
+Codex codex/animation-rig – timing, fixed pivots and PNG interchange. See handoffs/2026-12-23-motion-interchange.md.
+Codex codex/animation-rig – two-link IK and FK plus moving hinge tested, see handoffs/2026-12-23-arm.md
+Codex codex/vectorcraft-extension – retícula, repetição e inspeção de curva. Ver handoffs/2026-12-23-vectorcraft.md.
+Codex codex/vectorcraft-extension – sete construções mecânicas. Ver handoffs/2026-12-23-mechanical.md.
+Codex codex/typography-hub · Hub de tipografia e arquivos. Ver handoffs/2026-12-25-typography.md.
+Codex: Font Studio in typography hub. See handoffs/2026-12-25-font-studio.md for workflow and remaining work.
+Codex: glyph workshop and master interpolation. See handoffs/2026-12-25-font-workshop.md.
+Codex: glyph board, multi-axis exports and offline runtime. See handoffs/2026-12-25-font-lab.md.

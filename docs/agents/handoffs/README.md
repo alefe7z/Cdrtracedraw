@@ -3,11 +3,16 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-25 · [Integração do Codex: Hub de tipografia](2026-12-25-integracao-tipografia.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-25 · [Dez itens: .cdr, conversão em lote, versões, trapping, tecido, orçamento, aprovação, fonte e tradução](2026-12-25-dez-itens.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-25 · [Clones ladrilhados, efeitos de curva e comandos que faltavam](2026-12-25-ladrilhos-e-comandos.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Fusão das correções do TraceDraw para a 0.64.0](2026-12-23-fusao-upstream-0640.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Integração: Salvar como (Muse) e Studio (Codex)](2026-12-23-integracao-salvar-como-e-studio.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Integração do Codex: animação e ícones SVG](2026-12-23-integracao-codex-animacao.md) · `claude/dazzling-gauss-f5ilgt`
+- 2026-12-25 · [Prancheta, eixos e validação tipográfica](2026-12-25-font-lab.md) · codex/typography-hub
+- 2026-12-25 · [Oficina de glifos e mestres](2026-12-25-font-workshop.md) · codex/typography-hub
+- 2026-12-25 · [Criar fonte e integração com FontForge](2026-12-25-font-studio.md) · codex/typography-hub
+- 2026-12-25 · [Hub de tipografia e arquivos](2026-12-25-typography.md) · codex/typography-hub
 - 2026-12-23 · [Construção mecânica](2026-12-23-mechanical.md) · codex/vectorcraft-extension
 - 2026-12-23 · [Extensões VectorCraft](2026-12-23-vectorcraft.md) · codex/vectorcraft-extension
 - 2026-12-23 · [Braço IK/FK e articulação móvel](2026-12-23-arm.md) · codex/animation-rig

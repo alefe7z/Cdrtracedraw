@@ -1,0 +1,25 @@
+name: Typography Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/typography-hub]
+    paths:
+      - scripts/typography/**
+      - .github/workflows/typography-windows.yml
+permissions:
+  contents: read
+jobs:
+  font-tools:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and install private runtime from offline wheels
+        run: python scripts/typography/runtime.py --package wheels --setup runtime
+      - name: Check font generation and simulated registry operations
+        run: .\runtime\Scripts\python.exe -m unittest discover -s scripts/typography -v
