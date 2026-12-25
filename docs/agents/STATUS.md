@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `672c1a02a Merge codex/typography-hub: Typography Hub and Font Studio`
-- Commits on the branch: 3393
+- Last commit before this one: `8a69e8e78 Handoffs: test results of the ten items and the Typography Hub`
+- Commits on the branch: 3394
 
 ## Last 20 commits
 
+- `8a69e8e78` 2026-12-25 11:50 Claude: Handoffs: test results of the ten items and the Typography Hub
 - `672c1a02a` 2026-12-25 11:29 Claude: Merge codex/typography-hub: Typography Hub and Font Studio
 - `2256a45a8` 2026-12-25 07:56 Alefe Miranda Silveira: Record Font Studio checks, capture, Windows results and remaining limits
 - `9edaf3329` 2026-12-25 07:55 Alefe Miranda Silveira: Force UTF-8 for FontBakery progress output on Windows
@@ -24,28 +25,24 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `a4d16637d` 2026-12-23 23:35 Claude: Request installers [exe]
 - `6db07525c` 2026-12-23 23:35 Claude: Merge codex/vectorcraft-extension: Studio halftone, repeats, path inspector and constructions
 - `a97c7a222` 2026-12-23 22:49 Claude: Merge main: Save As offers every export format
-- `d8dbdaeac` 2026-12-23 19:46 Alux7: docs: handoff report for Save As export formats (PR #3)
 
 ## Files changed in the last 10 commits
 
-- `scripts/typography/build_family.py` (4)
-- `docs/agents/handoffs/README.md` (4)
-- `apps/tracedraw/lang/pt-BR.toml` (4)
-- `apps/tracedraw/lang/en.toml` (4)
-- `scripts/typography/README.md` (3)
+- `scripts/typography/build_family.py` (3)
+- `docs/agents/handoffs/README.md` (3)
 - `docs/agents/CONTEXT.md` (3)
-- `apps/tracedraw/src/ui/typography/studio.rs` (3)
-- `apps/tracedraw/src/ui/typography/files.rs` (3)
-- `apps/tracedraw/src/ui/typography.rs` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
 - `scripts/typography/requirements-studio.txt` (2)
+- `scripts/typography/README.md` (2)
+- `docs/agents/handoffs/2026-12-25-dez-itens.md` (2)
+- `apps/tracedraw/src/ui/typography/studio.rs` (2)
+- `apps/tracedraw/src/ui/typography/files.rs` (2)
+- `apps/tracedraw/src/ui/typography.rs` (2)
 - `scripts/typography/test_workshop.py` (1)
-- `scripts/typography/test_studio.py` (1)
 - `scripts/typography/test_lab.py` (1)
 - `scripts/typography/studio.lock` (1)
 - `scripts/typography/runtime.py` (1)
-- `scripts/typography/requirements.txt` (1)
-- `scripts/typography/font_io.py` (1)
-- `scripts/typography/Matriz.cdfont` (1)
 - `scripts/typography/Matriz-900.cdfont` (1)
 - `docs/help/pt-BR/text/fonts.md` (1)
 - `docs/help/pt-BR/printing/print.md` (1)
@@ -58,6 +55,9 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/cdr-format.md` (1)
 - `docs/behavior/version-history.md` (1)
 - `docs/behavior/trapping.md` (1)
+- `docs/behavior/identify-font.md` (1)
+- `docs/behavior/compare-versions.md` (1)
+- `docs/behavior/cloth-separation.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -65,7 +65,4 @@ None.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    M  docs/agents/handoffs/2026-12-25-dez-itens.md
-    M  docs/agents/handoffs/2026-12-25-integracao-tipografia.md
     ?? docs/agents/STATUS.md.tmp
