@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `0d600a107 Add a typography hub with OpenType proofs, variable instances, font I/O and pinned source references`
-- Commits on the branch: 3654
+- Last commit before this one: `3c86b5a09 Record typography workflows, screenshots, checks and remaining integration work`
+- Commits on the branch: 3655
 
 ## Last 20 commits
 
+- `3c86b5a09` 2026-12-25 03:41 Alefe Miranda Silveira: Record typography workflows, screenshots, checks and remaining integration work
 - `0d600a107` 2026-12-25 03:41 Alefe Miranda Silveira: Add a typography hub with OpenType proofs, variable instances, font I/O and pinned source references
 - `a4cacd2e4` 2026-12-23 19:10 Alefe Miranda Silveira: Add seven non-destructive mechanical constructions with preview and handoff
 - `a002edad1` 2026-12-23 18:53 Alefe Miranda Silveira: Document Studio extensions, screenshots, coverage and menu regression trace
@@ -25,13 +26,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `apps/tracedraw/src/help_shots.rs` (4)
-- `apps/tracedraw/lang/pt-BR.toml` (4)
-- `apps/tracedraw/lang/en.toml` (4)
-- `docs/agents/handoffs/README.md` (3)
-- `docs/agents/CONTEXT.md` (3)
+- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/CONTEXT.md` (4)
 - `apps/tracedraw/src/ui/mod.rs` (3)
 - `apps/tracedraw/src/ui/menus.rs` (3)
+- `apps/tracedraw/src/help_shots.rs` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
 - `apps/tracedraw/src/ui/vector_screen.rs` (2)
 - `apps/tracedraw/src/ui/vector_repeat.rs` (2)
 - `apps/tracedraw/src/ui/vector_inspect.rs` (2)
@@ -64,11 +65,4 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-25-typography-audit.png
-    A  docs/agents/handoffs/2026-12-25-typography-files.png
-    A  docs/agents/handoffs/2026-12-25-typography-glyphs.png
-    A  docs/agents/handoffs/2026-12-25-typography-hub.png
-    A  docs/agents/handoffs/2026-12-25-typography.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
