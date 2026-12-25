@@ -1255,3 +1255,29 @@ fn mechanical_shot() {
         canvas.save(&std::path::PathBuf::from(dir).join("mechanical.png"), canvas.drawn_box().unwrap());
     });
 }
+
+#[test]
+#[ignore = "Render the Typography Hub with the bundled Selawik face"]
+fn typography_shot() {
+    let Some(dir) = std::env::var_os("VECTOR_SHOTS") else { return };
+    crate::i18n::with_thread_language("pt-BR", || {
+        let mut app = App::headless();
+        app.settings.theme = "dark".into();
+        app.settings.language = "pt-BR".into();
+        app.text_font = "Selawik".into();
+        let mut shooter = Shooter::new();
+        for (key, file) in [("menu.type.hub", "hub.png"), ("menu.type.inspect", "glyphs.png"), ("menu.type.audit", "audit.png"), ("menu.type.files", "files.png")] {
+            let mut capture = None;
+            for i in 0..4 {
+                capture = Some(shooter.frame_sized(&mut app, [1050, 840], |app, ctx| {
+                    if i == 0 {
+                        assert!(crate::ui::menus::run_command(app, ctx, key));
+                    }
+                    crate::ui::typography::show(app, ctx);
+                }));
+            }
+            let canvas = capture.unwrap();
+            canvas.save(&std::path::PathBuf::from(&dir).join(file), canvas.drawn_box().unwrap());
+        }
+    });
+}

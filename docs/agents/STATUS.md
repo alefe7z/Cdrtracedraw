@@ -3,9 +3,9 @@
 Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
-- Branch: `codex/vectorcraft-extension`
-- Last commit before this one: `a4cacd2e4 Add seven non-destructive mechanical constructions with preview and handoff`
-- Commits on the branch: 3652
+- Branch: `codex/typography-hub`
+- Last commit before this one: `e16523f16 Update the agents' status file`
+- Commits on the branch: 3653
 
 ## Last 20 commits
 
@@ -22,12 +22,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `d89ca11eb` 2026-12-23 08:42 Alefe Miranda Silveira: Record animation workspace screenshots and verification
 - `8b09094a5` 2026-12-23 08:42 Alefe Miranda Silveira: Dock the animation timeline, inspector and interactive easing graph
 - `272fca8e0` 2026-12-23 07:58 Alefe Miranda Silveira: Document animation research, captures and test results
-- `589dea1eb` 2026-12-23 07:58 Alefe Miranda Silveira: Add per-page animation tracks, kinematic links and GIF export
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (4)
-- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (3)
 - `apps/tracedraw/src/help_shots.rs` (3)
 - `apps/tracedraw/lang/pt-BR.toml` (3)
 - `apps/tracedraw/lang/en.toml` (3)
@@ -36,8 +35,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/vector_inspect.rs` (2)
 - `apps/tracedraw/src/ui/mod.rs` (2)
 - `apps/tracedraw/src/ui/menus.rs` (2)
-- `docs/agents/handoffs/motion-interchange-motor.png` (1)
-- `docs/agents/handoffs/motion-interchange-menu.png` (1)
 - `docs/agents/handoffs/braco.tdraw` (1)
 - `docs/agents/handoffs/braco.gif` (1)
 - `docs/agents/handoffs/arm.png` (1)
@@ -45,7 +42,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-23-vectorcraft-screen.png` (1)
 - `docs/agents/handoffs/2026-12-23-vectorcraft-repeat.png` (1)
 - `docs/agents/handoffs/2026-12-23-vectorcraft-inspect.png` (1)
-- `docs/agents/handoffs/2026-12-23-motion-interchange.md` (1)
 - `docs/agents/handoffs/2026-12-23-mechanical.png` (1)
 - `docs/agents/handoffs/2026-12-23-mechanical.md` (1)
 - `docs/agents/handoffs/2026-12-23-arm.md` (1)
@@ -56,6 +52,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/motion/arm.rs` (1)
 - `apps/tracedraw/src/ui/motion.rs` (1)
 - `apps/tracedraw/src/ui/mechanical.rs` (1)
+- `LICENSE-VectorCraft` (1)
+- `ATTRIBUTION.md` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -65,4 +63,42 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    A  .gitmodules
+    M  ATTRIBUTION.md
+    M  Cargo.lock
+    M  apps/tracedraw/Cargo.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/control_commands.txt
+    M  apps/tracedraw/src/ui/menus.rs
+    M  apps/tracedraw/src/ui/mod.rs
+    A  apps/tracedraw/src/ui/typography.rs
+    A  apps/tracedraw/src/ui/typography/files.rs
+     M docs/agents/CONTEXT.md
+     M docs/agents/handoffs/README.md
+    A  references/typography/Glyphr-Studio-2
+    A  references/typography/README.md
+    A  references/typography/babelfont
+    A  references/typography/font-manager
+    A  references/typography/fontations
+    A  references/typography/fontbakery
+    A  references/typography/fontforge
+    A  references/typography/fontra
+    A  references/typography/fonttools
+    A  references/typography/freetype
+    A  references/typography/harfbuzz
+    A  references/typography/notices/rustybuzz.txt
+    A  references/typography/notices/skrifa.txt
+    A  references/typography/notices/ttf-parser.txt
+    A  references/typography/rustybuzz
+    A  references/typography/ttf-parser
+    A  scripts/typography/README.md
+    A  scripts/typography/build_family.py
+    A  scripts/typography/check_proof.py
+    A  scripts/typography/font_io.py
+    A  scripts/typography/requirements.txt
+    A  scripts/typography/test_build_family.py
+    A  scripts/typography/test_font_io.py
     ?? docs/agents/STATUS.md.tmp
+    ?? docs/agents/handoffs/2026-12-25-typography.md

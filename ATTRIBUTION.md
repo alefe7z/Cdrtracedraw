@@ -86,3 +86,11 @@ repeater_path.rs, repeater_radial.rs and repeater_scatter.rs under the same
 the VectorCraft contributors. Keep the notice with redistributed copies.
 
 The staggered pitch calculation in `vector_repeat.rs` adapts follow_hex from VectorCraft crates/doc/src/repeater/hex_layout.rs at the same revision under the same MIT notice.
+
+## Typography Hub
+
+The desktop proof uses Rustybuzz 0.20.1, ttf-parser 0.25.1 and Skrifa 0.44.0
+from Cargo. Retain the MIT [notices](references/typography/notices/) when
+redistributing. The [source inventory](references/typography/README.md)
+lists the independent, optional upstream source checkouts. The development
+helpers use FontTools, HarfBuzz and FreeType installed separately.

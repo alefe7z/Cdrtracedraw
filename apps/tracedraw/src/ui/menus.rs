@@ -1611,7 +1611,7 @@ fn studio_menu(app: &mut App, ui: &mut Ui) {
 }
 
 /// Top-level menus in display order. Keep existing keys stable for shortcuts.
-pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 15] {
+pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 16] {
     [
         ("menu.file", file_menu),
         ("menu.edit", edit_menu),
@@ -1624,6 +1624,7 @@ pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 15] {
         ("menu.table", table_menu),
         ("menu.tools", tools_menu),
         ("menu.studio_modules", studio_menu),
+        ("menu.typography", super::typography::menu),
         ("menu.animation", super::motion::menu),
         ("menu.colors", colors_menu),
         ("menu.window", window_menu),
@@ -1632,10 +1633,11 @@ pub(crate) fn all_menus() -> [(&'static str, fn(&mut App, &mut Ui)); 15] {
 }
 
 /// The menus the bar shows with no drawing open.
-const MENUS_WITHOUT_DRAWING: [&str; 7] = [
+const MENUS_WITHOUT_DRAWING: [&str; 8] = [
     "menu.file",
     "menu.tools",
     "menu.studio_modules",
+    "menu.typography",
     "menu.animation",
     "menu.colors",
     "menu.window",
@@ -2003,7 +2005,7 @@ mod tests {
 
     /// Check top-level order and the paths used by saved shortcuts.
     #[test]
-    fn the_menu_bar_lists_fifteen_menus_in_order() {
+    fn the_menu_bar_lists_sixteen_menus_in_order() {
         let keys: Vec<&str> = all_menus().iter().map(|(k, _)| *k).collect();
         assert_eq!(
             keys,
@@ -2019,6 +2021,7 @@ mod tests {
                 "menu.table",
                 "menu.tools",
                 "menu.studio_modules",
+                "menu.typography",
                 "menu.animation",
                 "menu.colors",
                 "menu.window",
@@ -2030,7 +2033,7 @@ mod tests {
             titles,
             [
                 "File", "Edit", "View", "Layout", "Object", "Effects", "Bitmaps", "Text", "Table",
-                "Tools", "Studio and Modules", "Animation", "Colors", "Window", "Help",
+                "Tools", "Studio and Modules", "Typography", "Animation", "Colors", "Window", "Help",
             ]
         );
         for key in MENUS_WITHOUT_DRAWING {

@@ -31,6 +31,8 @@ tracedraw-io.workspace = true
 tracedraw-text.workspace = true
 # Letters of the fonts the trace compares small print with (trace_text.rs).
 ttf-parser.workspace = true
+rustybuzz.workspace = true
+skrifa = "=0.44.0"
 tracedraw-render.workspace = true
 tracedraw-vba.workspace = true
 tracedraw-vba-project.workspace = true
