@@ -1672,6 +1672,7 @@ fn draw_page(app: &App, painter: &Painter, rect: ERect, preview: Option<Affine>)
     draw_edited_clip_frame(app, painter);
     draw_symbol_in_place_box(app, painter);
     crate::cut_tools::paint_grid_preview(app, painter);
+    crate::more_cmds::paint_lines(app, painter);
     crate::dialog_preview::paint(app, painter);
 }
 

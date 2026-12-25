@@ -76,3 +76,26 @@ outlined on the page.
 To copy with a rotation or a scale at each step, use the [[dialog.copies]]
 field of the [[docker.transformations]] panel; see
 [Moving, scaling, rotating and skewing](transforming.md#transformations-docker).
+
+## Tiled copies {#tiled-copies}
+
+[[menu.edit > menu.edit.tiled_copies]] fills an area with copies of the
+selection. The page shows them while you change the settings, and one Undo
+takes them all back.
+
+- [[tiler.start_from]] sets up a grid, a circle, a spiral or mirrored tiles
+  to go on from.
+- [[tiler.symmetry]] is one of the 17 ways a pattern can repeat: shifted,
+  mirrored, turned by 180, 90, 120 or 60 degrees.
+- Count the columns and rows, or tick [[tiler.cover]] and give the width and
+  height to fill. One run makes 5000 tiles at most.
+- The table changes the copies as they go: place, size, turn, fade, blur and
+  colour, with each row, each column or at random.
+- [[tiler.beneath]] reads the drawing under every copy and gives its darkness
+  or colour to the size, colour, opacity or presence of the copy: a portrait
+  made of little stars, for example.
+- [[tiler.linked]] makes copies that follow the original afterwards (up to
+  1000).
+
+For a mosaic that stays one object you can keep changing, use
+[[menu.effects > menu.effects.tiles]].

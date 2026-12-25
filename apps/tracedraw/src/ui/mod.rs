@@ -1114,6 +1114,7 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
         focus_bar::show(app, &ctx);
         effect_picker::show(app, &ctx);
         ready_gallery::show(app, &ctx);
+        crate::more_cmds::icon_window(app, &ctx);
         crate::sprayer_presets::library_window(app, &ctx);
         crate::cut_tools::grid_cut_window(app, &ctx);
         crate::cut_tools::sector_cut_window(app, &ctx);

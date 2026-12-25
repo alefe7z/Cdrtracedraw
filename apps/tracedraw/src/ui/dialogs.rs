@@ -1892,6 +1892,8 @@ pub enum Dialog {
     TransformEach(crate::ui::transform_each::TransformEach),
     /// One value going over several objects (`vary_values`).
     VaryValues(crate::ui::vary_values::VaryValues),
+    /// Copies in one of the seventeen symmetries (`clone_tiler`).
+    CloneTiler(Box<crate::clone_tiler::CloneTiler>),
     /// The objects as SVG text (`svg_code`).
     SvgCode(Box<crate::ui::svg_code::SvgCode>),
     /// Pixel Art to Curves (`pixel_vector`).
@@ -4112,6 +4114,7 @@ pub fn show(app: &mut App, ctx: &Context) {
         Dialog::FontMaker(st) => crate::ui::font_maker_dialog::dialog(app, ctx, st, &mut close),
         Dialog::PathFx(st) => crate::ui::path_fx_dialog::dialog(app, ctx, st, &mut close),
         Dialog::VaryValues(st) => crate::ui::vary_values::dialog(app, ctx, st, &mut close),
+        Dialog::CloneTiler(st) => crate::clone_tiler::dialog(app, ctx, st, &mut close),
         Dialog::SvgCode(st) => crate::ui::svg_code::dialog(app, ctx, st, &mut close),
         Dialog::PixelArt(st) => crate::ui::pixel_vector_dialog::dialog(app, ctx, st, &mut close),
         Dialog::TransformEach(st) => crate::ui::transform_each::dialog(app, ctx, st, &mut close),
@@ -11514,6 +11517,7 @@ pub(crate) mod tests {
             Dialog::Formula(Default::default()),
             Dialog::TransformEach(Default::default()),
             Dialog::VaryValues(Default::default()),
+            Dialog::CloneTiler(Box::default()),
             Dialog::SvgCode(Box::default()),
             Dialog::PixelArt(Default::default()),
             Dialog::FontMaker(Box::default()),

@@ -384,6 +384,9 @@ PNG/PDF/SVG and cached CDR output keep its appearance. See
 | Object Code: the selection as SVG text, edited by hand | works (see `behavior/object-code.md`) |
 | View > Color Blindness: eight kinds of sight | works (see `behavior/color-blindness-view.md`) |
 | Spiro curve, embroidery stitches, fractal of the object's own curve | works (see `behavior/path-effects.md`) |
+| Fill between curves, attach curve ends, place by two nodes, fractal by guide lines, dashes between nodes, outline with drawn corners | works (see `behavior/path-effects.md`) |
+| Tiled copies: 17 symmetries, changes per row, column and at random, following the picture beneath, linked clones; Effects > Tiles | works (see `behavior/tiled-copies.md`) |
+| Paste size, remembered selection, layer commands, page guidelines, seamless page, pattern to objects, connected objects arranged, color chart, outlines over the drawing, icon sizes, hide all bars, save a copy, fancy letters | works (see `behavior/more-commands.md`) |
 | Triangle by measures in the shape generator | works (see `behavior/shape-generator.md`) |
 | Animation: timeline, keyframes, easing, gears, paths, rigid bodies, two-link arm; GIF, PNG, MP4 and WebM (the last two with FFmpeg installed) | works (see `behavior/animation.md`) |
 | Studio and Modules: vector halftone, 15 vector repeats, path inspector, seven mechanical constructions | works (see `behavior/studio.md`) |

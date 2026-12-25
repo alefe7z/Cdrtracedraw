@@ -591,6 +591,19 @@ fn follow(
 }
 
 /// The Layer Effects section of the Effects docker.
+/// Light the Grid entry with its mosaic settings open (Effects > Tiles).
+pub(crate) fn show_grid(ctx: &egui::Context) {
+    let i = Kind::ALL.iter().position(|k| *k == Kind::Grid).unwrap_or(0);
+    ctx.data_mut(|d| {
+        d.insert_temp(highlighted_id(), i);
+        d.insert_temp(open_mosaic_id(), true);
+    });
+}
+
+fn open_mosaic_id() -> egui::Id {
+    egui::Id::new("layer_fx_open_mosaic")
+}
+
 pub fn layer_effects(app: &mut App, ui: &mut Ui) {
     ui.strong(tr("layer_fx.title"));
     let Some(shape) = app.selected_shapes().into_iter().next() else {
@@ -1833,6 +1846,7 @@ fn grid_settings(app: &App, ui: &mut Ui, e: &mut Effect) -> bool {
     egui::CollapsingHeader::new(tr("layer_fx.mosaic_more"))
         .id_salt("layer_fx_mosaic_more")
         .default_open(false)
+        .open(ui.data_mut(|d| d.remove_temp::<bool>(open_mosaic_id())))
         .show(ui, |ui| {
             // Mirrors: four switches, sixteen ways.
             ui.label(tr("layer_fx.mosaic_mirror"));
@@ -1895,6 +1909,10 @@ fn grid_settings(app: &App, ui: &mut Ui, e: &mut Effect) -> bool {
                     .rich_tip(crate::ui::tips::keyed("layer_fx.mosaic_turn"))
                     .changed();
             });
+            changed |= ui
+                .checkbox(&mut more.mirror_turns, tr("layer_fx.mirror_turns"))
+                .rich_tip(crate::ui::tips::keyed("layer_fx.mirror_turns"))
+                .changed();
             let random = more.gap_random > 0.0
                 || more.scale_mode == GridRamp::Random
                 || more.rotate_mode == GridRamp::Random;

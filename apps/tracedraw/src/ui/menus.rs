@@ -1804,7 +1804,7 @@ pub(crate) mod replay {
 
     /// Items that would block on a native file chooser, start another
     /// program (an editor or the web browser) or close the window.
-    const SKIP: [&str; 22] = [
+    const SKIP: [&str; 23] = [
         "menu.tools.plugin_install",
         "menu.object.insert_object_add",
         "menu.object.insert_object_file",
@@ -1817,6 +1817,7 @@ pub(crate) mod replay {
         "menu.file.save",
         "menu.file.save_as",
         "menu.file.save_as_template",
+        "menu.file.save_copy",
         "menu.file.import",
         "menu.file.combine_files",
         "menu.file.save_pages_as_files",
@@ -3614,6 +3615,7 @@ fn file_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.file.save_as", "Ctrl+Shift+S", doc) {
         app.save_showing_progress(true);
     }
+    crate::more_cmds::file_items(app, ui);
     if item(ui, "menu.file.save_as_template", "", doc) {
         app.save_as_template();
     }
@@ -3890,6 +3892,12 @@ fn edit_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.edit.clone", "", app.can_clone()) {
         app.clone_selection();
     }
+    access::without(|| {
+        if item_described(ui, "menu.edit.tiled_copies", "", has) {
+            app.open_clone_tiler();
+        }
+    });
+    crate::more_cmds::edit_items(app, ui);
     sep(ui);
     sub(ui, "menu.edit.select_all", |ui| {
         if item(ui, "menu.edit.select_all_objects", "Ctrl+A", true) {
@@ -4200,6 +4208,7 @@ fn view_menu(app: &mut App, ui: &mut Ui) {
             app.snap.off = !app.snap.off;
         }
     });
+    crate::more_cmds::view_items(app, ui);
     item(ui, "menu.view.split_view", "U", false);
     sep(ui);
     check_if(ui, "menu.view.document_navigator", true, false);
@@ -4376,6 +4385,7 @@ pub(crate) fn layout_menu(app: &mut App, ui: &mut Ui) {
         app.dialog = Dialog::Options;
         app.options_page = crate::ui::dialogs::OptionsPage::Background;
     }
+    crate::more_cmds::layout_items(app, ui);
     sep(ui);
     if item(ui, "menu.tools.border_and_grommet", "", true) {
         app.dialog = Dialog::BorderGrommet(Default::default());
@@ -4847,6 +4857,7 @@ fn object_menu(app: &mut App, ui: &mut Ui) {
     if item(ui, "menu.object.clear_transformations", "", has) {
         app.clear_transformations();
     }
+    crate::more_cmds::object_items(app, ui);
     sep(ui);
     sub(ui, "menu.object.copy_effect", |ui| {
         use crate::copy_effect::CopyKind;
@@ -5397,6 +5408,10 @@ fn effects_menu(app: &mut App, ui: &mut Ui) {
     }
     // Effects on outlines and colours, each a command of its own.
     access::without(|| {
+        if item_described(ui, "menu.effects.tiles", "", has) {
+            let ctx = ui.ctx().clone();
+            app.open_tiles(&ctx);
+        }
         sub(ui, "menu.effects.path_effects", |ui| {
             access::without(|| {
                 for op in crate::path_fx::Op::PATHS {
@@ -6018,6 +6033,7 @@ fn text_menu(app: &mut App, ui: &mut Ui) {
     }
     // Random capitals, braille and letters of a single stroke.
     access::without(|| {
+        crate::more_cmds::text_items(app, ui, is_text);
         if item(ui, "menu.text.random_case", "", is_text) {
             app.random_case(crate::path_fx::fresh_seed());
         }

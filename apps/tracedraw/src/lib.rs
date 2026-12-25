@@ -45,6 +45,7 @@ mod clipboard;
 mod clone_effect;
 mod color_drop;
 mod color_policy;
+mod clone_tiler;
 mod combine_files;
 mod color_styles;
 mod comments;
@@ -203,6 +204,7 @@ mod math_expr;
 mod math_shapes;
 #[cfg(test)]
 mod math_shapes_tests;
+pub mod more_cmds;
 mod mockup;
 mod mockup_photos;
 #[cfg(test)]

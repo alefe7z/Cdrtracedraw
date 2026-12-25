@@ -3509,6 +3509,9 @@ pub struct GridMore {
     /// A fountain fill runs once over the whole mosaic instead of again
     /// in every cell.
     pub link_styles: bool,
+    /// A mirrored copy turns the other way too, as a mirror image of the
+    /// turned object instead of a turn of the mirrored one.
+    pub mirror_turns: bool,
 }
 
 impl Default for GridMore {
@@ -3524,6 +3527,7 @@ impl Default for GridMore {
             seed: 0,
             minimize_gaps: false,
             link_styles: false,
+            mirror_turns: false,
         }
     }
 }
@@ -3594,7 +3598,7 @@ pub fn grid_cell_mirror(e: &Effect, col: u32, row: u32) -> (bool, bool) {
 }
 
 /// The most cells a Grid effect has on a side.
-pub const MAX_GRID_SIDE: u32 = 100;
+pub const MAX_GRID_SIDE: u32 = 1000;
 /// The most cells a Grid effect has in all.
 pub const MAX_GRID_CELLS: u32 = 2500;
 
@@ -3716,7 +3720,9 @@ pub fn grid_maps(e: &Effect, cell: Rect) -> Vec<Affine> {
                 if fx { -1.0 } else { 1.0 },
                 if fy { -1.0 } else { 1.0 },
             );
-            let local = Affine::rotate(turn.to_radians()) * Affine::scale(scale) * mirror;
+            let turned = Affine::rotate(turn.to_radians()) * Affine::scale(scale);
+            let after = matches!(e, Effect::Grid { more, .. } if more.mirror_turns);
+            let local = if after { mirror * turned } else { turned * mirror };
             let m = Affine::translate(c0 + grid_offset(e, cell, c, r))
                 * local
                 * Affine::translate(-c0);
@@ -5981,6 +5987,31 @@ mod tests {
         };
         let (c, r) = grid_size(&big);
         assert!(c * r <= MAX_GRID_CELLS && c == MAX_GRID_SIDE);
+    }
+
+    /// Mirror turns: the copy beside is the first one's mirror image, its
+    /// turn the other way round.
+    #[test]
+    fn grid_mirror_turns_the_other_way() {
+        let grid = |mirror_turns| Effect::Grid {
+            columns: 2,
+            rows: 1,
+            gap_x: 0.0,
+            gap_y: 0.0,
+            shift_x: 0.0,
+            shift_y: 0.0,
+            more: GridMore {
+                mirror: GRID_MIRROR_COLS_X,
+                rotate_to: 30.0,
+                mirror_turns,
+                ..Default::default()
+            },
+        };
+        let cell = Rect::new(0.0, 0.0, 10.0, 10.0);
+        // Where the middle of the top side goes, from the copy's centre.
+        let top = |on| grid_maps(&grid(on), cell)[0] * Point::new(5.0, 10.0) - Point::new(15.0, 5.0);
+        assert!((top(false) - Vec2::new(-2.5, 4.330_127)).hypot() < 1e-6);
+        assert!((top(true) - Vec2::new(2.5, 4.330_127)).hypot() < 1e-6);
     }
 
     /// The mosaic's options (#4624): mirrored copies, scale and turn

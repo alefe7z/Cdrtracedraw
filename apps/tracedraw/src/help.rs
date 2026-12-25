@@ -154,6 +154,7 @@ pub fn dialog_topic(d: &Dialog, options: OptionsPage) -> &'static str {
         Dialog::Formula(_) => "objects/formulas",
         Dialog::FontMaker(_) => "text/fonts",
         Dialog::PathFx(_) => "objects/shape-generator",
+        Dialog::CloneTiler(_) => "objects/step-and-repeat#tiled-copies",
         Dialog::VaryValues(_) => "objects/transforming#vary-values",
         Dialog::SvgCode(_) => "objects/transforming#object-code",
         Dialog::PixelArt(_) => "bitmaps/pixel-art",

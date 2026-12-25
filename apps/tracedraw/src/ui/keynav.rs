@@ -405,10 +405,14 @@ fn rows_of(ctx: &Context, popup: Id) -> Vec<(Id, Rect)> {
 
 /// [`rows_of`] among `widgets`.
 fn rows_among(widgets: &[egui::WidgetRect], popup: Id) -> Vec<(Id, Rect)> {
+    // Holding is told from what shows of the two: a row scrolled away
+    // under the menu's search field does not hold the field.
     let holds_others = |w: &egui::WidgetRect| {
         widgets.iter().any(|o| {
             o.id != w.id
                 && o.rect.is_positive()
+                && o.interact_rect.is_positive()
+                && w.interact_rect.contains_rect(o.interact_rect)
                 && w.rect.contains_rect(o.rect)
                 && w.rect.area() > o.rect.area()
         })
@@ -1551,7 +1555,7 @@ mod tests {
         let last = lit(&ctx);
         assert!(!last.starts_with(&new));
         key(&ctx, &mut app, Key::Home);
-        assert!(lit(&ctx).starts_with(&new));
+        assert!(lit(&ctx).starts_with(&new), "{}", lit(&ctx));
         key(&ctx, &mut app, Key::End);
         assert_eq!(lit(&ctx), last);
         // Right in a row with no submenu (New; CD Draw's last File row,

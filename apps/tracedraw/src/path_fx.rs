@@ -269,6 +269,15 @@ impl App {
             let dots = solid && closed;
             s.fill = if dots { Fill::Solid(line.color) } else { Fill::None };
             s.stroke = (!dots).then(|| line.clone());
+            match fx.op {
+                // The outline drawn as a filled form.
+                Op::CornerJoins => {
+                    s.fill = Fill::Solid(line.color);
+                    s.stroke = None;
+                }
+                Op::FillBetween => s.fill = Fill::Solid(Color::Gray { v: 0.8 }),
+                _ => {}
+            }
             kids.push(s);
         }
         let font = self.settings_font();

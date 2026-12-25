@@ -176,6 +176,12 @@ pub enum Op {
     Spiro,
     Stitches,
     OwnFractal,
+    FillBetween,
+    Attach,
+    TwoNodes,
+    GuideFractal,
+    NodeDashes,
+    CornerJoins,
 }
 
 use Kind::*;
@@ -183,7 +189,7 @@ use Kind::*;
 impl Op {
     /// The effects that change outlines or draw from them (the submenu
     /// of the Effects menu).
-    pub const PATHS: [Op; 23] = [
+    pub const PATHS: [Op; 29] = [
         Op::Fractalize,
         Op::Jitter,
         Op::Straighten,
@@ -207,19 +213,25 @@ impl Op {
         Op::Spiro,
         Op::Stitches,
         Op::OwnFractal,
+        Op::FillBetween,
+        Op::Attach,
+        Op::TwoNodes,
+        Op::GuideFractal,
+        Op::NodeDashes,
+        Op::CornerJoins,
     ];
     /// The arrangements (Object > Align and Distribute).
     pub const ARRANGE: [Op; 4] = [Op::NoOverlap, Op::OnCircle, Op::Scatter, Op::Restack];
 
-    pub const ALL: [Op; 28] = {
-        let mut all = [Op::SingleLine; 28];
+    pub const ALL: [Op; 34] = {
+        let mut all = [Op::SingleLine; 34];
         let mut i = 0;
-        while i < 23 {
+        while i < 29 {
             all[i] = Op::PATHS[i];
             i += 1;
         }
-        while i < 27 {
-            all[i] = Op::ARRANGE[i - 23];
+        while i < 33 {
+            all[i] = Op::ARRANGE[i - 29];
             i += 1;
         }
         all
@@ -256,6 +268,12 @@ impl Op {
             Op::Spiro => "menu.effects.path_spiro",
             Op::Stitches => "menu.effects.path_stitches",
             Op::OwnFractal => "menu.effects.path_own_fractal",
+            Op::FillBetween => "menu.effects.path_fill_between",
+            Op::Attach => "menu.effects.path_attach",
+            Op::TwoNodes => "menu.effects.path_two_nodes",
+            Op::GuideFractal => "menu.effects.path_guide_fractal",
+            Op::NodeDashes => "menu.effects.path_node_dashes",
+            Op::CornerJoins => "menu.effects.path_corner_joins",
         }
     }
 
@@ -289,6 +307,12 @@ impl Op {
             Op::Spiro => "Spiro Curve",
             Op::Stitches => "Embroidery Stitches",
             Op::OwnFractal => "Fractal of the Curve",
+            Op::FillBetween => "Fill Between Curves",
+            Op::Attach => "Attach Curve Ends",
+            Op::TwoNodes => "Place by Two Nodes",
+            Op::GuideFractal => "Fractal by Guide Lines",
+            Op::NodeDashes => "Dashes Between Nodes",
+            Op::CornerJoins => "Outline with Drawn Corners",
         }
     }
 
@@ -376,6 +400,59 @@ impl Op {
                     p("path_fx.steps", Count, 3.0, 1.0, 8.0),
                     p("path_fx.flip_copies", Check, 0.0, 0.0, 1.0),
                     p("path_fx.keep_steps", Check, 0.0, 0.0, 1.0),
+                ];
+                P
+            }
+            Op::FillBetween => {
+                const P: &[Param] = &[p(
+                    "path_fx.join_order",
+                    Choice(&["path_fx.nearest_ends", "path_fx.as_stacked"]),
+                    0.0,
+                    0.0,
+                    1.0,
+                )];
+                P
+            }
+            Op::Attach => {
+                const P: &[Param] = &[
+                    p("path_fx.attach_start", Check, 1.0, 0.0, 1.0),
+                    p("path_fx.start_at", Percent, 50.0, 0.0, 100.0),
+                    p("path_fx.attach_end", Check, 1.0, 0.0, 1.0),
+                    p("path_fx.end_at", Percent, 50.0, 0.0, 100.0),
+                    p("path_fx.roundness", Percent, 50.0, 0.0, 300.0),
+                ];
+                P
+            }
+            Op::TwoNodes => {
+                const P: &[Param] = &[
+                    p("path_fx.node_a", Count, 1.0, 1.0, 100_000.0),
+                    p("path_fx.node_b", Count, 0.0, 0.0, 100_000.0),
+                    p("path_fx.nodes_apart", Length, 50.0, 0.01, 100_000.0),
+                    p("path_fx.nodes_angle", Degrees, 0.0, -360.0, 360.0),
+                    p("path_fx.keep_shape", Check, 1.0, 0.0, 1.0),
+                ];
+                P
+            }
+            Op::GuideFractal => {
+                const P: &[Param] = &[
+                    p("path_fx.steps", Count, 3.0, 1.0, 12.0),
+                    p("path_fx.keep_steps", Check, 0.0, 0.0, 1.0),
+                ];
+                P
+            }
+            Op::NodeDashes => {
+                const P: &[Param] = &[
+                    p("path_fx.dashes_each", Count, 5.0, 1.0, 1000.0),
+                    p("path_fx.gap_share", Percent, 50.0, 1.0, 99.0),
+                    p("path_fx.whole_corners", Check, 1.0, 0.0, 1.0),
+                ];
+                P
+            }
+            Op::CornerJoins => {
+                const P: &[Param] = &[
+                    p("path_fx.outline_width", Length, 5.0, 0.01, 1000.0),
+                    p("path_fx.corner_form", Choice(&["path_fx.corner_arcs", "path_fx.corner_point"]), 0.0, 0.0, 1.0),
+                    p("path_fx.corner_limit", Count, 10.0, 1.0, 1000.0),
                 ];
                 P
             }
@@ -1416,6 +1493,298 @@ fn stitches(path: &BezPath, s: &Stitch) -> BezPath {
     back * out
 }
 
+/// The curves `rs` joined end to end into one closed outline, each turned
+/// so its nearer end follows the one before; `nearest` also takes the
+/// nearest curve next instead of the next one.
+fn fill_between(rs: &[(Vec<PathSeg>, bool)], nearest: bool) -> BezPath {
+    let mut rest: Vec<Vec<PathSeg>> = rs.iter().map(|r| r.0.clone()).collect();
+    if rest.len() < 2 {
+        return BezPath::new();
+    }
+    let ends = |s: &[PathSeg]| s.first().zip(s.last()).map(|(a, b)| (a.start(), b.end()));
+    let far = |q: Point, s: &[PathSeg]| ends(s).map_or(f64::MAX, |(a, b)| q.distance(a).min(q.distance(b)));
+    let mut out = BezPath::new();
+    let mut at: Option<Point> = None;
+    while !rest.is_empty() {
+        let i = match at {
+            Some(q) if nearest => (0..rest.len())
+                .min_by(|a, b| far(q, &rest[*a]).total_cmp(&far(q, &rest[*b])))
+                .unwrap_or(0),
+            _ => 0,
+        };
+        let mut s = rest.remove(i);
+        let Some((a, b)) = ends(&s) else { continue };
+        // The first curve ends where the next one is nearer.
+        let turn = match at {
+            Some(q) => q.distance(b) < q.distance(a),
+            None => rest.first().is_some_and(|_| {
+                let d = |q: Point| rest.iter().map(|r| far(q, r)).fold(f64::MAX, f64::min);
+                d(a) < d(b)
+            }),
+        };
+        if turn {
+            s = s.iter().rev().map(|g| g.reverse()).collect();
+        }
+        for g in &s {
+            match at {
+                None => out.move_to(g.start()),
+                Some(q) if q.distance(g.start()) > 1e-9 => out.line_to(g.start()),
+                _ => {}
+            }
+            out.push(g.as_path_el());
+            at = Some(g.end());
+        }
+    }
+    out.close_path();
+    out
+}
+
+/// A curve from `on`, a point of another curve, to the end `end` of an
+/// open one that leaves it going `away`; `round` 0 is straight.
+fn lead_in(on: Point, end: Point, away: Vec2, round: f64) -> PathSeg {
+    let d = on.distance(end);
+    if round <= 0.0 || d < 1e-9 {
+        return PathSeg::Line(kurbo::Line::new(on, end));
+    }
+    let reach = end - away * (d * round * 0.66);
+    PathSeg::Cubic(kurbo::CubicBez::new(on, on.lerp(reach, 0.66), reach, end))
+}
+
+/// The direction a segment sets off in (`back`: comes in from its end,
+/// looking back).
+fn heading(s: &PathSeg, back: bool) -> Vec2 {
+    let c = s.to_cubic();
+    let q = if back { [c.p3, c.p2, c.p1, c.p0] } else { [c.p0, c.p1, c.p2, c.p3] };
+    q[1..]
+        .iter()
+        .map(|w| *w - q[0])
+        .find(|v| v.hypot() > 1e-9)
+        .map_or(Vec2::ZERO, |v| v.normalize())
+}
+
+/// Dashes laid on each segment by itself, so they meet its nodes: `n` of
+/// them, the gaps `gap` of each dash and gap together. `whole` puts half
+/// a dash at each node, so corners show whole.
+fn node_dashes(path: &BezPath, n: usize, gap: f64, whole: bool) -> BezPath {
+    let mut out = BezPath::new();
+    let mut made = 0;
+    for (segs, closed) in runs(path) {
+        let mut segs = segs;
+        if let (true, Some(f), Some(l)) = (closed, segs.first().copied(), segs.last().copied()) {
+            if l.end().distance(f.start()) > 1e-9 {
+                segs.push(PathSeg::Line(kurbo::Line::new(l.end(), f.start())));
+            }
+        }
+        for s in segs {
+            made += n + 1;
+            if made > MAX_NODES / 4 {
+                return out;
+            }
+            let l = s.arclen(1e-3);
+            if whole {
+                let step = l / n as f64;
+                let half = step * (1.0 - gap) / 2.0;
+                for i in 0..=n {
+                    let m = step * i as f64;
+                    out.extend(cut_run(&[s], (m - half).max(0.0), (m + half).min(l)));
+                }
+            } else {
+                let r = gap / (1.0 - gap);
+                let dash = l / (n as f64 + (n as f64 - 1.0) * r);
+                for i in 0..n {
+                    let m = dash * (1.0 + r) * i as f64;
+                    out.extend(cut_run(&[s], m, (m + dash).min(l)));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The side of an outline next to a corner, carried on past it: a
+/// straight line or the circle the curve bends along there.
+#[derive(Clone, Copy)]
+enum Carried {
+    Line(Point, Vec2),
+    Round(Point, f64),
+}
+
+/// How a segment bends at its start (`end`: at its end): 1 / radius,
+/// above 0 to the left.
+fn bend_at(s: &PathSeg, end: bool) -> f64 {
+    let c = s.to_cubic();
+    let (d1, d2) = if end {
+        (3.0 * (c.p3 - c.p2), 6.0 * (c.p3.to_vec2() - 2.0 * c.p2.to_vec2() + c.p1.to_vec2()))
+    } else {
+        (3.0 * (c.p1 - c.p0), 6.0 * (c.p2.to_vec2() - 2.0 * c.p1.to_vec2() + c.p0.to_vec2()))
+    };
+    let l = d1.hypot();
+    if l < 1e-9 {
+        0.0
+    } else {
+        d1.cross(d2) / l.powi(3)
+    }
+}
+
+fn meets(a: Carried, b: Carried) -> Vec<Point> {
+    let line_round = |p: Point, d: Vec2, c: Point, r: f64| {
+        let m = p + d * (c - p).dot(d);
+        let h = r * r - (m - c).hypot2();
+        if h < 0.0 {
+            Vec::new()
+        } else {
+            vec![m + d * h.sqrt(), m - d * h.sqrt()]
+        }
+    };
+    match (a, b) {
+        (Carried::Line(p, d), Carried::Line(q, e)) => {
+            let k = d.cross(e);
+            if k.abs() < 1e-9 {
+                Vec::new()
+            } else {
+                vec![p + d * ((q - p).cross(e) / k)]
+            }
+        }
+        (Carried::Line(p, d), Carried::Round(c, r)) | (Carried::Round(c, r), Carried::Line(p, d)) => {
+            line_round(p, d, c, r)
+        }
+        (Carried::Round(c, r), Carried::Round(k, s)) => {
+            let v = k - c;
+            let l = v.hypot();
+            if l < 1e-9 {
+                return Vec::new();
+            }
+            let a = (r * r - s * s + l * l) / (2.0 * l);
+            line_round(c + v / l * a, Vec2::new(-v.y, v.x) / l, c, r)
+        }
+    }
+}
+
+/// The outline `width` wide of `path` as a closed shape, its corners
+/// drawn by carrying both sides on until they meet: along the curves'
+/// own bend (`arcs`) or straight. A corner reaching more than `limit`
+/// widths out is cut flat.
+fn corner_joins(path: &BezPath, width: f64, arcs: bool, limit: f64) -> BezPath {
+    let style = kurbo::Stroke::new(width)
+        .with_join(kurbo::Join::Bevel)
+        .with_caps(kurbo::Cap::Butt);
+    let body = kurbo::stroke(path.elements().iter().copied(), &style, &Default::default(), 1e-3);
+    let mut parts = vec![(body, crate::shaping::FillRule::NonZero)];
+    let h = width / 2.0;
+    for (mut segs, closed) in runs(path) {
+        if let (true, Some(f), Some(l)) = (closed, segs.first().copied(), segs.last().copied()) {
+            if l.end().distance(f.start()) > 1e-9 {
+                segs.push(PathSeg::Line(kurbo::Line::new(l.end(), f.start())));
+            }
+        }
+        let n = segs.len();
+        for i in 0..if closed { n } else { n.saturating_sub(1) } {
+            let (u, v) = (segs[i], segs[(i + 1) % n]);
+            let at = u.end();
+            let (t1, t2) = (-heading(&u, true), heading(&v, false));
+            let turn = t1.cross(t2);
+            if turn.abs() < 1e-6 {
+                continue;
+            }
+            // Outside of the corner: the right of a turn to the left.
+            let side = if turn > 0.0 { -1.0 } else { 1.0 };
+            let left = |t: Vec2| Vec2::new(-t.y, t.x);
+            let (a, b) = (at + left(t1) * (side * h), at + left(t2) * (side * h));
+            let carried = |t: Vec2, k: f64, q: Point| {
+                if !arcs || k.abs() < 1e-6 {
+                    return Carried::Line(q, t);
+                }
+                let c = at + left(t) / k;
+                Carried::Round(c, c.distance(q))
+            };
+            let (ca, cb) = (carried(t1, bend_at(&u, true), a), carried(t2, bend_at(&v, false), b));
+            let good = |x: &Point| {
+                (*x - a).dot(t1) > -1e-9 && (b - *x).dot(t2) > -1e-9 && x.distance(at) <= limit * width
+            };
+            let Some(x) = meets(ca, cb)
+                .into_iter()
+                .filter(good)
+                .min_by(|p, q| p.distance(at).total_cmp(&q.distance(at)))
+            else {
+                continue;
+            };
+            let mut patch = BezPath::new();
+            patch.move_to(at);
+            patch.line_to(a);
+            let mut along = |from: Point, to: Point, c: Carried| match c {
+                Carried::Round(m, r) if r > 1e-6 => {
+                    let start = (from - m).atan2();
+                    let mut sweep = (to - m).atan2() - start;
+                    if sweep > std::f64::consts::PI {
+                        sweep -= std::f64::consts::TAU;
+                    } else if sweep < -std::f64::consts::PI {
+                        sweep += std::f64::consts::TAU;
+                    }
+                    let arc = kurbo::Arc::new(m, (r, r), start, sweep, 0.0);
+                    arc.to_cubic_beziers(1e-3, |p, q, e| patch.curve_to(p, q, e));
+                    patch.line_to(to);
+                }
+                _ => patch.line_to(to),
+            };
+            along(a, x, ca);
+            along(x, b, cb);
+            patch.close_path();
+            parts.push((patch, crate::shaping::FillRule::NonZero));
+        }
+    }
+    crate::shaping::weld_all(&parts)
+}
+
+/// The curve `segs` laid on each guide line in place of the line from its
+/// own first node to its last, `steps` times over.
+fn guide_fractal(segs: &[PathSeg], closed: bool, guides: &[(Point, Point)], steps: u32, keep: bool) -> BezPath {
+    let own = from_runs(&[(segs.to_vec(), closed)]);
+    let Some((mut a, mut z)) = segs.first().zip(segs.last()).map(|(f, l)| (f.start(), l.end())) else {
+        return own;
+    };
+    // A closed curve is measured along its foot.
+    if closed || a.distance(z) < 1e-9 {
+        let b = own.bounding_box();
+        (a, z) = (Point::new(b.x0, b.y0), Point::new(b.x1, b.y0));
+    }
+    let across = z - a;
+    if across.hypot() < 1e-9 || guides.is_empty() {
+        return own;
+    }
+    let maps: Vec<Affine> = guides
+        .iter()
+        .map(|(p, q)| {
+            let d = *q - *p;
+            Affine::translate(p.to_vec2())
+                * Affine::rotate(d.atan2() - across.atan2())
+                * Affine::scale(d.hypot() / across.hypot())
+                * Affine::translate(-a.to_vec2())
+        })
+        .collect();
+    let mut now = vec![Affine::IDENTITY];
+    let mut out = BezPath::new();
+    let mut total = 0;
+    for step in 0..=steps {
+        total += now.len() * segs.len();
+        if total > MAX_NODES / 2 {
+            break;
+        }
+        if step == steps || keep {
+            now.iter().for_each(|m| out.extend(*m * own.clone()));
+        }
+        if step < steps {
+            if now.len() * maps.len() * segs.len() > MAX_NODES / 2 {
+                if !keep {
+                    now.iter().for_each(|m| out.extend(*m * own.clone()));
+                }
+                break;
+            }
+            now = now.iter().flat_map(|m| maps.iter().map(move |g| *g * *m)).collect();
+        }
+    }
+    out
+}
+
 /// Every side of `base` in turn replaced by the whole `pattern`, laid
 /// from the side's start to its end, `steps` times over. `flip` mirrors
 /// every other copy; `keep` leaves each step's drawing.
@@ -1491,7 +1860,7 @@ impl Op {
     /// Whether the effect can stay live on an object: those that make
     /// curves alone, no texts.
     pub fn can_live(self) -> bool {
-        Op::PATHS.contains(&self) && !matches!(self, Op::Numbers | Op::Measure)
+        Op::PATHS.contains(&self) && !matches!(self, Op::Numbers | Op::Measure | Op::CornerJoins)
     }
 }
 
@@ -1597,6 +1966,88 @@ pub fn compute(fx: &PathFx, src: &[Source], unit: &UnitName) -> Made {
                     }
                     p
                 });
+            }
+        }
+        Op::FillBetween => {
+            let rs: Vec<_> = src.iter().flat_map(|s| runs(&s.path)).collect();
+            let made = fill_between(&rs, !fx.on(0));
+            if !made.elements().is_empty() {
+                out.added.push((made, true));
+            }
+        }
+        Op::Attach => {
+            // The first open curve is drawn on to the next curve and to
+            // the last one.
+            let rs: Vec<_> = src.iter().flat_map(|s| runs(&s.path)).collect();
+            let k = rs.iter().position(|r| !r.1);
+            let others: Vec<usize> = (0..rs.len()).filter(|i| Some(*i) != k).collect();
+            if let (Some(k), Some(first), Some(last)) = (k, others.first(), others.last()) {
+                let spot = |i: usize, share: f64| {
+                    let w = Walk::new(&rs[i].0, rs[i].1);
+                    w.get(w.len() * share / 100.0).map(|p| p.0)
+                };
+                let round = fx.v(4) / 100.0;
+                let mut segs = rs[k].0.clone();
+                if let (true, Some(on), Some(s)) = (fx.on(0), spot(*first, fx.v(1)), segs.first().copied()) {
+                    segs.insert(0, lead_in(on, s.start(), heading(&s, false), round));
+                }
+                if let (true, Some(on), Some(s)) = (fx.on(2), spot(*last, fx.v(3)), segs.last().copied()) {
+                    segs.push(lead_in(on, s.end(), heading(&s, true), round).reverse());
+                }
+                let mut at = 0;
+                out.changed = each(&mut |s| {
+                    let mut p = BezPath::new();
+                    for r in runs(&s.path) {
+                        p.extend(from_runs(&[if at == k { (segs.clone(), false) } else { r }]));
+                        at += 1;
+                    }
+                    p
+                });
+            }
+        }
+        Op::TwoNodes => {
+            let n = all_nodes(src);
+            let pick = |v: f64| match v as usize {
+                0 => n.last(),
+                i => n.get(i - 1).or(n.last()),
+            };
+            if let (Some(a), Some(b)) = (pick(fx.v(0)).copied(), pick(fx.v(1)).copied()) {
+                let d = b - a;
+                if d.hypot() > 1e-9 {
+                    let k = fx.v(2) / d.hypot();
+                    let size = if fx.on(4) { Affine::scale(k) } else { Affine::scale_non_uniform(k, 1.0) };
+                    let t = Affine::translate(a.to_vec2())
+                        * Affine::rotate(fx.v(3).to_radians())
+                        * size
+                        * Affine::rotate(-d.atan2())
+                        * Affine::translate(-a.to_vec2());
+                    out.changed = each(&mut |s| t * s.path.clone());
+                }
+            }
+        }
+        Op::GuideFractal => {
+            let rs: Vec<_> = src.iter().flat_map(|s| runs(&s.path)).collect();
+            if let Some(((segs, closed), guides)) = rs.split_first() {
+                let lines: Vec<(Point, Point)> = guides
+                    .iter()
+                    .filter_map(|(g, _)| Some((g.first()?.start(), g.last()?.end())))
+                    .filter(|(p, q)| p.distance(*q) > 1e-9)
+                    .collect();
+                if !lines.is_empty() {
+                    out.added
+                        .push((guide_fractal(segs, *closed, &lines, fx.v(0) as u32, fx.on(1)), *closed));
+                }
+            }
+        }
+        Op::NodeDashes => {
+            out.changed = each(&mut |s| node_dashes(&s.path, fx.v(0) as usize, fx.v(1) / 100.0, fx.on(2)));
+        }
+        Op::CornerJoins => {
+            for s in src {
+                let made = corner_joins(&s.path, fx.v(0), !fx.on(1), fx.v(2));
+                if !made.elements().is_empty() {
+                    out.added.push((made, true));
+                }
             }
         }
         Op::Between => {
@@ -2100,5 +2551,87 @@ mod tests {
         assert!(drawn.stroke.as_ref().unwrap().dash.is_empty());
         assert!(runs(&drawn.local_path()).len() >= 4);
         assert_eq!(s.stroke.as_ref().unwrap().dash, [4.0, 2.0]);
+    }
+
+    fn made(op: Op, paths: &[&str], set: &[(usize, f64)]) -> Made {
+        let mut fx = PathFx::new(op);
+        set.iter().for_each(|(i, v)| fx.values[*i] = *v);
+        let src: Vec<Source> = paths
+            .iter()
+            .map(|d| Source { path: BezPath::from_svg(d).expect("svg"), dash: vec![] })
+            .collect();
+        compute(&fx, &src, &UnitName { name: String::new(), mm: 1.0 })
+    }
+
+    #[test]
+    fn curves_fill_the_space_between_them() {
+        let m = made(Op::FillBetween, &["M0,0 L10,0", "M0,10 L10,10"], &[]);
+        assert!((m.added[0].0.area().abs() - 100.0).abs() < 1e-6);
+        // Three sides given in any order still go round once.
+        let m = made(Op::FillBetween, &["M0,0 L10,0", "M0,10 L0,1", "M10,1 L10,10"], &[]);
+        assert!((m.added[0].0.area().abs() - 100.0).abs() < 1e-6);
+        assert!(made(Op::FillBetween, &["M0,0 L10,0"], &[]).added.is_empty());
+    }
+
+    #[test]
+    fn a_curve_grows_on_to_the_others() {
+        let m = made(Op::Attach, &["M3,5 L7,5", "M0,0 L0,10", "M10,0 L10,10"], &[]);
+        let r = &runs(&m.changed[0])[0].0;
+        assert_eq!((r[0].start(), r[r.len() - 1].end()), (Point::new(0.0, 5.0), Point::new(10.0, 5.0)));
+        assert_eq!(m.changed[1], BezPath::from_svg("M0,0 L0,10").expect("svg"));
+    }
+
+    #[test]
+    fn two_nodes_place_the_drawing() {
+        let m = made(Op::TwoNodes, &["M0,0 L10,0 L10,5"], &[(1, 2.0), (2, 20.0), (3, 90.0)]);
+        let n = all_nodes(&[Source { path: m.changed[0].clone(), dash: vec![] }]);
+        assert!(n[1].distance(Point::new(0.0, 20.0)) < 1e-9 && n[2].distance(Point::new(-10.0, 20.0)) < 1e-9);
+        let m = made(Op::TwoNodes, &["M0,0 L10,0 L10,5"], &[(1, 2.0), (2, 20.0), (4, 0.0)]);
+        let n = all_nodes(&[Source { path: m.changed[0].clone(), dash: vec![] }]);
+        assert!(n[2].distance(Point::new(20.0, 5.0)) < 1e-9, "only longer: {n:?}");
+    }
+
+    #[test]
+    fn a_curve_repeats_on_guide_lines() {
+        let m = made(Op::GuideFractal, &["M0,0 L9,0", "M0,0 L3,0", "M6,0 L9,0"], &[(0, 2.0)]);
+        let mut x: Vec<(f64, f64)> = runs(&m.added[0].0).iter().map(|r| (r.0[0].start().x, r.0[0].end().x)).collect();
+        x.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let want = [(0.0, 1.0), (2.0, 3.0), (6.0, 7.0), (8.0, 9.0)];
+        assert!(x.len() == 4 && x.iter().zip(want).all(|(a, b)| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9), "{x:?}");
+    }
+
+    #[test]
+    fn dashes_meet_every_node() {
+        let len = |m: &Made| runs(&m.changed[0]).iter().map(|r| r.0.iter().map(|s| s.arclen(1e-6)).sum::<f64>()).sum::<f64>();
+        let square = "M0,0 L10,0 L10,10 L0,10 Z";
+        for whole in [0.0, 1.0] {
+            let m = made(Op::NodeDashes, &[square], &[(0, 4.0), (2, whole)]);
+            for c in [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)] {
+                let c = Point::from(c);
+                assert!(runs(&m.changed[0]).iter().any(|r| r.0[0].start().distance(c) < 1e-6));
+            }
+            if whole > 0.5 {
+                assert!((len(&m) - 20.0).abs() < 1e-6);
+            }
+        }
+    }
+
+    #[test]
+    fn corners_are_drawn_out_until_the_sides_meet() {
+        let b = |d: &str, set: &[(usize, f64)]| made(Op::CornerJoins, &[d], set).added[0].0.bounding_box();
+        // A right angle: the outer point is half a width out both ways.
+        let r = b("M0,0 L20,0 L20,20", &[(0, 4.0), (1, 1.0)]);
+        assert!((r.x1 - 22.0).abs() < 0.01 && (r.y0 + 2.0).abs() < 0.01, "{r:?}");
+        // A sharp corner past the limit is cut flat.
+        let sharp = "M0,0 L20,1 L0,2";
+        assert!(b(sharp, &[(0, 4.0), (1, 1.0), (2, 100.0)]).x1 > b(sharp, &[(0, 4.0), (1, 1.0), (2, 1.0)]).x1 + 5.0);
+        // Two arcs of circles: their sides go on round and meet nearer
+        // than straight ones would.
+        let arcs = "M0,0 C0,11 9,20 20,20 C9,20 0,29 0,40";
+        let (bent, straight) = (b(arcs, &[(0, 4.0), (2, 50.0)]), b(arcs, &[(0, 4.0), (1, 1.0), (2, 50.0)]));
+        assert!(bent.is_finite() && straight.is_finite());
+        let lens = "M0,0 C8,0 16,4 20,10 C16,16 8,20 0,20";
+        let (bent, straight) = (b(lens, &[(0, 4.0), (2, 50.0)]), b(lens, &[(0, 4.0), (1, 1.0), (2, 50.0)]));
+        assert!(bent.x1 > 21.0 && bent.x1 < straight.x1, "{bent:?} {straight:?}");
     }
 }

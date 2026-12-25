@@ -2037,6 +2037,9 @@ pub struct App {
     /// The settings of Vary Values, Pixel Art to Curves and Transform
     /// Each used last.
     pub last_vary_values: crate::ui::vary_values::VaryValues,
+    /// What `more_cmds` keeps for the session.
+    pub more: Box<crate::more_cmds::Kept>,
+    pub last_clone_tiler: Box<crate::clone_tiler::CloneTiler>,
     pub last_pixel_art: crate::pixel_vector::Settings,
     pub last_transform_each: crate::ui::transform_each::TransformEach,
     /// The Light Flare settings used last.
@@ -4515,6 +4518,8 @@ impl App {
             turned: Default::default(),
             last_font_maker: None,
             last_vary_values: Default::default(),
+            more: Default::default(),
+            last_clone_tiler: Default::default(),
             last_pixel_art: Default::default(),
             last_transform_each: Default::default(),
             last_flare: Default::default(),

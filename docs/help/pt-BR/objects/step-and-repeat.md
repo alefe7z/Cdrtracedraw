@@ -63,3 +63,25 @@ Enquanto você trabalha no painel, cada lugar fica contornado na página.
 Para copiar com uma rotação ou uma escala a cada passo, use o campo
 [[dialog.copies]] do painel [[docker.transformations]]; veja
 [Mover, escalonar, girar e inclinar](transforming.md#transformations-docker).
+
+## Clones ladrilhados {#tiled-copies}
+
+[[menu.edit > menu.edit.tiled_copies]] preenche uma área com cópias da
+seleção. A página mostra as cópias enquanto você muda os ajustes, e um só
+Desfazer retira todas.
+
+- [[tiler.start_from]] prepara uma grade, um círculo, uma espiral ou um
+  azulejo espelhado como ponto de partida.
+- [[tiler.symmetry]] é uma das 17 formas de repetir um padrão: deslocado,
+  espelhado, girado em 180, 90, 120 ou 60 graus.
+- Conte as colunas e linhas, ou marque [[tiler.cover]] e informe a largura e
+  a altura a preencher. São no máximo 5000 peças por vez.
+- A tabela muda as cópias ao longo do caminho: posição, tamanho, giro,
+  opacidade, desfoque e cor, a cada linha, a cada coluna ou ao acaso.
+- [[tiler.beneath]] lê o desenho sob cada cópia e passa a escuridão ou a cor
+  dele para o tamanho, a cor, a opacidade ou a presença da cópia: um retrato
+  feito de estrelinhas, por exemplo.
+- [[tiler.linked]] cria cópias que depois seguem o original (até 1000).
+
+Para um mosaico que continua um só objeto editável, use
+[[menu.effects > menu.effects.tiles]].

@@ -40,3 +40,12 @@ has no access letter, so the letters of the older rows stay.
 - Fractal of the Curve: each segment of the curve is replaced by the whole
   curve, its ends on the segment's, for the steps set, up to a limit of
   points.
+- Fill Between Curves joins the selected curves end to end into one closed
+  area, light grey with the line; Attach Curve Ends runs the first curve's
+  ends to points of the others, leaving along its own direction.
+- Place by Two Nodes turns and sizes a curve so that two nodes stand at the
+  distance and angle set; Fractal by Guide Lines uses the first line as the
+  measure and each other as the place of a copy, step by step.
+- Dashes Between Nodes fits its dashes to each stretch between nodes.
+- Outline with Drawn Corners makes a filled form of the outline, its outer
+  corners run on as arcs of the sides' own bend or to a point; never live.

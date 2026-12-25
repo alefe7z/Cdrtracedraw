@@ -232,6 +232,23 @@ fn fresh_kind(kind: &ShapeKind, engine: &mut tracedraw_core::Engine) -> ShapeKin
     tmp.kind
 }
 
+/// Link `copy`, just made from `master`, to it: it follows every value it
+/// has not changed; one coloured by itself keeps its own colours.
+pub(crate) fn link_copy(master: &Shape, copy: &mut Shape) {
+    if clone_link(&master.data).is_some() {
+        return;
+    }
+    let state: Vec<(Prop, Follow)> = props_of(master)
+        .iter()
+        .map(|p| {
+            let (m, c) = (hash_prop(master, *p), hash_prop(copy, *p));
+            let own = *p != Prop::Shape && m != c;
+            (*p, if own { Follow::Own } else { Follow::Linked(m, c) })
+        })
+        .collect();
+    copy.data = link_data(&copy.data, master.id, &state);
+}
+
 impl App {
     /// Every (clone, master) pair in the drawing.
     pub fn object_clones(&self) -> Vec<(ShapeId, ShapeId)> {

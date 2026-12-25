@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `610d18330 Merge TraceDraw main (404b631eb): fixes for 0.64.0`
-- Commits on the branch: 3378
+- Last commit before this one: `52866f8c7 Request installers [exe]`
+- Commits on the branch: 3379
 
 ## Last 20 commits
 
+- `52866f8c7` 2026-12-24 09:37 Claude: Request installers [exe]
 - `610d18330` 2026-12-24 00:18 Claude: Merge TraceDraw main (404b631eb): fixes for 0.64.0
 - `a4d16637d` 2026-12-23 23:35 Claude: Request installers [exe]
 - `6db07525c` 2026-12-23 23:35 Claude: Merge codex/vectorcraft-extension: Studio halftone, repeats, path inspector and constructions
@@ -26,7 +27,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `19f05213e` 2026-12-23 19:37 TraceDraw Maintainers: Shape tool: find rounded corners that meet their sides a little off
 - `4635ae92e` 2026-12-23 19:24 TraceDraw Maintainers: Fixes for 0.64.0: bullets in .cdr lines, Hebrew space caret, rows on closed layers
 - `ee627cffe` 2026-12-23 19:35 Claude: Visio text: more units, roomier frames; handoff of the Inkscape stage 7
-- `435b21f89` 2026-12-23 19:06 TraceDraw Maintainers: Fixes for 0.64.0: Extract Contents selection, Undo after Cut, .cdr text shifts and spacing, CDRI header, Shape tool Edit > Delete
 
 ## Files changed in the last 10 commits
 
@@ -51,4 +51,57 @@ None.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/ar.toml
+    M  apps/tracedraw/lang/bn.toml
+    M  apps/tracedraw/lang/cs.toml
+    M  apps/tracedraw/lang/de.toml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/eo.toml
+    M  apps/tracedraw/lang/es.toml
+    M  apps/tracedraw/lang/fr.toml
+    M  apps/tracedraw/lang/hi.toml
+    M  apps/tracedraw/lang/hu.toml
+    M  apps/tracedraw/lang/id.toml
+    M  apps/tracedraw/lang/it.toml
+    M  apps/tracedraw/lang/ja.toml
+    M  apps/tracedraw/lang/ko.toml
+    M  apps/tracedraw/lang/lo.toml
+    M  apps/tracedraw/lang/nl.toml
+    M  apps/tracedraw/lang/pl.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/lang/ru.toml
+    M  apps/tracedraw/lang/tr.toml
+    M  apps/tracedraw/lang/uk.toml
+    M  apps/tracedraw/lang/vi.toml
+    M  apps/tracedraw/lang/zh-CN.toml
+    M  apps/tracedraw/lang/zh-TW.toml
+    M  apps/tracedraw/src/app.rs
+    M  apps/tracedraw/src/canvas.rs
+    A  apps/tracedraw/src/clone_tiler.rs
+    M  apps/tracedraw/src/dialog_preview.rs
+    M  apps/tracedraw/src/help.rs
+    M  apps/tracedraw/src/i18n.rs
+    M  apps/tracedraw/src/lib.rs
+    A  apps/tracedraw/src/more_cmds.rs
+    M  apps/tracedraw/src/object_clone.rs
+    M  apps/tracedraw/src/path_fx.rs
+    M  apps/tracedraw/src/ui/dialogs.rs
+    M  apps/tracedraw/src/ui/keynav.rs
+    M  apps/tracedraw/src/ui/layer_effects.rs
+    M  apps/tracedraw/src/ui/menus.rs
+    M  apps/tracedraw/src/ui/mod.rs
+    M  crates/core/src/live.rs
+    M  crates/core/src/path_fx.rs
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-25-clones-imagem.png
+    A  docs/agents/handoffs/2026-12-25-ladrilhos-e-comandos.md
+    M  docs/agents/handoffs/README.md
+    M  docs/behavior/README.md
+    A  docs/behavior/more-commands.md
+    M  docs/behavior/path-effects.md
+    A  docs/behavior/tiled-copies.md
+    M  docs/features.md
+    M  docs/help/de/objects/step-and-repeat.md
+    M  docs/help/en/objects/step-and-repeat.md
+    M  docs/help/pt-BR/objects/step-and-repeat.md
     ?? docs/agents/STATUS.md.tmp

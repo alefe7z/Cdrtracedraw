@@ -69,3 +69,25 @@ auf der Seite umrandet.
 Um bei jedem Schritt mit einer Drehung oder Skalierung zu kopieren, verwenden
 Sie das Feld [[dialog.copies]] des Andockfensters [[docker.transformations]];
 siehe [Verschieben, Skalieren, Drehen und Neigen](transforming.md#transformations-docker).
+
+## Gekachelte Kopien {#tiled-copies}
+
+[[menu.edit > menu.edit.tiled_copies]] füllt eine Fläche mit Kopien der
+Auswahl. Die Seite zeigt sie, während Sie die Einstellungen ändern, und ein
+Rückgängig nimmt alle zurück.
+
+- [[tiler.start_from]] richtet ein Raster, einen Kreis, eine Spirale oder
+  gespiegelte Kacheln als Ausgangspunkt ein.
+- [[tiler.symmetry]] ist eine der 17 Arten, ein Muster zu wiederholen:
+  verschoben, gespiegelt, um 180, 90, 120 oder 60 Grad gedreht.
+- Zählen Sie Spalten und Zeilen, oder schalten Sie [[tiler.cover]] ein und
+  geben Sie Breite und Höhe an. Höchstens 5000 Kacheln auf einmal.
+- Die Tabelle ändert die Kopien nach und nach: Lage, Größe, Drehung,
+  Deckkraft, Unschärfe und Farbe, je Zeile, je Spalte oder zufällig.
+- [[tiler.beneath]] liest die Zeichnung unter jeder Kopie und gibt deren
+  Dunkelheit oder Farbe an Größe, Farbe, Deckkraft oder Vorhandensein der
+  Kopie weiter.
+- [[tiler.linked]] erzeugt Kopien, die dem Original später folgen (bis 1000).
+
+Für ein Mosaik, das ein einziges bearbeitbares Objekt bleibt, verwenden Sie
+[[menu.effects > menu.effects.tiles]].
