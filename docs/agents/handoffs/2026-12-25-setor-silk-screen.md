@@ -3,7 +3,7 @@
 ## Metadados
 - **Data:** 2026-12-25
 - **Agente:** Muse (subagente, a pedido do agente principal)
-- **Branch:** local `claude/silk-screen-sector` (base `claude/dazzling-gauss-f5ilgt` em 2bdfdc0, com as mudanças do Salvar como ainda na árvore de trabalho). **Nada foi publicado no GitHub.**
+- **Branch:** `claude/silk-screen-sector`, publicada no GitHub a partir da `main` (código no commit `46b86476`; arquivos de idioma em envios separados pelo conector, pois juntos passam do limite de um envio só; o conteúdo de cada arquivo de idioma foi montado sobre a versão atual da `main`, com as 14 chaves novas acrescentadas no fim). Base de trabalho local: clone em 2bdfdc0 com as mudanças do Salvar como na árvore.
 - **Commit base:** `2bdfdc0`
 - **Arquivos principais:** `apps/tracedraw/src/silk_screen.rs` (novo), `apps/tracedraw/src/ui/menus.rs`, `apps/tracedraw/src/lib.rs`, 24 arquivos `apps/tracedraw/lang/*.toml`, `docs/behavior/silk-screen.md`, `docs/features.md`, `docs/agents/CONTEXT.md`
 
