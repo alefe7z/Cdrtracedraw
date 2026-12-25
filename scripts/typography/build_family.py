@@ -40,7 +40,8 @@ def read_art(path):
     return x, y, w, h, paths
 
 
-def compile_face(family, art, cff):
+def compile_face(family, art, cff, project=None):
+    project = project or {}
     fb = FontBuilder(1000, isTTF=not cff)
     cmap = {32: "space", **{cp: f"u{cp:05X}" for cp in sorted(art)}}
     order = [".notdef", *cmap.values()]
@@ -55,12 +56,16 @@ def compile_face(family, art, cff):
             width, transform, paths = 300, (1, 0, 0, 1, 0, 0), []
         else:
             x, y, w, h, paths = art[cp]
-            scale = 700 / h
-            width = round(w * scale) + 100
-            if width > 16000:
+            metrics = project.get("glyphs", {}).get(chr(cp), {})
+            scale = metrics.get("height", 700) / h
+            left = metrics.get("left", 50)
+            right = metrics.get("right", 50)
+            baseline = metrics.get("baseline", 0)
+            width = round(w * scale) + left + right
+            if not 0 < width <= 16000:
                 raise ValueError("ViewBox too wide")
-            transform = (scale, 0, 0, -scale, 50 - scale*x, scale*(y+h))
-        widths[name] = (width, 0 if cp == 32 else 50)
+            transform = (scale, 0, 0, -scale, left - scale*x, baseline + scale*(y+h))
+        widths[name] = (width, 0 if cp == 32 else (50 if cp is None else left))
         if cff:
             target = T2CharStringPen(width, None)
             pen = Qu2CuPen(target, max_err=0.5, all_cubic=True)
@@ -84,6 +89,30 @@ def compile_face(family, art, cff):
     fb.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800,
                 usWinDescent=200, sCapHeight=700)
     fb.setupPost()
+    if project:
+        from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+        for key, number in [("author", 9), ("license", 13)]:
+            if project[key]:
+                fb.font["name"].setName(project[key], number, 3, 1, 1033)
+        fb.font["OS/2"].usWinAscent = max(800, max(g["height"] + g["baseline"] for g in project["glyphs"].values()))
+        fb.font["OS/2"].usWinDescent = max(200, -min(g["baseline"] for g in project["glyphs"].values()))
+        rules = []
+        for item in project["kern"].split():
+            pair, amount = item.split("=")
+            if len(pair) != 2 or not -2000 <= int(amount) <= 2000:
+                raise ValueError("AV=-80")
+            rules.append(f"pos {cmap[ord(pair[0])]} {cmap[ord(pair[1])]} {int(amount)};")
+        liga = []
+        for item in project["liga"].split():
+            seq, dest = item.split("=")
+            if not 2 <= len(seq) <= 12:
+                raise ValueError("fi=ﬁ")
+            names = " ".join(cmap[ord(c)] for c in seq)
+            liga.append(f"sub {names} by {cmap[ord(dest)]};")
+        features = "".join("feature "+tag+" { "+" ".join(rows)+" } "+tag+";"
+                           for tag, rows in [("kern", rules), ("liga", liga)] if rows)
+        if features:
+            addOpenTypeFeaturesFromString(fb.font, features)
     return fb.font
 
 
@@ -120,7 +149,55 @@ def build(source, family, out, formats):
         print(path)
 
 
+def studio(job):
+    import shutil
+    import subprocess
+    import tempfile
+    p, fmt = job["project"], job["format"]
+    family = p["family"].strip()
+    if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9 ]{0,42}", family):
+        raise ValueError("Family: ASCII A-Z, 0-9, spaces, max 43")
+    art = {}
+    for char, g in p["glyphs"].items():
+        if ord(char) <= 32 or not 1 <= g["height"] <= 4000:
+            raise ValueError("Invalid character or height")
+        art[ord(char)] = (*g["bounds"], [g["path"]])
+    if not art:
+        raise ValueError("Empty alphabet")
+    font = compile_face(family, art, fmt == "otf", p)
+    font.flavor = fmt if fmt in ("woff", "woff2") else None
+    buf = BytesIO()
+    font.save(buf)
+    with TTFont(BytesIO(buf.getvalue())) as check:
+        if set(check.getBestCmap()) != set(art) | {32}:
+            raise ValueError("Unicode round trip failed")
+    if fmt != "sfd":
+        return buf.getvalue()
+    # FontForge sees only our own generated TrueType file, never a supplied script.
+    exe = shutil.which("fontforge")
+    if not exe or not Path(exe).is_absolute():
+        raise RuntimeError("FontForge not found in PATH")
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "face.ttf").write_bytes(buf.getvalue())
+        subprocess.run([exe, "-lang=ff", "-c", 'Open("face.ttf"); Save("face.sfd")'],
+                       cwd=tmp, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=45, check=True)
+        file = Path(tmp) / "face.sfd"
+        if file.stat().st_size > 64 * 1024**2:
+            raise ValueError("64 MiB")
+        data = file.read_bytes()
+        if not data.startswith(b"SplineFontDB:"):
+            raise ValueError("Invalid SFD")
+        return data
+
+
 if __name__ == "__main__":
+    import sys
+    if len(sys.argv) == 1 and sys.argv[0] == "-c":
+        import json
+        sys.stdin.buffer.readline()
+        sys.stdout.buffer.write(studio(json.load(sys.stdin.buffer)))
+        sys.exit(0)
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("source", type=Path)
     cli.add_argument("family")

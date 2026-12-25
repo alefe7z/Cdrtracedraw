@@ -8,6 +8,10 @@ from fontTools.ttLib import TTFont
 
 
 def convert(data, settings):
+    if data[:4] == b"wOF2":
+        import brotli
+        if tuple(map(int, brotli.__version__.split("."))) < (1, 2, 1):
+            raise ValueError("WOFF2 requires Brotli >= 1.2.1")
     if not 0 < len(data) <= 64 * 1024**2:
         raise ValueError("Input size outside 1 byte to 64 MiB")
     if data[:4] in (b"wOFF", b"wOF2") and int.from_bytes(data[16:20], "big") > 64 * 1024**2:

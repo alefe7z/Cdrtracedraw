@@ -1,5 +1,6 @@
 //! Offline type proofs. Only explicit actions modify the drawing.
 mod files;
+mod studio;
 use crate::{
     app::{App, DockerTab},
     i18n::tr,
@@ -14,11 +15,12 @@ use ttf_parser::{Face, GlyphId, Tag};
 
 const TITLE: &str = "menu.type.hub";
 const FALLBACK: &str = "Selawik";
-const TABS: [&str; 4] = [
+const TABS: [&str; 5] = [
     "type.proof",
     "menu.type.inspect",
     "menu.type.audit",
     "menu.type.files",
+    "type.studio",
 ];
 const FEATURES: [&str; 6] = ["kern", "liga", "calt", "smcp", "onum", "tnum"];
 #[derive(Clone, PartialEq)]
@@ -294,7 +296,10 @@ impl Hub {
 }
 pub(super) fn menu(app: &mut App, ui: &mut egui::Ui) {
     use super::menus::{item, sep};
-    for (i, k) in [TITLE, TABS[1], TABS[2], TABS[3]].iter().enumerate() {
+    for (i, k) in [TITLE, TABS[1], TABS[2], TABS[3], TABS[4]]
+        .iter()
+        .enumerate()
+    {
         if item(ui, k, "", true) {
             let id = Id::new(TITLE);
             let w = ui
@@ -394,6 +399,11 @@ pub(crate) fn show(app: &mut App, ctx: &Context) {
                 }
             });
             files::controls(app, ui, &mut w);
+            if w.tab == 4 {
+                studio::panel(app, ui, &mut w);
+                ui.weak(&w.notice);
+                return;
+            }
             if w.tab == 0 {
                 ui.horizontal_wrapped(|ui| {
                     for (flag, key) in w.sample.flags.iter_mut().zip(FEATURES) {

@@ -12,7 +12,7 @@ pub(super) struct Files {
     unhint: bool,
     family: String,
     format: usize,
-    job: Option<(Pending, bool)>,
+    pub(super) job: Option<(Pending, bool)>,
 }
 const LIMIT: usize = 64 * 1024 * 1024;
 const FORMATS: [&str; 3] = ["sfnt", "woff", "woff2"];
@@ -30,7 +30,7 @@ fn decode(bytes: Arc<Vec<u8>>, index: u32) -> Option<Source> {
     Some(Source { name, bytes, index })
 }
 #[cfg(not(target_arch = "wasm32"))]
-fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
+pub(super) fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
     use std::{
         io::Write,
         process::{Command, Stdio},
@@ -45,7 +45,11 @@ fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
         .args([
             "-I",
             "-c",
-            include_str!("../../../../../scripts/typography/font_io.py"),
+            if opts.get("studio").is_some() {
+                include_str!("../../../../../scripts/typography/build_family.py")
+            } else {
+                include_str!("../../../../../scripts/typography/font_io.py")
+            },
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -73,10 +77,10 @@ fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
     Ok(output.stdout)
 }
 #[cfg(target_arch = "wasm32")]
-fn convert(_: &[u8], _: &Value) -> Result<Vec<u8>, String> {
+pub(super) fn convert(_: &[u8], _: &Value) -> Result<Vec<u8>, String> {
     Err("Python".into())
 }
-fn start(w: &mut Hub, ctx: &Context, bytes: Arc<Vec<u8>>, opts: Value, import: bool) {
+pub(super) fn start(w: &mut Hub, ctx: &Context, bytes: Arc<Vec<u8>>, opts: Value, import: bool) {
     let result = Pending::default();
     w.files.job = Some((result.clone(), import));
     w.notice.clear();
@@ -112,6 +116,7 @@ fn load(w: &mut Hub, data: Arc<Vec<u8>>, index: u32) {
 }
 fn save(app: &mut App, data: Vec<u8>) {
     let ext = match data.get(..4) {
+        Some(b"Spli") => "sfd",
         Some(b"wOFF") => "woff",
         Some(b"wOF2") => "woff2",
         Some(b"OTTO") => "otf",

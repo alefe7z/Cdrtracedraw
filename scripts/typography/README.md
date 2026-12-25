@@ -6,7 +6,7 @@ No aplicativo, abra **Tipografia → Hub de tipografia**. A família é a face n
 
 ## Construir uma fonte Regular experimental
 
-O aplicativo funciona sem Python. Para usar os utilitários opcionais na raiz do repositório, prepare um ambiente Python com FontTools 4.61.1 e Brotli 1.2.0 para WOFF2. Não é necessário instalar as fontes geradas.
+O aplicativo funciona sem Python. Para usar os utilitários opcionais na raiz do repositório, prepare um ambiente Python com FontTools 4.61.1 e Brotli 1.2.1 para WOFF2. Não é necessário instalar as fontes geradas.
 
 1. Prepare desenhos próprios ou com licença para conversão. Para usar **Copiar SVG**, componha um glifo por vez e salve o texto copiado como SVG. Para desenhos externos, use SVG simples com viewBox e elementos path fechados, sem grupos, estilos ou transformações.
 2. Salve por código Unicode, por exemplo letras A e B em `letras/U+0041.svg` e `letras/U+0042.svg`. Use caixas consistentes com a linha de base na borda inferior.
@@ -40,3 +40,16 @@ python3 -m venv .venv-typography
 python3 -m pip install -r scripts/typography/requirements.txt
 python3 -m unittest discover -s scripts/typography
 ```
+
+## Tipografia → Criar fonte
+
+1. Desenhe letras em curvas fechadas, retângulos, elipses ou polígonos. Converta traços em contornos, combine vazados e confira a direção dos contornos. Cores, efeitos e espessuras não fazem parte da fonte. Agrupe as peças de cada letra para trabalhar em lote.
+2. Selecione os desenhos da mesma linha. Digite por exemplo ABC e clique em **Associar seleção**. A ordem é da esquerda para a direita pelo limite esquerdo. Para uma única letra todos os objetos selecionados passam ao mesmo glifo. Uma nova associação para uma letra existente substitui o desenho, mantendo suas métricas.
+3. Clique na letra para ver o desenho. A altura inicial é 700 em 1000 unidades, com 50 em cada margem. Para um g com descendente, experimente altura 700 e linha de base −200. A altura se aplica ao desenho inteiro e o deslocamento posiciona a borda inferior. Para alterações vetoriais, copie para a página, ajuste os nós e associe de novo.
+4. Use pares separados por espaço como `AV=-80 WA=-50`. Para `fi=ﬁ`, associe antes os três caracteres f, i e ﬁ (U+FB01). Os campos aceitam caracteres literais. Nome de família com até 43 caracteres ASCII, começando por letra e usando letras, números e espaços. O estilo é Regular. Espaço e .notdef são automáticos.
+5. **Salvar projeto** grava o alfabeto em .cdfont (JSON de até 8 MiB). Salve antes de sair. O documento .tdraw não inclui o alfabeto. As setas de histórico da oficina são independentes do desfazer da página. **Testar no Hub** compila uma cópia TTF e a carrega como fonte local. Volte à aba Criar fonte para exportar.
+6. Instale as dependências acima no Python que inicia junto com o CD Draw. Para SFD, instale à parte o [FontForge](https://fontforge.org/) de uma origem confiável e confira `fontforge -version` no PATH. A conversão usa uma cópia TTF temporária. Curvas cúbicas podem ser aproximadas por quadráticas. O SFD é editável no FontForge. O CD Draw reabre o .cdfont. Não abra fontes nem projetos de procedência desconhecida.
+
+A prévia da letra mostra o desenho isolado. Use Testar no Hub para verificar métricas e composição após alterações. Teste uma cópia da fonte antes de distribuí-la. O fluxo não cria mestres variáveis, fontes coloridas, classes de kerning ou hinting automático.
+
+Para experimentar, abra [Matriz.cdfont](Matriz.cdfont) em **Abrir projeto**. São 26 letras maiúsculas e 10 números em módulos quadrados. Clique em **Testar no Hub** e digite `CD DRAW 2026`. Para modificar o A, volte a Criar fonte, escolha A, copie para a página, edite e associe novamente.
