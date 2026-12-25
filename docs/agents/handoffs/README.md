@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-25 · [Oficina de glifos e mestres](2026-12-25-font-workshop.md) · codex/typography-hub
 - 2026-12-25 · [Criar fonte e integração com FontForge](2026-12-25-font-studio.md) · codex/typography-hub
 - 2026-12-25 · [Hub de tipografia e arquivos](2026-12-25-typography.md) · codex/typography-hub
 - 2026-12-23 · [Construção mecânica](2026-12-23-mechanical.md) · codex/vectorcraft-extension

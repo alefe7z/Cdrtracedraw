@@ -1,0 +1,5 @@
+-r requirements.txt
+skia-pathops==0.9.2
+glyphsLib==6.17.2
+ufoLib2==0.19.1
+Pillow==13.0.0

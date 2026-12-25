@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `8789dfba3 Build editable font projects from selected artwork, export via FontTools and FontForge, and guard WOFF2 decoding`
-- Commits on the branch: 3657
+- Last commit before this one: `e4147e238 Update the agents' status file`
+- Commits on the branch: 3658
 
 ## Last 20 commits
 
@@ -27,21 +27,17 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - `docs/agents/handoffs/README.md` (4)
 - `docs/agents/CONTEXT.md` (4)
-- `apps/tracedraw/lang/pt-BR.toml` (4)
-- `apps/tracedraw/lang/en.toml` (4)
-- `apps/tracedraw/src/ui/mod.rs` (3)
-- `apps/tracedraw/src/ui/menus.rs` (3)
-- `apps/tracedraw/src/help_shots.rs` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
 - `scripts/typography/requirements.txt` (2)
 - `scripts/typography/font_io.py` (2)
 - `scripts/typography/build_family.py` (2)
 - `scripts/typography/README.md` (2)
-- `apps/tracedraw/src/ui/vector_screen.rs` (2)
-- `apps/tracedraw/src/ui/vector_repeat.rs` (2)
-- `apps/tracedraw/src/ui/vector_inspect.rs` (2)
 - `apps/tracedraw/src/ui/typography/files.rs` (2)
 - `apps/tracedraw/src/ui/typography.rs` (2)
-- `ATTRIBUTION.md` (2)
+- `apps/tracedraw/src/ui/mod.rs` (2)
+- `apps/tracedraw/src/ui/menus.rs` (2)
+- `apps/tracedraw/src/help_shots.rs` (2)
 - `scripts/typography/test_studio.py` (1)
 - `scripts/typography/test_font_io.py` (1)
 - `scripts/typography/test_build_family.py` (1)
@@ -55,6 +51,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `references/typography/harfbuzz` (1)
 - `references/typography/freetype` (1)
 - `references/typography/fonttools` (1)
+- `references/typography/fontra` (1)
+- `references/typography/fontforge` (1)
+- `references/typography/fontbakery` (1)
+- `references/typography/fontations` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -64,5 +64,20 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/typography.rs
+    M  apps/tracedraw/src/ui/typography/files.rs
+    M  apps/tracedraw/src/ui/typography/studio.rs
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-25-font-workshop.md
+    A  docs/agents/handoffs/2026-12-25-font-workshop.png
+    M  docs/agents/handoffs/README.md
+    A  scripts/typography/Matriz-900.cdfont
+    M  scripts/typography/README.md
+    M  scripts/typography/build_family.py
+    A  scripts/typography/requirements-studio.txt
+    A  scripts/typography/test_workshop.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/

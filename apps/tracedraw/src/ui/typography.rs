@@ -10,6 +10,8 @@ use egui::{Context, Id, TextureHandle};
 use kurbo::{Affine, BezPath, Shape as _};
 use skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
 use std::sync::Arc;
+#[cfg(test)]
+pub(crate) use studio::sample_draft;
 use tracedraw_core::{Color, Command, Fill, Shape, ShapeKind};
 use ttf_parser::{Face, GlyphId, Tag};
 
@@ -400,7 +402,7 @@ pub(crate) fn show(app: &mut App, ctx: &Context) {
             });
             files::controls(app, ui, &mut w);
             if w.tab == 4 {
-                studio::panel(app, ui, &mut w);
+                ui.add_enabled_ui(w.files.job.is_none(), |ui| studio::panel(app, ui, &mut w));
                 ui.weak(&w.notice);
                 return;
             }

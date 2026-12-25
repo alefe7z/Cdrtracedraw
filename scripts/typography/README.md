@@ -53,3 +53,43 @@ python3 -m unittest discover -s scripts/typography
 A prévia da letra mostra o desenho isolado. Use Testar no Hub para verificar métricas e composição após alterações. Teste uma cópia da fonte antes de distribuí-la. O fluxo não cria mestres variáveis, fontes coloridas, classes de kerning ou hinting automático.
 
 Para experimentar, abra [Matriz.cdfont](Matriz.cdfont) em **Abrir projeto**. São 26 letras maiúsculas e 10 números em módulos quadrados. Clique em **Testar no Hub** e digite `CD DRAW 2026`. Para modificar o A, volte a Criar fonte, escolha A, copie para a página, edite e associe novamente.
+
+## Oficina de glifos e mestres
+
+No desktop, use `python3 -m pip install -r scripts/typography/requirements-studio.txt` no mesmo ambiente virtual que inicia o CD Draw. O Python do aplicativo usa `-I`. Para confirmar o ambiente, execute `python3 -I -c "import fontTools, brotli, pathops, glyphsLib, ufoLib2, PIL"`. Para **TTF AutoHint** e **SFD**, mantenha o executável oficial `fontforge` no PATH. Em Windows use `python` no lugar de `python3`.
+
+### Editar uma cópia
+
+1. Abra a fonte no Hub. Ajuste os eixos se necessário. Na aba **Criar fonte**, salve o projeto atual e expanda **Oficina de glifos e mestres**.
+2. Digite os caracteres desejados ou limpe o campo para considerar todos os caracteres imprimíveis com desenho. **Extrair da fonte aberta** cria um novo projeto de contornos a partir da face e eixos ativos. A importação tem limite de 8192 desenhos e 8 MiB de projeto. Para alfabetos grandes, trabalhe por subconjuntos.
+3. **Importar SFD, UFOZ, Glyphs ou PNG** aceita registros SplineSet simples em SFD, um UFO compactado em formato UFOZ ou o primeiro mestre de um .glyphs. Para PNG digite exatamente um caractere. O conversor binariza sobre branco e gera retângulos por sequência horizontal de pixels, até 256 × 256, com entrada de até 2048 × 2048. Use para desenho modular de alto contraste.
+4. A importação substitui o alfabeto da oficina e cria uma cópia chamada Studio Copy. Salve com novo nome. As tabelas OpenType originais, componentes, caracteres sem desenho, camadas extras e instruções antigas não são preservados nessa reconstrução. SFD com referências, outras camadas ou curvas especiais pode perder formas. Confirme os direitos de edição e preencha os metadados. Não importe arquivos externos sem conhecer a procedência.
+5. Clique na miniatura para editar métricas e conferir as guias visíveis de −200, 0, 500 e 700. A prévia enquadra o contorno e pode ocultar guias fora da área. **Copiar para a página** envia o desenho ao editor de nós. Selecione o resultado e use **Associar seleção**. Confira a prova compilada após cada mudança.
+
+### Operações em lote
+
+- No campo **Caracteres**, digite as letras a modificar. Deixe vazio para aplicar margens, união ou estilos a todo o alfabeto. Operações substituem a cópia em edição e mantêm o histórico em memória. Salve versões em arquivos separados.
+- **Ajustar margens** usa 12% da largura com limites de 20 e 85 unidades. **Kerning óptico** aceita pares separados por espaços como `AV WA To`. Sem texto usa 14 pares candidatos. O cálculo compara perfis de tinta em linhas espaçadas de 25 unidades. Preserva pares existentes. Verifique os resultados na prova.
+- **Gerar acentos** usa as letras de destino, por exemplo `ÁÇÕ`. Mantenha as bases A, C e O no projeto. Vazio aplica uma lista latina predefinida. Os sinais são geométricos e devem ser revisados.
+- **Negrito**, **Fino** e **Unir contornos** usam Skia PathOps. O traço de 36 unidades pode fechar vazados ou apagar regiões finas. **Inclinado** aplica cisalhamento de 0,21 e **Condensado** escala horizontal de 78%. Não atribuem metadados de estilo automaticamente.
+- Na letra escolhida use o seletor RGB ou **+ COLR** para atribuir cor e **− COLR** para remover. Exporte **TTF COLR** para cores sólidas COLR v0 e CPAL. Prova simples do Hub em monocromia. **TTF AutoHint** usa AutoHint e AutoInstr do FontForge.
+- **Instalar fonte** exige marcar a confirmação e clicar. Instala o TTF Regular do projeto atual no perfil do usuário, independentemente do formato escolhido para exportação. O caminho é exibido ao final. Reinicie o aplicativo. Para desinstalar use a gestão de fontes do sistema. Para fontes variáveis ou coloridas, exporte o arquivo e use o instalador do sistema.
+
+### Testar uma família variável
+
+1. Abra [Matriz-900.cdfont](Matriz-900.cdfont) e clique **Fixar mestre 900**. O mestre é uma cópia em memória que se mantém ao trocar de projeto na mesma sessão.
+2. Abra [Matriz.cdfont](Matriz.cdfont) como mestre 400. Digite `AV` para comparar as miniaturas de cada letra com o mestre fixado. A comparação ajusta cada desenho à caixa visível. Salve cada mestre em seu próprio arquivo.
+3. Exporte **TTF Variable** para o eixo contínuo wght de 400 a 900. Para uma versão estática escolha **TTF wght**, ajuste o controle para 650 e exporte. Reabra o TTF variável no Hub e use o eixo da aba Composição.
+4. Os dois mestres devem ter os mesmos caracteres, a mesma ordem de contornos e pontos compatíveis. Refaça manualmente o desenho incompatível. Operações booleanas podem alterar a topologia. A verificação estrutural não detecta mudanças na intenção ou na ordem visual dos pontos.
+
+### Versões, comparação e edição seletiva
+
+- Em **Versões no projeto**, informe um nome e clique **Gravar versão**. Depois use **Salvar projeto**. Até 12 versões ficam no .cdfont, respeitando o limite total de 8 MiB. **Restaurar** troca o estado atual e mantém a lista. O mestre 900 fixado e as referências de comparação não entram nas versões.
+- Para comparar duas famílias, abra a primeira no Hub, use **Comparar fontes e trocar contornos → Fixar fonte atual**, abra a segunda e clique **Atualizar comparação**. O texto e o tamanho vêm da amostra atual. Os eixos da primeira fonte são os que estavam ativos quando foi fixada. As prévias se ajustam separadamente. Compare os avanços numéricos em milímetros.
+- Para manter a maior parte de uma fonte TrueType estática monocromática, abra a fonte base no Hub, carregue ou desenhe as letras na oficina e informe apenas os caracteres a substituir em **Caracteres**. Confira o nome da fonte aberta no topo, principalmente depois de testar uma prova. **Exportar cópia TTF modificada** troca os contornos e avanços daqueles caracteres na fonte aberta, sem aplicar nome, licença, cores ou novas regras do projeto. Salve em outro arquivo. O comando remove instruções dos glifos alterados e tabelas DSIG, hdmx, LTSH e VDMX se presentes. Glifos compostos e códigos que compartilham o mesmo glifo podem mudar indiretamente. Confira referências, métricas verticais, âncoras, licenças e nomes antes de distribuir. Não use para fontes variáveis ou coloridas.
+
+### OpenType e instruções manuais
+
+- Nos campos Entrada e Saída use letras já desenhadas. Para ligadura, digite `fi` e `ﬁ` e clique **+ liga**. Para alternativas, digite uma letra e as opções de destino e clique **+ salt**. A oficina mostra miniaturas dos dois lados. Revise ou retire regras nos campos de texto. A visualização das alternativas compiladas depende de suporte a salt no leitor final.
+- **Classes** recebe grupos como `AV/TO=-50`. Isso ajusta os quatro pares de um grupo com o outro. Separe regras por espaços e evite classes conflitantes.
+- **Grade TTF** aceita `A=x0,y1` para arredondar os pontos 0 e 1 nos eixos x e y por instruções TrueType MDAP. Índices começam em zero no glifo compilado, com curvas quadráticas, e podem mudar ao editar. Use apenas com a saída TTF e verifique os pontos em um inspetor externo. Não aceita bytecode livre. Para OTF esvazie o campo. Para hinting automático use **TTF AutoHint** sem instruções manuais.

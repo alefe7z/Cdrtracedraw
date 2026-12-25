@@ -1266,12 +1266,13 @@ fn typography_shot() {
         app.settings.language = "pt-BR".into();
         app.text_font = "Selawik".into();
         let mut shooter = Shooter::new();
-        for (key, file) in [("menu.type.hub", "hub.png"), ("menu.type.inspect", "glyphs.png"), ("menu.type.audit", "audit.png"), ("menu.type.files", "files.png")] {
+        for (key, file) in [("menu.type.hub", "hub.png"), ("menu.type.inspect", "glyphs.png"), ("menu.type.audit", "audit.png"), ("menu.type.files", "files.png"), ("type.studio", "studio.png")] {
             let mut capture = None;
             for i in 0..4 {
                 capture = Some(shooter.frame_sized(&mut app, [1050, 840], |app, ctx| {
                     if i == 0 {
                         assert!(crate::ui::menus::run_command(app, ctx, key));
+                        if key == "type.studio" { crate::ui::typography::sample_draft(ctx); }
                     }
                     crate::ui::typography::show(app, ctx);
                 }));

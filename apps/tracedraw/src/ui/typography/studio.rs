@@ -14,12 +14,27 @@ struct Glyph {
     right: i32,
 }
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
+struct Version(
+    String,
+    #[serde(serialize_with = "emit_path", deserialize_with = "parse_path")] Arc<str>,
+);
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Project {
     family: String,
     author: String,
     license: String,
+    #[serde(default)]
+    versions: Vec<Version>,
+    #[serde(default)]
+    classes: String,
+    #[serde(default)]
+    alternates: String,
+    #[serde(default)]
+    hints: String,
     kern: String,
     liga: String,
+    #[serde(default)]
+    colors: BTreeMap<char, String>,
     glyphs: BTreeMap<char, Glyph>,
 }
 impl Default for Project {
@@ -28,8 +43,13 @@ impl Default for Project {
             family: "CD Studio".into(),
             author: String::new(),
             license: String::new(),
+            classes: String::new(),
+            alternates: String::new(),
+            hints: String::new(),
+            versions: Vec::new(),
             kern: String::new(),
             liga: String::new(),
+            colors: BTreeMap::new(),
             glyphs: BTreeMap::new(),
         }
     }
@@ -125,6 +145,9 @@ fn read(bytes: &[u8]) -> Option<Project> {
         return None;
     }
     let mut p: Project = serde_json::from_slice(bytes).ok()?;
+    if p.versions.len() > 12 || p.glyphs.len() > 8192 {
+        return None;
+    }
     for (c, g) in &mut p.glyphs {
         if c.is_control()
             || c.is_whitespace()
@@ -148,6 +171,15 @@ struct State {
     format: usize,
     undo: Vec<Arc<Project>>,
     redo: Vec<Arc<Project>>,
+    master: Option<Arc<Project>>,
+    input: String,
+    output: String,
+    label: String,
+    reference: Option<(Arc<Source>, Sample)>,
+    faces: Vec<(String, TextureHandle)>,
+    confirm: bool,
+    weight: i32,
+    thumbs: BTreeMap<char, (Arc<str>, TextureHandle)>,
     error: bool,
     preview: Option<(Arc<str>, TextureHandle)>,
 }
@@ -159,12 +191,93 @@ fn field(ui: &mut egui::Ui, k: &str, v: &mut String) {
             .char_limit(512),
     );
 }
+pub(super) fn receive(ctx: &Context, bytes: &[u8]) {
+    ctx.data_mut(|d| d.insert_temp(Id::new("font-studio-draft").with("open"), read(bytes)));
+}
+fn miniature(ctx: &Context, g: &Glyph) -> Option<TextureHandle> {
+    let path = BezPath::from_svg(&g.path).ok()?;
+    let b = path.bounding_box();
+    let scale = (72. / b.width()).min(64. / b.height());
+    let view = Affine::translate((40., 36.))
+        * Affine::scale(scale)
+        * Affine::translate(-b.center().to_vec2());
+    let sk = tracedraw_render::to_sk_path_in(view, &path)?;
+    let mut pix = tiny_skia::Pixmap::new(80, 72)?;
+    pix.fill(tiny_skia::Color::WHITE);
+    pix.fill_path(
+        &sk,
+        &tiny_skia::Paint::default(),
+        tiny_skia::FillRule::Winding,
+        tiny_skia::Transform::identity(),
+        None,
+    );
+    Some(ctx.load_texture(
+        "glyph",
+        egui::ColorImage::from_rgba_premultiplied([80, 72], pix.data()),
+        Default::default(),
+    ))
+}
+fn grid(
+    ui: &mut egui::Ui,
+    p: &Project,
+    letters: &mut String,
+    cache: &mut BTreeMap<char, (Arc<str>, TextureHandle)>,
+) {
+    let keys: Vec<_> = p.glyphs.keys().copied().collect();
+    egui::ScrollArea::vertical()
+        .id_salt("studio-grid")
+        .max_height(132.)
+        .show_rows(ui, 66., keys.len().div_ceil(10), |ui, range| {
+            let mut visible = Vec::new();
+            for row in keys.chunks(10).skip(range.start).take(range.len()) {
+                ui.horizontal(|ui| {
+                    for &c in row {
+                        let Some(g) = p.glyphs.get(&c) else { continue };
+                        visible.push(c);
+                        if cache.get(&c).is_none_or(|(path, _)| path != &g.path) {
+                            cache.remove(&c);
+                            if let Some(tex) = miniature(ui.ctx(), g) {
+                                cache.insert(c, (g.path.clone(), tex));
+                            }
+                        }
+                        ui.vertical(|ui| {
+                            ui.set_width(53.);
+                            if let Some((_, tex)) = cache.get(&c) {
+                                if ui
+                                    .add(
+                                        egui::Button::image(egui::Image::new((
+                                            tex.id(),
+                                            egui::vec2(40., 36.),
+                                        )))
+                                        .selected(*letters == c.to_string()),
+                                    )
+                                    .on_hover_text(format!("U+{:04X}", c as u32))
+                                    .clicked()
+                                {
+                                    *letters = c.to_string();
+                                }
+                            }
+                            if ui
+                                .selectable_label(*letters == c.to_string(), c.to_string())
+                                .clicked()
+                            {
+                                *letters = c.to_string();
+                            }
+                        });
+                    }
+                });
+            }
+            cache.retain(|k, _| visible.contains(k));
+        });
+}
+
 pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     let id = Id::new("font-studio-draft");
     let ctx = ui.ctx().clone();
     let mut s = ctx
         .data_mut(|d| d.remove_temp::<State>(id))
         .unwrap_or_default();
+    s.weight = s.weight.clamp(400, 900);
     let mut before = s.project.clone();
     if let Some(result) = ctx.data_mut(|d| d.remove_temp::<Option<Project>>(id.with("open"))) {
         if let Some(p) = result {
@@ -207,7 +320,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             }
         }
         if ui
-            .add_enabled(!s.undo.is_empty(), egui::Button::new("↶"))
+            .add_enabled(!s.undo.is_empty(), egui::Button::new(tr("dialog.lab_undo")))
             .clicked()
         {
             if let Some(p) = s.undo.pop() {
@@ -217,7 +330,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             }
         }
         if ui
-            .add_enabled(!s.redo.is_empty(), egui::Button::new("↷"))
+            .add_enabled(!s.redo.is_empty(), egui::Button::new(tr("dialog.lab_redo")))
             .clicked()
         {
             if let Some(p) = s.redo.pop() {
@@ -263,25 +376,56 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     if s.error {
         ui.colored_label(ui.visuals().error_fg_color, tr("fs.error"));
     }
-    egui::ScrollArea::vertical()
-        .id_salt("studio-grid")
-        .max_height(82.)
-        .show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                for c in p.glyphs.keys() {
-                    if ui
-                        .selectable_label(
-                            s.letters == c.to_string(),
-                            egui::RichText::new(c.to_string()).size(20.),
-                        )
-                        .on_hover_text(format!("U+{:04X}", *c as u32))
-                        .clicked()
-                    {
-                        s.letters = c.to_string()
+    ui.collapsing(tr("fs.tools"), |ui|{
+        ui.label(tr("fs.scope"));
+        ui.horizontal_wrapped(|ui|{
+            if ui.button(tr("fs.extract")).clicked(){
+                let axes:BTreeMap<_,_>=w.sample.axes.iter().map(|(tag,_,_,_,v)|(tag.to_string(),*v)).collect();
+                files::start(w,&ctx,w.src.bytes.clone(),serde_json::json!({"studio":true,"source":"sfnt","index":w.src.index,"axes":axes,"chars":s.letters}),false);
+            }
+            if ui.button(tr("fs.other")).clicked(){
+                let context=ctx.clone();
+                crate::files::Dialog::new().add_filter("Source",&["sfd","ufoz","glyphs","png"]).pick_file(app,move|_,path|{
+                    let fmt=path.extension().and_then(|x|x.to_str()).unwrap_or_default().to_ascii_lowercase();
+                    let data=std::fs::metadata(&path).ok().filter(|m|m.len()<=LIMIT as u64).and_then(|_|crate::files::read(&path).ok());
+                    context.data_mut(|d|d.insert_temp(id.with("source"),(fmt,data)));
+                    context.request_repaint();
+                });
+            }
+            if let Some((fmt,data))=ctx.data_mut(|d|d.remove_temp::<(String,Option<Vec<u8>>)>(id.with("source"))){
+                if let Some(raw)=data{
+                    files::start(w,&ctx,Arc::new(raw),serde_json::json!({"studio":true,"source":fmt,"chars":s.letters}),false);
+                }else{s.error=true}
+            }
+            if ui.button(tr("fs.pin")).clicked(){s.master=Some(Arc::new(p.clone()));}
+            if let Some(master)=&s.master{
+                ui.label(format!("900 · {} ({})",master.family,master.glyphs.len()));
+                ui.add(egui::Slider::new(&mut s.weight,400..=900).text("wght"));
+            }
+        });
+        ui.horizontal_wrapped(|ui|{
+            for action in ["spacing","kern","accents","repair","bold","light","italic","condensed"]{
+                if ui.add_enabled(!p.glyphs.is_empty()&&w.files.job.is_none(),egui::Button::new(tr(&format!("fs.auto_{action}")))).clicked(){
+                    let job=serde_json::json!({"project":p,"format":"ttf","action":action,"chars":s.letters});
+                    if let Ok(bytes)=serde_json::to_vec(&job){
+                        files::start(w,&ctx,Arc::new(bytes),serde_json::json!({"studio":true}),false);
                     }
                 }
-            });
+            }
         });
+        if let Some(master)=&s.master{
+            ui.label(tr("fs.compare"));
+            ui.horizontal_wrapped(|ui|{
+                for c in s.letters.chars().take(5){
+                    for project in [&*p,master.as_ref()]{
+                        if let Some(t)=project.glyphs.get(&c).and_then(|g|miniature(&ctx,g)){ui.image((t.id(),egui::vec2(48.,43.)));}
+                    }
+                    ui.separator();
+                }
+            });
+        }
+    });
+    grid(ui, p, &mut s.letters, &mut s.thumbs);
     if let Some(c) = s
         .letters
         .parse::<char>()
@@ -316,13 +460,48 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                     proof.path = Affine::scale_non_uniform(1., -1.) * proof.path;
                 }
                 if let Some((_, tex)) = &s.preview {
-                    ui.image((tex.id(), egui::vec2(455., 101.5)));
+                    let r = ui.image((tex.id(), egui::vec2(455., 101.5))).rect;
+                    let [_, _, width, height] = g.bounds;
+                    let k = (1240. / width).min(232. / height) * 0.35 * height / g.height as f64;
+                    for y in [0, 500, 700, -200] {
+                        let pos = r.center().y
+                            + ((g.baseline as f64 + g.height as f64 / 2. - y as f64) * k) as f32;
+                        if pos >= r.top() && pos <= r.bottom() {
+                            ui.painter().line_segment(
+                                [egui::pos2(r.left(), pos), egui::pos2(r.right(), pos)],
+                                egui::Stroke::new(1., egui::Color32::from_rgb(48, 132, 214)),
+                            );
+                            ui.painter().text(
+                                egui::pos2(r.left() + 4., pos),
+                                egui::Align2::LEFT_CENTER,
+                                y.to_string(),
+                                egui::FontId::monospace(10.),
+                                egui::Color32::DARK_GRAY,
+                            );
+                        }
+                    }
                 }
                 ui.horizontal(|ui| {
                     if ui.button(tr("fs.edit")).clicked() {
                         proof.insert(app, &c.to_string());
                     }
+                    let mut rgb = p
+                        .colors
+                        .get(&c)
+                        .and_then(|v| u32::from_str_radix(v, 16).ok())
+                        .map(|n| [(n >> 16) as u8, (n >> 8) as u8, n as u8])
+                        .unwrap_or([0, 110, 202]);
+                    if ui.color_edit_button_srgb(&mut rgb).changed()
+                        || ui.button("+ COLR").clicked()
+                    {
+                        let [r, g, b] = rgb;
+                        p.colors.insert(c, format!("{r:02x}{g:02x}{b:02x}"));
+                    }
+                    if ui.button("− COLR").clicked() {
+                        p.colors.remove(&c);
+                    }
                     if ui.button(tr("fs.remove")).clicked() {
+                        p.colors.remove(&c);
                         p.glyphs.remove(&c);
                     }
                 });
@@ -333,19 +512,164 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         field(ui, "fs.kern", &mut p.kern);
         field(ui, "fs.liga", &mut p.liga);
     });
+    ui.collapsing(tr("fs.features"), |ui| {
+        ui.horizontal_wrapped(|ui| {
+            field(ui, "fs.classes", &mut p.classes);
+            field(ui, "fs.alt", &mut p.alternates);
+            field(ui, "fs.hints", &mut p.hints);
+        });
+        ui.label(tr("fs.rule"));
+        ui.horizontal_wrapped(|ui| {
+            field(ui, "fs.input", &mut s.input);
+            field(ui, "fs.output", &mut s.output);
+            let available = s
+                .input
+                .chars()
+                .chain(s.output.chars())
+                .all(|c| p.glyphs.contains_key(&c));
+            let n = s.input.chars().count();
+            let m = s.output.chars().count();
+            if ui
+                .add_enabled(
+                    available && (2..=12).contains(&n) && m == 1,
+                    egui::Button::new("+ liga"),
+                )
+                .clicked()
+            {
+                p.liga.push_str(&format!(" {}={}", s.input, s.output));
+            }
+            if ui
+                .add_enabled(available && n == 1 && m > 0, egui::Button::new("+ salt"))
+                .clicked()
+            {
+                p.alternates.push_str(&format!(" {}={}", s.input, s.output));
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            for (i, text) in [&s.input, &s.output].iter().enumerate() {
+                if i == 1 {
+                    ui.label("→");
+                }
+                for c in text.chars().take(12) {
+                    if let Some(tex) = p.glyphs.get(&c).and_then(|g| miniature(&ctx, g)) {
+                        ui.image((tex.id(), egui::vec2(32., 29.)));
+                    }
+                }
+            }
+        });
+    });
+    ui.collapsing(tr("fs.versions"), |ui| {
+        ui.horizontal_wrapped(|ui| {
+            field(ui, "fs.version", &mut s.label);
+            if ui
+                .add_enabled(
+                    !s.label.trim().is_empty() && p.versions.len() < 12,
+                    egui::Button::new(tr("fs.snapshot")),
+                )
+                .clicked()
+            {
+                let mut snap = p.clone();
+                snap.versions.clear();
+                if let Ok(json) = serde_json::to_string(&snap) {
+                    p.versions.push(Version(s.label.clone(), json.into()));
+                    if serde_json::to_vec(&p).map_or(true, |bytes| bytes.len() > LIMIT) {
+                        p.versions.pop();
+                        s.error = true;
+                    }
+                }
+            }
+        });
+        let mut restore = None;
+        let mut remove = None;
+        for (i, Version(name, _)) in p.versions.iter().enumerate() {
+            ui.push_id(i, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(name);
+                    if ui.button(tr("fs.restore")).clicked() {
+                        restore = Some(i);
+                    }
+                    if ui.button("×").clicked() {
+                        remove = Some(i);
+                    }
+                });
+            });
+        }
+        if let Some(i) = restore {
+            if let Some(mut snap) = p
+                .versions
+                .get(i)
+                .and_then(|Version(_, v)| read(v.as_bytes()))
+            {
+                snap.versions = std::mem::take(&mut p.versions);
+                *p = snap;
+            } else {
+                s.error = true
+            }
+        }
+        if let Some(i) = remove {
+            p.versions.remove(i);
+        }
+    });
+    ui.collapsing(tr("fs.faces"),|ui|{
+        ui.horizontal_wrapped(|ui|{
+            if ui.button(tr("fs.pinface")).clicked(){s.reference=Some((w.src.clone(),w.sample.clone()));}
+            if ui.button(tr("fs.showfaces")).clicked(){
+                s.faces.clear();
+                if let Some((src,old))=&s.reference{
+                    let mut sample=w.sample.clone();
+                    sample.axes=old.axes.clone();
+                    for (face,proof) in [(src,&sample),(&w.src,&w.sample)]{
+                        if let Some(result)=compose(face,proof){
+                            if let Some(tex)=result.texture(&ctx){
+                                s.faces.push((format!("{} · {:.3} mm  {}",face.name,result.width,result.missing),tex));
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        for (name,tex) in &s.faces{
+            ui.label(name);
+            ui.image((tex.id(),egui::vec2(455.,101.5)));
+        }
+        ui.label(tr("fs.patch_note"));
+        if ui.add_enabled(w.files.job.is_none()&&!s.letters.is_empty()&&s.letters.chars().all(|c|p.glyphs.contains_key(&c)),egui::Button::new(tr("fs.patch"))).clicked(){
+            let job=serde_json::json!({"project":p,"format":"patch","chars":s.letters,"index":w.src.index});
+            if let Ok(bytes)=serde_json::to_vec(&job){
+                let mut payload=(bytes.len() as u32).to_be_bytes().to_vec();
+                payload.extend(bytes);
+                payload.extend_from_slice(&w.src.bytes);
+                files::start(w,&ctx,Arc::new(payload),serde_json::json!({"studio":true,"patch":true}),false);
+            }
+        }
+    });
     ui.separator();
     ui.horizontal_wrapped(|ui| {
-        let formats = ["ttf", "otf", "woff", "woff2", "sfd"];
-        for (i, k) in ["TTF", "OTF", "WOFF", "WOFF2", "FontForge SFD"]
-            .iter()
-            .enumerate()
+        let formats = [
+            "ttf", "otf", "woff", "woff2", "sfd", "hint", "color", "variable", "instance",
+        ];
+        for (i, k) in [
+            "TTF",
+            "OTF",
+            "WOFF",
+            "WOFF2",
+            "FontForge SFD",
+            "TTF AutoHint",
+            "TTF COLR",
+            "TTF Variable",
+            "TTF wght",
+        ]
+        .iter()
+        .enumerate()
         {
             ui.selectable_value(&mut s.format, i, *k);
         }
         for preview in [true, false] {
             if ui
                 .add_enabled(
-                    !p.glyphs.is_empty() && w.files.job.is_none(),
+                    !p.glyphs.is_empty()
+                        && w.files.job.is_none()
+                        && (preview || s.format < 7 || s.master.is_some()),
                     egui::Button::new(tr(if preview { "fs.preview" } else { "type.export" })),
                 )
                 .clicked()
@@ -355,7 +679,13 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 } else {
                     formats.get(s.format).copied().unwrap_or("ttf")
                 };
-                let job = serde_json::json!({"project":p,"format":fmt});
+                let master = if matches!(fmt, "variable" | "instance") {
+                    s.master.as_deref()
+                } else {
+                    None
+                };
+                let job =
+                    serde_json::json!({"project":p,"format":fmt,"master":master,"weight":s.weight});
                 if let Ok(bytes) = serde_json::to_vec(&job) {
                     if preview {
                         w.sample.text = p.glyphs.keys().take(256).collect();
@@ -372,8 +702,32 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             }
         }
     });
+    ui.horizontal_wrapped(|ui| {
+        ui.checkbox(&mut s.confirm, tr("fs.confirm"));
+        if ui
+            .add_enabled(
+                s.confirm && !p.glyphs.is_empty() && w.files.job.is_none(),
+                egui::Button::new(tr("fs.install")),
+            )
+            .clicked()
+        {
+            s.confirm = false;
+            if let Ok(data) =
+                serde_json::to_vec(&serde_json::json!({"project":p,"format":"install"}))
+            {
+                files::start(
+                    w,
+                    &ctx,
+                    Arc::new(data),
+                    serde_json::json!({"studio":true}),
+                    false,
+                );
+            }
+        }
+    });
     ui.weak(tr("fs.deps"));
     if before != s.project {
+        s.confirm = false;
         s.undo.push(before);
         if s.undo.len() > 16 {
             s.undo.remove(0);
@@ -381,6 +735,23 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         s.redo.clear();
     }
     ctx.data_mut(|d| d.insert_temp(id, s));
+}
+#[cfg(test)]
+pub(crate) fn sample_draft(ctx: &Context) {
+    let p = read(include_bytes!(
+        "../../../../../scripts/typography/Matriz.cdfont"
+    ))
+    .unwrap();
+    ctx.data_mut(|d| {
+        d.insert_temp(
+            Id::new("font-studio-draft"),
+            State {
+                project: Arc::new(p),
+                letters: "A".into(),
+                ..Default::default()
+            },
+        )
+    });
 }
 #[cfg(test)]
 mod tests {
@@ -393,6 +764,31 @@ mod tests {
         let data = serde_json::to_vec(&serde_json::json!({"project":p,"format":"ttf"})).unwrap();
         let bytes = files::convert(&data, &serde_json::json!({"studio":true})).unwrap();
         assert!(Face::parse(&bytes, 0).unwrap().glyph_index('A').is_some());
+    }
+    #[test]
+    #[ignore = "Desktop Python"]
+    fn typography_import_and_generate() {
+        let face = Source::load(FALLBACK).unwrap();
+        let out = files::convert(
+            &face.bytes,
+            &serde_json::json!({"studio":true,"source":"sfnt","index":0,"chars":"ABÇ"}),
+        )
+        .unwrap();
+        let project = read(&out[4..]).unwrap();
+        assert_eq!(project.glyphs.len(), 3);
+        let bytes = serde_json::to_vec(
+            &serde_json::json!({"project":project,"format":"ttf","action":"accents","chars":"Á"}),
+        )
+        .unwrap();
+        let out = files::convert(&bytes, &serde_json::json!({"studio":true})).unwrap();
+        assert!(read(&out[4..]).unwrap().glyphs.contains_key(&'Á'));
+    }
+    #[test]
+    fn typography_versions() {
+        let mut p = Project::default();
+        let snap = serde_json::to_string(&p).unwrap();
+        p.versions.push(Version("v1".into(), snap.into()));
+        assert!(read(&serde_json::to_vec(&p).unwrap()) == Some(p));
     }
     #[test]
     fn typography_studio_batch() {

@@ -135,6 +135,16 @@ pub(super) fn controls(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         if let Some(value) = value {
             w.files.job = None;
             match value {
+                Ok(data) if data.starts_with(b"CDOK") && !import => {
+                    w.notice = format!(
+                        "{} {}",
+                        tr("fs.installed"),
+                        String::from_utf8_lossy(data.get(4..).unwrap_or_default())
+                    )
+                }
+                Ok(data) if data.starts_with(b"CDP1") && !import => {
+                    studio::receive(&ctx, data.get(4..).unwrap_or_default())
+                }
                 Ok(data) if import => load(w, Arc::new(data), 0),
                 Ok(data) => save(app, data),
                 Err(e) => w.notice = format!("{}  {e}", tr("type.requires")),
