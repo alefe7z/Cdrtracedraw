@@ -93,3 +93,30 @@ No desktop, use `python3 -m pip install -r scripts/typography/requirements-studi
 - Nos campos Entrada e Saída use letras já desenhadas. Para ligadura, digite `fi` e `ﬁ` e clique **+ liga**. Para alternativas, digite uma letra e as opções de destino e clique **+ salt**. A oficina mostra miniaturas dos dois lados. Revise ou retire regras nos campos de texto. A visualização das alternativas compiladas depende de suporte a salt no leitor final.
 - **Classes** recebe grupos como `AV/TO=-50`. Isso ajusta os quatro pares de um grupo com o outro. Separe regras por espaços e evite classes conflitantes.
 - **Grade TTF** aceita `A=x0,y1` para arredondar os pontos 0 e 1 nos eixos x e y por instruções TrueType MDAP. Índices começam em zero no glifo compilado, com curvas quadráticas, e podem mudar ao editar. Use apenas com a saída TTF e verifique os pontos em um inspetor externo. Não aceita bytecode livre. Para OTF esvazie o campo. Para hinting automático use **TTF AutoHint** sem instruções manuais.
+
+## Prancheta e recursos avançados
+
+### Preparar o ambiente
+
+Na raiz do repositório, use Python 3.12 com venv e pip. O comando abaixo baixa as distribuições binárias das 45 versões de `studio.lock`, grava somas SHA-256, instala a partir da pasta local, executa pip check e confere os módulos. Escolha diretórios novos. Use distribuições compatíveis com o mesmo sistema, arquitetura e versão Python do destino.
+
+```sh
+python3 scripts/typography/runtime.py --package work/font-wheels --setup work/font-runtime
+```
+
+Para preparar outra máquina sem rede, leve a pasta font-wheels íntegra e os scripts. Execute `python3 scripts/typography/runtime.py --wheels work/font-wheels --setup work/font-runtime`. O comando mostra o caminho absoluto de CD_DRAW_PYTHON. Configure essa variável no ambiente do CD Draw ou passe `--launch CAMINHO_DO_EXECUTAVEL` durante a configuração. Em Windows use `py -3.12` no lugar de `python3`. FontForge e o próprio Python precisam estar disponíveis separadamente. Se faltar um pacote binário, o instalador interrompe a operação. Verifique a procedência do pacote e do arquivo de somas antes de instalar. As somas detectam alterações posteriores ao download, não autenticam o fornecedor.
+
+### Desenhar e testar
+
+- **Tipografia → Criar fonte** abre a grade lateral quando há espaço. Em telas estreitas ela fica acima da prancheta. Selecione uma letra e marque **Arrastar nós**. Mova os pontos azuis, inclusive os de controle das curvas. O programa recalcula as margens e a altura. Para inserir ou excluir nós e trabalhar com zoom, use Copiar para a página, o editor vetorial e Associar seleção.
+- **Parágrafo e ajuste visual de pares** aceita um par desenhado no projeto, como AV. Arraste horizontalmente para mudar o valor. Digite texto na caixa abaixo para visualizar linhas com quebra automática. A prévia direta usa contornos e pares explícitos. Para conferir a composição OpenType use Testar no Hub.
+- **Fontes instaladas e favoritas** pesquisa as famílias disponíveis ao programa. Marque as preferidas para trazê-las ao início da lista da sessão. A escolha afeta a fonte de referência, sem substituir o projeto.
+- Em **Oficina de glifos e mestres**, **Todos os pares** estima até 128 × 128 combinações. Digite um subconjunto de letras em Caracteres para limitar o lote. Pares já registrados são mantidos. Para **Compor marcas Unicode** forneça desenhos separados da base e das marcas combinantes. Vazio procura decomposições canônicas das classes 202, 220 e 230. Exemplo para Á, desenhe A e U+0301. A composição centraliza marcas e requer revisão óptica.
+- JPEG usa traçado de curvas VTracer. Para PNG marque **Traçar curvas do PNG** ou conserve a vetorização modular antiga. Digite uma letra de destino. Use imagens de alto contraste até 16 megapixels e 8 MiB, com tinta escura sobre fundo claro. A imagem é reduzida a até 1600 pixels por lado. A importação cria um projeto novo.
+- **Metadados OpenType** grava nome do fabricante, descrição, direitos e endereços. Campos preenchidos também atualizam esses registros na cópia modificada. A troca seletiva de contornos aceita TTF e agora OTF CFF estáticas sem CID. Não transfere instruções dos glifos substituídos. Evite sobrescrever a original.
+
+### Exportar
+
+- Com o mestre 900 fixado, ative **wdth**. TTF Variable usa os dois desenhos de peso e deriva mestres estreitos por compressão horizontal a 75%. TTF wght / wdth fixa os dois valores dos controles. O intervalo é 400–900 para peso e 75–100 para largura. A largura sintética não equivale a mestres estreitos desenhados à mão.
+- **Camadas coloridas e SVG** aceita uma definição por espaço ou linha. `A=A:0066FF,B:FF5500` desenha o contorno de A em azul e o de B em laranja, por cima, usando a mesma origem. Cada camada precisa de um glifo no projeto. Selecione COLR + para COLR v0 com CPAL ou SVG para tabela SVG dentro de uma fonte TTF. Para um emoji individual use o caractere Unicode como base. Não há composição automática de sequências ZWJ. O leitor de destino precisa suportar o formato.
+- **FontBakery JSON** executa o perfil universal sobre uma TTF Regular temporária construída a partir da oficina, com rede desativada nas verificações. Clique em Exportar e salve o JSON. Examine FAIL, WARN, ERROR e SKIP. Receber o relatório só confirma execução. Nenhum resultado equivale a certificação. [Resumo da amostra Matriz](../../docs/agents/handoffs/2026-12-25-font-audit.json).

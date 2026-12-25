@@ -336,13 +336,17 @@ pub(crate) fn show(app: &mut App, ctx: &Context) {
     };
     let mut open = true;
     egui::Window::new(tr(TITLE))
-        .id(id.with("dialog"))
+        .id(id.with(("dialog", w.tab == 4)))
         .open(&mut open)
-        .default_height(570.)
-        .resizable(false)
+        .default_height(if w.tab == 4 { 760. } else { 570. })
+        .resizable(w.tab == 4)
         .vscroll(true)
         .show(ctx, |ui| {
-            ui.set_width(656.);
+            ui.set_width(if w.tab == 4 && ctx.content_rect().width() >= 990. {
+                936.
+            } else {
+                656.
+            });
             let old = w.sample.clone();
             ui.horizontal(|ui| {
                 ui.label(tr("type.family"));

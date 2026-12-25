@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `12747cf60 Expand Font Studio with glyph editing, font exchange, variable masters and OpenType controls`
-- Commits on the branch: 3659
+- Last commit before this one: `810ec1a83 Update the agents' status file`
+- Commits on the branch: 3660
 
 ## Last 20 commits
 
@@ -21,12 +21,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `89547cb54` 2026-12-23 13:02 Alefe Miranda Silveira: Key a two-link arm with inverse or forward kinematics and hinge moving bodies
 - `61843a499` 2026-12-23 12:39 Alefe Miranda Silveira: Document motion integrations and verified interoperability
 - `0256ec928` 2026-12-23 12:39 Alefe Miranda Silveira: Add motion easing, reflected playback, fixed pivots and PNG interchange adapters
-- `6c9b79370` 2026-12-23 09:14 Alefe Miranda Silveira: Document physics and video setup and test results
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (5)
-- `docs/agents/CONTEXT.md` (5)
+- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/CONTEXT.md` (4)
 - `apps/tracedraw/lang/pt-BR.toml` (4)
 - `apps/tracedraw/lang/en.toml` (4)
 - `scripts/typography/build_family.py` (3)
@@ -64,5 +63,20 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    A  .github/workflows/typography-windows.yml
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/ui/typography.rs
+    M  apps/tracedraw/src/ui/typography/files.rs
+    M  apps/tracedraw/src/ui/typography/studio.rs
+    A  apps/tracedraw/src/ui/typography/studio/board.rs
+     M docs/agents/CONTEXT.md
+    M  scripts/typography/README.md
+    M  scripts/typography/build_family.py
+    M  scripts/typography/requirements-studio.txt
+    A  scripts/typography/runtime.py
+    A  scripts/typography/studio.lock
+    A  scripts/typography/test_lab.py
     ?? docs/agents/STATUS.md.tmp
+    ?? docs/agents/handoffs/2026-12-25-font-audit.json
     ?? scripts/typography/__pycache__/

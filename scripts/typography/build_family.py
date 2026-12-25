@@ -214,6 +214,149 @@ def project_bytes(project):
     return b"CDP1" + data
 
 
+def bakery(data):
+    import json
+    import sys
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        (folder / "Studio.ttf").write_bytes(data)
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", "from fontbakery.cli import main; main()",
+             "check-universal", "--skip-network", "--json", "report.json", "Studio.ttf"],
+            cwd=tmp, timeout=120, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE)
+        report = folder / "report.json"
+        if not report.exists():
+            raise RuntimeError(result.stderr.decode(errors="replace")[-300:])
+        raw = report.read_bytes()
+        if not json.loads(raw).get("result"):
+            raise ValueError("No FontBakery checks")
+        return raw
+
+
+def trace_photo(raw, chars):
+    import tempfile
+    import vtracer
+    from PIL import Image, ImageOps
+    from fontTools.pens.svgPathPen import SVGPathPen
+    c, = chars
+    image = Image.open(BytesIO(raw), formats=["PNG","JPEG"])
+    if image.width * image.height > 16000000:
+        raise ValueError("16 MP")
+    image = ImageOps.exif_transpose(image)
+    image.thumbnail((1600,1600))
+    bg = Image.new("RGBA",image.size,"white")
+    bg.alpha_composite(image.convert("RGBA"))
+    gray = ImageOps.autocontrast(bg.convert("L"))
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp)/"art.png"
+        dst = Path(tmp)/"art.svg"
+        gray.save(src)
+        vtracer.convert_image_to_svg_py(str(src),str(dst),colormode="binary",
+                                        mode="spline",filter_speckle=4,path_precision=3)
+        if dst.stat().st_size > 2000000:
+            raise ValueError("Too many contours")
+        pen=SVGPathPen(None)
+        for el in ET.parse(dst).getroot():
+            if not el.tag.endswith("path"):
+                continue
+            match=re.fullmatch(r"translate\(([-.0-9]+)[, ]+([-.0-9]+)\)",el.get("transform","translate(0 0)"))
+            if not match:
+                raise ValueError("Unsupported transform")
+            dx,dy=map(float,match.groups())
+            parse_path(el.attrib["d"],TransformPen(pen,(1,0,0,1,dx,dy)))
+    g=outline(pen.getCommands(),gray.width,gray.height)
+    if not g:
+        raise ValueError("Missing ink")
+    g.update(height=700,left=50,right=50,baseline=0)
+    return project_bytes(dict(family="Photo",author="",license="",kern="",liga="",glyphs={c:g}))
+
+
+def compose_marks(art, text):
+    import unicodedata as ud
+    from fontTools.pens.svgPathPen import SVGPathPen
+    # Canonical decompositions only. Use real combining marks from the project.
+    candidates = text or (chr(i) for i in range(0x110000) if ud.decomposition(chr(i)))
+    for c in candidates:
+        parts=ud.normalize("NFD",c)
+        if len(parts)<2 or c in art or any(k not in art for k in parts):
+            continue
+        base=art[parts[0]]
+        advance=base["left"]+base["right"]+base["bounds"][2]*base["height"]/base["bounds"][3]
+        path=transformed(base)
+        top=-base["height"]-base["baseline"]
+        bottom=-base["baseline"]
+        for ch in parts[1:]:
+            mark=art[ch]
+            x,y,w,h=mark["bounds"]
+            scale=mark["height"]/h
+            below=ud.combining(ch) in (202,220)
+            if ud.combining(ch) not in (202,220,230):
+                break
+            target=SVGPathPen(None)
+            pos=bottom+30 if below else top-30-mark["height"]
+            parse_path(mark["path"],TransformPen(target,(scale,0,0,scale,advance/2-(x+w/2)*scale,pos-y*scale)))
+            path+=target.getCommands()
+            if below:
+                bottom=pos+mark["height"]
+            else:
+                top=pos
+        else:
+            g=outline(path,advance)
+            if g and g["height"]<=4000 and abs(g["baseline"])<=2000:
+                art[c]=g
+
+
+def layered(font, project, svg):
+    from fontTools.colorLib.builder import buildCOLR, buildCPAL
+    from fontTools.ttLib import newTable
+    from fontTools.pens.svgPathPen import SVGPathPen
+    cmap=font.getBestCmap()
+    layers={}
+    docs=[]
+    palette=[]
+    for line in project.get("layers","").split():
+        base,values=line.split("=")
+        name=cmap[ord(base)]
+        gid=font.getGlyphID(name)
+        if name in layers:
+            raise ValueError("Duplicate base glyph")
+        layers[name]=[]
+        paths=[]
+        for item in values.split(","):
+            letter,color=item.split(":")
+            if not re.fullmatch("[a-fA-F0-9]{6}",color):
+                raise ValueError("RRGGBB")
+            rgb=tuple(i/255 for i in bytes.fromhex(color))+(1.,)
+            if rgb not in palette:
+                palette.append(rgb)
+            layer=cmap[ord(letter)]
+            layers[name].append((layer,palette.index(rgb)))
+            pen=SVGPathPen(None)
+            parse_path(transformed(project["glyphs"][letter]),pen)
+            paths.append(f'<path d="{pen.getCommands()}" fill="#{color}"/>')
+        docs.append(('<svg xmlns="http://www.w3.org/2000/svg"><g id="glyph%d">%s</g></svg>' %
+                     (gid,"".join(paths)),gid,gid))
+    if not layers:
+        raise ValueError("A=A:0066ff,B:ff5500")
+    if svg:
+        table=newTable("SVG ")
+        table.docList=sorted(docs,key=lambda v:v[1])
+        font["SVG "]=table
+    else:
+        font["COLR"]=buildCOLR(layers,version=0)
+        font["CPAL"]=buildCPAL([palette])
+
+
+def add_metadata(font, p):
+    for field,index in (("copyright",0),("vendor",8),("description",10),("url",11),("license_url",14)):
+        value=p.get(field,"").strip()
+        if value:
+            font["name"].setName(value,index,3,1,1033)
+
+
 def source_art(raw, settings):
     family = "Studio Copy"
     art = {}
@@ -231,6 +374,8 @@ def source_art(raw, settings):
             art[c] = g
 
     fmt = settings.get("source")
+    if fmt=="photo":
+        return trace_photo(raw,settings.get("chars",""))
     if fmt == "sfd":
         # Only literal spline records. Never execute SFD scripts or open external references.
         text = raw.decode("utf-8")
@@ -332,7 +477,9 @@ def transformed(g, sx=1, skew=0):
 def update_project(p, action, text):
     import unicodedata
     art=p["glyphs"]
-    if action=="accents":
+    if action=="marks":
+        compose_marks(art,text)
+    elif action=="accents":
         for c in text or "ÁÀÂÃÄÉÊÈÍÓÔÕÖÚÜÇÑáàâãäéêèíóôõöúüçñ":
             parts=unicodedata.normalize("NFD",c)
             if len(parts)!=2 or c in art or parts[0] not in art:
@@ -358,11 +505,16 @@ def update_project(p, action, text):
                 continue
             w=g["bounds"][2]*g["height"]/g["bounds"][3]
             g["left"]=g["right"]=round(max(20,min(85,0.12*w)))
-    elif action=="kern":
+    elif action in ("kern","pairs"):
         from fontTools.pens.boundsPen import BoundsPen
         from fontTools.pens.recordingPen import RecordingPen
         from fontTools.pens.pointInsidePen import PointInsidePen
         pairs=text.split() or ["AV","VA","WA","AW","TA","AT","To","Te","Yo","LT","FA","PA","LY","YA"]
+        if action=="pairs":
+            chars=sorted(set(text or art).intersection(art))
+            if not 1<=len(chars)<=128:
+                raise ValueError("Select 1–128 characters")
+            pairs=(a+b for a in chars for b in chars)
         rules=dict(item.split("=") for item in p["kern"].split())
         profiles={}
         def profile(c):
@@ -424,7 +576,7 @@ def update_project(p, action, text):
         raise ValueError("Unknown operation")
     return project_bytes(p)
 
-def variable_font(first, second, mix):
+def variable_font(first, second, mix, width=None):
     from fontTools.designspaceLib import DesignSpaceDocument
     from fontTools.varLib import build as build_var
     from fontTools.varLib.instancer import instantiateVariableFont
@@ -432,6 +584,9 @@ def variable_font(first, second, mix):
         raise ValueError("Masters need the same character set")
     doc=DesignSpaceDocument()
     doc.addAxisDescriptor(name="Weight",tag="wght",minimum=400,default=400,maximum=900)
+    if width is not None:
+        import copy
+        doc.addAxisDescriptor(name="Width",tag="wdth",minimum=75,default=100,maximum=100)
     for pos,font in [(400,first),(900,second)]:
         for name in font.getGlyphOrder():
             a=first["glyf"][name]
@@ -439,9 +594,27 @@ def variable_font(first, second, mix):
             if a.numberOfContours!=b.numberOfContours or (a.numberOfContours and
                 (a.endPtsOfContours!=b.endPtsOfContours or list(a.flags)!=list(b.flags))):
                 raise ValueError("Incompatible master "+name)
-        doc.addSourceDescriptor(name=str(pos),font=font,location={"Weight":pos})
+        location={"Weight":pos}
+        if width is not None:
+            location["Width"]=100
+            narrow=copy.deepcopy(font)
+            for glyph in narrow.getGlyphOrder():
+                obj=narrow["glyf"][glyph]
+                if obj.numberOfContours:
+                    obj.coordinates.scale((0.75,1))
+                    obj.coordinates.toInt()
+                    obj.recalcBounds(narrow["glyf"])
+                advance,left=narrow["hmtx"][glyph]
+                narrow["hmtx"][glyph]=(round(advance*0.75),round(left*0.75))
+            doc.addSourceDescriptor(name="Narrow"+str(pos),font=narrow,location={"Weight":pos,"Width":75})
+        doc.addSourceDescriptor(name=str(pos),font=font,location=location)
     vf=build_var(doc)[0]
-    return instantiateVariableFont(vf,{"wght":mix}) if mix else vf
+    if not mix:
+        return vf
+    location={"wght":mix}
+    if width is not None:
+        location["wdth"]=width
+    return instantiateVariableFont(vf,location)
 
 
 def color_font(font, colors):
@@ -507,10 +680,11 @@ def studio(job):
     if not art:
         raise ValueError("Empty alphabet")
     font = compile_face(family, art, fmt == "otf", p)
+    add_metadata(font,p)
     if fmt=="patch":
         source=TTFont(BytesIO(job["original"]),fontNumber=job["index"])
-        if "glyf" not in source or any(k in source for k in ("fvar","COLR","CFF ","SVG ","CBDT","sbix")):
-            raise ValueError("Requires a monochrome static TrueType face")
+        if not ("glyf" in source or "CFF " in source) or any(k in source for k in ("fvar","COLR","CFF2","SVG ","CBDT","sbix")):
+            raise ValueError("Requires static monochrome TTF / CFF")
         cmap=source.getBestCmap()
         scale=source["head"].unitsPerEm/1000
         if not job["chars"]:
@@ -518,12 +692,24 @@ def studio(job):
         for c in sorted(set(job["chars"])):
             name=cmap[ord(c)]
             g=p["glyphs"][c]
-            target=TTGlyphPen(None)
-            pen=Cu2QuPen(target,max_err=0.5,reverse_direction=True)
-            parse_path(transformed(g),TransformPen(pen,(scale,0,0,-scale,0,0)))
-            source["glyf"][name]=target.glyph()
             advance=g["left"]+g["right"]+g["bounds"][2]*g["height"]/g["bounds"][3]
+            transform=(scale,0,0,-scale,0,0)
+            if "CFF " in source:
+                top=source["CFF "].cff.topDictIndex[0]
+                if hasattr(top,"FDArray"):
+                    raise ValueError("CID CFF")
+                private=top.Private
+                target=T2CharStringPen(round(advance*scale)-private.nominalWidthX,None)
+                pen=Qu2CuPen(target,max_err=0.5,all_cubic=True)
+                parse_path(transformed(g),TransformPen(pen,transform))
+                top.CharStrings[name]=target.getCharString(private=private,globalSubrs=top.GlobalSubrs)
+            else:
+                target=TTGlyphPen(None)
+                pen=Cu2QuPen(target,max_err=0.5,reverse_direction=True)
+                parse_path(transformed(g),TransformPen(pen,transform))
+                source["glyf"][name]=target.glyph()
             source["hmtx"][name]=(round(advance*scale),round(g["left"]*scale))
+        add_metadata(source,p)
         for tag in ("DSIG","hdmx","LTSH","VDMX"):
             if tag in source:
                 del source[tag]
@@ -538,7 +724,9 @@ def studio(job):
         other=job["master"]
         second={ord(c):(*g["bounds"],[g["path"]]) for c,g in other["glyphs"].items()}
         font=variable_font(font,compile_face(family,second,False,other),
-                           job["weight"] if fmt=="instance" else None)
+                           job["weight"] if fmt=="instance" else None,job.get("width"))
+    if fmt in ("layers","svg"):
+        layered(font,p,fmt=="svg")
     if fmt=="color":
         color_font(font,p.get("colors",{}))
     font.flavor = fmt if fmt in ("woff", "woff2") else None
@@ -547,6 +735,8 @@ def studio(job):
     with TTFont(BytesIO(buf.getvalue())) as check:
         if set(check.getBestCmap()) != set(art) | {32}:
             raise ValueError("Unicode round trip failed")
+    if fmt=="audit":
+        return bakery(buf.getvalue())
     if fmt=="install":
         return install_user(buf.getvalue())
     if fmt not in ("sfd","hint"):

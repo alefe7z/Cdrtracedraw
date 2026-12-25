@@ -35,7 +35,22 @@ pub(super) fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
         io::Write,
         process::{Command, Stdio},
     };
-    let mut cmd = Command::new(if cfg!(windows) { "python" } else { "python3" });
+    let python = std::env::var_os("CD_DRAW_PYTHON")
+        .map(std::path::PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| {
+            if cfg!(windows) {
+                "python".into()
+            } else {
+                "python3".into()
+            }
+        });
+    let mut cmd = Command::new(python);
+    let script = if opts.get("studio").is_some() {
+        include_str!("../../../../../scripts/typography/build_family.py")
+    } else {
+        include_str!("../../../../../scripts/typography/font_io.py")
+    };
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -45,11 +60,7 @@ pub(super) fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
         .args([
             "-I",
             "-c",
-            if opts.get("studio").is_some() {
-                include_str!("../../../../../scripts/typography/build_family.py")
-            } else {
-                include_str!("../../../../../scripts/typography/font_io.py")
-            },
+            "import sys; b=sys.stdin.buffer; n=int(b.readline()); exec(compile(b.read(n),'<CD Draw>', 'exec'))",
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -57,7 +68,10 @@ pub(super) fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
         .spawn()
         .map_err(|e| e.to_string())?;
     let mut stdin = child.stdin.take().ok_or("stdin")?;
-    let sent = writeln!(stdin, "{opts}").and_then(|_| stdin.write_all(data));
+    let sent = writeln!(stdin, "{}", script.len())
+        .and_then(|_| stdin.write_all(script.as_bytes()))
+        .and_then(|_| writeln!(stdin, "{opts}"))
+        .and_then(|_| stdin.write_all(data));
     drop(stdin);
     let output = child.wait_with_output().map_err(|e| e.to_string())?;
     if !output.status.success() {
@@ -116,6 +130,7 @@ fn load(w: &mut Hub, data: Arc<Vec<u8>>, index: u32) {
 }
 fn save(app: &mut App, data: Vec<u8>) {
     let ext = match data.get(..4) {
+        _ if data.first() == Some(&b'{') => "json",
         Some(b"Spli") => "sfd",
         Some(b"wOFF") => "woff",
         Some(b"wOF2") => "woff2",

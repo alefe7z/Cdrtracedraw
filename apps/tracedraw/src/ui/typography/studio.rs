@@ -1,4 +1,5 @@
 //! Independent font drafts. Geometry is copied, never linked to mutable document IDs.
+mod board;
 use super::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -20,6 +21,18 @@ struct Version(
 );
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Project {
+    #[serde(default)]
+    layers: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    copyright: String,
+    #[serde(default)]
+    vendor: String,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    license_url: String,
     family: String,
     author: String,
     license: String,
@@ -40,6 +53,12 @@ struct Project {
 impl Default for Project {
     fn default() -> Self {
         Self {
+            layers: String::new(),
+            description: String::new(),
+            copyright: String::new(),
+            vendor: String::new(),
+            url: String::new(),
+            license_url: String::new(),
             family: "CD Studio".into(),
             author: String::new(),
             license: String::new(),
@@ -181,7 +200,14 @@ struct State {
     weight: i32,
     thumbs: BTreeMap<char, (Arc<str>, TextureHandle)>,
     error: bool,
-    preview: Option<(Arc<str>, TextureHandle)>,
+    width: i32,
+    dual: bool,
+    nodes: bool,
+    paragraph: String,
+    pair: String,
+    photo: bool,
+    favorites: std::collections::BTreeSet<String>,
+    filter: String,
 }
 fn field(ui: &mut egui::Ui, k: &str, v: &mut String) {
     ui.label(tr(k));
@@ -224,12 +250,14 @@ fn grid(
     cache: &mut BTreeMap<char, (Arc<str>, TextureHandle)>,
 ) {
     let keys: Vec<_> = p.glyphs.keys().copied().collect();
+    let side = ui.available_width() < 320.;
+    let cols = if side { 4 } else { 10 };
     egui::ScrollArea::vertical()
         .id_salt("studio-grid")
-        .max_height(132.)
-        .show_rows(ui, 66., keys.len().div_ceil(10), |ui, range| {
+        .max_height(if side { 460. } else { 132. })
+        .show_rows(ui, 66., keys.len().div_ceil(cols), |ui, range| {
             let mut visible = Vec::new();
-            for row in keys.chunks(10).skip(range.start).take(range.len()) {
+            for row in keys.chunks(cols).skip(range.start).take(range.len()) {
                 ui.horizontal(|ui| {
                     for &c in row {
                         let Some(g) = p.glyphs.get(&c) else { continue };
@@ -278,6 +306,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         .data_mut(|d| d.remove_temp::<State>(id))
         .unwrap_or_default();
     s.weight = s.weight.clamp(400, 900);
+    s.width = s.width.clamp(75, 100);
     let mut before = s.project.clone();
     if let Some(result) = ctx.data_mut(|d| d.remove_temp::<Option<Project>>(id.with("open"))) {
         if let Some(p) = result {
@@ -383,9 +412,9 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 let axes:BTreeMap<_,_>=w.sample.axes.iter().map(|(tag,_,_,_,v)|(tag.to_string(),*v)).collect();
                 files::start(w,&ctx,w.src.bytes.clone(),serde_json::json!({"studio":true,"source":"sfnt","index":w.src.index,"axes":axes,"chars":s.letters}),false);
             }
-            if ui.button(tr("fs.other")).clicked(){
+            ui.checkbox(&mut s.photo,tr("lab.photo")); if ui.button(tr("fs.other")).clicked(){
                 let context=ctx.clone();
-                crate::files::Dialog::new().add_filter("Source",&["sfd","ufoz","glyphs","png"]).pick_file(app,move|_,path|{
+                crate::files::Dialog::new().add_filter("Source",&["sfd","ufoz","glyphs","png","jpg","jpeg"]).pick_file(app,move|_,path|{
                     let fmt=path.extension().and_then(|x|x.to_str()).unwrap_or_default().to_ascii_lowercase();
                     let data=std::fs::metadata(&path).ok().filter(|m|m.len()<=LIMIT as u64).and_then(|_|crate::files::read(&path).ok());
                     context.data_mut(|d|d.insert_temp(id.with("source"),(fmt,data)));
@@ -393,7 +422,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 });
             }
             if let Some((fmt,data))=ctx.data_mut(|d|d.remove_temp::<(String,Option<Vec<u8>>)>(id.with("source"))){
-                if let Some(raw)=data{
+                if let Some(raw)=data{let fmt=if matches!(fmt.as_str(),"jpg"|"jpeg") || (fmt=="png"&&s.photo){"photo".to_owned()}else{fmt};
                     files::start(w,&ctx,Arc::new(raw),serde_json::json!({"studio":true,"source":fmt,"chars":s.letters}),false);
                 }else{s.error=true}
             }
@@ -401,10 +430,12 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             if let Some(master)=&s.master{
                 ui.label(format!("900 · {} ({})",master.family,master.glyphs.len()));
                 ui.add(egui::Slider::new(&mut s.weight,400..=900).text("wght"));
+                ui.checkbox(&mut s.dual,"wdth");
+                if s.dual{ui.add(egui::Slider::new(&mut s.width,75..=100).text("wdth"));}
             }
         });
         ui.horizontal_wrapped(|ui|{
-            for action in ["spacing","kern","accents","repair","bold","light","italic","condensed"]{
+            for action in ["spacing","kern","pairs","accents","marks","repair","bold","light","italic","condensed"]{
                 if ui.add_enabled(!p.glyphs.is_empty()&&w.files.job.is_none(),egui::Button::new(tr(&format!("fs.auto_{action}")))).clicked(){
                     let job=serde_json::json!({"project":p,"format":"ttf","action":action,"chars":s.letters});
                     if let Ok(bytes)=serde_json::to_vec(&job){
@@ -425,92 +456,142 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             });
         }
     });
-    grid(ui, p, &mut s.letters, &mut s.thumbs);
-    if let Some(c) = s
-        .letters
-        .parse::<char>()
-        .ok()
-        .filter(|c| p.glyphs.contains_key(c))
-    {
-        if let Some(g) = p.glyphs.get_mut(&c) {
-            ui.horizontal_wrapped(|ui| {
-                for (k, v, min) in [
-                    ("fs.height", &mut g.height, 1),
-                    ("fs.base", &mut g.baseline, -2000),
-                    ("fs.left", &mut g.left, -2000),
-                    ("fs.right", &mut g.right, -2000),
-                ] {
-                    ui.label(tr(k));
-                    ui.add(egui::DragValue::new(v).range(min..=if min == 1 { 4000 } else { 2000 }));
-                }
+    let wide = ui.available_width() >= 920.;
+    ui.horizontal_top(|ui| {
+        if wide {
+            ui.vertical(|ui| {
+                ui.set_width(254.);
+                ui.strong(tr("lab.glyphs"));
+                grid(ui, p, &mut s.letters, &mut s.thumbs);
             });
-            if let Ok(path) = BezPath::from_svg(&g.path) {
-                let mut proof = Proof {
-                    path,
-                    width: 1.,
-                    details: vec![],
-                    missing: String::new(),
-                    empty: 0,
-                    metrics: String::new(),
-                    tables: String::new(),
-                };
-                if s.preview.as_ref().is_none_or(|(key, _)| key != &g.path) {
-                    proof.path = Affine::scale_non_uniform(1., -1.) * proof.path;
-                    s.preview = proof.texture(&ctx).map(|tex| (g.path.clone(), tex));
-                    proof.path = Affine::scale_non_uniform(1., -1.) * proof.path;
-                }
-                if let Some((_, tex)) = &s.preview {
-                    let r = ui.image((tex.id(), egui::vec2(455., 101.5))).rect;
-                    let [_, _, width, height] = g.bounds;
-                    let k = (1240. / width).min(232. / height) * 0.35 * height / g.height as f64;
-                    for y in [0, 500, 700, -200] {
-                        let pos = r.center().y
-                            + ((g.baseline as f64 + g.height as f64 / 2. - y as f64) * k) as f32;
-                        if pos >= r.top() && pos <= r.bottom() {
-                            ui.painter().line_segment(
-                                [egui::pos2(r.left(), pos), egui::pos2(r.right(), pos)],
-                                egui::Stroke::new(1., egui::Color32::from_rgb(48, 132, 214)),
-                            );
-                            ui.painter().text(
-                                egui::pos2(r.left() + 4., pos),
-                                egui::Align2::LEFT_CENTER,
-                                y.to_string(),
-                                egui::FontId::monospace(10.),
-                                egui::Color32::DARK_GRAY,
+            ui.separator();
+        }
+        ui.vertical(|ui| {
+            ui.set_width(650.);
+            if !wide {
+                grid(ui, p, &mut s.letters, &mut s.thumbs);
+            }
+            ui.horizontal(|ui| {
+                ui.strong(tr("lab.board"));
+                ui.checkbox(&mut s.nodes, tr("lab.nodes"));
+            });
+            if let Some(c) = s
+                .letters
+                .parse::<char>()
+                .ok()
+                .filter(|c| p.glyphs.contains_key(c))
+            {
+                if let Some(g) = p.glyphs.get_mut(&c) {
+                    ui.horizontal_wrapped(|ui| {
+                        for (k, v, min) in [
+                            ("fs.height", &mut g.height, 1),
+                            ("fs.base", &mut g.baseline, -2000),
+                            ("fs.left", &mut g.left, -2000),
+                            ("fs.right", &mut g.right, -2000),
+                        ] {
+                            ui.label(tr(k));
+                            ui.add(
+                                egui::DragValue::new(v)
+                                    .range(min..=if min == 1 { 4000 } else { 2000 }),
                             );
                         }
+                    });
+                    if let Ok(path) = BezPath::from_svg(&g.path) {
+                        let proof = Proof {
+                            path,
+                            width: 1.,
+                            details: vec![],
+                            missing: String::new(),
+                            empty: 0,
+                            metrics: String::new(),
+                            tables: String::new(),
+                        };
+                        board::edit(ui, c, g, s.nodes);
+                        ui.horizontal(|ui| {
+                            if ui.button(tr("fs.edit")).clicked() {
+                                proof.insert(app, &c.to_string());
+                            }
+                            let mut rgb = p
+                                .colors
+                                .get(&c)
+                                .and_then(|v| u32::from_str_radix(v, 16).ok())
+                                .map(|n| [(n >> 16) as u8, (n >> 8) as u8, n as u8])
+                                .unwrap_or([0, 110, 202]);
+                            if ui.color_edit_button_srgb(&mut rgb).changed()
+                                || ui.button("+ COLR").clicked()
+                            {
+                                let [r, g, b] = rgb;
+                                p.colors.insert(c, format!("{r:02x}{g:02x}{b:02x}"));
+                            }
+                            if ui.button("− COLR").clicked() {
+                                p.colors.remove(&c);
+                            }
+                            if ui.button(tr("fs.remove")).clicked() {
+                                p.colors.remove(&c);
+                                p.glyphs.remove(&c);
+                            }
+                        });
                     }
                 }
-                ui.horizontal(|ui| {
-                    if ui.button(tr("fs.edit")).clicked() {
-                        proof.insert(app, &c.to_string());
-                    }
-                    let mut rgb = p
-                        .colors
-                        .get(&c)
-                        .and_then(|v| u32::from_str_radix(v, 16).ok())
-                        .map(|n| [(n >> 16) as u8, (n >> 8) as u8, n as u8])
-                        .unwrap_or([0, 110, 202]);
-                    if ui.color_edit_button_srgb(&mut rgb).changed()
-                        || ui.button("+ COLR").clicked()
-                    {
-                        let [r, g, b] = rgb;
-                        p.colors.insert(c, format!("{r:02x}{g:02x}{b:02x}"));
-                    }
-                    if ui.button("− COLR").clicked() {
-                        p.colors.remove(&c);
-                    }
-                    if ui.button(tr("fs.remove")).clicked() {
-                        p.colors.remove(&c);
-                        p.glyphs.remove(&c);
-                    }
-                });
             }
-        }
-    }
-    ui.horizontal(|ui| {
-        field(ui, "fs.kern", &mut p.kern);
-        field(ui, "fs.liga", &mut p.liga);
+            ui.horizontal(|ui| {
+                field(ui, "fs.kern", &mut p.kern);
+                field(ui, "fs.liga", &mut p.liga);
+            });
+            ui.collapsing(tr("lab.proof"), |ui| {
+                board::proof(ui, p, &mut s.paragraph, &mut s.pair)
+            });
+            ui.collapsing(tr("lab.palette"), |ui| {
+                ui.label(tr("lab.layers"));
+                ui.text_edit_multiline(&mut p.layers);
+            });
+        });
+    });
+    ui.collapsing(tr("lab.metadata"), |ui| {
+        ui.horizontal_wrapped(|ui| {
+            field(ui, "lab.desc", &mut p.description);
+            field(ui, "lab.vendor", &mut p.vendor);
+            field(ui, "lab.copyright", &mut p.copyright);
+            field(ui, "lab.url", &mut p.url);
+            field(ui, "lab.license", &mut p.license_url);
+        });
+    });
+    ui.collapsing(tr("lab.fonts"), |ui| {
+        field(ui, "type.search", &mut s.filter);
+        let mut families = tracedraw_text::fonts().families();
+        families.push(FALLBACK.into());
+        families.sort();
+        families.dedup();
+        families.sort_by_key(|k| !s.favorites.contains(k));
+        let q = s.filter.to_lowercase();
+        egui::ScrollArea::vertical()
+            .id_salt("font-list")
+            .max_height(130.)
+            .show(ui, |ui| {
+                for name in families
+                    .into_iter()
+                    .filter(|n| n.to_lowercase().contains(&q))
+                {
+                    ui.horizontal(|ui| {
+                        let mut star = s.favorites.contains(&name);
+                        if ui.checkbox(&mut star, tr("lab.favorite")).changed() {
+                            if star {
+                                s.favorites.insert(name.clone());
+                            } else {
+                                s.favorites.remove(&name);
+                            }
+                        }
+                        if ui.selectable_label(w.src.name == name, &name).clicked() {
+                            if let Some(src) = Source::load(&name) {
+                                w.sample.axes = src.axes();
+                                w.src = Arc::new(src);
+                                w.cache = None;
+                                w.files = Default::default();
+                            }
+                        }
+                    });
+                }
+            });
     });
     ui.collapsing(tr("fs.features"), |ui| {
         ui.horizontal_wrapped(|ui| {
@@ -646,7 +727,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     ui.separator();
     ui.horizontal_wrapped(|ui| {
         let formats = [
-            "ttf", "otf", "woff", "woff2", "sfd", "hint", "color", "variable", "instance",
+            "ttf", "otf", "woff", "woff2", "sfd", "hint", "color", "variable", "instance","layers","svg","audit",
         ];
         for (i, k) in [
             "TTF",
@@ -657,7 +738,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             "TTF AutoHint",
             "TTF COLR",
             "TTF Variable",
-            "TTF wght",
+            "TTF wght / wdth","COLR +","SVG","FontBakery JSON",
         ]
         .iter()
         .enumerate()
@@ -669,7 +750,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 .add_enabled(
                     !p.glyphs.is_empty()
                         && w.files.job.is_none()
-                        && (preview || s.format < 7 || s.master.is_some()),
+                        && (preview || !matches!(s.format,7|8) || s.master.is_some()),
                     egui::Button::new(tr(if preview { "fs.preview" } else { "type.export" })),
                 )
                 .clicked()
@@ -685,7 +766,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                     None
                 };
                 let job =
-                    serde_json::json!({"project":p,"format":fmt,"master":master,"weight":s.weight});
+                    serde_json::json!({"project":p,"format":fmt,"master":master,"weight":s.weight,"width":s.dual.then_some(s.width)});
                 if let Ok(bytes) = serde_json::to_vec(&job) {
                     if preview {
                         w.sample.text = p.glyphs.keys().take(256).collect();
