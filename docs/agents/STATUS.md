@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `e16523f16 Update the agents' status file`
-- Commits on the branch: 3653
+- Last commit before this one: `0d600a107 Add a typography hub with OpenType proofs, variable instances, font I/O and pinned source references`
+- Commits on the branch: 3654
 
 ## Last 20 commits
 
+- `0d600a107` 2026-12-25 03:41 Alefe Miranda Silveira: Add a typography hub with OpenType proofs, variable instances, font I/O and pinned source references
 - `a4cacd2e4` 2026-12-23 19:10 Alefe Miranda Silveira: Add seven non-destructive mechanical constructions with preview and handoff
 - `a002edad1` 2026-12-23 18:53 Alefe Miranda Silveira: Document Studio extensions, screenshots, coverage and menu regression trace
 - `5270853f3` 2026-12-23 18:40 Alefe Miranda Silveira: Size Studio windows for available height and retain scrolling
@@ -21,39 +22,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `eea34d865` 2026-12-23 09:14 Alefe Miranda Silveira: Bake 2D rigid body simulations and export MP4 and WebM through FFmpeg
 - `d89ca11eb` 2026-12-23 08:42 Alefe Miranda Silveira: Record animation workspace screenshots and verification
 - `8b09094a5` 2026-12-23 08:42 Alefe Miranda Silveira: Dock the animation timeline, inspector and interactive easing graph
-- `272fca8e0` 2026-12-23 07:58 Alefe Miranda Silveira: Document animation research, captures and test results
 
 ## Files changed in the last 10 commits
 
+- `apps/tracedraw/src/help_shots.rs` (4)
+- `apps/tracedraw/lang/pt-BR.toml` (4)
+- `apps/tracedraw/lang/en.toml` (4)
 - `docs/agents/handoffs/README.md` (3)
 - `docs/agents/CONTEXT.md` (3)
-- `apps/tracedraw/src/help_shots.rs` (3)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
+- `apps/tracedraw/src/ui/mod.rs` (3)
+- `apps/tracedraw/src/ui/menus.rs` (3)
 - `apps/tracedraw/src/ui/vector_screen.rs` (2)
 - `apps/tracedraw/src/ui/vector_repeat.rs` (2)
 - `apps/tracedraw/src/ui/vector_inspect.rs` (2)
-- `apps/tracedraw/src/ui/mod.rs` (2)
-- `apps/tracedraw/src/ui/menus.rs` (2)
-- `docs/agents/handoffs/braco.tdraw` (1)
-- `docs/agents/handoffs/braco.gif` (1)
-- `docs/agents/handoffs/arm.png` (1)
-- `docs/agents/handoffs/2026-12-23-vectorcraft.md` (1)
-- `docs/agents/handoffs/2026-12-23-vectorcraft-screen.png` (1)
-- `docs/agents/handoffs/2026-12-23-vectorcraft-repeat.png` (1)
-- `docs/agents/handoffs/2026-12-23-vectorcraft-inspect.png` (1)
-- `docs/agents/handoffs/2026-12-23-mechanical.png` (1)
-- `docs/agents/handoffs/2026-12-23-mechanical.md` (1)
-- `docs/agents/handoffs/2026-12-23-arm.md` (1)
-- `apps/tracedraw/src/ui/vector_repeat/repeater_scatter.rs` (1)
-- `apps/tracedraw/src/ui/vector_repeat/repeater_radial.rs` (1)
-- `apps/tracedraw/src/ui/vector_repeat/repeater_path.rs` (1)
-- `apps/tracedraw/src/ui/motion/physics.rs` (1)
-- `apps/tracedraw/src/ui/motion/arm.rs` (1)
-- `apps/tracedraw/src/ui/motion.rs` (1)
-- `apps/tracedraw/src/ui/mechanical.rs` (1)
-- `LICENSE-VectorCraft` (1)
-- `ATTRIBUTION.md` (1)
+- `ATTRIBUTION.md` (2)
+- `scripts/typography/test_font_io.py` (1)
+- `scripts/typography/test_build_family.py` (1)
+- `scripts/typography/requirements.txt` (1)
+- `scripts/typography/font_io.py` (1)
+- `scripts/typography/check_proof.py` (1)
+- `scripts/typography/build_family.py` (1)
+- `scripts/typography/README.md` (1)
+- `references/typography/ttf-parser` (1)
+- `references/typography/rustybuzz` (1)
+- `references/typography/notices/ttf-parser.txt` (1)
+- `references/typography/notices/skrifa.txt` (1)
+- `references/typography/notices/rustybuzz.txt` (1)
+- `references/typography/harfbuzz` (1)
+- `references/typography/freetype` (1)
+- `references/typography/fonttools` (1)
+- `references/typography/fontra` (1)
+- `references/typography/fontforge` (1)
+- `references/typography/fontbakery` (1)
+- `references/typography/fontations` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -63,42 +64,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    A  .gitmodules
-    M  ATTRIBUTION.md
-    M  Cargo.lock
-    M  apps/tracedraw/Cargo.toml
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/help_shots.rs
-    M  apps/tracedraw/src/ui/control_commands.txt
-    M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/mod.rs
-    A  apps/tracedraw/src/ui/typography.rs
-    A  apps/tracedraw/src/ui/typography/files.rs
-     M docs/agents/CONTEXT.md
-     M docs/agents/handoffs/README.md
-    A  references/typography/Glyphr-Studio-2
-    A  references/typography/README.md
-    A  references/typography/babelfont
-    A  references/typography/font-manager
-    A  references/typography/fontations
-    A  references/typography/fontbakery
-    A  references/typography/fontforge
-    A  references/typography/fontra
-    A  references/typography/fonttools
-    A  references/typography/freetype
-    A  references/typography/harfbuzz
-    A  references/typography/notices/rustybuzz.txt
-    A  references/typography/notices/skrifa.txt
-    A  references/typography/notices/ttf-parser.txt
-    A  references/typography/rustybuzz
-    A  references/typography/ttf-parser
-    A  scripts/typography/README.md
-    A  scripts/typography/build_family.py
-    A  scripts/typography/check_proof.py
-    A  scripts/typography/font_io.py
-    A  scripts/typography/requirements.txt
-    A  scripts/typography/test_build_family.py
-    A  scripts/typography/test_font_io.py
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-25-typography-audit.png
+    A  docs/agents/handoffs/2026-12-25-typography-files.png
+    A  docs/agents/handoffs/2026-12-25-typography-glyphs.png
+    A  docs/agents/handoffs/2026-12-25-typography-hub.png
+    A  docs/agents/handoffs/2026-12-25-typography.md
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
-    ?? docs/agents/handoffs/2026-12-25-typography.md

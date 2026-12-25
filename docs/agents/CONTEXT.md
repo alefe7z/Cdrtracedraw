@@ -434,3 +434,4 @@ Codex codex/animation-rig – timing, fixed pivots and PNG interchange. See hand
 Codex codex/animation-rig – two-link IK and FK plus moving hinge tested, see handoffs/2026-12-23-arm.md
 Codex codex/vectorcraft-extension – retícula, repetição e inspeção de curva. Ver handoffs/2026-12-23-vectorcraft.md.
 Codex codex/vectorcraft-extension – sete construções mecânicas. Ver handoffs/2026-12-23-mechanical.md.
+Codex codex/typography-hub · Hub de tipografia e arquivos. Ver handoffs/2026-12-25-typography.md.

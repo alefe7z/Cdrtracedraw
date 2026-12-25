@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-25 · [Hub de tipografia e arquivos](2026-12-25-typography.md) · codex/typography-hub
 - 2026-12-23 · [Construção mecânica](2026-12-23-mechanical.md) · codex/vectorcraft-extension
 - 2026-12-23 · [Extensões VectorCraft](2026-12-23-vectorcraft.md) · codex/vectorcraft-extension
 - 2026-12-23 · [Braço IK/FK e articulação móvel](2026-12-23-arm.md) · codex/animation-rig
