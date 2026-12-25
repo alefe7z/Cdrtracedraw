@@ -201,7 +201,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
-- 2026-12-25 Claude: [Codex's Typography Hub integrated](handoffs/2026-12-25-integracao-tipografia.md); hub buttons use `ibutton`, its texts are in all languages.
+- 2026-12-25 Claude: [Codex's Typography Hub integrated](handoffs/2026-12-25-integracao-tipografia.md); hub buttons use `ibutton`, its texts are in all languages; full suite 5486 ok.
 - 2026-12-25 Claude: [Ten items](handoffs/2026-12-25-dez-itens.md): `.cdr` keeps more, batch conversion, version history, compare, trapping, cloth screens, approval sheet, quote, font finder, menu translations.
 - 2026-12-25 Claude: [Tiled copies, six path effects and the commands Inkscape had and we had not](handoffs/2026-12-25-ladrilhos-e-comandos.md) (`clone_tiler.rs`, `more_cmds.rs`); full suite 5464 ok.
 - 2026-12-23 Claude: [TraceDraw fixes for 0.64.0 merged](handoffs/2026-12-23-fusao-upstream-0640.md) up to `404b631eb`, no conflicts; full suite 5450 ok.

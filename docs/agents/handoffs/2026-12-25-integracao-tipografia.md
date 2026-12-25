@@ -23,7 +23,7 @@
 
 ## 4. Verificação e Evidências
 
-@@TESTS@@
+- Suíte completa do programa no código integrado com o Hub (`672c1a02a`): 5486 passaram, 0 falharam, 99 ignorados.
 - `scripts/linux/offline_check.sh`: só soquetes Unix locais.
 - Testes Python do Hub em ambiente isolado: 31 executados, 2 pulados, nenhuma falha.
 - Hub visto na tela em pt-BR.
