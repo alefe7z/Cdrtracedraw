@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `05da32c29 Add glyph workspace, advanced OpenType exports, offline runtime and Windows tests`
-- Commits on the branch: 3661
+- Last commit before this one: `9edaf3329 Force UTF-8 for FontBakery progress output on Windows`
+- Commits on the branch: 3662
 
 ## Last 20 commits
 
+- `9edaf3329` 2026-12-25 07:55 Alefe Miranda Silveira: Force UTF-8 for FontBakery progress output on Windows
 - `05da32c29` 2026-12-25 07:54 Alefe Miranda Silveira: Add glyph workspace, advanced OpenType exports, offline runtime and Windows tests
 - `12747cf60` 2026-12-25 07:37 Alefe Miranda Silveira: Expand Font Studio with glyph editing, font exchange, variable masters and OpenType controls
 - `8789dfba3` 2026-12-25 06:56 Alefe Miranda Silveira: Build editable font projects from selected artwork, export via FontTools and FontForge, and guard WOFF2 decoding
@@ -21,25 +22,22 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `c95e8d66c` 2026-12-23 13:02 Alefe Miranda Silveira: Document arm controls and provide an editable example, GIF and screenshot
 - `89547cb54` 2026-12-23 13:02 Alefe Miranda Silveira: Key a two-link arm with inverse or forward kinematics and hinge moving bodies
 - `61843a499` 2026-12-23 12:39 Alefe Miranda Silveira: Document motion integrations and verified interoperability
-- `0256ec928` 2026-12-23 12:39 Alefe Miranda Silveira: Add motion easing, reflected playback, fixed pivots and PNG interchange adapters
 
 ## Files changed in the last 10 commits
 
-- `apps/tracedraw/lang/pt-BR.toml` (5)
-- `apps/tracedraw/lang/en.toml` (5)
-- `scripts/typography/build_family.py` (4)
+- `scripts/typography/build_family.py` (5)
 - `scripts/typography/README.md` (4)
-- `docs/agents/handoffs/README.md` (4)
-- `docs/agents/CONTEXT.md` (4)
 - `apps/tracedraw/src/ui/typography/files.rs` (4)
 - `apps/tracedraw/src/ui/typography.rs` (4)
+- `apps/tracedraw/lang/pt-BR.toml` (4)
+- `apps/tracedraw/lang/en.toml` (4)
+- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (3)
 - `apps/tracedraw/src/ui/typography/studio.rs` (3)
-- `apps/tracedraw/src/help_shots.rs` (3)
 - `scripts/typography/requirements.txt` (2)
 - `scripts/typography/requirements-studio.txt` (2)
 - `scripts/typography/font_io.py` (2)
-- `apps/tracedraw/src/ui/mod.rs` (2)
-- `apps/tracedraw/src/ui/menus.rs` (2)
+- `apps/tracedraw/src/help_shots.rs` (2)
 - `scripts/typography/test_workshop.py` (1)
 - `scripts/typography/test_studio.py` (1)
 - `scripts/typography/test_lab.py` (1)
@@ -55,6 +53,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `references/typography/notices/ttf-parser.txt` (1)
 - `references/typography/notices/skrifa.txt` (1)
 - `references/typography/notices/rustybuzz.txt` (1)
+- `references/typography/harfbuzz` (1)
+- `references/typography/freetype` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -64,10 +64,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-     M docs/agents/CONTEXT.md
-     M docs/agents/handoffs/README.md
-    M  scripts/typography/build_family.py
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-25-font-audit.json
+    A  docs/agents/handoffs/2026-12-25-font-lab.md
+    A  docs/agents/handoffs/2026-12-25-font-lab.png
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
-    ?? docs/agents/handoffs/2026-12-25-font-audit.json
-    ?? docs/agents/handoffs/2026-12-25-font-lab.md
     ?? scripts/typography/__pycache__/

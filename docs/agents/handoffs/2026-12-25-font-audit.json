@@ -1,0 +1,40 @@
+{
+  "summary": {
+    "(not finished)": 0,
+    "FAIL": 6,
+    "INFO": 3,
+    "PASS": 65,
+    "SKIP": 52,
+    "WARN": 1
+  },
+  "findings": [
+    {
+      "check": "Check code page character ranges",
+      "result": "FAIL"
+    },
+    {
+      "check": "Ensure the font supports case swapping for all its glyphs.",
+      "result": "FAIL"
+    },
+    {
+      "check": "Check if each glyph has the recommended amount of contours.",
+      "result": "WARN"
+    },
+    {
+      "check": "Checking OS/2 usWinAscent & usWinDescent.",
+      "result": "FAIL"
+    },
+    {
+      "check": "Ensure font doesn't have Mac name table entries (platform=1).",
+      "result": "FAIL"
+    },
+    {
+      "check": "Ensure smart dropout control is enabled in \"prep\" table instructions.",
+      "result": "FAIL"
+    },
+    {
+      "check": "Font contains glyphs for whitespace characters?",
+      "result": "FAIL"
+    }
+  ]
+}
