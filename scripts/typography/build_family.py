@@ -223,7 +223,7 @@ def bakery(data):
         folder = Path(tmp)
         (folder / "Studio.ttf").write_bytes(data)
         result = subprocess.run(
-            [sys.executable, "-I", "-c", "from fontbakery.cli import main; main()",
+            [sys.executable, "-I", "-X", "utf8", "-c", "from fontbakery.cli import main; main()",
              "check-universal", "--skip-network", "--json", "report.json", "Studio.ttf"],
             cwd=tmp, timeout=120, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE)
