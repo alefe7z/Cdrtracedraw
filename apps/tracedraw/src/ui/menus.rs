@@ -430,6 +430,15 @@ pub const NEW_IN_THIS_VERSION: &[&str] = &[
     // Bitmaps: Edit Bitmap With another program.
     "menu.bitmaps",
     "menu.bitmaps.edit_bitmap_with",
+    // Studio and Modules: the Silk Screen sector.
+    "menu.studio_modules",
+    "menu.studio.silk_screen",
+    "menu.studio.silk_screen.marking",
+    "menu.studio.silk_screen.engraving_height",
+    "menu.studio.silk_screen.screens",
+    "menu.studio.silk_screen.registration_template",
+    "menu.studio.silk_screen.corner_marks",
+    "menu.studio.silk_screen.halftone",
 ];
 
 thread_local! {
@@ -1627,12 +1636,37 @@ fn empty_menu(_app: &mut App, ui: &mut Ui) {
     }
 }
 
-/// Studio and Modules: the Silk Screen submenu, empty until the owner
-/// says what goes in it.
-fn studio_menu(_app: &mut App, ui: &mut Ui) {
+/// Studio and Modules: the Silk Screen submenu, with the sector the
+/// owner named on 2026-12-25 (see `crate::silk_screen`).
+fn studio_menu(app: &mut App, ui: &mut Ui) {
     sub(ui, "menu.studio.silk_screen", |ui| {
-        if !invoke::active() {
-            ui.weak(tr("menu.no_commands"));
+        if item(ui, "menu.studio.silk_screen.marking", "", true) {
+            crate::silk_screen::apply_marking(app);
+        }
+        if item(ui, "menu.studio.silk_screen.engraving_height", "", true) {
+            crate::silk_screen::apply_engraving_height(app);
+        }
+        sub(ui, "menu.studio.silk_screen.screens", |ui| {
+            for size in crate::silk_screen::SCREEN_SIZES_CM {
+                let label = crate::silk_screen::screen_size_label(size);
+                if item_label(ui, &label, "", true) {
+                    crate::silk_screen::apply_screen_size(app, size);
+                }
+            }
+        });
+        if item(ui, "menu.studio.silk_screen.registration_template", "", true) {
+            crate::silk_screen::apply_registration_template(app);
+        }
+        if item(ui, "menu.studio.silk_screen.corner_marks", "", true) {
+            crate::silk_screen::apply_corner_marks(app);
+        }
+        if item(
+            ui,
+            "menu.studio.silk_screen.halftone",
+            "",
+            !app.selection.is_empty(),
+        ) {
+            crate::silk_screen::apply_halftone(app);
         }
     });
 }
@@ -2093,9 +2127,8 @@ mod tests {
         assert!(find("menu.text.grammar").is_some(), "the grammar checker");
         assert!(find("menu.text.grammatik").is_none(), "the old key is gone");
         // The commands come in menu order, as the bar shows the menus.
-        // Studio and Modules (only the empty Silk Screen submenu) and
-        // Animation have no commands yet: every other menu has some.
-        let empty = ["menu.studio_modules", "menu.animation"];
+        // Animation has no commands yet: every other menu has some.
+        let empty = ["menu.animation"];
         let first = |menu: &str| {
             entries
                 .iter()
@@ -2137,6 +2170,35 @@ mod tests {
         run_frame(&ctx, |ui| super::studio_menu(&mut app, ui));
         let keys: Vec<String> = super::ROWS.with(|r| r.borrow().iter().map(|(k, _)| k.clone()).collect());
         assert_eq!(keys, ["menu.studio.silk_screen"]);
+        // The sector the owner named on 2026-12-25: six commands under
+        // the Silk Screen submenu, the screen sizes among them.
+        let mut entries = Vec::new();
+        run_frame(&ctx, |ui| entries = commands(&mut app, ui.ctx()));
+        let find = |key: &str| entries.iter().find(|e| e.key == key);
+        for key in [
+            "menu.studio.silk_screen.marking",
+            "menu.studio.silk_screen.engraving_height",
+            "menu.studio.silk_screen.registration_template",
+            "menu.studio.silk_screen.corner_marks",
+            "menu.studio.silk_screen.halftone",
+        ] {
+            let e = find(key).unwrap_or_else(|| panic!("{key} is no command"));
+            assert_eq!(
+                e.path,
+                ["menu.studio_modules", "menu.studio.silk_screen"],
+                "{key} sits under Silk Screen"
+            );
+        }
+        let size = find("30 x 40 cm").expect("the 30 x 40 screen size");
+        assert_eq!(
+            size.path,
+            [
+                "menu.studio_modules",
+                "menu.studio.silk_screen",
+                "menu.studio.silk_screen.screens"
+            ],
+            "screen sizes sit in their own submenu"
+        );
     }
 
     fn run_frame(ctx: &Context, f: impl FnOnce(&mut Ui)) {

@@ -117,6 +117,7 @@ mod shape_gen_warp;
 mod fill_tool;
 mod pattern_fill_tool;
 mod sprayer_presets;
+mod silk_screen;
 mod fit_live;
 mod fit_path;
 mod palette_gen;
