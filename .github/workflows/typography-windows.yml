@@ -23,3 +23,5 @@ jobs:
         run: python scripts/typography/runtime.py --package wheels --setup runtime
       - name: Check font generation and simulated registry operations
         run: .\runtime\Scripts\python.exe -m unittest discover -s scripts/typography -v
+      - name: Verify HKCU registration and private GDI load on disposable runner
+        run: .\runtime\Scripts\python.exe scripts/typography/windows_smoke.py

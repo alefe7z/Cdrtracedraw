@@ -44,6 +44,10 @@ def compile_face(family, art, cff, project=None):
     project = project or {}
     fb = FontBuilder(1000, isTTF=not cff)
     cmap = {32: "space", **{cp: f"u{cp:05X}" for cp in sorted(art)}}
+    if project:
+        cmap[160]="uni00A0"
+        if "\u200d" in project.get("liga",""):
+            cmap[8205]="uni200D"
     order = [".notdef", *cmap.values()]
     fb.setupGlyphOrder(order)
     fb.setupCharacterMap(cmap)
@@ -52,8 +56,8 @@ def compile_face(family, art, cff, project=None):
         if cp is None:
             width, transform = 600, (1, 0, 0, 1, 0, 0)
             paths = ["M50 0V700H550V0ZM100 50H500V650H100Z"]
-        elif cp == 32:
-            width, transform, paths = 300, (1, 0, 0, 1, 0, 0), []
+        elif cp in (32,160,8205):
+            width, transform, paths = 0 if cp==8205 else 300, (1, 0, 0, 1, 0, 0), []
         else:
             x, y, w, h, paths = art[cp]
             metrics = project.get("glyphs", {}).get(chr(cp), {})
@@ -65,7 +69,7 @@ def compile_face(family, art, cff, project=None):
             if not 0 < width <= 16000:
                 raise ValueError("ViewBox too wide")
             transform = (scale, 0, 0, -scale, left - scale*x, baseline + scale*(y+h))
-        widths[name] = (width, 0 if cp == 32 else (50 if cp is None else left))
+        widths[name] = (width, 0 if cp in (32,160,8205) else (50 if cp is None else left))
         if cff:
             target = T2CharStringPen(width, None)
             pen = Qu2CuPen(target, max_err=0.5, all_cubic=True)
@@ -90,12 +94,22 @@ def compile_face(family, art, cff, project=None):
                 usWinDescent=200, sCapHeight=700)
     fb.setupPost()
     if project:
+        from fontTools.ttLib import newTable
+        fb.font["name"].names=[n for n in fb.font["name"].names if n.platformID!=1]
+        fb.font["OS/2"].recalcCodePageRanges(fb.font)
+        if not cff:
+            from fontTools.ttLib.tables.ttProgram import Program
+            prep=newTable("prep")
+            prep.program=Program()
+            prep.program.fromAssembly(["PUSHW[ ]","511","SCANCTRL[ ]","PUSHB[ ]","4","SCANTYPE[ ]"])
+            fb.font["prep"]=prep
+            fb.font["maxp"].maxStackElements=1
         from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
         for key, number in [("author", 9), ("license", 13)]:
             if project[key]:
                 fb.font["name"].setName(project[key], number, 3, 1, 1033)
         fb.font["OS/2"].usWinAscent = max(800, max(g["height"] + g["baseline"] for g in project["glyphs"].values()))
-        fb.font["OS/2"].usWinDescent = max(200, -min(g["baseline"] for g in project["glyphs"].values()))
+        fb.font["OS/2"].usWinDescent = max(0, -min(g["baseline"] for g in project["glyphs"].values()))
         rules = []
         for item in project["kern"].split():
             pair, amount = item.split("=")
@@ -117,6 +131,7 @@ def compile_face(family, art, cff, project=None):
             base,choices=item.split("=")
             alternates.append("sub "+cmap[ord(base)]+" from "+group(choices)+";")
         liga = []
+
         for item in project["liga"].split():
             seq, dest = item.split("=")
             if not 2 <= len(seq) <= 12:
@@ -351,6 +366,18 @@ def layered(font, project, svg):
 
 
 def add_metadata(font, p):
+    limits={"OS/2.usWeightClass":(1,1000),"OS/2.usWidthClass":(1,9),
+            "OS/2.sTypoAscender":(0,32767),"OS/2.sTypoDescender":(-32768,0),
+            "OS/2.sTypoLineGap":(0,32767),"hhea.ascent":(0,32767),
+            "hhea.descent":(-32768,0),"hhea.lineGap":(0,32767),
+            "post.italicAngle":(-90,90),"post.underlinePosition":(-32768,32767),
+            "post.underlineThickness":(0,32767)}
+    for rule in p.get("tables","").split():
+        key,value=rule.split("=")
+        if key not in limits or not limits[key][0]<=int(value)<=limits[key][1]:
+            raise ValueError("Invalid table field or range: "+key)
+        tag,field=key.split(".")
+        setattr(font[tag],field,int(value))
     for field,index in (("copyright",0),("vendor",8),("description",10),("url",11),("license_url",14)):
         value=p.get(field,"").strip()
         if value:
@@ -374,11 +401,16 @@ def source_art(raw, settings):
             art[c] = g
 
     fmt = settings.get("source")
+    if fmt=="ttx":
+        with TTFont(BytesIO(raw),fontNumber=settings.get("index",0)) as face:
+            buf=BytesIO()
+            face.saveXML(buf)
+            return buf.getvalue()
     if fmt=="photo":
         return trace_photo(raw,settings.get("chars",""))
     if fmt == "sfd":
         # Only literal spline records. Never execute SFD scripts or open external references.
-        text = raw.decode("utf-8")
+        text = raw.decode("utf-8").replace("\r\n","\n")
         if not text.startswith("SplineFontDB:"):
             raise ValueError("Invalid SFD")
         upm = sum(int(re.search("^"+key+r": (\d+)", text, re.M)[1]) for key in ("Ascent","Descent"))
@@ -404,23 +436,60 @@ def source_art(raw, settings):
                             pen.curveTo(*pts)
             if active:
                 pen.closePath()
-            return outline(pen.getCommands(), width, upm)
+            return pen.getCommands()
+        records={}
         for block in text.split("StartChar:")[1:]:
-            enc = re.search(r"Encoding: -?\d+ (-?\d+)",block)
-            curves = re.search("SplineSet\n(.*?)EndSplineSet",block,re.S)
-            if enc and curves:
-                width = int(re.search(r"Width: (\d+)",block)[1])
-                add(int(enc[1]),lambda:spline(curves[1]))
+            enc=re.search(r"Encoding: -?\d+ (-?\d+) (\d+)",block)
+            width=re.search(r"^Width: (\d+)",block,re.M)
+            if enc and width:
+                records[int(enc[2])]=(int(enc[1]),int(width[1]),block)
+        def draw(index,stack,budget):
+            from fontTools.pens.svgPathPen import SVGPathPen
+            if index in stack or len(stack)>24 or index not in records:
+                raise ValueError("Invalid SFD component")
+            block=records[index][2]
+            target=SVGPathPen(None)
+            current=None
+            for line in block.splitlines():
+                if line in ("Fore","Back") or line.startswith("Layer: "):
+                    current=line
+                if current in ("Fore",None):
+                    if line=="SplineSet":
+                        current="reading"
+                        lines=[]
+                    elif line.startswith("Refer: "):
+                        fields=line.split()
+                        a,b,c,d,dx,dy=map(float,fields[4:10])
+                        budget[0]-=1
+                        if budget[0]<0:
+                            raise ValueError("Too many SFD components")
+                        path=draw(int(fields[1]),stack|{index},budget)
+                        parse_path(path,TransformPen(target,(a,-b,-c,d,dx,-dy)))
+                elif current=="reading":
+                    if line=="EndSplineSet":
+                        parse_path(spline("\n".join(lines)),target)
+                        current="Fore"
+                    else:
+                        lines.append(line)
+            return target.getCommands()
+        for idx,(cp,width,_) in records.items():
+            add(cp,lambda:outline(draw(idx,set(),[256]),width,upm))
     elif fmt in ("ufoz","glyphs"):
         if fmt == "glyphs":
             import glyphsLib
             from io import StringIO
-            ufo = glyphsLib.to_ufos(glyphsLib.load(StringIO(raw.decode("utf-8"))))[0]
+            masters=glyphsLib.to_ufos(glyphsLib.load(StringIO(raw.decode("utf-8"))))
+            index=settings.get("master_index",0)
+            if not 0<=index<len(masters):
+                raise ValueError(f"Master 1..{len(masters)}")
+            ufo=masters[index]
         else:
             import zipfile
             from ufoLib2 import Font
             with zipfile.ZipFile(BytesIO(raw)) as z:
-                if sum(x.file_size for x in z.infolist()) > 32*1024**2:
+                if any(".." in x.filename.split("/") or x.filename.startswith("/") or "\\" in x.filename or ":" in x.filename for x in z.infolist()):
+                    raise ValueError("Unsafe archive path")
+                if len(z.infolist())>20000 or sum(x.file_size for x in z.infolist()) > 32*1024**2:
                     raise ValueError("UFOZ exceeds 32 MiB")
             import tempfile
             with tempfile.TemporaryDirectory() as folder:
@@ -576,7 +645,7 @@ def update_project(p, action, text):
         raise ValueError("Unknown operation")
     return project_bytes(p)
 
-def variable_font(first, second, mix, width=None):
+def variable_font(first, second, mix, width=None, custom=None):
     from fontTools.designspaceLib import DesignSpaceDocument
     from fontTools.varLib import build as build_var
     from fontTools.varLib.instancer import instantiateVariableFont
@@ -606,6 +675,16 @@ def variable_font(first, second, mix, width=None):
                     obj.recalcBounds(narrow["glyf"])
                 advance,left=narrow["hmtx"][glyph]
                 narrow["hmtx"][glyph]=(round(advance*0.75),round(left*0.75))
+            if custom:
+                narrow=custom[pos]
+                if narrow.getBestCmap()!=first.getBestCmap():
+                    raise ValueError("Width master character mismatch")
+                for key in first.getGlyphOrder():
+                    a=first["glyf"][key]
+                    b=narrow["glyf"][key]
+                    if a.numberOfContours!=b.numberOfContours or (a.numberOfContours and
+                        (a.endPtsOfContours!=b.endPtsOfContours or list(a.flags)!=list(b.flags))):
+                        raise ValueError("Width topology mismatch "+key)
             doc.addSourceDescriptor(name="Narrow"+str(pos),font=narrow,location={"Weight":pos,"Width":75})
         doc.addSourceDescriptor(name=str(pos),font=font,location=location)
     vf=build_var(doc)[0]
@@ -677,29 +756,44 @@ def studio(job):
         if ord(char) <= 32 or not 1 <= g["height"] <= 4000:
             raise ValueError("Invalid character or height")
         art[ord(char)] = (*g["bounds"], [g["path"]])
-    if not art:
-        raise ValueError("Empty alphabet")
+    if fmt=="points":
+        p={**p,"hints":"","kern":"","liga":"","alternates":"","classes":"","tables":""}
+    if not art or len(art)>8192:
+        raise ValueError("1..8192 glyphs required")
     font = compile_face(family, art, fmt == "otf", p)
     add_metadata(font,p)
+    if fmt=="points":
+        import json
+        c,=job["chars"]
+        obj=font["glyf"][font.getBestCmap()[ord(c)]]
+        if len(obj.coordinates)>8192:
+            raise ValueError("8192 points")
+        return b"CDPT"+json.dumps(list(obj.coordinates)).encode()
     if fmt=="patch":
         source=TTFont(BytesIO(job["original"]),fontNumber=job["index"])
-        if not ("glyf" in source or "CFF " in source) or any(k in source for k in ("fvar","COLR","CFF2","SVG ","CBDT","sbix")):
+        if "fvar" in source:
+            from fontTools.varLib.instancer import instantiateVariableFont
+            values=job.get("axes",{})
+            limits={a.axisTag:values.get(a.axisTag,a.defaultValue) for a in source["fvar"].axes}
+            instantiateVariableFont(source,limits,inplace=True,static=True)
+        if not ("glyf" in source or "CFF " in source or "CFF2" in source) or any(k in source for k in ("fvar","COLR","SVG ","CBDT","sbix")):
             raise ValueError("Requires static monochrome TTF / CFF")
         cmap=source.getBestCmap()
         scale=source["head"].unitsPerEm/1000
-        if not job["chars"]:
+        if not job["chars"] and not p.get("tables","").strip():
             raise ValueError("Select characters to replace")
         for c in sorted(set(job["chars"])):
             name=cmap[ord(c)]
             g=p["glyphs"][c]
             advance=g["left"]+g["right"]+g["bounds"][2]*g["height"]/g["bounds"][3]
             transform=(scale,0,0,-scale,0,0)
-            if "CFF " in source:
-                top=source["CFF "].cff.topDictIndex[0]
-                if hasattr(top,"FDArray"):
-                    raise ValueError("CID CFF")
-                private=top.Private
-                target=T2CharStringPen(round(advance*scale)-private.nominalWidthX,None)
+            if "CFF " in source or "CFF2" in source:
+                cff2="CFF2" in source
+                top=source["CFF2" if cff2 else "CFF "].cff.topDictIndex[0]
+                old=top.CharStrings[name]
+                private=old.private
+                delta=None if cff2 else round(advance*scale)-private.nominalWidthX
+                target=T2CharStringPen(delta,None,CFF2=cff2)
                 pen=Qu2CuPen(target,max_err=0.5,all_cubic=True)
                 parse_path(transformed(g),TransformPen(pen,transform))
                 top.CharStrings[name]=target.getCharString(private=private,globalSubrs=top.GlobalSubrs)
@@ -720,11 +814,19 @@ def studio(job):
             if check.getBestCmap()!=cmap:
                 raise ValueError("Changed Unicode mapping")
         return output.getvalue()
+    expected=set(font.getBestCmap())
     if fmt in ("variable","instance"):
         other=job["master"]
         second={ord(c):(*g["bounds"],[g["path"]]) for c,g in other["glyphs"].items()}
+        custom={}
+        if job.get("width") is not None and job.get("narrow"):
+            for weight,master in zip((400,900),job["narrow"],strict=True):
+                if not master:
+                    raise ValueError("Pin both width masters")
+                shapes={ord(c):(*g["bounds"],[g["path"]]) for c,g in master["glyphs"].items()}
+                custom[weight]=compile_face(family,shapes,False,master)
         font=variable_font(font,compile_face(family,second,False,other),
-                           job["weight"] if fmt=="instance" else None,job.get("width"))
+                           job["weight"] if fmt=="instance" else None,job.get("width"),custom)
     if fmt in ("layers","svg"):
         layered(font,p,fmt=="svg")
     if fmt=="color":
@@ -733,7 +835,7 @@ def studio(job):
     buf = BytesIO()
     font.save(buf)
     with TTFont(BytesIO(buf.getvalue())) as check:
-        if set(check.getBestCmap()) != set(art) | {32}:
+        if set(check.getBestCmap()) != expected:
             raise ValueError("Unicode round trip failed")
     if fmt=="audit":
         return bakery(buf.getvalue())
@@ -755,7 +857,7 @@ def studio(job):
         if fmt=="hint":
             output=(Path(tmp)/"hint.ttf").read_bytes()
             with TTFont(BytesIO(output)) as hinted:
-                if set(hinted.getBestCmap())!=set(art)|{32}:
+                if set(hinted.getBestCmap())!=expected:
                     raise ValueError("Hinting changed Unicode")
             return output
         file = Path(tmp) / "face.sfd"

@@ -135,7 +135,7 @@ class Workshop(unittest.TestCase):
             self.assertTrue(r.startswith(b"CDOK"))
             dest=Path(r[4:].decode())
             self.assertTrue(dest.is_relative_to(tmp))
-            self.assertEqual(len(TTFont(dest).getBestCmap()),37)
+            self.assertEqual(len(TTFont(dest).getBestCmap()),98)
 
     def test_open_type_and_manual_grid(self):
         self.project.update(classes="AB/XY=-35",hints="A=x0,y1",alternates="A=BC")

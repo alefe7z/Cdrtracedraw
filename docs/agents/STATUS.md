@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `2256a45a8 Record Font Studio checks, capture, Windows results and remaining limits`
-- Commits on the branch: 3663
+- Last commit before this one: `64b96bdcf Update the agents' status file`
+- Commits on the branch: 3664
 
 ## Last 20 commits
 
@@ -25,36 +25,36 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `scripts/typography/build_family.py` (5)
-- `scripts/typography/README.md` (4)
+- `scripts/typography/build_family.py` (4)
 - `docs/agents/handoffs/README.md` (4)
 - `docs/agents/CONTEXT.md` (4)
-- `apps/tracedraw/src/ui/typography/files.rs` (4)
-- `apps/tracedraw/src/ui/typography.rs` (4)
-- `apps/tracedraw/lang/pt-BR.toml` (4)
-- `apps/tracedraw/lang/en.toml` (4)
+- `scripts/typography/README.md` (3)
 - `apps/tracedraw/src/ui/typography/studio.rs` (3)
-- `scripts/typography/requirements.txt` (2)
+- `apps/tracedraw/src/ui/typography/files.rs` (3)
+- `apps/tracedraw/src/ui/typography.rs` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
 - `scripts/typography/requirements-studio.txt` (2)
-- `scripts/typography/font_io.py` (2)
-- `apps/tracedraw/src/help_shots.rs` (2)
 - `scripts/typography/test_workshop.py` (1)
 - `scripts/typography/test_studio.py` (1)
 - `scripts/typography/test_lab.py` (1)
-- `scripts/typography/test_font_io.py` (1)
-- `scripts/typography/test_build_family.py` (1)
 - `scripts/typography/studio.lock` (1)
 - `scripts/typography/runtime.py` (1)
-- `scripts/typography/check_proof.py` (1)
+- `scripts/typography/requirements.txt` (1)
+- `scripts/typography/font_io.py` (1)
 - `scripts/typography/Matriz.cdfont` (1)
 - `scripts/typography/Matriz-900.cdfont` (1)
-- `references/typography/ttf-parser` (1)
-- `references/typography/rustybuzz` (1)
-- `references/typography/notices/ttf-parser.txt` (1)
-- `references/typography/notices/skrifa.txt` (1)
-- `references/typography/notices/rustybuzz.txt` (1)
-- `references/typography/harfbuzz` (1)
-- `references/typography/freetype` (1)
+- `docs/agents/handoffs/2026-12-25-typography.md` (1)
+- `docs/agents/handoffs/2026-12-25-typography-hub.png` (1)
+- `docs/agents/handoffs/2026-12-25-typography-glyphs.png` (1)
+- `docs/agents/handoffs/2026-12-25-typography-files.png` (1)
+- `docs/agents/handoffs/2026-12-25-typography-audit.png` (1)
+- `docs/agents/handoffs/2026-12-25-font-workshop.png` (1)
+- `docs/agents/handoffs/2026-12-25-font-workshop.md` (1)
+- `docs/agents/handoffs/2026-12-25-font-studio.md` (1)
+- `docs/agents/handoffs/2026-12-25-font-lab.png` (1)
+- `docs/agents/handoffs/2026-12-25-font-lab.md` (1)
+- `docs/agents/handoffs/2026-12-25-font-audit.json` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -64,5 +64,19 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  .github/workflows/typography-windows.yml
+     M apps/tracedraw/lang/en.toml
+     M apps/tracedraw/lang/pt-BR.toml
+     M apps/tracedraw/src/ui/typography/files.rs
+     M apps/tracedraw/src/ui/typography/studio.rs
+     M apps/tracedraw/src/ui/typography/studio/board.rs
+     M docs/agents/CONTEXT.md
+    M  scripts/typography/Matriz-900.cdfont
+    M  scripts/typography/Matriz.cdfont
+    M  scripts/typography/build_family.py
+    A  scripts/typography/test_production.py
+    M  scripts/typography/test_studio.py
+    M  scripts/typography/test_workshop.py
+    A  scripts/typography/windows_smoke.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/
