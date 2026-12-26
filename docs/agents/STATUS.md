@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `190402465 Improve Matriz coverage, OpenType editing, master selection and Windows verification`
-- Commits on the branch: 3665
+- Last commit before this one: `e1f66f3ab Add compiled-point hint editor, width masters, table inspector and pinned wheels`
+- Commits on the branch: 3666
 
 ## Last 20 commits
 
+- `e1f66f3ab` 2026-12-26 17:39 Alefe Miranda Silveira: Add compiled-point hint editor, width masters, table inspector and pinned wheels
 - `190402465` 2026-12-26 17:37 Alefe Miranda Silveira: Improve Matriz coverage, OpenType editing, master selection and Windows verification
 - `2256a45a8` 2026-12-25 07:56 Alefe Miranda Silveira: Record Font Studio checks, capture, Windows results and remaining limits
 - `9edaf3329` 2026-12-25 07:55 Alefe Miranda Silveira: Force UTF-8 for FontBakery progress output on Windows
@@ -21,30 +22,30 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `a002edad1` 2026-12-23 18:53 Alefe Miranda Silveira: Document Studio extensions, screenshots, coverage and menu regression trace
 - `5270853f3` 2026-12-23 18:40 Alefe Miranda Silveira: Size Studio windows for available height and retain scrolling
 - `b40c4fb01` 2026-12-23 18:22 Alefe Miranda Silveira: Add optional VectorCraft layouts, vector halftones and curve inspection to Studio
-- `c95e8d66c` 2026-12-23 13:02 Alefe Miranda Silveira: Document arm controls and provide an editable example, GIF and screenshot
 
 ## Files changed in the last 10 commits
 
 - `scripts/typography/build_family.py` (5)
-- `scripts/typography/README.md` (3)
+- `scripts/typography/README.md` (4)
+- `apps/tracedraw/src/ui/typography/studio.rs` (4)
+- `apps/tracedraw/src/ui/typography/files.rs` (4)
+- `apps/tracedraw/lang/pt-BR.toml` (4)
+- `apps/tracedraw/lang/en.toml` (4)
 - `docs/agents/handoffs/README.md` (3)
 - `docs/agents/CONTEXT.md` (3)
-- `apps/tracedraw/src/ui/typography/studio.rs` (3)
-- `apps/tracedraw/src/ui/typography/files.rs` (3)
 - `apps/tracedraw/src/ui/typography.rs` (3)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
 - `scripts/typography/test_workshop.py` (2)
 - `scripts/typography/test_studio.py` (2)
+- `scripts/typography/studio.lock` (2)
+- `scripts/typography/runtime.py` (2)
 - `scripts/typography/requirements-studio.txt` (2)
 - `scripts/typography/Matriz.cdfont` (2)
 - `scripts/typography/Matriz-900.cdfont` (2)
+- `apps/tracedraw/src/ui/typography/studio/board.rs` (2)
 - `.github/workflows/typography-windows.yml` (2)
 - `scripts/typography/windows_smoke.py` (1)
 - `scripts/typography/test_production.py` (1)
 - `scripts/typography/test_lab.py` (1)
-- `scripts/typography/studio.lock` (1)
-- `scripts/typography/runtime.py` (1)
 - `scripts/typography/requirements.txt` (1)
 - `scripts/typography/font_io.py` (1)
 - `docs/agents/handoffs/2026-12-25-font-workshop.png` (1)
@@ -53,7 +54,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-25-font-lab.png` (1)
 - `docs/agents/handoffs/2026-12-25-font-lab.md` (1)
 - `docs/agents/handoffs/2026-12-25-font-audit.json` (1)
-- `apps/tracedraw/src/ui/typography/studio/board.rs` (1)
 - `apps/tracedraw/src/help_shots.rs` (1)
 
 ## Open claims (from CONTEXT.md)
@@ -64,15 +64,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/ui/typography/files.rs
-    M  apps/tracedraw/src/ui/typography/studio.rs
-    M  apps/tracedraw/src/ui/typography/studio/board.rs
+    M  .github/workflows/typography-windows.yml
      M docs/agents/CONTEXT.md
-    M  scripts/typography/README.md
-    M  scripts/typography/runtime.py
-    M  scripts/typography/studio.lock
     ?? docs/agents/STATUS.md.tmp
     ?? docs/agents/handoffs/2026-12-26-matriz.json
     ?? scripts/typography/__pycache__/

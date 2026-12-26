@@ -21,6 +21,19 @@ jobs:
           python-version: '3.12'
       - name: Build and install private runtime from offline wheels
         run: python scripts/typography/runtime.py --package wheels --setup runtime
+      - name: Install verified FontForge on disposable runner
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw "Hosted runner required" }
+          $installer = Join-Path $env:RUNNER_TEMP 'fontforge-setup.exe'
+          Invoke-WebRequest 'https://github.com/fontforge/fontforge/releases/download/20251009/FontForge-2025-10-09-Windows-x64.exe' -OutFile $installer
+          if ((Get-FileHash -Algorithm SHA256 $installer).Hash -ne '548523f08834e344bda69abb759e30c0f84a1a5ef9a5e965eb946d86a11118a3') { throw "Invalid FontForge digest" }
+          $dir = Join-Path $env:RUNNER_TEMP 'cd-fontforge'
+          $proc = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART', "/DIR=`"$dir`"") -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "FontForge installation failed" }
+          $exe = Get-ChildItem -Path $dir -Filter fontforge.exe -Recurse -File | Select-Object -First 1
+          if (!$exe) { throw "FontForge missing" }
+          $exe.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Check font generation and simulated registry operations
         run: .\runtime\Scripts\python.exe -m unittest discover -s scripts/typography -v
       - name: Verify HKCU registration and private GDI load on disposable runner
