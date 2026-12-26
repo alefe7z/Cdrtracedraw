@@ -201,6 +201,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-26 Claude: [Search field in the title bar and the menu bar, finding everything](handoffs/2026-12-26-busca-na-barra-de-titulo.md) (`ui/title_strip.rs`, `ui/search_content.rs`); the program draws the title bar on Windows; suite 5495 ok.
 - 2026-12-25 Claude: [Codex's Typography Hub integrated](handoffs/2026-12-25-integracao-tipografia.md); hub buttons use `ibutton`, its texts are in all languages; full suite 5486 ok.
 - 2026-12-25 Claude: [Ten items](handoffs/2026-12-25-dez-itens.md): `.cdr` keeps more, batch conversion, version history, compare, trapping, cloth screens, approval sheet, quote, font finder, menu translations.
 - 2026-12-25 Claude: [Tiled copies, six path effects and the commands Inkscape had and we had not](handoffs/2026-12-25-ladrilhos-e-comandos.md) (`clone_tiler.rs`, `more_cmds.rs`); full suite 5464 ok.

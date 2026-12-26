@@ -486,6 +486,7 @@ pub fn main_window_builder(settings: &Settings, plain: bool) -> egui::ViewportBu
         .with_inner_size(main_window_size(settings.window_size, None))
         .with_min_inner_size(MIN_SIZE)
         .with_maximized(settings.window_maximized && !plain)
+        .with_decorations(!settings.title_search)
         .with_title("TraceDraw")
         .with_app_id(APP_ID)
         .with_icon(window_icon())
@@ -518,7 +519,7 @@ pub fn open_main_window(ctx: &egui::Context, settings: &Settings) -> WindowGrow 
     let screen = main_monitor(eframe::primary_monitor(), monitor_in_system_points(ctx));
     let monitor = screen.map(|r| r.size());
     let size = main_window_size(settings.window_size, monitor);
-    ctx.send_viewport_cmd(V::Decorations(true));
+    ctx.send_viewport_cmd(V::Decorations(!settings.title_search));
     // The splash window is made not resizable, which on X11 records its
     // own size as the window's minimum and maximum; making it resizable
     // again restores those. Clear the maximum and set the minimum first,

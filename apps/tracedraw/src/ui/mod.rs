@@ -28,6 +28,8 @@ pub mod color_management;
 pub mod color_picker;
 pub mod color_styles_docker;
 pub mod command_search;
+pub mod search_content;
+pub mod title_strip;
 pub mod control_commands;
 pub mod comments_docker;
 pub mod connector_bar;
@@ -623,7 +625,8 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
     } else {
         tr("welcome.title")
     };
-    set_window_title(&ctx, format!("CD Draw - {doc_name}"));
+    let window_title = format!("CD Draw - {doc_name}");
+    set_window_title(&ctx, window_title.clone());
 
     // Leaving the page with unsaved drawings: the browser asks first.
     #[cfg(target_arch = "wasm32")]
@@ -720,6 +723,8 @@ fn root_frame(app: &mut App, ui: &mut Ui) {
         preview::fullscreen(app, ui);
         return;
     }
+    // The title bar with the search field (owner, 2026-12-26).
+    title_strip::show(app, ui, &window_title);
     if app.print_preview.is_some() {
         print_preview::show(app, ui);
         return;

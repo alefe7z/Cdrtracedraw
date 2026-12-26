@@ -403,7 +403,7 @@ impl App {
         ids.get(j).copied()
     }
 
-    fn pick_layer(&mut self, id: LayerId) {
+    pub(crate) fn pick_layer(&mut self, id: LayerId) {
         self.picked_layer = Some(id);
         self.selected_layers = vec![id];
         let name = self.doc().layer(id).map(|l| l.name.clone()).unwrap_or_default();

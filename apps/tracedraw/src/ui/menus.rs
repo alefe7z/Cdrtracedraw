@@ -3446,6 +3446,7 @@ pub fn menu_bar(app: &mut App, ui: &mut Ui) {
             if let Some(more_title) = &more_title {
                 open_more_with_alt(ui.ctx(), &titles, more_title, &more_keys, &blocked);
             }
+            crate::ui::command_search::bar_field(app, ui);
             // The titles for the keys of the next frame: Left and Right
             // go from menu to menu (#1839).
             crate::ui::keynav::note_titles(
@@ -6863,6 +6864,20 @@ fn window_menu(app: &mut App, ui: &mut Ui) {
         if item(ui, "bars.reset", "", true) {
             crate::ui::bars::reset(app);
         }
+        // The search fields (owner, 2026-12-26).
+        access::without(|| {
+            sep(ui);
+            let on = app.settings.title_search;
+            if check(ui, crate::ui::title_strip::MENU_KEY, "", on) {
+                app.settings.title_search = !on;
+                app.settings.save();
+            }
+            let on = app.settings.search_field;
+            if check(ui, "menu.window.search_field", "", on) {
+                app.settings.search_field = !on;
+                app.settings.save();
+            }
+        });
     });
     sep(ui);
     if item(ui, "menu.window.close_window", "Ctrl+F4", true) {
@@ -6947,6 +6962,11 @@ fn help_menu(app: &mut App, ui: &mut Ui) {
     ) {
         app.command_search.open();
     }
+    access::without(|| {
+        if item(ui, crate::ui::command_search::MENU_ALL, "", true) {
+            crate::ui::command_search::open_in_field(app, ui.ctx());
+        }
+    });
     if item(ui, "menu.help.video_tutorials", "", true) {
         app.show_welcome = true;
         app.welcome_tab = crate::app::WelcomeTab::Learn;

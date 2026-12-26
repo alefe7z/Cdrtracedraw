@@ -9,7 +9,9 @@
 //! > Commands (`menus::commands`) when the box opens; a command runs as
 //! its menu row would (`menus::run_command`). The settings are the
 //! labels each options page shows (`options::settings_index`). See
-//! `docs/behavior/command-search.md`.
+//! `docs/behavior/command-search.md`. The drawings, objects, fonts,
+//! colours and Help pages it finds too are in `search_content.rs`, and
+//! the field of the title bar in `title_strip.rs`.
 
 use crate::app::App;
 use crate::i18n::tr;
@@ -20,6 +22,11 @@ use egui::{Key, Modifiers};
 
 /// The menu row that opens the box: not listed in it.
 pub const MENU_KEY: &str = "menu.help.search_commands";
+/// The menu row that opens the search in the field shown: not listed.
+pub const MENU_ALL: &str = "menu.help.search_all";
+/// The most rows a group that a drawing, the fonts, the colours or the
+/// Help fill shows for what is typed.
+const CONTENT_ROWS: usize = 60;
 
 /// The width of the box, points.
 const WIDTH: f32 = 460.0;
@@ -63,6 +70,9 @@ pub enum Target {
     /// Click a control of a bar, panel or dialog (`ctl.` ids) or a
     /// property bar button (`bar.` ids), when it is on screen.
     Control,
+    /// Something of the drawing, the files, the fonts, the colours or
+    /// the Help (`search_content.rs`).
+    Content(super::search_content::Content),
 }
 
 /// The kinds the rows are grouped by, in the empty box's order (#4574).
@@ -74,9 +84,21 @@ pub enum Category {
     Setting,
     /// The controls of the bars, panels and dialogs (owner, 2026-12-15).
     Control,
+    /// Open and recent drawings (this and the next: owner, 2026-12-26).
+    File,
+    /// Pages and layers of the drawing.
+    Page,
+    /// Objects, styles and symbols of the drawing.
+    Object,
+    Font,
+    Color,
+    Help,
 }
 
 impl Category {
+    /// The kinds the empty box lists; the others show once something is
+    /// typed.
+
     pub const ALL: [Category; 5] = [
         Category::Command,
         Category::Panel,
@@ -93,6 +115,12 @@ impl Category {
             Category::Tool => "command_search.cat_tools",
             Category::Setting => "command_search.cat_settings",
             Category::Control => "command_search.place_controls",
+            Category::File => "search.cat_files",
+            Category::Page => "search.cat_pages",
+            Category::Object => "search.cat_objects",
+            Category::Font => "search.cat_fonts",
+            Category::Color => "search.cat_colors",
+            Category::Help => "search.cat_help",
         }
     }
 }
@@ -111,6 +139,8 @@ pub struct Found {
     pub place: String,
     /// The shortcut it runs with, if any.
     pub shortcut: String,
+    /// A colour's patch, drawn before its name.
+    pub swatch: Option<egui::Color32>,
     name_lc: String,
     /// Its English name, lower case, when the interface is in another
     /// language: typed in English, it is found too.
@@ -133,6 +163,7 @@ impl Found {
             name,
             place,
             shortcut,
+            swatch: None,
             name_lc,
             en_lc: String::new(),
             all_lc,
@@ -147,6 +178,24 @@ impl Found {
             self.en_lc = en;
         }
         self
+    }
+
+    /// More words it is found by, not shown.
+    pub fn with_text(mut self, text: &str) -> Self {
+        if !text.is_empty() {
+            self.all_lc = format!("{} {}", self.all_lc, text.to_lowercase());
+        }
+        self
+    }
+
+    /// Whether it can be starred and listed as recent: what belongs to
+    /// one drawing cannot, for its place in another is something else.
+    fn keeps(&self) -> bool {
+        !matches!(self.category, Category::Page | Category::Object)
+            && !matches!(
+                self.target,
+                Target::Content(super::search_content::Content::Drawing(_))
+            )
     }
 
     /// A setting: its label, the page it is on, and its tip, which the
@@ -196,7 +245,7 @@ impl Found {
             Target::Setting { .. } => format!("setting:{}", self.key),
             Target::Tool(_) => format!("tool:{}", self.key),
             Target::Panel(_) => format!("panel:{}", self.key),
-            Target::Control => self.key.clone(),
+            Target::Control | Target::Content(_) => self.key.clone(),
         }
     }
 
@@ -257,6 +306,12 @@ pub struct CommandSearch {
     pub entries: Vec<Found>,
     /// The text box takes the keyboard on the next frame.
     focus: bool,
+    /// The field it was opened from (the name its rectangle is kept
+    /// under): the text is typed there and the list opens under it.
+    at: Option<&'static str>,
+    /// The rows last listed, and the text, starred and recent rows they
+    /// were listed for.
+    listed: Option<(String, Vec<String>, Vec<String>, Vec<Row>)>,
 }
 
 impl CommandSearch {
@@ -267,12 +322,21 @@ impl CommandSearch {
         self.selected = 0;
         self.entries.clear();
         self.focus = true;
+        self.at = None;
+        self.listed = None;
+    }
+
+    /// Open it in the field whose rectangle is kept under `field`.
+    pub fn open_at(&mut self, field: &'static str) {
+        self.open();
+        self.at = Some(field);
     }
 
     pub fn close(&mut self) {
         self.open = false;
         self.query.clear();
         self.entries.clear();
+        self.listed = None;
     }
 }
 
@@ -400,6 +464,12 @@ pub fn ranked(entries: &[Found], query: &str) -> Vec<usize> {
         Category::Panel => 2,
         Category::Setting => 3,
         Category::Control => 4,
+        Category::File => 5,
+        Category::Page => 6,
+        Category::Object => 7,
+        Category::Font => 8,
+        Category::Color => 9,
+        Category::Help => 10,
     };
     hits.sort_by_key(|&(s, i)| (s, kind(i), i));
     hits.into_iter().map(|(_, i)| i).collect()
@@ -463,9 +533,15 @@ pub fn rows(entries: &[Found], query: &str, favorites: &[String], recent: &[Stri
     }
     for cat in order {
         out.push(Row::Title(tr(cat.key())));
+        let most = if Category::ALL.contains(&cat) {
+            usize::MAX
+        } else {
+            CONTENT_ROWS
+        };
         out.extend(
             hits.iter()
                 .filter(|&&i| entries[i].category == cat)
+                .take(most)
                 .map(|&i| Row::Item(i)),
         );
     }
@@ -526,7 +602,7 @@ fn gather(app: &mut App, ctx: &egui::Context) -> Vec<Found> {
     let entries = crate::ui::menus::commands(app, ctx);
     let mut found: Vec<Found> = entries
         .iter()
-        .filter(|e| e.key != MENU_KEY)
+        .filter(|e| e.key != MENU_KEY && e.key != MENU_ALL)
         .map(|e| en(Found::of(e), &e.key))
         .collect();
     let settings = crate::ui::options::settings_index(app, ctx);
@@ -552,7 +628,22 @@ fn gather(app: &mut App, ctx: &egui::Context) -> Vec<Found> {
         let key = f.key.strip_prefix(crate::ui::control_commands::PREFIX).unwrap_or(&f.key).to_string();
         found.push(en(f, &key));
     }
+    found.extend(super::search_content::gather(app));
     found
+}
+
+/// Help > Search Everything: in the title bar's field, else in the menu
+/// bar's, else in the box.
+pub fn open_in_field(app: &mut App, ctx: &egui::Context) {
+    let shown = |id: &str| ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(id))).is_some();
+    let title = super::title_strip::FIELD_RECT;
+    if super::title_strip::on(app) && shown(title) {
+        app.command_search.open_at(title);
+    } else if app.settings.search_field && shown(FIELD_RECT) {
+        app.command_search.open_at(FIELD_RECT);
+    } else {
+        app.command_search.open();
+    }
 }
 
 /// Click the control `id` (a `ctl.` or `bar.` id) when it is next drawn.
@@ -610,7 +701,9 @@ pub const FIELD_RECT: &str = "find_functions_field";
 /// like a search box and opens the box with a click. Drawn only when the
 /// menu titles leave room for it.
 pub fn bar_field(app: &mut App, ui: &mut egui::Ui) {
-    const FIELD_W: f32 = 190.0;
+    const FIELD_W: f32 = 230.0;
+    let kept = egui::Id::new(FIELD_RECT);
+    ui.ctx().data_mut(|d| d.remove::<egui::Rect>(kept));
     if !app.settings.search_field || ui.available_width() < FIELD_W + 16.0 {
         return;
     }
@@ -671,7 +764,7 @@ pub fn bar_field(app: &mut App, ui: &mut egui::Ui) {
             .rich_tip(crate::ui::tips::pair(MENU_KEY, "command_search.field_tip"))
             .clicked()
         {
-            app.command_search.open();
+            app.command_search.open_at(FIELD_RECT);
         }
         resp.context_menu(|ui| {
             if ui.ibutton("command_search.hide_field").clicked() {
@@ -699,11 +792,37 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     let size = box_size(app.settings.search_box_size, ctx.content_rect().size());
     let mut resized: Option<egui::Vec2> = None;
     let mut resize_done = false;
-    let area = egui::Modal::default_area(egui::Id::new("command_search"))
-        .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 72.0));
-    let modal = egui::Modal::new(egui::Id::new("command_search"))
-        .area(area)
-        .backdrop_color(egui::Color32::from_black_alpha(40))
+    // Opened from a field: the text goes in it and the list hangs under
+    // it, their right ends in line.
+    let field = app
+        .command_search
+        .at
+        .and_then(|id| ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(id))));
+    let frame = egui::Frame::popup(&ctx.global_style());
+    let area = egui::Modal::default_area(egui::Id::new("command_search"));
+    let modal = egui::Modal::new(egui::Id::new("command_search"));
+    let modal = match field {
+        Some(f) => {
+            let outer = size.x + frame.total_margin().sum().x;
+            let left = (f.right() - outer).max(ctx.content_rect().left() + 2.0);
+            modal
+                .frame(frame)
+                .area(
+                    // Not the usual area of a dialog, which is anchored.
+                    egui::Area::new(egui::Id::new("command_search_list"))
+                        .kind(egui::UiKind::Modal)
+                        .sense(egui::Sense::hover())
+                        .order(egui::Order::Foreground)
+                        .interactable(true)
+                        .fixed_pos(egui::pos2(left, f.bottom() + 6.0)),
+                )
+                .backdrop_color(egui::Color32::TRANSPARENT)
+        }
+        None => modal
+            .area(area.anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 72.0)))
+            .backdrop_color(egui::Color32::from_black_alpha(40)),
+    };
+    let modal = modal
         .show(ctx, |ui| {
             let st = &mut app.command_search;
             ui.set_width(size.x);
@@ -716,11 +835,42 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     i.consume_key(Modifiers::NONE, Key::Enter),
                 )
             });
-            let edit = ui.add(
-                egui::TextEdit::singleline(&mut st.query)
-                    .hint_text(tr("command_search.hint"))
-                    .desired_width(f32::INFINITY),
-            );
+            let edit = egui::TextEdit::singleline(&mut st.query);
+            let edit = match field {
+                Some(f) => {
+                    // Over the field itself, which is outside the list's
+                    // frame.
+                    let clip = ui.clip_rect();
+                    ui.set_clip_rect(ctx.viewport_rect());
+                    super::title_strip::paint_field(ui, f, true);
+                    let r = super::title_strip::text_rect(f);
+                    let mut inner = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(r)
+                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                    );
+                    let edit = inner.add_sized(
+                        r.size(),
+                        edit.font(egui::FontId::proportional(12.0))
+                            .frame(egui::Frame::NONE)
+                            .margin(egui::Margin::ZERO)
+                            .vertical_align(egui::Align::Center),
+                    );
+                    ui.set_clip_rect(clip);
+                    if st.query.is_empty() {
+                        ui.label(
+                            egui::RichText::new(tr("search.hint"))
+                                .color(Tokens::text_dim())
+                                .size(11.0),
+                        );
+                    }
+                    edit
+                }
+                None => ui.add(
+                    edit.hint_text(tr("search.hint"))
+                        .desired_width(f32::INFINITY),
+                ),
+            };
             if std::mem::take(&mut st.focus) {
                 edit.request_focus();
             }
@@ -728,7 +878,15 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
             if edit.changed() {
                 st.selected = 0;
             }
-            let list = rows(&st.entries, &st.query, &favorites, &recent);
+            // Listed again only when what it is made of changes: the
+            // rows can be tens of thousands.
+            let same = matches!(&st.listed, Some((q, f, r, _))
+                if *q == st.query && *f == favorites && *r == recent);
+            if !same {
+                let list = rows(&st.entries, &st.query, &favorites, &recent);
+                st.listed = Some((st.query.clone(), favorites.clone(), recent.clone(), list));
+            }
+            let list = st.listed.as_ref().map(|l| l.3.as_slice()).unwrap_or_default();
             // The rows that can be chosen, as places in the list.
             let items: Vec<usize> = list
                 .iter()
@@ -806,15 +964,29 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                             resp.scroll_to_me(None);
                         }
                         let text = ui.visuals().text_color();
-                        let left = rect.left() + 6.0;
-                        ui.painter().text(
+                        let mut left = rect.left() + 6.0;
+                        if let Some(c) = f.swatch {
+                            let side = row_h - 10.0;
+                            let r = egui::Rect::from_min_size(
+                                egui::pos2(left, rect.top() + 5.0),
+                                egui::Vec2::splat(side),
+                            );
+                            let line = egui::Stroke::new(1.0, Tokens::text_dim());
+                            ui.painter().rect(r, 2.0, c, line, egui::StrokeKind::Inside);
+                            left = r.right() + 8.0;
+                        }
+                        // Long names and paths stop before the star.
+                        let painter = ui.painter().with_clip_rect(
+                            rect.with_max_x(rect.right() - 28.0).intersect(ui.clip_rect()),
+                        );
+                        painter.text(
                             egui::pos2(left, rect.top() + 3.0),
                             egui::Align2::LEFT_TOP,
                             &f.name,
                             egui::FontId::proportional(13.0),
                             text,
                         );
-                        ui.painter().text(
+                        painter.text(
                             egui::pos2(left, rect.bottom() - 3.0),
                             egui::Align2::LEFT_BOTTOM,
                             &f.place,
@@ -823,6 +995,12 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         );
                         // The star at the right end: a click stars the
                         // row or takes its star away.
+                        if !f.keeps() {
+                            if resp.clicked() {
+                                run = Some(f.clone());
+                            }
+                            continue;
+                        }
                         let id = f.id();
                         let starred = favorites.contains(&id);
                         let star_rect = egui::Rect::from_center_size(
@@ -912,12 +1090,19 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     if let Some(id) = star_of {
         toggle_favorite(&mut app.settings.search_favorites, id);
     }
-    if modal.should_close() {
+    // A click in the field is one in the box, though outside its list.
+    let in_field = field.is_some_and(|f| {
+        ctx.input(|i| i.pointer.interact_pos().is_some_and(|p| f.contains(p)))
+            && !ctx.input(|i| i.key_pressed(Key::Escape))
+    });
+    if modal.should_close() && !in_field {
         app.command_search.close();
     }
     if let Some(f) = run {
         app.command_search.close();
-        remember(&mut app.settings.search_recent, f.id());
+        if f.keeps() {
+            remember(&mut app.settings.search_recent, f.id());
+        }
         match f.target {
             Target::Command => app.pending_command = Some(f.key),
             Target::Setting { page, tab } => {
@@ -926,6 +1111,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
             Target::Tool(tool) => app.set_tool(tool),
             Target::Panel(tab) => app.open_docker(tab),
             Target::Control => run_control(ctx, &f.key),
+            Target::Content(c) => super::search_content::run(app, &f.key, c),
         }
         ctx.request_repaint();
     }

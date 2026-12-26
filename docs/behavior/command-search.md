@@ -69,10 +69,46 @@ of its name and run it, without looking through the menus.
   at a row's right end, kept in `settings.search_favorites`), then the
   last eight rows chosen (`settings.search_recent`, newest first), then
   every row by kind.
-- The field: a rounded "Find functions..." box with a magnifier and the
-  key sits at the right end of the menu bar when the menu titles leave
-  room for it; a click opens the box. Its right-click menu hides it, as
-  do Window > Toolbars > Find Functions Field and Options >
-  Customization > Command Bars (`settings.search_field`, on at first).
+- The menu bar's field: a rounded "Find functions..." box with a
+  magnifier and the key sits at the right end of the menu bar when the
+  menu titles leave room for it (`settings.search_field`, on at first).
+- The title bar's field (owner, 2026-12-26): a rounded box with a
+  magnifier left of Minimize, Maximize and Close
+  (`ui::title_strip`, `settings.title_search`; on at first on Windows,
+  off on Linux, where a desktop may draw no title bar on purpose). The
+  system's title bar has no room for a field, so while this one is on
+  the program draws the whole bar: icon, drawing's name, field and
+  buttons. The system's is turned off (`ViewportCommand::Decorations`)
+  and still does the moving, the snapping and the resizing: a drag on
+  the bar, a double click (maximize or restore) and the window's edges
+  are handed to it. A right click opens a menu with Maximize or Restore,
+  Minimize, the field's own switch and Close. The bar stays usable over
+  an open dialog, as the system's does; its field waits for the dialog.
+  A window too narrow for the field keeps the name and the buttons.
+- A click in either field puts the cursor in it and the list opens under
+  it (`CommandSearch::open_at`); Ctrl+Shift+P still opens the box over
+  the window. Help > Search Everything opens the search in the title
+  bar's field, else the menu bar's, else the box, and takes a shortcut.
+- Window > Toolbars > Search in the Title Bar and Search in the Menu
+  Bar show or hide each field, as does Options > Customization > Command
+  Bars. Both are commands that take a shortcut.
+- Beyond the program's own commands (`ui::search_content`, listed once
+  something is typed, at most 60 rows a group):
 
-Tests: `ui::command_search::tests`.
+  | Group | Found by | Chosen |
+  | --- | --- | --- |
+  | Drawings | name of an open drawing; name or folder of a recent one | goes to it or opens it |
+  | Pages and layers | name, page number | goes to the page; the layer becomes the active one |
+  | Objects in the drawing | name, kind, the words of a text; also inside groups; object styles and symbols | goes to its page, selects it and brings it into view; a style is given to the selection; a symbol opens the Symbols panel |
+  | Fonts | name | given to the text selected (`App::apply_text_font`) |
+  | Colors | name in the interface language or English, of every palette and the document's | fills the selection, as a click on the palette |
+  | Help | title and words of the installed Help's pages | opens the page |
+
+  Only the drawing in front is searched, its first 50 000 objects. What
+  belongs to one drawing (a page, a layer, an object, a tab) is not
+  starred nor kept among the recent rows. A locked object cannot be
+  selected; the status bar says so. Everything is read from the program
+  and the disk; nothing uses the network.
+
+Tests: `ui::command_search::tests`, `ui::search_content::tests`,
+`ui::title_strip::tests`, `window_buttons::tests`.

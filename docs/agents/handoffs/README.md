@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-26 · [Busca em tudo, na barra de título e na barra de menus](2026-12-26-busca-na-barra-de-titulo.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-25 · [Integração do Codex: Hub de tipografia](2026-12-25-integracao-tipografia.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-25 · [Dez itens: .cdr, conversão em lote, versões, trapping, tecido, orçamento, aprovação, fonte e tradução](2026-12-25-dez-itens.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-25 · [Clones ladrilhados, efeitos de curva e comandos que faltavam](2026-12-25-ladrilhos-e-comandos.md) · `claude/dazzling-gauss-f5ilgt`

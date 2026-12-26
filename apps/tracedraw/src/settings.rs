@@ -377,6 +377,10 @@ pub struct Settings {
     /// The Find Functions field at the end of the menu bar (#4574).
     #[serde(default = "default_true")]
     pub search_field: bool,
+    /// The search field in the window's title bar, which the program then
+    /// draws in place of the system's (owner, 2026-12-26).
+    #[serde(default = "title_search_at_first")]
+    pub title_search: bool,
     /// Find Functions: the box's width and list height, as the user left
     /// them with its corner; none keeps the usual size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2109,6 +2113,12 @@ fn default_preview_background() -> [u8; 3] {
     [255, 255, 255]
 }
 
+/// The search in the title bar is on at first on Windows. A Linux
+/// desktop may draw no title bar at all, or its own on purpose.
+fn title_search_at_first() -> bool {
+    cfg!(windows)
+}
+
 fn default_true() -> bool {
     true
 }
@@ -3755,6 +3765,7 @@ impl Default for Settings {
             search_favorites: Vec::new(),
             control_commands: Vec::new(),
             search_field: true,
+            title_search: title_search_at_first(),
             search_box_size: None,
             show_welcome_on_start: true,
             mark_new_features: false,

@@ -18,6 +18,7 @@ pub const WIDTH: f32 = 3.0 * BUTTON_W;
 /// Whether the buttons show: turned on, on a desktop window.
 pub fn shown(app: &App) -> bool {
     cfg!(not(any(target_arch = "wasm32", target_os = "android"))) && app.settings.window_buttons
+        && !crate::ui::title_strip::on(app)
 }
 
 /// What a button does.
@@ -125,9 +126,9 @@ fn paint(ui: &Ui, rect: Rect, b: Button, maximized: bool, ink: Color32) {
 
 /// The empty part of the menu bar, `rect`, as a title bar: a drag moves
 /// the window, a double click maximizes or restores it.
-pub fn title_area(ui: &mut Ui, rect: Rect) {
+pub fn title_area(ui: &mut Ui, rect: Rect) -> Option<egui::Response> {
     if rect.width() <= 0.0 {
-        return;
+        return None;
     }
     let resp = ui.interact(
         rect,
@@ -141,6 +142,7 @@ pub fn title_area(ui: &mut Ui, rect: Rect) {
     } else if resp.drag_started() {
         ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
     }
+    Some(resp)
 }
 
 #[cfg(test)]
@@ -191,8 +193,8 @@ mod tests {
         for _ in 0..3 {
             run(&ctx, &mut app, Vec::new());
         }
-        // Halfway between the last title and the buttons.
-        let at = egui::pos2(screen.right() - WIDTH - 200.0, 12.0);
+        // Between the last title and the Find Functions field.
+        let at = egui::pos2(screen.right() - WIDTH - 300.0, 12.0);
         let button = |pressed| egui::Event::PointerButton {
             pos: at,
             button: egui::PointerButton::Primary,
@@ -228,7 +230,6 @@ mod tests {
     /// took its clicks; a drag just left of the field still moves the
     /// window.
     #[test]
-    #[ignore = "0.60's command search field in the window bar; CD Draw keeps its own window bar"]
     fn the_find_functions_field_takes_its_click_beside_the_buttons() {
         let ctx = crate::theme::ui_context();
         let mut app = App::headless();

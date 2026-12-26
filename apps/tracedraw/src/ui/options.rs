@@ -3155,6 +3155,11 @@ fn command_bars_page(app: &mut App, ui: &mut Ui) {
                             "menu.window.toolbar_transform",
                         ),
                         (palette, "bars.palette"),
+                        (
+                            &mut app.settings.title_search,
+                            crate::ui::title_strip::MENU_KEY,
+                        ),
+                        (&mut app.settings.search_field, "menu.window.search_field"),
                     ] {
                         ui.checkbox(flag, tr(key));
                     }
