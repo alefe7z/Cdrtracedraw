@@ -246,3 +246,97 @@ mod tests {
         assert_eq!(p.kern.split_whitespace().count(), 2);
     }
 }
+
+pub(super) fn toggle_hint(rules: &mut String, c: char, axis: char, index: usize) {
+    let mut keep = Vec::new();
+    let mut selected = Vec::new();
+    for rule in rules.split_whitespace() {
+        if let Some((name, points)) = rule.split_once('=') {
+            if name == c.to_string() {
+                selected.extend(points.split(',').map(str::to_owned));
+                continue;
+            }
+        }
+        keep.push(rule.to_owned());
+    }
+    let key = format!("{axis}{index}");
+    if selected.contains(&key) {
+        selected.retain(|v| v != &key);
+    } else {
+        selected.push(key);
+    }
+    if !selected.is_empty() {
+        keep.push(format!("{c}={}", selected.join(",")));
+    }
+    *rules = keep.join(" ");
+}
+
+pub(super) fn hint_grid(
+    ui: &mut egui::Ui,
+    c: char,
+    g: &Glyph,
+    coords: &[[f64; 2]],
+    hints: &mut String,
+    vertical: bool,
+) {
+    let Ok(path) = BezPath::from_svg(&g.path) else {
+        return;
+    };
+    let (r, _) = ui.allocate_exact_size(egui::vec2(636., 280.), egui::Sense::hover());
+    let scale = (235. / g.height as f64).min(550. / (g.bounds[2] * g.height as f64 / g.bounds[3]));
+    let x = (636. - advance(g) * scale) / 2.;
+    let y = 140. + (g.baseline as f64 + g.height as f64 / 2.) * scale;
+    paint(ui, r, &[(path, layout(g, x, y, scale))]);
+    let axis = if vertical { 'y' } else { 'x' };
+    let enabled: std::collections::HashSet<_> = hints
+        .split_whitespace()
+        .filter_map(|v| v.split_once('='))
+        .filter(|(k, _)| *k == c.to_string())
+        .flat_map(|(_, v)| v.split(','))
+        .filter_map(|v| v.strip_prefix(axis)?.parse::<usize>().ok())
+        .collect();
+    for (i, [a, b]) in coords.iter().enumerate() {
+        let at = r.min + egui::vec2((x + a * scale) as f32, (y - b * scale) as f32);
+        if !r.contains(at) {
+            continue;
+        }
+        let hit = ui.interact(
+            egui::Rect::from_center_size(at, egui::vec2(9., 9.)),
+            ui.id().with(("point", c, i)),
+            egui::Sense::click(),
+        );
+        let active = enabled.contains(&i);
+        if active || hit.hovered() {
+            let (start, end) = if vertical {
+                (egui::pos2(r.left(), at.y), egui::pos2(r.right(), at.y))
+            } else {
+                (egui::pos2(at.x, r.top()), egui::pos2(at.x, r.bottom()))
+            };
+            ui.painter().line_segment(
+                [start, end],
+                egui::Stroke::new(1., egui::Color32::from_rgb(255, 139, 27)),
+            );
+        }
+        ui.painter().circle_filled(
+            at,
+            if active { 4. } else { 2.8 },
+            if active {
+                egui::Color32::from_rgb(255, 139, 27)
+            } else {
+                egui::Color32::from_rgb(36, 136, 210)
+            },
+        );
+        if hit.on_hover_text(format!("#{i}   X {a}   Y {b}")).clicked() {
+            toggle_hint(hints, c, axis, i);
+        }
+    }
+}
+
+#[test]
+fn graphical_hints_preserve_other_points() {
+    let mut rules = "B=y0 A=x3".to_string();
+    toggle_hint(&mut rules, 'A', 'y', 5);
+    assert_eq!(rules, "B=y0 A=x3,y5");
+    toggle_hint(&mut rules, 'A', 'x', 3);
+    assert_eq!(rules, "B=y0 A=y5");
+}

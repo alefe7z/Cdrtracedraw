@@ -23,7 +23,7 @@ def hashes(wheels):
 def package(wheels):
     wheels.mkdir(parents=True, exist_ok=False)
     subprocess.run([sys.executable, "-I", "-m", "pip", "download", "--no-cache-dir",
-                    "--only-binary=:all:", "--dest", str(wheels), "-r", str(LOCK)],check=True)
+                    "--require-hashes", "--only-binary=:all:", "--dest", str(wheels), "-r", str(LOCK)],check=True)
     (wheels/"checksums.json").write_text(json.dumps(hashes(wheels),indent=2),encoding="utf-8")
 
 
@@ -36,7 +36,7 @@ def setup(folder, wheels):
             raise ValueError("Wheel checksum mismatch")
     venv.EnvBuilder(with_pip=True).create(folder)
     exe = folder / ("Scripts/python.exe" if os.name=="nt" else "bin/python3")
-    args = [str(exe), "-I", "-m", "pip", "install", "--only-binary=:all:", "--no-cache-dir"]
+    args = [str(exe), "-I", "-m", "pip", "install", "--require-hashes", "--only-binary=:all:", "--no-cache-dir"]
     if wheels:
         args.extend(["--no-index", "--find-links",str(wheels)])
     subprocess.run([*args, "-r", str(LOCK)],check=True)

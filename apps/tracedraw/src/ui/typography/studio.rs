@@ -24,6 +24,8 @@ struct Project {
     #[serde(default)]
     layers: String,
     #[serde(default)]
+    tables: String,
+    #[serde(default)]
     description: String,
     #[serde(default)]
     copyright: String,
@@ -54,6 +56,7 @@ impl Default for Project {
     fn default() -> Self {
         Self {
             layers: String::new(),
+            tables: String::new(),
             description: String::new(),
             copyright: String::new(),
             vendor: String::new(),
@@ -198,6 +201,11 @@ struct State {
     faces: Vec<(String, TextureHandle)>,
     confirm: bool,
     weight: i32,
+    narrow: [Option<Arc<Project>>; 2],
+    import_master: u16,
+    hint_target: Option<(char, Glyph)>,
+    coords: Vec<[f64; 2]>,
+    vertical: bool,
     thumbs: BTreeMap<char, (Arc<str>, TextureHandle)>,
     error: bool,
     width: i32,
@@ -305,6 +313,12 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     let mut s = ctx
         .data_mut(|d| d.remove_temp::<State>(id))
         .unwrap_or_default();
+    s.import_master = s.import_master.max(1);
+    if let Some(coords) =
+        ctx.data_mut(|d| d.remove_temp::<Vec<[f64; 2]>>(Id::new("studio-coordinates")))
+    {
+        s.coords = coords;
+    }
     s.weight = s.weight.clamp(400, 900);
     s.width = s.width.clamp(75, 100);
     let mut before = s.project.clone();
@@ -412,7 +426,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 let axes:BTreeMap<_,_>=w.sample.axes.iter().map(|(tag,_,_,_,v)|(tag.to_string(),*v)).collect();
                 files::start(w,&ctx,w.src.bytes.clone(),serde_json::json!({"studio":true,"source":"sfnt","index":w.src.index,"axes":axes,"chars":s.letters}),false);
             }
-            ui.checkbox(&mut s.photo,tr("lab.photo")); if ui.button(tr("fs.other")).clicked(){
+            ui.label(tr("pro.master"));ui.add(egui::DragValue::new(&mut s.import_master).range(1..=1024));ui.checkbox(&mut s.photo,tr("lab.photo")); if ui.button(tr("fs.other")).clicked(){
                 let context=ctx.clone();
                 crate::files::Dialog::new().add_filter("Source",&["sfd","ufoz","glyphs","png","jpg","jpeg"]).pick_file(app,move|_,path|{
                     let fmt=path.extension().and_then(|x|x.to_str()).unwrap_or_default().to_ascii_lowercase();
@@ -423,7 +437,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             }
             if let Some((fmt,data))=ctx.data_mut(|d|d.remove_temp::<(String,Option<Vec<u8>>)>(id.with("source"))){
                 if let Some(raw)=data{let fmt=if matches!(fmt.as_str(),"jpg"|"jpeg") || (fmt=="png"&&s.photo){"photo".to_owned()}else{fmt};
-                    files::start(w,&ctx,Arc::new(raw),serde_json::json!({"studio":true,"source":fmt,"chars":s.letters}),false);
+                    files::start(w,&ctx,Arc::new(raw),serde_json::json!({"studio":true,"source":fmt,"master_index":s.import_master-1,"chars":s.letters}),false);
                 }else{s.error=true}
             }
             if ui.button(tr("fs.pin")).clicked(){s.master=Some(Arc::new(p.clone()));}
@@ -431,7 +445,14 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 ui.label(format!("900 · {} ({})",master.family,master.glyphs.len()));
                 ui.add(egui::Slider::new(&mut s.weight,400..=900).text("wght"));
                 ui.checkbox(&mut s.dual,"wdth");
-                if s.dual{ui.add(egui::Slider::new(&mut s.width,75..=100).text("wdth"));}
+                if s.dual{
+                    ui.add(egui::Slider::new(&mut s.width,75..=100).text("wdth"));
+                    for (slot,weight) in s.narrow.iter_mut().zip([400,900]){
+                        if ui.button(format!("{} {weight} × 75",tr("pro.freeze"))).clicked(){*slot=Some(Arc::new(p.clone()));}
+                        if let Some(font)=slot{ ui.label(&font.family); }
+                    }
+                    if ui.button(tr("pro.synthetic")).clicked(){s.narrow=[None,None];}
+                }
             }
         });
         ui.horizontal_wrapped(|ui|{
@@ -547,6 +568,23 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             });
         });
     });
+    ui.collapsing(tr("pro.tables"), |ui| {
+        ui.label(tr("pro.fields"));
+        ui.add(
+            egui::TextEdit::multiline(&mut p.tables)
+                .desired_rows(3)
+                .desired_width(630.),
+        );
+        if ui.button(tr("pro.xml")).clicked() {
+            files::start(
+                w,
+                &ctx,
+                w.src.bytes.clone(),
+                serde_json::json!({"studio":true,"source":"ttx","index":w.src.index}),
+                false,
+            );
+        }
+    });
     ui.collapsing(tr("lab.metadata"), |ui| {
         ui.horizontal_wrapped(|ui| {
             field(ui, "lab.desc", &mut p.description);
@@ -593,6 +631,40 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 }
             });
     });
+    ui.collapsing(tr("pro.hint"), |ui| {
+        ui.label(tr("pro.hint_help"));
+        if let Ok(c) = s.letters.parse::<char>() {
+            if let Some(g) = p.glyphs.get(&c) {
+                ui.horizontal(|ui| {
+                    if ui.button(tr("pro.points")).clicked() {
+                        let job =
+                            serde_json::json!({"project":p,"format":"points","chars":s.letters});
+                        if let Ok(bytes) = serde_json::to_vec(&job) {
+                            s.hint_target = Some((c, g.clone()));
+                            s.coords.clear();
+                            files::start(
+                                w,
+                                &ctx,
+                                Arc::new(bytes),
+                                serde_json::json!({"studio":true}),
+                                false,
+                            );
+                        }
+                    }
+                    ui.selectable_value(&mut s.vertical, false, "X");
+                    ui.selectable_value(&mut s.vertical, true, "Y");
+                    ui.label(format!("{} pts", s.coords.len()));
+                });
+                if s.hint_target
+                    .as_ref()
+                    .is_some_and(|(key, old)| *key == c && old == g)
+                    && !s.coords.is_empty()
+                {
+                    board::hint_grid(ui, c, g, &s.coords, &mut p.hints, s.vertical);
+                }
+            }
+        }
+    });
     ui.collapsing(tr("fs.features"), |ui| {
         ui.horizontal_wrapped(|ui| {
             field(ui, "fs.classes", &mut p.classes);
@@ -607,7 +679,10 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 .input
                 .chars()
                 .chain(s.output.chars())
-                .all(|c| p.glyphs.contains_key(&c));
+                .all(|c| c == '\u{200d}' || p.glyphs.contains_key(&c));
+            if ui.button("+ ZWJ").clicked() {
+                s.input.push('\u{200d}');
+            }
             let n = s.input.chars().count();
             let m = s.output.chars().count();
             if ui
@@ -714,8 +789,9 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             ui.image((tex.id(),egui::vec2(455.,101.5)));
         }
         ui.label(tr("fs.patch_note"));
-        if ui.add_enabled(w.files.job.is_none()&&!s.letters.is_empty()&&s.letters.chars().all(|c|p.glyphs.contains_key(&c)),egui::Button::new(tr("fs.patch"))).clicked(){
-            let job=serde_json::json!({"project":p,"format":"patch","chars":s.letters,"index":w.src.index});
+        if ui.add_enabled(w.files.job.is_none()&&(!s.letters.is_empty()||!p.tables.is_empty())&&s.letters.chars().all(|c|p.glyphs.contains_key(&c)),egui::Button::new(tr("fs.patch"))).clicked(){
+            let axes:BTreeMap<_,_>=w.sample.axes.iter().map(|(tag,_,_,_,value)|(tag.to_string(),*value)).collect();
+            let job=serde_json::json!({"project":p,"format":"patch","axes":axes,"chars":s.letters,"index":w.src.index});
             if let Ok(bytes)=serde_json::to_vec(&job){
                 let mut payload=(bytes.len() as u32).to_be_bytes().to_vec();
                 payload.extend(bytes);
@@ -766,7 +842,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                     None
                 };
                 let job =
-                    serde_json::json!({"project":p,"format":fmt,"master":master,"weight":s.weight,"width":s.dual.then_some(s.width)});
+                    serde_json::json!({"project":p,"format":fmt,"master":master,"weight":s.weight,"width":s.dual.then_some(s.width),"narrow":if master.is_some()&&s.dual&&s.narrow.iter().any(Option::is_some){Some(s.narrow.each_ref().map(|v|v.as_deref()))}else{None}});
                 if let Ok(bytes) = serde_json::to_vec(&job) {
                     if preview {
                         w.sample.text = p.glyphs.keys().take(256).collect();

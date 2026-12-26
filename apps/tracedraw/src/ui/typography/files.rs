@@ -68,27 +68,72 @@ pub(super) fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
         .spawn()
         .map_err(|e| e.to_string())?;
     let mut stdin = child.stdin.take().ok_or("stdin")?;
-    let sent = writeln!(stdin, "{}", script.len())
-        .and_then(|_| stdin.write_all(script.as_bytes()))
-        .and_then(|_| writeln!(stdin, "{opts}"))
-        .and_then(|_| stdin.write_all(data));
-    drop(stdin);
-    let output = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr)
-            .chars()
-            .rev()
-            .take(400)
-            .collect::<String>()
-            .chars()
-            .rev()
-            .collect());
-    }
-    sent.map_err(|e| e.to_string())?;
-    if output.stdout.is_empty() || output.stdout.len() > LIMIT {
-        return Err("64 MiB".into());
-    }
-    Ok(output.stdout)
+    use std::{
+        io::Read,
+        time::{Duration, Instant},
+    };
+    let stdout = child.stdout.take().ok_or("stdout")?;
+    let stderr = child.stderr.take().ok_or("stderr")?;
+    std::thread::scope(|scope| {
+        let input = scope.spawn(move || {
+            writeln!(stdin, "{}", script.len())
+                .and_then(|_| stdin.write_all(script.as_bytes()))
+                .and_then(|_| writeln!(stdin, "{opts}"))
+                .and_then(|_| stdin.write_all(data))
+        });
+        let out = scope.spawn(move || {
+            let mut buf = Vec::new();
+            stdout
+                .take(LIMIT as u64 + 1)
+                .read_to_end(&mut buf)
+                .map(|_| buf)
+        });
+        let err = scope.spawn(move || {
+            let mut buf = Vec::new();
+            let _ = stderr.take(65536).read_to_end(&mut buf);
+            buf
+        });
+        let start = Instant::now();
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(exit)) => break exit,
+                Ok(None) if start.elapsed() < Duration::from_secs(180) => {
+                    std::thread::sleep(Duration::from_millis(15))
+                }
+                result => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(result
+                        .err()
+                        .map(|e| e.to_string())
+                        .unwrap_or_else(|| "180 s".to_owned()));
+                }
+            }
+        };
+        let bytes = out
+            .join()
+            .map_err(|_| "stdout")?
+            .map_err(|e| e.to_string())?;
+        let msg = err.join().map_err(|_| "stderr")?;
+        if !status.success() {
+            return Err(String::from_utf8_lossy(&msg)
+                .chars()
+                .rev()
+                .take(400)
+                .collect::<String>()
+                .chars()
+                .rev()
+                .collect());
+        }
+        input
+            .join()
+            .map_err(|_| "stdin")?
+            .map_err(|e| e.to_string())?;
+        if bytes.is_empty() || bytes.len() > LIMIT {
+            return Err("64 MiB".into());
+        }
+        Ok(bytes)
+    })
 }
 #[cfg(target_arch = "wasm32")]
 pub(super) fn convert(_: &[u8], _: &Value) -> Result<Vec<u8>, String> {
@@ -131,6 +176,7 @@ fn load(w: &mut Hub, data: Arc<Vec<u8>>, index: u32) {
 fn save(app: &mut App, data: Vec<u8>) {
     let ext = match data.get(..4) {
         _ if data.first() == Some(&b'{') => "json",
+        Some(b"<?xm") => "ttx",
         Some(b"Spli") => "sfd",
         Some(b"wOFF") => "woff",
         Some(b"wOF2") => "woff2",
@@ -150,6 +196,13 @@ pub(super) fn controls(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         if let Some(value) = value {
             w.files.job = None;
             match value {
+                Ok(data) if data.starts_with(b"CDPT") && !import => {
+                    if let Ok(points) =
+                        serde_json::from_slice::<Vec<[f64; 2]>>(data.get(4..).unwrap_or_default())
+                    {
+                        ctx.data_mut(|d| d.insert_temp(Id::new("studio-coordinates"), points));
+                    }
+                }
                 Ok(data) if data.starts_with(b"CDOK") && !import => {
                     w.notice = format!(
                         "{} {}",
