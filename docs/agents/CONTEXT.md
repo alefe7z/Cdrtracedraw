@@ -203,6 +203,7 @@ Requests or warnings for whoever holds a claim, or for the next one.
     changed.
 
 ## Log
+- 2026-12-26 Muse: [Footwear sector: size grading by point system and segment, die production check, automatic tech sheet (Studio and Modules > Footwear)](handoffs/2026-12-26-setor-calcados.md); branch claude/footwear-sector, local only, not published; cargo check and test-code check green, debug build green, Xvfb visual check done with the real app (menu, grading dialog and grid, production check findings, tech sheet page).
 - 2026-12-25 Muse: [Silk Screen sector: the owner's six items in the Silk Screen submenu (marking, engraving height line, screen sizes, registration/template, corner marks, halftone)](handoffs/2026-12-25-setor-silk-screen.md); branch claude/silk-screen-sector; cargo check and test-code check green, unit tests not executed in the work VM (OOM), Xvfb visual check done with the real app.
 - 2026-12-23 Claude: [functions of Inkscape 1.4.4, stage 1: path effects, quick colours, arrangements, technical shapes, single-line text, braille, previous and next zoom](handoffs/2026-12-23-funcoes-do-inkscape.md); full suite 5348 ok.
 - 2026-12-23 Claude: [Edit > Repeat Size: the selected objects take the size of the last object worked on](handoffs/2026-12-23-repetir-tamanho.md); full suite 5324 ok.

@@ -439,6 +439,11 @@ pub const NEW_IN_THIS_VERSION: &[&str] = &[
     "menu.studio.silk_screen.registration_template",
     "menu.studio.silk_screen.corner_marks",
     "menu.studio.silk_screen.halftone",
+    // Studio and Modules: the Footwear sector.
+    "menu.studio.footwear",
+    "menu.studio.footwear.grading",
+    "menu.studio.footwear.production_check",
+    "menu.studio.footwear.tech_sheet",
 ];
 
 thread_local! {
@@ -1637,7 +1642,10 @@ fn empty_menu(_app: &mut App, ui: &mut Ui) {
 }
 
 /// Studio and Modules: the Silk Screen submenu, with the sector the
-/// owner named on 2026-12-25 (see `crate::silk_screen`).
+/// owner named on 2026-12-25 (see `crate::silk_screen`), and the
+/// Footwear submenu: grading, the production check and the tech
+/// sheet (see `crate::grading`, `crate::production_check`,
+/// `crate::tech_sheet`).
 fn studio_menu(app: &mut App, ui: &mut Ui) {
     sub(ui, "menu.studio.silk_screen", |ui| {
         if item(ui, "menu.studio.silk_screen.marking", "", true) {
@@ -1667,6 +1675,22 @@ fn studio_menu(app: &mut App, ui: &mut Ui) {
             !app.selection.is_empty(),
         ) {
             crate::silk_screen::apply_halftone(app);
+        }
+    });
+    sub(ui, "menu.studio.footwear", |ui| {
+        if item(
+            ui,
+            "menu.studio.footwear.grading",
+            "",
+            !app.selection.is_empty(),
+        ) {
+            crate::grading::open(app);
+        }
+        if item(ui, "menu.studio.footwear.production_check", "", true) {
+            crate::production_check::open(app);
+        }
+        if item(ui, "menu.studio.footwear.tech_sheet", "", true) {
+            crate::tech_sheet::apply_tech_sheet(app);
         }
     });
 }
@@ -2169,7 +2193,7 @@ mod tests {
         super::ROWS.with(|r| r.borrow_mut().clear());
         run_frame(&ctx, |ui| super::studio_menu(&mut app, ui));
         let keys: Vec<String> = super::ROWS.with(|r| r.borrow().iter().map(|(k, _)| k.clone()).collect());
-        assert_eq!(keys, ["menu.studio.silk_screen"]);
+        assert_eq!(keys, ["menu.studio.silk_screen", "menu.studio.footwear"]);
         // The sector the owner named on 2026-12-25: six commands under
         // the Silk Screen submenu, the screen sizes among them.
         let mut entries = Vec::new();
@@ -2199,6 +2223,20 @@ mod tests {
             ],
             "screen sizes sit in their own submenu"
         );
+        // The Footwear sector: three commands under their own
+        // submenu, beside Silk Screen.
+        for key in [
+            "menu.studio.footwear.grading",
+            "menu.studio.footwear.production_check",
+            "menu.studio.footwear.tech_sheet",
+        ] {
+            let e = find(key).unwrap_or_else(|| panic!("{key} is no command"));
+            assert_eq!(
+                e.path,
+                ["menu.studio_modules", "menu.studio.footwear"],
+                "{key} sits under Footwear"
+            );
+        }
     }
 
     fn run_frame(ctx: &Context, f: impl FnOnce(&mut Ui)) {
