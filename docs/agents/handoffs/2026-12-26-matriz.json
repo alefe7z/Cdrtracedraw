@@ -1,0 +1,32 @@
+{
+  "Matriz": {
+    "summary": {
+      "(not finished)": 0,
+      "INFO": 3,
+      "PASS": 72,
+      "SKIP": 51,
+      "WARN": 1
+    },
+    "findings": [
+      [
+        "Check if each glyph has the recommended amount of contours.",
+        "WARN"
+      ]
+    ]
+  },
+  "Matriz-900": {
+    "summary": {
+      "(not finished)": 0,
+      "INFO": 3,
+      "PASS": 72,
+      "SKIP": 51,
+      "WARN": 1
+    },
+    "findings": [
+      [
+        "Check if each glyph has the recommended amount of contours.",
+        "WARN"
+      ]
+    ]
+  }
+}

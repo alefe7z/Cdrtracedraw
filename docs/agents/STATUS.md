@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `e1f66f3ab Add compiled-point hint editor, width masters, table inspector and pinned wheels`
-- Commits on the branch: 3666
+- Last commit before this one: `d275fd1c7 Exercise FontForge integration with pinned Windows installer`
+- Commits on the branch: 3667
 
 ## Last 20 commits
 
+- `d275fd1c7` 2026-12-26 17:41 Alefe Miranda Silveira: Exercise FontForge integration with pinned Windows installer
 - `e1f66f3ab` 2026-12-26 17:39 Alefe Miranda Silveira: Add compiled-point hint editor, width masters, table inspector and pinned wheels
 - `190402465` 2026-12-26 17:37 Alefe Miranda Silveira: Improve Matriz coverage, OpenType editing, master selection and Windows verification
 - `2256a45a8` 2026-12-25 07:56 Alefe Miranda Silveira: Record Font Studio checks, capture, Windows results and remaining limits
@@ -25,32 +26,29 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `scripts/typography/build_family.py` (5)
-- `scripts/typography/README.md` (4)
-- `apps/tracedraw/src/ui/typography/studio.rs` (4)
-- `apps/tracedraw/src/ui/typography/files.rs` (4)
-- `apps/tracedraw/lang/pt-BR.toml` (4)
-- `apps/tracedraw/lang/en.toml` (4)
-- `docs/agents/handoffs/README.md` (3)
-- `docs/agents/CONTEXT.md` (3)
-- `apps/tracedraw/src/ui/typography.rs` (3)
+- `scripts/typography/build_family.py` (4)
+- `scripts/typography/README.md` (3)
+- `apps/tracedraw/src/ui/typography/studio.rs` (3)
+- `apps/tracedraw/src/ui/typography/files.rs` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
+- `.github/workflows/typography-windows.yml` (3)
 - `scripts/typography/test_workshop.py` (2)
-- `scripts/typography/test_studio.py` (2)
 - `scripts/typography/studio.lock` (2)
 - `scripts/typography/runtime.py` (2)
 - `scripts/typography/requirements-studio.txt` (2)
-- `scripts/typography/Matriz.cdfont` (2)
 - `scripts/typography/Matriz-900.cdfont` (2)
+- `docs/agents/handoffs/README.md` (2)
+- `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/typography/studio/board.rs` (2)
-- `.github/workflows/typography-windows.yml` (2)
+- `apps/tracedraw/src/ui/typography.rs` (2)
 - `scripts/typography/windows_smoke.py` (1)
+- `scripts/typography/test_studio.py` (1)
 - `scripts/typography/test_production.py` (1)
 - `scripts/typography/test_lab.py` (1)
-- `scripts/typography/requirements.txt` (1)
-- `scripts/typography/font_io.py` (1)
+- `scripts/typography/Matriz.cdfont` (1)
 - `docs/agents/handoffs/2026-12-25-font-workshop.png` (1)
 - `docs/agents/handoffs/2026-12-25-font-workshop.md` (1)
-- `docs/agents/handoffs/2026-12-25-font-studio.md` (1)
 - `docs/agents/handoffs/2026-12-25-font-lab.png` (1)
 - `docs/agents/handoffs/2026-12-25-font-lab.md` (1)
 - `docs/agents/handoffs/2026-12-25-font-audit.json` (1)
@@ -64,8 +62,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  .github/workflows/typography-windows.yml
-     M docs/agents/CONTEXT.md
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-26-font-production.md
+    A  docs/agents/handoffs/2026-12-26-font-production.png
+    A  docs/agents/handoffs/2026-12-26-matriz.json
+    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
-    ?? docs/agents/handoffs/2026-12-26-matriz.json
     ?? scripts/typography/__pycache__/
