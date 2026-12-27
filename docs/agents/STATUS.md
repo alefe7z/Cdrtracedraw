@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `fd55f896f Interpolate variable replacements, add table and instruction editing and generate layout features`
-- Commits on the branch: 3674
+- Last commit before this one: `9f56bae79 Expose master editing, per-glyph history and binary editing in Font Studio`
+- Commits on the branch: 3675
 
 ## Last 20 commits
 
+- `9f56bae79` 2026-12-27 08:56 Alefe Miranda Silveira: Expose master editing, per-glyph history and binary editing in Font Studio
 - `fd55f896f` 2026-12-27 08:54 Alefe Miranda Silveira: Interpolate variable replacements, add table and instruction editing and generate layout features
 - `9ac33bd22` 2026-12-27 08:29 Alefe Miranda Silveira: Render pixel size proofs and record Font Studio verification
 - `730cc3f63` 2026-12-27 08:25 Alefe Miranda Silveira: Retain offset components and check transitive point dependencies
@@ -22,34 +23,29 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `05da32c29` 2026-12-25 07:54 Alefe Miranda Silveira: Add glyph workspace, advanced OpenType exports, offline runtime and Windows tests
 - `12747cf60` 2026-12-25 07:37 Alefe Miranda Silveira: Expand Font Studio with glyph editing, font exchange, variable masters and OpenType controls
 - `8789dfba3` 2026-12-25 06:56 Alefe Miranda Silveira: Build editable font projects from selected artwork, export via FontTools and FontForge, and guard WOFF2 decoding
-- `3c86b5a09` 2026-12-25 03:41 Alefe Miranda Silveira: Record typography workflows, screenshots, checks and remaining integration work
 
 ## Files changed in the last 10 commits
 
-- `scripts/typography/build_family.py` (4)
-- `scripts/typography/test_production.py` (3)
-- `apps/tracedraw/src/ui/typography/studio.rs` (3)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
+- `apps/tracedraw/src/ui/typography/studio.rs` (4)
+- `apps/tracedraw/lang/pt-BR.toml` (4)
+- `apps/tracedraw/lang/en.toml` (4)
+- `scripts/typography/build_family.py` (3)
+- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (3)
+- `scripts/typography/test_production.py` (2)
 - `scripts/typography/README.md` (2)
-- `docs/agents/handoffs/README.md` (2)
-- `docs/agents/CONTEXT.md` (2)
-- `.github/workflows/typography-windows.yml` (2)
+- `apps/tracedraw/src/ui/typography/files.rs` (2)
 - `scripts/typography/worker_guard.py` (1)
-- `scripts/typography/windows_smoke.py` (1)
-- `scripts/typography/test_workshop.py` (1)
-- `scripts/typography/test_studio.py` (1)
 - `scripts/typography/test_masters.py` (1)
 - `scripts/typography/studio.lock` (1)
 - `scripts/typography/runtime.py` (1)
-- `scripts/typography/Matriz.cdfont` (1)
-- `scripts/typography/Matriz-900.cdfont` (1)
+- `docs/agents/handoffs/2026-12-27-font-masters.md` (1)
 - `docs/agents/handoffs/2026-12-27-font-axes.md` (1)
 - `docs/agents/handoffs/2026-12-26-matriz.json` (1)
 - `docs/agents/handoffs/2026-12-26-font-production.png` (1)
 - `docs/agents/handoffs/2026-12-26-font-production.md` (1)
 - `apps/tracedraw/src/ui/typography/studio/board.rs` (1)
-- `apps/tracedraw/src/ui/typography/files.rs` (1)
+- `.github/workflows/typography-windows.yml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -59,12 +55,5 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/ui/typography/files.rs
-    M  apps/tracedraw/src/ui/typography/studio.rs
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-27-font-masters.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/
