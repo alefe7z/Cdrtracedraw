@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `0d8818faa Support local OpenType rules, stacked marks and native worker limits`
-- Commits on the branch: 3677
+- Last commit before this one: `3b8048c5a Persist glyph revisions and optional masters and expose OpenType rules`
+- Commits on the branch: 3678
 
 ## Last 20 commits
 
+- `3b8048c5a` 2026-12-27 12:47 Alefe Miranda Silveira: Persist glyph revisions and optional masters and expose OpenType rules
 - `0d8818faa` 2026-12-27 12:43 Alefe Miranda Silveira: Support local OpenType rules, stacked marks and native worker limits
 - `9f56bae79` 2026-12-27 08:56 Alefe Miranda Silveira: Expose master editing, per-glyph history and binary editing in Font Studio
 - `fd55f896f` 2026-12-27 08:54 Alefe Miranda Silveira: Interpolate variable replacements, add table and instruction editing and generate layout features
@@ -27,21 +28,19 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 ## Files changed in the last 10 commits
 
 - `scripts/typography/build_family.py` (4)
+- `apps/tracedraw/src/ui/typography/studio.rs` (4)
+- `apps/tracedraw/lang/pt-BR.toml` (4)
+- `apps/tracedraw/lang/en.toml` (4)
 - `docs/agents/handoffs/README.md` (3)
 - `docs/agents/CONTEXT.md` (3)
-- `apps/tracedraw/src/ui/typography/studio.rs` (3)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
 - `scripts/typography/worker_guard.py` (2)
 - `scripts/typography/test_production.py` (2)
 - `scripts/typography/README.md` (2)
 - `scripts/typography/test_workspace.py` (1)
 - `scripts/typography/test_masters.py` (1)
+- `docs/agents/handoffs/2026-12-27-font-workspace.md` (1)
 - `docs/agents/handoffs/2026-12-27-font-masters.md` (1)
 - `docs/agents/handoffs/2026-12-27-font-axes.md` (1)
-- `docs/agents/handoffs/2026-12-26-matriz.json` (1)
-- `docs/agents/handoffs/2026-12-26-font-production.png` (1)
-- `docs/agents/handoffs/2026-12-26-font-production.md` (1)
 - `apps/tracedraw/src/ui/typography/files.rs` (1)
 
 ## Open claims (from CONTEXT.md)
@@ -52,11 +51,5 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/ui/typography/studio.rs
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-27-font-workspace.md
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/
