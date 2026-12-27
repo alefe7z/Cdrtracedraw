@@ -22,6 +22,8 @@ struct Version(
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Project {
     #[serde(default)]
+    auto_layout: bool,
+    #[serde(default)]
     layers: String,
     #[serde(default)]
     tables: String,
@@ -55,6 +57,7 @@ struct Project {
 impl Default for Project {
     fn default() -> Self {
         Self {
+            auto_layout: false,
             layers: String::new(),
             tables: String::new(),
             description: String::new(),
@@ -207,6 +210,11 @@ struct State {
     coords: Vec<[f64; 2]>,
     vertical: bool,
     preserve_axes: bool,
+    interpolate: bool,
+    revisions: Vec<(char, Arc<Project>)>,
+    drag_origin: Option<Arc<Project>>,
+    binary: BinaryEditor,
+    master_back: Vec<(usize, Arc<Project>)>,
     dpi: u32,
     sizes: Vec<(String, TextureHandle)>,
     thumbs: BTreeMap<char, (Arc<str>, TextureHandle)>,
@@ -271,6 +279,80 @@ fn raster_sample(proof: &Proof, pt: u32, dpi: u32) -> Option<tiny_skia::Pixmap> 
     pix.fill_path(&path, &paint, tiny_skia::FillRule::Winding,
         tiny_skia::Transform::identity(), None);
     Some(pix)
+}
+
+fn record_changes(history: &mut Vec<(char, Arc<Project>)>, old: &Project, new: &Project) {
+    for (&c, glyph) in &old.glyphs {
+        if new.glyphs.get(&c) == Some(glyph) && old.colors.get(&c) == new.colors.get(&c)
+            && old.hints == new.hints { continue; }
+        let rules = |p: &Project| p.hints.split_whitespace()
+            .filter(|v| v.split_once('=').is_some_and(|(k,_)| k == c.to_string()))
+            .collect::<Vec<_>>().join(" ");
+        let hints = rules(old);
+        if new.glyphs.get(&c) == Some(glyph) && old.colors.get(&c) == new.colors.get(&c)
+            && hints == rules(new) { continue; }
+        let mut snap = Project { hints, ..Default::default() };
+        snap.glyphs.insert(c,glyph.clone());
+        if let Some(color) = old.colors.get(&c) { snap.colors.insert(c,color.clone()); }
+        history.push((c,Arc::new(snap)));
+        if history.len()>128 { history.remove(0); }
+    }
+}
+
+#[derive(Clone, Default)]
+struct BinaryEditor {
+    tag: String,
+    mode: usize,
+    pending: Option<(Arc<Source>, String, String, bool)>,
+    text: String,
+    ready: bool,
+}
+impl BinaryEditor {
+    fn ui(&mut self, ui: &mut egui::Ui, w: &mut Hub, letters: &str) {
+        let ctx=ui.ctx().clone();
+        if let Some(text)=ctx.data_mut(|d|d.remove_temp::<String>(Id::new("studio-binary"))) {
+            self.text=text;
+            self.ready=true;
+        }
+        ui.collapsing(tr("adv.binary"), |ui| {
+            ui.weak(tr("adv.warning"));
+            ui.horizontal_wrapped(|ui| {
+                for (i,label) in [tr("adv.hex"),tr("adv.glyph"),"prep".into(),"fpgm".into()].into_iter().enumerate() {
+                    ui.selectable_value(&mut self.mode,i,label);
+                }
+                if self.mode==0 {
+                    ui.add(egui::TextEdit::singleline(&mut self.tag).char_limit(4).desired_width(70.).hint_text("OS/2"));
+                }
+            });
+            let tag=match self.mode {
+                1=>"glyph",2=>"prep",3=>"fpgm",_=>self.tag.as_str()
+            };
+            let chars=if self.mode==1 {letters} else {""};
+            let valid=if self.mode==1 {chars.chars().count()==1} else {tag.len()==4 && tag.is_ascii()};
+            if ui.add_enabled(valid && w.files.job.is_none(),egui::Button::new(tr("adv.read"))).clicked() {
+                self.ready=false;
+                self.pending=Some((w.src.clone(),tag.into(),chars.into(),self.mode!=0));
+                files::start(w,&ctx,w.src.bytes.clone(),serde_json::json!({
+                    "studio":true,"source":"expert","index":w.src.index,"tag":tag,"chars":chars,"assembly":self.mode!=0
+                }),false);
+            }
+            let Some((src,key,target,assembly))=&self.pending else {return;};
+            if !self.ready || !Arc::ptr_eq(src,&w.src) || key!=tag || target!=chars || *assembly!=(self.mode!=0) {return;}
+            ui.label(format!("{} · {key} {target}",src.name));
+            egui::ScrollArea::both().id_salt("binary-edit").max_height(224.).show(ui,|ui|{
+                ui.add(egui::TextEdit::multiline(&mut self.text).code_editor().desired_width(600.)
+                    .char_limit(1048576).desired_rows(8));
+            });
+            if ui.add_enabled(w.files.job.is_none() && self.text.len()<=1048576,egui::Button::new(tr("adv.copy"))).clicked() {
+                let mut payload=(self.text.len() as u32).to_be_bytes().to_vec();
+                payload.extend_from_slice(self.text.as_bytes());
+                payload.extend_from_slice(&src.bytes);
+                files::start(w,&ctx,Arc::new(payload),serde_json::json!({
+                    "studio":true,"source":"expert","index":src.index,"tag":key,"chars":target,"assembly":assembly,"write":true
+                }),false);
+            }
+        });
+    }
 }
 
 fn field(ui: &mut egui::Ui, k: &str, v: &mut String) {
@@ -380,6 +462,8 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     let mut before = s.project.clone();
     if let Some(result) = ctx.data_mut(|d| d.remove_temp::<Option<Project>>(id.with("open"))) {
         if let Some(p) = result {
+            s.revisions.clear();
+            s.drag_origin = None;
             s.project = Arc::new(p);
             s.error = false
         } else {
@@ -388,6 +472,8 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     }
     ui.horizontal_wrapped(|ui| {
         if ui.button(tr("fs.new")).clicked() {
+            s.revisions.clear();
+            s.drag_origin = None;
             s.project = Arc::default();
             s.letters.clear()
         }
@@ -496,7 +582,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                     files::start(w,&ctx,Arc::new(raw),serde_json::json!({"studio":true,"source":fmt,"master_index":s.import_master-1,"chars":s.letters}),false);
                 }else{s.error=true}
             }
-            if ui.button(tr("fs.pin")).clicked(){s.master=Some(Arc::new(p.clone()));}
+            if ui.button(tr("fs.pin")).clicked(){s.master_back.clear();s.master=Some(Arc::new(p.clone()));}
             if let Some(master)=&s.master{
                 ui.label(format!("900 · {} ({})",master.family,master.glyphs.len()));
                 ui.add(egui::Slider::new(&mut s.weight,400..=900).text("wght"));
@@ -504,10 +590,10 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 if s.dual{
                     ui.add(egui::Slider::new(&mut s.width,75..=100).text("wdth"));
                     for (slot,weight) in s.narrow.iter_mut().zip([400,900]){
-                        if ui.button(format!("{} {weight} × 75",tr("pro.freeze"))).clicked(){*slot=Some(Arc::new(p.clone()));}
+                        if ui.button(format!("{} {weight} × 75",tr("pro.freeze"))).clicked(){s.master_back.clear();*slot=Some(Arc::new(p.clone()));}
                         if let Some(font)=slot{ ui.label(&font.family); }
                     }
-                    if ui.button(tr("pro.synthetic")).clicked(){s.narrow=[None,None];}
+                    if ui.button(tr("pro.synthetic")).clicked(){s.master_back.clear();s.narrow=[None,None];}
                 }
             }
         });
@@ -533,6 +619,76 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             });
         }
     });
+    if let Ok(c) = s.letters.parse::<char>() {
+        ui.collapsing(format!("{} · {c}", tr("adv.history")), |ui| {
+            ui.weak(tr("adv.session"));
+            for (n, (_, snap)) in s.revisions.iter().rev().filter(|(key, _)| *key == c).enumerate() {
+                ui.push_id(n, |ui| {
+                    ui.horizontal(|ui| {
+                        if let Some(g) = snap.glyphs.get(&c) {
+                            if let Some(t) = miniature(&ctx, g) {
+                                ui.image((t.id(), egui::vec2(48.,43.)));
+                            }
+                            ui.label(format!("#{} · {} / {} / {}", n+1, g.left, g.height, g.right));
+                        }
+                        if ui.button(tr("fs.restore")).clicked() {
+                            s.error = !restore_letters(p, snap, &s.letters);
+                        }
+                    });
+                });
+            }
+        });
+        if s.master.is_some() {
+            ui.collapsing(tr("adv.masters"), |ui| {
+                let [thin, heavy] = &mut s.narrow;
+                let mut slots = [&mut s.master, thin, heavy];
+                if ui.add_enabled(!s.master_back.is_empty(), egui::Button::new(tr("adv.undo"))).clicked() {
+                    if let Some((i, previous)) = s.master_back.pop() {
+                        if let Some(slot) = slots.get_mut(i) {
+                            **slot = Some(previous);
+                        }
+                    }
+                }
+                for (i, slot) in slots.iter_mut().enumerate() {
+                    let Some(font) = slot.as_mut() else { continue };
+                    if !font.glyphs.contains_key(&c) { continue; }
+                    ui.push_id(("master", i), |ui| {
+                        let label = match i { 0 => "900 × 100", 1 => "400 × 75", _ => "900 × 75" };
+                        ui.strong(format!("{label} · {c}"));
+                        let Some(mut edited) = font.glyphs.get(&c).cloned() else { return };
+                        {
+                            let g = &mut edited;
+                            ui.horizontal_wrapped(|ui| {
+                                for (key, value, min, max) in [
+                                    ("fs.height", &mut g.height, 1, 4000),
+                                    ("fs.base", &mut g.baseline, -2000, 2000),
+                                    ("fs.left", &mut g.left, -2000, 2000),
+                                    ("fs.right", &mut g.right, -2000, 2000),
+                                ] {
+                                    ui.label(tr(key));
+                                    ui.add(egui::DragValue::new(value).range(min..=max));
+                                }
+                            });
+                            board::edit(ui, c, g, s.nodes);
+                        }
+                        if font.glyphs.get(&c) != Some(&edited) {
+                            s.master_back.push((i,font.clone()));
+                            Arc::make_mut(font).glyphs.insert(c,edited);
+                            if s.master_back.len()>16 {s.master_back.remove(0);}
+                        }
+                        if ui.button(format!("{} {label}", tr("fs.save"))).clicked() {
+                            if let Ok(data) = serde_json::to_vec(font.as_ref()) {
+                                if data.len() <= LIMIT {
+                                    crate::files::Dialog::new().add_filter("CD Font", &["cdfont"])
+                                        .set_file_name(format!("Master-{i}.cdfont")).save_bytes(app,data);
+                                } else {s.error=true;}
+                            }
+                        }
+                    });
+                }
+            });
+        }
+    }
     let wide = ui.available_width() >= 920.;
     ui.horizontal_top(|ui| {
         if wide {
@@ -624,6 +780,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             });
         });
     });
+    s.binary.ui(ui, w, &s.letters);
     ui.collapsing(tr("pro.tables"), |ui| {
         ui.label(tr("pro.fields"));
         ui.add(
@@ -722,6 +879,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         }
     });
     ui.collapsing(tr("fs.features"), |ui| {
+        ui.checkbox(&mut p.auto_layout, tr("adv.layout"));
         ui.horizontal_wrapped(|ui| {
             field(ui, "fs.classes", &mut p.classes);
             field(ui, "fs.alt", &mut p.alternates);
@@ -894,12 +1052,22 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         if !w.sample.axes.is_empty() {
             ui.checkbox(&mut s.preserve_axes, tr("pro.preserve_axes"));
             if s.preserve_axes {
-                ui.weak(tr("pro.axes_note"));
+                if s.master.is_some() {
+                    ui.checkbox(&mut s.interpolate, tr("adv.interpolate"));
+                }
+                ui.weak(tr(if s.interpolate && s.master.is_some() {"adv.range"} else {"pro.axes_note"}));
             }
         }
         if ui.add_enabled(w.files.job.is_none()&&(!s.letters.is_empty()||!p.tables.is_empty())&&s.letters.chars().all(|c|p.glyphs.contains_key(&c)),egui::Button::new(tr("fs.patch"))).clicked(){
             let axes:BTreeMap<_,_>=w.sample.axes.iter().map(|(tag,_,_,_,value)|(tag.to_string(),*value)).collect();
-            let job=serde_json::json!({"project":p,"format":"patch","keep_axes":s.preserve_axes && !w.sample.axes.is_empty(),"axes":axes,"chars":s.letters,"index":w.src.index});
+            let mut masters = Vec::new();
+            if s.interpolate && s.preserve_axes && !w.sample.axes.is_empty() && s.master.is_some() {
+                masters.push(s.master.as_deref());
+                if s.dual && s.narrow.iter().any(Option::is_some) {
+                    masters.extend(s.narrow.iter().map(|m| m.as_deref()));
+                }
+            }
+            let job=serde_json::json!({"project":p,"format":"patch","patch_masters":masters,"keep_axes":s.preserve_axes && !w.sample.axes.is_empty(),"axes":axes,"chars":s.letters,"index":w.src.index});
             if let Ok(bytes)=serde_json::to_vec(&job){
                 let mut payload=(bytes.len() as u32).to_be_bytes().to_vec();
                 payload.extend(bytes);
@@ -991,6 +1159,14 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         }
     });
     ui.weak(tr("fs.deps"));
+    if before != s.project && before.family == s.project.family {
+        s.drag_origin.get_or_insert_with(|| before.clone());
+    }
+    if !ctx.input(|i| i.pointer.any_down()) {
+        if let Some(old) = s.drag_origin.take() {
+            record_changes(&mut s.revisions, &old, &s.project);
+        }
+    }
     if before != s.project {
         s.confirm = false;
         s.undo.push(before);
@@ -1047,6 +1223,18 @@ mod tests {
         .unwrap();
         let out = files::convert(&bytes, &serde_json::json!({"studio":true})).unwrap();
         assert!(read(&out[4..]).unwrap().glyphs.contains_key(&'Á'));
+    }
+    #[test]
+    fn typography_glyph_revisions() {
+        let mut p = Project::default();
+        assign(&mut p,"A",vec![BezPath::from_svg("M0 0H2V1Z").unwrap()]).unwrap();
+        let mut changed = p.clone();
+        changed.glyphs.clear();
+        let mut history = Vec::new();
+        record_changes(&mut history,&p,&changed);
+        assert_eq!(history.len(),1);
+        assert!(restore_letters(&mut changed,&history[0].1,"A"));
+        assert!(changed == p);
     }
     #[test]
     fn typography_pixel_proof() {

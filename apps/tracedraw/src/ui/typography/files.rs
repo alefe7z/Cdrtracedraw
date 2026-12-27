@@ -46,6 +46,7 @@ pub(super) fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
             }
         });
     let mut cmd = Command::new(python);
+    let guard = include_str!("../../../../../scripts/typography/worker_guard.py");
     let script = if opts.get("studio").is_some() {
         include_str!("../../../../../scripts/typography/build_family.py")
     } else {
@@ -76,7 +77,8 @@ pub(super) fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
     let stderr = child.stderr.take().ok_or("stderr")?;
     std::thread::scope(|scope| {
         let input = scope.spawn(move || {
-            writeln!(stdin, "{}", script.len())
+            writeln!(stdin, "{}", guard.len() + script.len())
+                .and_then(|_| stdin.write_all(guard.as_bytes()))
                 .and_then(|_| stdin.write_all(script.as_bytes()))
                 .and_then(|_| writeln!(stdin, "{opts}"))
                 .and_then(|_| stdin.write_all(data))
@@ -196,6 +198,11 @@ pub(super) fn controls(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         if let Some(value) = value {
             w.files.job = None;
             match value {
+                Ok(data) if data.starts_with(b"CDED") && !import => {
+                    if let Some(text) = data.get(4..).and_then(|v| std::str::from_utf8(v).ok()) {
+                        ctx.data_mut(|d| d.insert_temp(Id::new("studio-binary"), text.to_owned()));
+                    }
+                }
                 Ok(data) if data.starts_with(b"CDPT") && !import => {
                     if let Ok(points) =
                         serde_json::from_slice::<Vec<[f64; 2]>>(data.get(4..).unwrap_or_default())

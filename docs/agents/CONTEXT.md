@@ -440,3 +440,4 @@ Codex: glyph workshop and master interpolation. See handoffs/2026-12-25-font-wor
 Codex: glyph board, multi-axis exports and offline runtime. See handoffs/2026-12-25-font-lab.md.
 Codex · Font Studio production checks, Windows and FontBakery. See handoffs/2026-12-26-font-production.md.
 Codex · Font Studio axes, selective restoration and pixel proofs. See handoffs/2026-12-27-font-axes.md.
+Codex · Master editing, glyph history and font programs. See handoffs/2026-12-27-font-masters.md.
