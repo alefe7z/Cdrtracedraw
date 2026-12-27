@@ -92,6 +92,58 @@ EndChar"""
         with self.assertRaises(ValueError):
             source_art(data.replace(b'Refer: 0',b'Refer: 1'),dict(source="sfd"))
 
+    def test_reject_stale_component(self):
+        from fontTools.pens.ttGlyphPen import TTGlyphPen
+        font=TTFont(BytesIO(self.export("variable",master=self.other)))
+        a,b=[font.getBestCmap()[n] for n in (65,66)]
+        pen=TTGlyphPen(font.getGlyphSet())
+        pen.addComponent(a,(1,0,0,1,0,0))
+        font["glyf"][b]=pen.glyph()
+        font["gvar"].variations[b]=[]
+        buf=BytesIO()
+        font.save(buf)
+        with self.assertRaisesRegex(ValueError,"dependent composite"):
+            self.export("patch",original=buf.getvalue(),index=0,chars="A",keep_axes=True)
+
+    def test_preserve_ttf_axes(self):
+        self.check_preserved(self.export("variable",master=self.other,width=100))
+
+    def test_preserve_cff2_axes(self):
+        from fontTools.designspaceLib import DesignSpaceDocument
+        from fontTools.varLib import build
+        d=DesignSpaceDocument()
+        d.addAxisDescriptor(name="Weight",tag="wght",minimum=400,default=400,maximum=900)
+        for w,p in [(400,self.p),(900,self.other)]:
+            f=TTFont(BytesIO(studio(dict(project=p,format="otf"))))
+            d.addSourceDescriptor(name=str(w),location={"Weight":w},font=f)
+        data=BytesIO()
+        build(d)[0].save(data)
+        self.check_preserved(data.getvalue())
+
+    def check_preserved(self,raw):
+        from fontTools.pens.recordingPen import RecordingPen
+        from fontTools.pens.boundsPen import BoundsPen
+        self.p["glyphs"]["B"]["height"]=508
+        src=TTFont(BytesIO(raw))
+        data=self.export("patch",original=raw,index=0,chars="B",keep_axes=True)
+        out=TTFont(BytesIO(data))
+        self.assertEqual(out.getTableData("fvar"),src.getTableData("fvar"))
+        for w in (400,650,900):
+            loc={"wght":w}
+            if "glyf" in src:
+                loc["wdth"]=100-(w-400)/20
+            before=src.getGlyphSet(location=loc)
+            after=out.getGlyphSet(location=loc)
+            a,b=[src.getBestCmap()[n] for n in (65,66)]
+            old,new=RecordingPen(),RecordingPen()
+            before[a].draw(old)
+            after[a].draw(new)
+            self.assertEqual(old.value,new.value)
+            bounds=BoundsPen(after)
+            after[b].draw(bounds)
+            self.assertEqual(bounds.bounds[3],508)
+            self.assertAlmostEqual(after[b].width,before[b].width)
+
     def test_variable_patch(self):
         vf=self.export("variable",master=self.other)
         raw=self.export("patch",original=vf,index=0,chars="B",axes={"wght":900})

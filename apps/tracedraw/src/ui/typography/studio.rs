@@ -206,6 +206,7 @@ struct State {
     hint_target: Option<(char, Glyph)>,
     coords: Vec<[f64; 2]>,
     vertical: bool,
+    preserve_axes: bool,
     thumbs: BTreeMap<char, (Arc<str>, TextureHandle)>,
     error: bool,
     width: i32,
@@ -217,6 +218,37 @@ struct State {
     favorites: std::collections::BTreeSet<String>,
     filter: String,
 }
+// Restore only glyph-local data. Leave family-wide OpenType rules and versions intact.
+fn restore_letters(p: &mut Project, snap: &Project, letters: &str) -> bool {
+    let keys: std::collections::BTreeSet<_> = letters.chars().collect();
+    if keys.is_empty() || !keys.iter().all(|c| snap.glyphs.contains_key(c)) {
+        return false;
+    }
+    let mut next = p.clone();
+    for &c in &keys {
+        if let Some(g) = snap.glyphs.get(&c) {
+            next.glyphs.insert(c, g.clone());
+        }
+        next.colors.remove(&c);
+        if let Some(color) = snap.colors.get(&c) {
+            next.colors.insert(c, color.clone());
+        }
+    }
+    let matches = |rule: &&str| {
+        rule.split_once('=').is_some_and(|(k, _)| {
+            k.chars().count() == 1 && k.starts_with(|c| keys.contains(&c))
+        })
+    };
+    next.hints = p.hints.split_whitespace().filter(|r| !matches(r))
+        .chain(snap.hints.split_whitespace().filter(matches))
+        .collect::<Vec<_>>().join(" ");
+    if next.glyphs.len() > 8192 || !serde_json::to_vec(&next).is_ok_and(|b| b.len() <= LIMIT) {
+        return false;
+    }
+    *p = next;
+    true
+}
+
 fn field(ui: &mut egui::Ui, k: &str, v: &mut String) {
     ui.label(tr(k));
     ui.add(
@@ -742,7 +774,11 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 ui.horizontal(|ui| {
                     ui.label(name);
                     if ui.button(tr("fs.restore")).clicked() {
-                        restore = Some(i);
+                        restore = Some((i, false));
+                    }
+                    if ui.add_enabled(!s.letters.is_empty(), egui::Button::new(tr("pro.restore_letters")))
+                        .on_hover_text(&s.letters).clicked() {
+                        restore = Some((i, true));
                     }
                     if ui.button("×").clicked() {
                         remove = Some(i);
@@ -750,14 +786,18 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 });
             });
         }
-        if let Some(i) = restore {
+        if let Some((i, partial)) = restore {
             if let Some(mut snap) = p
                 .versions
                 .get(i)
                 .and_then(|Version(_, v)| read(v.as_bytes()))
             {
-                snap.versions = std::mem::take(&mut p.versions);
-                *p = snap;
+                if partial {
+                    s.error = !restore_letters(p, &snap, &s.letters);
+                } else {
+                    snap.versions = std::mem::take(&mut p.versions);
+                    *p = snap;
+                }
             } else {
                 s.error = true
             }
@@ -789,9 +829,15 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             ui.image((tex.id(),egui::vec2(455.,101.5)));
         }
         ui.label(tr("fs.patch_note"));
+        if !w.sample.axes.is_empty() {
+            ui.checkbox(&mut s.preserve_axes, tr("pro.preserve_axes"));
+            if s.preserve_axes {
+                ui.weak(tr("pro.axes_note"));
+            }
+        }
         if ui.add_enabled(w.files.job.is_none()&&(!s.letters.is_empty()||!p.tables.is_empty())&&s.letters.chars().all(|c|p.glyphs.contains_key(&c)),egui::Button::new(tr("fs.patch"))).clicked(){
             let axes:BTreeMap<_,_>=w.sample.axes.iter().map(|(tag,_,_,_,value)|(tag.to_string(),*value)).collect();
-            let job=serde_json::json!({"project":p,"format":"patch","axes":axes,"chars":s.letters,"index":w.src.index});
+            let job=serde_json::json!({"project":p,"format":"patch","keep_axes":s.preserve_axes && !w.sample.axes.is_empty(),"axes":axes,"chars":s.letters,"index":w.src.index});
             if let Ok(bytes)=serde_json::to_vec(&job){
                 let mut payload=(bytes.len() as u32).to_be_bytes().to_vec();
                 payload.extend(bytes);
@@ -939,6 +985,26 @@ mod tests {
         .unwrap();
         let out = files::convert(&bytes, &serde_json::json!({"studio":true})).unwrap();
         assert!(read(&out[4..]).unwrap().glyphs.contains_key(&'Á'));
+    }
+    #[test]
+    fn typography_restore_subset() {
+        let mut p = Project::default();
+        let a = BezPath::from_svg("M0 0H2V1Z").unwrap();
+        let b = BezPath::from_svg("M10 0H14V1Z").unwrap();
+        assign(&mut p, "AB", vec![a, b]).unwrap();
+        p.hints = "A=x0 B=y1".into();
+        let snap = p.clone();
+        p.glyphs.clear();
+        p.colors.insert('A', "123456".into());
+        p.hints = "A=y1 B=x0".into();
+        let before = p.clone();
+        assert!(!restore_letters(&mut p, &snap, "AZ"));
+        assert!(p == before);
+        assert!(restore_letters(&mut p, &snap, "AA"));
+        assert!(p.glyphs.get(&'A') == snap.glyphs.get(&'A'));
+        assert!(!p.glyphs.contains_key(&'B'));
+        assert!(p.colors.is_empty());
+        assert_eq!(p.hints, "B=x0 A=x0");
     }
     #[test]
     fn typography_versions() {

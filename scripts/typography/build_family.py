@@ -741,6 +741,34 @@ def install_user(data):
     return b"CDOK"+str(path).encode()
 
 
+def fixed_glyph(source, name, replacement):
+    """Remove outline deltas while retaining advance deltas on phantom points."""
+    glyf=source["glyf"]
+    replacement.recalcBounds(glyf)
+    if not replacement.numberOfContours:
+        raise ValueError("Empty replacement")
+    if "gvar" in source:
+        for variation in source["gvar"].variations.get(name, []):
+            if len(variation.coordinates)<4:
+                raise ValueError("Invalid phantom points")
+            left,right,top,bottom=(pt or (0,0) for pt in variation.coordinates[-4:])
+            variation.coordinates=[None]*len(replacement.coordinates)+[
+                (0,0),(right[0]-left[0],0),(0,0),(0,bottom[1]-top[1])]
+    glyf[name]=replacement
+    return replacement.xMin
+
+
+def check_references(source, names):
+    # Point attachment and composite instructions depend on the old point order.
+    glyf=source["glyf"]
+    for name in source.getGlyphOrder():
+        if name in names:
+            continue
+        glyph=glyf[name]
+        if glyph.isComposite() and any(c.glyphName in names for c in glyph.components):
+            raise ValueError("Also replace dependent composite "+name)
+
+
 def studio(job):
     import shutil
     import subprocess
@@ -771,18 +799,26 @@ def studio(job):
         return b"CDPT"+json.dumps(list(obj.coordinates)).encode()
     if fmt=="patch":
         source=TTFont(BytesIO(job["original"]),fontNumber=job["index"])
-        if "fvar" in source:
+        keep=bool(job.get("keep_axes")) and "fvar" in source
+        if not keep and "fvar" in source:
             from fontTools.varLib.instancer import instantiateVariableFont
             values=job.get("axes",{})
             limits={a.axisTag:values.get(a.axisTag,a.defaultValue) for a in source["fvar"].axes}
             instantiateVariableFont(source,limits,inplace=True,static=True)
-        if not ("glyf" in source or "CFF " in source or "CFF2" in source) or any(k in source for k in ("fvar","COLR","SVG ","CBDT","sbix")):
-            raise ValueError("Requires static monochrome TTF / CFF")
+        if not ("glyf" in source or "CFF " in source or "CFF2" in source) or any(k in source for k in ("COLR","SVG ","CBDT","sbix","VARC")):
+            raise ValueError("Requires monochrome TTF / CFF")
         cmap=source.getBestCmap()
         scale=source["head"].unitsPerEm/1000
         if not job["chars"] and not p.get("tables","").strip():
             raise ValueError("Select characters to replace")
-        for c in sorted(set(job["chars"])):
+        selected=sorted(set(job["chars"]))
+        if keep and selected:
+            names={cmap[ord(c)] for c in selected}
+            if len(names)!=len(selected):
+                raise ValueError("Multiple characters target the same glyph")
+            if "glyf" in source:
+                check_references(source,names)
+        for c in selected:
             name=cmap[ord(c)]
             g=p["glyphs"][c]
             advance=g["left"]+g["right"]+g["bounds"][2]*g["height"]/g["bounds"][3]
@@ -801,8 +837,21 @@ def studio(job):
                 target=TTGlyphPen(None)
                 pen=Cu2QuPen(target,max_err=0.5,reverse_direction=True)
                 parse_path(transformed(g),TransformPen(pen,transform))
-                source["glyf"][name]=target.glyph()
-            source["hmtx"][name]=(round(advance*scale),round(g["left"]*scale))
+                if keep:
+                    bearing=fixed_glyph(source,name,target.glyph())
+                else:
+                    source["glyf"][name]=target.glyph()
+            if keep:
+                if "glyf" not in source:
+                    from fontTools.pens.boundsPen import BoundsPen
+                    bounds=BoundsPen(None)
+                    top.CharStrings[name].draw(bounds)
+                    if not bounds.bounds:
+                        raise ValueError("Empty replacement")
+                    bearing=round(bounds.bounds[0])
+                source["hmtx"][name]=(source["hmtx"][name][0],bearing)
+            else:
+                source["hmtx"][name]=(round(advance*scale),round(g["left"]*scale))
         add_metadata(source,p)
         for tag in ("DSIG","hdmx","LTSH","VDMX"):
             if tag in source:
