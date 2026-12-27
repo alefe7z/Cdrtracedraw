@@ -24,6 +24,8 @@ struct Project {
     #[serde(default)]
     auto_layout: bool,
     #[serde(default)]
+    features: String,
+    #[serde(default)]
     layers: String,
     #[serde(default)]
     tables: String,
@@ -58,6 +60,7 @@ impl Default for Project {
     fn default() -> Self {
         Self {
             auto_layout: false,
+            features: String::new(),
             layers: String::new(),
             tables: String::new(),
             description: String::new(),
@@ -211,6 +214,7 @@ struct State {
     vertical: bool,
     preserve_axes: bool,
     interpolate: bool,
+    bundle: bool,
     revisions: Vec<(char, Arc<Project>)>,
     drag_origin: Option<Arc<Project>>,
     binary: BinaryEditor,
@@ -279,6 +283,97 @@ fn raster_sample(proof: &Proof, pt: u32, dpi: u32) -> Option<tiny_skia::Pixmap> 
     pix.fill_path(&path, &paint, tiny_skia::FillRule::Winding,
         tiny_skia::Transform::identity(), None);
     Some(pix)
+}
+
+const WORKSPACE_LIMIT: usize = 6 * LIMIT;
+
+#[derive(Default, Clone)]
+struct SavedStudio {
+    base: Project,
+    revisions: Vec<(char, Arc<Project>)>,
+    pins: Option<[Option<Arc<Project>>; 3]>,
+    dual: bool,
+}
+
+fn save_studio(s: &State) -> Option<Vec<u8>> {
+    let mut json = serde_json::to_value(s.project.as_ref()).ok()?;
+    if serde_json::to_vec(&json).ok()?.len() > LIMIT { return None; }
+    let mut history = Vec::new();
+    let mut remaining = LIMIT;
+    for (c, snapshot) in s.revisions.iter().rev().take(128) {
+        let row = serde_json::to_value((c,snapshot.as_ref())).ok()?;
+        let len = serde_json::to_vec(&row).ok()?.len();
+        if len > remaining { break; }
+        remaining -= len;
+        history.push(row);
+    }
+    history.reverse();
+    let obj = json.as_object_mut()?;
+    obj.insert("glyph_history".into(), serde_json::Value::Array(history));
+    if s.bundle {
+        let pins = [s.master.as_deref(),s.narrow[0].as_deref(),s.narrow[1].as_deref()];
+        for pin in pins.into_iter().flatten() {
+            if serde_json::to_vec(pin).ok()?.len() > LIMIT { return None; }
+        }
+        obj.insert("studio_masters".into(),serde_json::to_value(pins).ok()?);
+        obj.insert("studio_dual".into(),s.dual.into());
+    }
+    serde_json::to_vec(&json).ok().filter(|data| data.len() <= WORKSPACE_LIMIT)
+}
+
+fn load_studio(data: &[u8]) -> Option<SavedStudio> {
+    if data.len() > WORKSPACE_LIMIT { return None; }
+    let mut json: serde_json::Value = serde_json::from_slice(data).ok()?;
+    let obj = json.as_object_mut()?;
+    let mut result = SavedStudio::default();
+    if let Some(history) = obj.remove("glyph_history") {
+        let rows = history.as_array()?;
+        if rows.len() > 128 { return None; }
+        let mut remaining = LIMIT;
+        for row in rows {
+            remaining = remaining.checked_sub(serde_json::to_vec(row).ok()?.len())?;
+            let pair = row.as_array()?;
+            let c = pair.first()?.as_str()?.parse::<char>().ok()?;
+            let snap = read(&serde_json::to_vec(pair.get(1)?).ok()?)?;
+            if snap.glyphs.len()!=1 || !snap.glyphs.contains_key(&c) || !snap.versions.is_empty() {
+                return None;
+            }
+            result.revisions.push((c,Arc::new(snap)));
+        }
+    }
+    if let Some(pins) = obj.remove("studio_masters") {
+        let items = pins.as_array()?;
+        if items.len()!=3 {return None;}
+        let mut slots = [None,None,None];
+        for (slot,item) in slots.iter_mut().zip(items) {
+            if !item.is_null() {
+                *slot = Some(Arc::new(read(&serde_json::to_vec(item).ok()?)?));
+            }
+        }
+        result.pins = Some(slots);
+        result.dual = obj.remove("studio_dual").and_then(|x| x.as_bool()).unwrap_or(false);
+    }
+    result.base = read(&serde_json::to_vec(&json).ok()?)?;
+    Some(result)
+}
+
+fn open_studio(s: &mut State, saved: SavedStudio) {
+    s.project = Arc::new(saved.base);
+    s.revisions = saved.revisions;
+    s.drag_origin = None;
+    s.undo.clear();
+    s.redo.clear();
+    s.master_back.clear();
+    s.hint_target = None;
+    s.coords.clear();
+    s.confirm = false;
+    s.error = false;
+    s.bundle = saved.pins.is_some();
+    if let Some([master,thin,heavy]) = saved.pins {
+        s.master = master;
+        s.narrow = [thin,heavy];
+        s.dual = saved.dual;
+    }
 }
 
 fn record_changes(history: &mut Vec<(char, Arc<Project>)>, old: &Project, new: &Project) {
@@ -460,10 +555,16 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     s.weight = s.weight.clamp(400, 900);
     s.width = s.width.clamp(75, 100);
     let mut before = s.project.clone();
+    if let Some(result) = ctx.data_mut(|d| d.remove_temp::<Option<SavedStudio>>(id.with("file"))) {
+        if let Some(saved) = result {
+            open_studio(&mut s, saved);
+            before = s.project.clone();
+        } else {
+            s.error = true;
+        }
+    }
     if let Some(result) = ctx.data_mut(|d| d.remove_temp::<Option<Project>>(id.with("open"))) {
         if let Some(p) = result {
-            s.revisions.clear();
-            s.drag_origin = None;
             s.project = Arc::new(p);
             s.error = false
         } else {
@@ -472,9 +573,8 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     }
     ui.horizontal_wrapped(|ui| {
         if ui.button(tr("fs.new")).clicked() {
-            s.revisions.clear();
-            s.drag_origin = None;
-            s.project = Arc::default();
+            open_studio(&mut s, SavedStudio::default());
+            before = s.project.clone();
             s.letters.clear()
         }
         if ui.button(tr("fs.load")).clicked() {
@@ -484,18 +584,18 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 .pick_file(app, move |_, path| {
                     let p = std::fs::metadata(&path)
                         .ok()
-                        .filter(|m| m.len() <= LIMIT as u64)
+                        .filter(|m| m.len() <= WORKSPACE_LIMIT as u64)
                         .and_then(|_| crate::files::read(&path).ok())
-                        .and_then(|b| read(&b));
-                    context.data_mut(|d| d.insert_temp(id.with("open"), p));
+                        .and_then(|b| load_studio(&b));
+                    context.data_mut(|d| d.insert_temp(id.with("file"), p));
                     context.request_repaint();
                 });
         }
+        if s.master.is_some() || s.narrow.iter().any(Option::is_some) {
+            ui.checkbox(&mut s.bundle,tr("adv.bundle"));
+        }
         if ui.button(tr("fs.save")).clicked() {
-            if let Some(data) = serde_json::to_vec(s.project.as_ref())
-                .ok()
-                .filter(|v| v.len() <= LIMIT)
-            {
+            if let Some(data) = save_studio(&s) {
                 crate::files::Dialog::new()
                     .add_filter("CD Font", &["cdfont"])
                     .set_file_name("Studio.cdfont")
@@ -880,6 +980,11 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     });
     ui.collapsing(tr("fs.features"), |ui| {
         ui.checkbox(&mut p.auto_layout, tr("adv.layout"));
+        ui.collapsing(tr("adv.fea"), |ui| {
+            ui.weak(tr("adv.fea_help"));
+            ui.add(egui::TextEdit::multiline(&mut p.features).code_editor()
+                .desired_rows(6).desired_width(600.).char_limit(65536));
+        });
         ui.horizontal_wrapped(|ui| {
             field(ui, "fs.classes", &mut p.classes);
             field(ui, "fs.alt", &mut p.alternates);
@@ -1223,6 +1328,25 @@ mod tests {
         .unwrap();
         let out = files::convert(&bytes, &serde_json::json!({"studio":true})).unwrap();
         assert!(read(&out[4..]).unwrap().glyphs.contains_key(&'Á'));
+    }
+    #[test]
+    fn typography_workspace_round_trip() {
+        let mut p = Project::default();
+        assign(&mut p,"A",vec![BezPath::from_svg("M0 0H2V1Z").unwrap()]).unwrap();
+        let mut state = State { bundle:true, dual:true, master:Some(Arc::new(p.clone())),
+            narrow:[Some(Arc::new(p.clone())),Some(Arc::new(p.clone()))], ..Default::default() };
+        record_changes(&mut state.revisions,&p,&state.project);
+        let bytes = save_studio(&state).unwrap();
+        let mut reopened = State::default();
+        reopened.undo.push(Arc::new(p.clone()));
+        open_studio(&mut reopened,load_studio(&bytes).unwrap());
+        assert!(reopened.undo.is_empty() && reopened.dual && reopened.bundle);
+        assert!(reopened.master == state.master && reopened.narrow == state.narrow);
+        assert!(reopened.revisions == state.revisions);
+        assert!(load_studio(&serde_json::to_vec(&p).unwrap()).unwrap().pins.is_none());
+        let mut broken: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        broken["glyph_history"][0][0] = "Z".into();
+        assert!(load_studio(&serde_json::to_vec(&broken).unwrap()).is_none());
     }
     #[test]
     fn typography_glyph_revisions() {

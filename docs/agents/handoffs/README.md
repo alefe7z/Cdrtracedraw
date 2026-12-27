@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-27 · [Persistência, composição e isolamento](2026-12-27-font-workspace.md) · codex/typography-hub
 - 2026-12-27 · [Mestres, histórico e editor técnico](2026-12-27-font-masters.md) · codex/typography-hub
 - 2026-12-27 · [Eixos, restauração e provas](2026-12-27-font-axes.md) · codex/typography-hub
 - 2026-12-26 · [Produção tipográfica](2026-12-26-font-production.md) · codex/typography-hub
