@@ -1,0 +1,127 @@
+"""Variable outline, instruction, layout and worker regression checks."""
+import json
+import importlib.util
+from io import BytesIO
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.ttLib import TTFont
+from build_family import studio, source_art
+
+
+class Masters(unittest.TestCase):
+    def setUp(self):
+        root=Path(__file__).parent
+        self.base=json.loads((root/"Matriz.cdfont").read_text())
+        self.heavy=json.loads((root/"Matriz-900.cdfont").read_text())
+
+    def export(self,fmt,**opts):
+        return studio(dict(project=self.base,format=fmt,**opts))
+
+    def patch(self,raw,masters):
+        return self.export("patch",original=raw,index=0,chars="AB",
+                           keep_axes=True,patch_masters=masters)
+
+    def height(self,face,**loc):
+        gs=face.getGlyphSet(location=loc)
+        pen=BoundsPen(gs)
+        gs[face.getBestCmap()[65]].draw(pen)
+        return pen.bounds[3]
+
+    def test_four_corners(self):
+        import copy
+        raw=self.export("variable",master=self.heavy,width=100)
+        narrow=copy.deepcopy(self.base)
+        heavy=copy.deepcopy(self.heavy)
+        narrow["glyphs"]["A"]["height"]=620
+        heavy["glyphs"]["A"]["height"]=680
+        f=TTFont(BytesIO(self.patch(raw,[self.heavy,narrow,heavy])))
+        for w,d,h in [(400,100,700),(900,100,712),(400,75,620),(900,75,680),(650,87.5,678)]:
+            self.assertAlmostEqual(self.height(f,wght=w,wdth=d),h,delta=1)
+        with self.assertRaises(ValueError):
+            self.patch(raw,[self.heavy,None,heavy])
+
+    def test_cff2_interpolation(self):
+        from fontTools.designspaceLib import DesignSpaceDocument
+        from fontTools.varLib import build
+        doc=DesignSpaceDocument()
+        doc.addAxisDescriptor(name="Weight",tag="wght",minimum=400,default=400,maximum=900)
+        for w,p in [(400,self.base),(900,self.heavy)]:
+            font=TTFont(BytesIO(studio(dict(project=p,format="otf"))))
+            doc.addSourceDescriptor(name=str(w),location={"Weight":w},font=font)
+        buf=BytesIO()
+        build(doc)[0].save(buf)
+        f=TTFont(BytesIO(self.patch(buf.getvalue(),[self.heavy])))
+        for w,h in [(400,700),(650,706),(900,712)]:
+            self.assertEqual(self.height(f,wght=w),h)
+        self.heavy["glyphs"]["A"]=self.heavy["glyphs"]["I"]
+        with self.assertRaises(ValueError):
+            self.patch(buf.getvalue(),[self.heavy])
+
+    def test_incompatible(self):
+        raw=self.export("variable",master=self.heavy)
+        self.heavy["glyphs"]["A"]=self.heavy["glyphs"]["I"]
+        with self.assertRaisesRegex(ValueError,"Incompatible"):
+            self.patch(raw,[self.heavy])
+
+    def test_binary_copy(self):
+        raw=self.export("ttf")
+        settings=dict(source="expert",tag="OS/2")
+        data=bytearray.fromhex(source_art(raw,settings)[4:].decode())
+        data[4:6]=(570).to_bytes(2,"big")
+        out=source_art(raw,dict(settings,content=data.hex()))
+        self.assertEqual(TTFont(BytesIO(out))["OS/2"].usWeightClass,570)
+        self.assertNotEqual(TTFont(BytesIO(raw))["OS/2"].usWeightClass,570)
+        for bad in ["gg","a",""]:
+            with self.assertRaises(ValueError):
+                source_art(raw,dict(settings,content=bad))
+
+    def test_programs(self):
+        raw=self.export("ttf")
+        for tag in ("fpgm","prep","glyph"):
+            settings=dict(source="expert",tag=tag,chars="A",assembly=True)
+            out=source_art(raw,dict(settings,content="SVTCA[1]"))
+            self.assertIn(b"SVTCA[1]",source_art(out,settings))
+        with self.assertRaises(Exception):
+            source_art(raw,dict(settings,content="UNKNOWN[ ]"))
+
+    def test_layout(self):
+        self.base.update(auto_layout=True,kern="",liga="")
+        for c in "́بﺑﺒﺐﺏ":
+            self.base["glyphs"][c]=self.base["glyphs"]["A"]
+        face=TTFont(BytesIO(self.export("ttf")))
+        for tag,expected in [("GPOS",{"mark"}),("GSUB",{"isol","fina","medi","init"})]:
+            got={r.FeatureTag for r in face[tag].table.FeatureList.FeatureRecord}
+            self.assertTrue(expected<=got)
+
+    @unittest.skipUnless(importlib.util.find_spec("uharfbuzz"),"HarfBuzz required")
+    def test_shaping(self):
+        import uharfbuzz as hb
+        self.base.update(auto_layout=True,kern="",liga="")
+        for c in "́بﺑﺒﺐﺏ":
+            self.base["glyphs"][c]=self.base["glyphs"]["A"]
+        raw=self.export("ttf")
+        face=TTFont(BytesIO(raw))
+        font=hb.Font(hb.Face(raw))
+        def shape(text):
+            buf=hb.Buffer()
+            buf.add_str(text)
+            buf.guess_segment_properties()
+            hb.shape(font,buf)
+            return buf
+        buf=shape("ببب")
+        self.assertEqual([i.codepoint for i in buf.glyph_infos],
+                         [face.getGlyphID(face.getBestCmap()[cp]) for cp in (0xfe90,0xfe92,0xfe91)])
+        mark=shape("A\u0301").glyph_positions[-1]
+        self.assertEqual(mark.x_advance,0)
+        self.assertEqual(mark.y_offset,730)
+
+    def test_guard(self):
+        guard=Path(__file__).with_name("worker_guard.py").read_text()
+        result=subprocess.run([sys.executable,"-I","-c",guard+"\nsys.audit('socket.connect',None,None)"],
+                              capture_output=True,timeout=15)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn(b"Offline font worker",result.stderr)

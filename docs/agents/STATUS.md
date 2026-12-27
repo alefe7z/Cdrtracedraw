@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `9ac33bd22 Render pixel size proofs and record Font Studio verification`
-- Commits on the branch: 3672
+- Last commit before this one: `f0a807b01 Update the agents' status file`
+- Commits on the branch: 3673
 
 ## Last 20 commits
 
@@ -28,11 +28,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - `scripts/typography/test_production.py` (3)
 - `scripts/typography/build_family.py` (3)
-- `docs/agents/handoffs/README.md` (3)
-- `docs/agents/CONTEXT.md` (3)
 - `apps/tracedraw/src/ui/typography/studio.rs` (3)
 - `apps/tracedraw/lang/pt-BR.toml` (3)
 - `apps/tracedraw/lang/en.toml` (3)
+- `docs/agents/handoffs/README.md` (2)
+- `docs/agents/CONTEXT.md` (2)
 - `.github/workflows/typography-windows.yml` (2)
 - `scripts/typography/windows_smoke.py` (1)
 - `scripts/typography/test_workshop.py` (1)
@@ -46,9 +46,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-26-matriz.json` (1)
 - `docs/agents/handoffs/2026-12-26-font-production.png` (1)
 - `docs/agents/handoffs/2026-12-26-font-production.md` (1)
-- `docs/agents/handoffs/2026-12-25-font-lab.png` (1)
-- `docs/agents/handoffs/2026-12-25-font-lab.md` (1)
-- `docs/agents/handoffs/2026-12-25-font-audit.json` (1)
 - `apps/tracedraw/src/ui/typography/studio/board.rs` (1)
 - `apps/tracedraw/src/ui/typography/files.rs` (1)
 
@@ -60,5 +57,14 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+     M apps/tracedraw/lang/en.toml
+     M apps/tracedraw/lang/pt-BR.toml
+     M apps/tracedraw/src/ui/typography/files.rs
+     M apps/tracedraw/src/ui/typography/studio.rs
+     M docs/agents/CONTEXT.md
+    M  scripts/typography/README.md
+    M  scripts/typography/build_family.py
+    A  scripts/typography/test_masters.py
+    A  scripts/typography/worker_guard.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/

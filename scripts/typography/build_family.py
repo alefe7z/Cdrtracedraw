@@ -40,6 +40,113 @@ def read_art(path):
     return x, y, w, h, paths
 
 
+def edit_binary(raw,settings):
+    """Edit a single table or instruction stream. Only return a copy, never install."""
+    from fontTools.ttLib import newTable
+    from fontTools.ttLib.tables.ttProgram import Program
+    from fontTools.ttLib.tables.DefaultTable import DefaultTable
+    tag=settings["tag"]
+    assembly=settings.get("assembly",False)
+    text=settings.get("content")
+    face=TTFont(BytesIO(raw),fontNumber=settings.get("index",0),recalcTimestamp=False)
+    if tag=="glyph" and assembly:
+        character,=settings["chars"]
+        name=face.getBestCmap()[ord(character)]
+        obj=face["glyf"][name]
+        if not obj.numberOfContours:
+            raise ValueError("No contours")
+    else:
+        if not re.fullmatch(r"[ -~]{4}",tag) or tag=="DSIG":
+            raise ValueError("Expected a four-character table tag")
+        if assembly and tag not in ("fpgm","prep"):
+            raise ValueError("Select glyph, prep or fpgm")
+        if tag not in face and not assembly:
+            raise ValueError("Table not present")
+        if tag not in face:
+            face[tag]=newTable(tag)
+        obj=face[tag] if assembly else None
+    if text is None:
+        if assembly:
+            program=getattr(obj,"program",None)
+            value="\n".join(program.getAssembly()) if program else ""
+        else:
+            data=face.getTableData(tag)
+            if len(data)>262144:
+                raise ValueError("Table exceeds 256 KiB editor limit")
+            value="\n".join(data[i:i+16].hex(" ") for i in range(0,len(data),16))
+        return b"CDED"+value.encode("utf8")
+    if len(text)>1048576:
+        raise ValueError("1 MiB editing limit")
+    if assembly:
+        obj.program=Program()
+        obj.program.fromAssembly(text)
+        code=obj.program.getBytecode()
+        if len(code)>65535:
+            raise ValueError("Program too long")
+        if tag=="glyph":
+            face["maxp"].maxSizeOfInstructions=max(face["maxp"].maxSizeOfInstructions,len(code))
+    else:
+        data=bytes.fromhex(text)
+        if not data or len(data)>262144:
+            raise ValueError("Invalid table size")
+        table=DefaultTable(tag)
+        table.data=data
+        face[tag]=table
+    if "DSIG" in face:
+        del face["DSIG"]
+    face.flavor=None
+    output=BytesIO()
+    face.save(output)
+    output.seek(0)
+    with TTFont(output) as check:
+        check.getBestCmap()
+        if assembly:
+            target=check["glyf"][name] if tag=="glyph" else check[tag]
+            if getattr(target,"program",Program()).getBytecode()!=code:
+                raise ValueError("Instruction stream changed")
+        else:
+            check[tag]
+            if tag!="head" and check.getTableData(tag)!=data:
+                raise ValueError("Table changed during serialization")
+    return output.getvalue()
+
+
+def automatic_layout(project,cmap,widths):
+    import unicodedata as ud
+    classes={}
+    definitions=[]
+    substitutions={}
+    bases=[]
+    for c,g in project["glyphs"].items():
+        name=cmap[ord(c)]
+        kind=ud.combining(c)
+        if kind in (202,220,230):
+            side="above" if kind==230 else "below"
+            classes[side]=True
+            anchor=g["baseline"]+(0 if side=="above" else g["height"])
+            definitions.append(f"markClass {name} <anchor {widths[name][0]//2} {anchor}> @MC_{side};")
+        elif ud.category(c).startswith("L"):
+            bases.append((name,g))
+        parts=ud.decomposition(c).split()
+        if len(parts)==2 and parts[0] in ("<initial>","<medial>","<final>","<isolated>"):
+            cp=int(parts[1],16)
+            if cp in cmap:
+                tag={"<initial>":"init","<medial>":"medi","<final>":"fina","<isolated>":"isol"}[parts[0]]
+                substitutions.setdefault(tag,[]).append(f"sub {cmap[cp]} by {name};")
+    if classes and bases:
+        definitions.append("feature mark {")
+        for name,g in bases:
+            row="pos base "+name
+            for side in classes:
+                y=g["baseline"]+(g["height"]+30 if side=="above" else -30)
+                row+=f" <anchor {widths[name][0]//2} {y}> mark @MC_{side}"
+            definitions.append(row+";")
+        definitions.append("} mark;")
+    for tag,rows in substitutions.items():
+        definitions.append(f"feature {tag} {{ {' '.join(rows)} }} {tag};")
+    return " ".join(definitions)
+
+
 def compile_face(family, art, cff, project=None):
     project = project or {}
     fb = FontBuilder(1000, isTTF=not cff)
@@ -140,6 +247,8 @@ def compile_face(family, art, cff, project=None):
             liga.append(f"sub {names} by {cmap[ord(dest)]};")
         features = "".join("feature "+tag+" { "+" ".join(rows)+" } "+tag+";"
                            for tag, rows in [("kern", rules), ("liga", liga), ("salt",alternates)] if rows)
+        if project.get("auto_layout"):
+            features="languagesystem DFLT dflt; languagesystem latn dflt; languagesystem arab dflt; "+features+automatic_layout(project,cmap,widths)
         if features:
             addOpenTypeFeaturesFromString(fb.font, features)
         if project.get("hints","").strip():
@@ -401,6 +510,8 @@ def source_art(raw, settings):
             art[c] = g
 
     fmt = settings.get("source")
+    if fmt=="expert":
+        return edit_binary(raw,settings)
     if fmt=="ttx":
         with TTFont(BytesIO(raw),fontNumber=settings.get("index",0)) as face:
             buf=BytesIO()
@@ -781,6 +892,90 @@ def check_references(source, names):
             pending.append(name)
 
 
+def master_regions(source, masters):
+    axes={a.axisTag:a for a in source["fvar"].axes}
+    if len(masters) not in (1,3) or not all(masters):
+        raise ValueError("Pin the heavy master and both optional width masters")
+    if "wght" not in axes or axes["wght"].defaultValue>=axes["wght"].maxValue:
+        raise ValueError("Requires a positive wght range")
+    regions=[{"wght":(0,1,1)}]
+    if len(masters)==3:
+        if "wdth" not in axes or axes["wdth"].minValue>=axes["wdth"].defaultValue:
+            raise ValueError("Requires a negative wdth range")
+        regions.append({"wdth":(-1,-1,0)})
+        regions.append({**regions[0],**regions[1]})
+    if "CFF2" not in source:
+        if "gvar" not in source:
+            raise ValueError("Requires gvar or CFF2")
+        return regions,None
+    from fontTools.varLib import builder
+    top=source["CFF2"].cff.topDictIndex[0]
+    if not hasattr(top,"VarStore"):
+        raise ValueError("Missing CFF2 variation store")
+    store=top.VarStore.otVarStore
+    start=len(store.VarRegionList.Region)
+    store.VarRegionList.Region.extend(builder.buildVarRegion(r,list(axes)) for r in regions)
+    store.VarRegionList.RegionCount+=len(regions)
+    idx=len(store.VarData)
+    store.VarData.append(builder.buildVarData(list(range(start,start+len(regions))),[],optimize=False))
+    store.VarDataCount+=1
+    return regions,idx
+
+
+def differences(values):
+    base,heavy,*narrow=values
+    result=[heavy-base]
+    if narrow:
+        result.extend([narrow[0]-base,narrow[1]-narrow[0]-heavy+base])
+    if any(abs(x)>32767 for x in result):
+        raise ValueError("Master delta too large")
+    return result
+
+
+def interpolate_outline(source,name,drawings,transform,regions,idx):
+    if idx is None:
+        from fontTools.ttLib.tables.TupleVariation import TupleVariation
+        base=source["glyf"][name]
+        outlines=[base]
+        for drawing in drawings:
+            target=TTGlyphPen(None)
+            pen=Cu2QuPen(target,max_err=0.5,reverse_direction=True)
+            parse_path(transformed(drawing),TransformPen(pen,transform))
+            other=target.glyph()
+            if (other.numberOfContours!=base.numberOfContours or
+                other.endPtsOfContours!=base.endPtsOfContours or list(other.flags)!=list(base.flags)):
+                raise ValueError("Incompatible TrueType master "+name)
+            outlines.append(other)
+        tuples=[TupleVariation(region,[]) for region in regions]
+        for pts in zip(*(g.coordinates for g in outlines),strict=True):
+            x,y=zip(*pts)
+            for variation,dx,dy in zip(tuples,differences(x),differences(y),strict=True):
+                variation.coordinates.append((dx,dy))
+        for variation in tuples:
+            variation.coordinates.extend([(0,0)]*4)
+            source["gvar"].variations.setdefault(name,[]).append(variation)
+        return
+    top=source["CFF2"].cff.topDictIndex[0]
+    char=top.CharStrings[name]
+    programs=[char.program]
+    for drawing in drawings:
+        target=T2CharStringPen(None,None,CFF2=True)
+        parse_path(transformed(drawing),TransformPen(Qu2CuPen(target,max_err=0.5,all_cubic=True),transform))
+        programs.append(target.getCharString(optimize=False).program)
+    output=[idx,"vsindex"]
+    for row in zip(*programs,strict=True):
+        if any(isinstance(token,str) for token in row):
+            if len(set(row))!=1:
+                raise ValueError("Incompatible CFF2 master "+name)
+            output.append(row[0])
+        else:
+            output.append(row[0])
+            deltas=differences(row)
+            if any(deltas):
+                output.extend([*deltas,1,"blend"])
+    char.program=output
+
+
 def studio(job):
     import shutil
     import subprocess
@@ -824,6 +1019,11 @@ def studio(job):
         if not job["chars"] and not p.get("tables","").strip():
             raise ValueError("Select characters to replace")
         selected=sorted(set(job["chars"]))
+        masters=job.get("patch_masters")
+        if masters:
+            if not keep or not selected:
+                raise ValueError("Select characters in a variable font")
+            regions,idx=master_regions(source,masters)
         if keep and selected:
             names={cmap[ord(c)] for c in selected}
             if len(names)!=len(selected):
@@ -844,7 +1044,7 @@ def studio(job):
                 target=T2CharStringPen(delta,None,CFF2=cff2)
                 pen=Qu2CuPen(target,max_err=0.5,all_cubic=True)
                 parse_path(transformed(g),TransformPen(pen,transform))
-                top.CharStrings[name]=target.getCharString(private=private,globalSubrs=top.GlobalSubrs)
+                top.CharStrings[name]=target.getCharString(private=private,globalSubrs=top.GlobalSubrs,optimize=not masters)
             else:
                 target=TTGlyphPen(None)
                 pen=Cu2QuPen(target,max_err=0.5,reverse_direction=True)
@@ -864,6 +1064,8 @@ def studio(job):
                 source["hmtx"][name]=(source["hmtx"][name][0],bearing)
             else:
                 source["hmtx"][name]=(round(advance*scale),round(g["left"]*scale))
+            if masters:
+                interpolate_outline(source,name,[m["glyphs"][c] for m in masters],transform,regions,idx)
         add_metadata(source,p)
         for tag in ("DSIG","hdmx","LTSH","VDMX"):
             if tag in source:
@@ -934,7 +1136,12 @@ if __name__ == "__main__":
     import sys
     if len(sys.argv) == 1 and sys.argv[0] == "-c":
         import json
-        settings=json.loads(sys.stdin.buffer.readline())
+        settings=json.loads(sys.stdin.buffer.readline(2*1024**2))
+        if settings.get("source")=="expert" and settings.get("write"):
+            size=int.from_bytes(sys.stdin.buffer.read(4),"big")
+            if not 0<=size<=1048576:
+                raise ValueError("Invalid edit size")
+            settings["content"]=sys.stdin.buffer.read(size).decode("utf8")
         if settings.get("patch"):
             import struct
             size=struct.unpack(">I",sys.stdin.buffer.read(4))[0]
