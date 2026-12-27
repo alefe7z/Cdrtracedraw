@@ -207,6 +207,8 @@ struct State {
     coords: Vec<[f64; 2]>,
     vertical: bool,
     preserve_axes: bool,
+    dpi: u32,
+    sizes: Vec<(String, TextureHandle)>,
     thumbs: BTreeMap<char, (Arc<str>, TextureHandle)>,
     error: bool,
     width: i32,
@@ -247,6 +249,28 @@ fn restore_letters(p: &mut Project, snap: &Project, letters: &str) -> bool {
     }
     *p = next;
     true
+}
+
+// Render physical pixel samples without the fit-to-window scaling of the large proof.
+fn raster_sample(proof: &Proof, pt: u32, dpi: u32) -> Option<tiny_skia::Pixmap> {
+    if !(72..=300).contains(&dpi) || !(6..=72).contains(&pt)
+        || !proof.path.is_finite() || proof.path.elements().is_empty() {
+        return None;
+    }
+    let b = proof.path.bounding_box();
+    let k = f64::from(pt * dpi) / 25.4;
+    let width = (b.width() * k).ceil() as u32;
+    let height = (b.height() * k).ceil() as u32;
+    let mut pix = tiny_skia::Pixmap::new(width.min(2048) + 8, height.min(512) + 8)?;
+    let view = Affine::translate((4., 4.)) * Affine::scale_non_uniform(k, -k)
+        * Affine::translate((-b.x0, -b.y1));
+    let path = tracedraw_render::to_sk_path_in(view, &proof.path)?;
+    pix.fill(tiny_skia::Color::WHITE);
+    let mut paint = tiny_skia::Paint::default();
+    paint.set_color_rgba8(25, 32, 42, 255);
+    pix.fill_path(&path, &paint, tiny_skia::FillRule::Winding,
+        tiny_skia::Transform::identity(), None);
+    Some(pix)
 }
 
 fn field(ui: &mut egui::Ui, k: &str, v: &mut String) {
@@ -806,6 +830,44 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             p.versions.remove(i);
         }
     });
+    ui.collapsing(tr("pro.sizes"), |ui| {
+        if s.dpi == 0 {
+            s.dpi = 96;
+        }
+        ui.horizontal_wrapped(|ui| {
+            for dpi in [72, 96, 144, 300] {
+                if ui.selectable_value(&mut s.dpi, dpi, format!("{dpi} dpi")).changed() {
+                    s.sizes.clear();
+                }
+            }
+            if ui.button(tr("pro.render")).clicked() {
+                s.sizes.clear();
+                let mut sample = w.sample.clone();
+                sample.pt = 1.;
+                sample.text = sample.text.chars().take(64).collect();
+                if let Some(proof) = compose(&w.src, &sample) {
+                    for pt in [8, 10, 12, 16, 24, 36, 48, 72] {
+                        if let Some(pix) = raster_sample(&proof, pt, s.dpi) {
+                            let size = [pix.width() as usize, pix.height() as usize];
+                            let image = egui::ColorImage::from_rgba_premultiplied(size, pix.data());
+                            let tex = ctx.load_texture("studio-proof", image, egui::TextureOptions::NEAREST);
+                            s.sizes.push((format!("{} · {pt} pt · {} dpi", w.src.name, s.dpi), tex));
+                        }
+                    }
+                }
+                s.error = s.sizes.is_empty();
+            }
+        });
+        ui.weak(tr("pro.raster_note"));
+        egui::ScrollArea::horizontal().id_salt("studio-pixel-proof").show(ui, |ui| {
+            ui.vertical(|ui| {
+                for (label, tex) in &s.sizes {
+                    ui.label(label);
+                    ui.image((tex.id(), tex.size_vec2() / ctx.pixels_per_point()));
+                }
+            });
+        });
+    });
     ui.collapsing(tr("fs.faces"),|ui|{
         ui.horizontal_wrapped(|ui|{
             if ui.button(tr("fs.pinface")).clicked(){s.reference=Some((w.src.clone(),w.sample.clone()));}
@@ -985,6 +1047,17 @@ mod tests {
         .unwrap();
         let out = files::convert(&bytes, &serde_json::json!({"studio":true})).unwrap();
         assert!(read(&out[4..]).unwrap().glyphs.contains_key(&'Á'));
+    }
+    #[test]
+    fn typography_pixel_proof() {
+        let src = Source::load(FALLBACK).unwrap();
+        let sample = Sample { text: "H".into(), pt: 1., ..Default::default() };
+        let proof = compose(&src, &sample).unwrap();
+        let small = raster_sample(&proof, 12, 72).unwrap();
+        let large = raster_sample(&proof, 12, 144).unwrap();
+        assert!(small.data().iter().any(|&x| x < 200));
+        assert!(large.height() > small.height());
+        assert!(raster_sample(&proof, 12, 0).is_none());
     }
     #[test]
     fn typography_restore_subset() {

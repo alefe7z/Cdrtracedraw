@@ -439,3 +439,4 @@ Codex: Font Studio in typography hub. See handoffs/2026-12-25-font-studio.md for
 Codex: glyph workshop and master interpolation. See handoffs/2026-12-25-font-workshop.md.
 Codex: glyph board, multi-axis exports and offline runtime. See handoffs/2026-12-25-font-lab.md.
 Codex · Font Studio production checks, Windows and FontBakery. See handoffs/2026-12-26-font-production.md.
+Codex · Font Studio axes, selective restoration and pixel proofs. See handoffs/2026-12-27-font-axes.md.
