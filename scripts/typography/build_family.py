@@ -761,12 +761,24 @@ def fixed_glyph(source, name, replacement):
 def check_references(source, names):
     # Point attachment and composite instructions depend on the old point order.
     glyf=source["glyf"]
+    from collections import defaultdict
+    parents=defaultdict(list)
     for name in source.getGlyphOrder():
-        if name in names:
-            continue
-        glyph=glyf[name]
-        if glyph.isComposite() and any(c.glyphName in names for c in glyph.components):
-            raise ValueError("Also replace dependent composite "+name)
+        if name not in names and glyf[name].isComposite():
+            for component in glyf[name].components:
+                parents[component.glyphName].append(name)
+    pending=list(names)
+    seen=set(names)
+    while pending:
+        for name in parents[pending.pop()]:
+            if name in seen:
+                continue
+            glyph=glyf[name]
+            program=getattr(glyph,"program",None)
+            if (program and program.getBytecode()) or any(hasattr(c,"firstPt") for c in glyph.components):
+                raise ValueError("Also replace dependent composite "+name)
+            seen.add(name)
+            pending.append(name)
 
 
 def studio(job):

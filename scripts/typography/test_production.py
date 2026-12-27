@@ -100,6 +100,14 @@ EndChar"""
         pen.addComponent(a,(1,0,0,1,0,0))
         font["glyf"][b]=pen.glyph()
         font["gvar"].variations[b]=[]
+        safe=BytesIO()
+        font.save(safe)
+        data=self.export("patch",original=safe.getvalue(),index=0,chars="A",keep_axes=True)
+        self.assertTrue(TTFont(BytesIO(data))["glyf"][b].isComposite())
+        from fontTools.ttLib.tables.ttProgram import Program
+        font["glyf"][b].program=Program()
+        font["glyf"][b].program.fromBytecode([0x00])
+        font["gvar"].variations[b]=[]
         buf=BytesIO()
         font.save(buf)
         with self.assertRaisesRegex(ValueError,"dependent composite"):

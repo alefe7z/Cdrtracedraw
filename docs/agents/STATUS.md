@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `1a5cbd345 Update the agents' status file`
-- Commits on the branch: 3669
+- Last commit before this one: `9ac06dcac Restore selected glyphs and preserve variable font axes on outline replacement`
+- Commits on the branch: 3670
 
 ## Last 20 commits
 
+- `9ac06dcac` 2026-12-27 08:23 Alefe Miranda Silveira: Restore selected glyphs and preserve variable font axes on outline replacement
 - `54c262642` 2026-12-26 17:42 Alefe Miranda Silveira: Document font production changes, test evidence and limitations
 - `d275fd1c7` 2026-12-26 17:41 Alefe Miranda Silveira: Exercise FontForge integration with pinned Windows installer
 - `e1f66f3ab` 2026-12-26 17:39 Alefe Miranda Silveira: Add compiled-point hint editor, width masters, table inspector and pinned wheels
@@ -21,26 +22,25 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `3c86b5a09` 2026-12-25 03:41 Alefe Miranda Silveira: Record typography workflows, screenshots, checks and remaining integration work
 - `0d600a107` 2026-12-25 03:41 Alefe Miranda Silveira: Add a typography hub with OpenType proofs, variable instances, font I/O and pinned source references
 - `a4cacd2e4` 2026-12-23 19:10 Alefe Miranda Silveira: Add seven non-destructive mechanical constructions with preview and handoff
-- `a002edad1` 2026-12-23 18:53 Alefe Miranda Silveira: Document Studio extensions, screenshots, coverage and menu regression trace
 
 ## Files changed in the last 10 commits
 
-- `scripts/typography/build_family.py` (3)
+- `scripts/typography/build_family.py` (4)
+- `apps/tracedraw/src/ui/typography/studio.rs` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
 - `.github/workflows/typography-windows.yml` (3)
+- `scripts/typography/test_production.py` (2)
 - `scripts/typography/studio.lock` (2)
 - `scripts/typography/runtime.py` (2)
 - `scripts/typography/README.md` (2)
 - `docs/agents/handoffs/README.md` (2)
 - `docs/agents/CONTEXT.md` (2)
 - `apps/tracedraw/src/ui/typography/studio/board.rs` (2)
-- `apps/tracedraw/src/ui/typography/studio.rs` (2)
 - `apps/tracedraw/src/ui/typography/files.rs` (2)
-- `apps/tracedraw/lang/pt-BR.toml` (2)
-- `apps/tracedraw/lang/en.toml` (2)
 - `scripts/typography/windows_smoke.py` (1)
 - `scripts/typography/test_workshop.py` (1)
 - `scripts/typography/test_studio.py` (1)
-- `scripts/typography/test_production.py` (1)
 - `scripts/typography/test_lab.py` (1)
 - `scripts/typography/requirements-studio.txt` (1)
 - `scripts/typography/Matriz.cdfont` (1)
@@ -61,9 +61,9 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/ui/typography/studio.rs
+     M apps/tracedraw/lang/en.toml
+     M apps/tracedraw/lang/pt-BR.toml
+     M apps/tracedraw/src/ui/typography/studio.rs
      M docs/agents/CONTEXT.md
     M  scripts/typography/build_family.py
     M  scripts/typography/test_production.py
