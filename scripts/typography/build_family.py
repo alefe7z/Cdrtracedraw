@@ -114,14 +114,16 @@ def edit_binary(raw,settings):
 def automatic_layout(project,cmap,widths):
     import unicodedata as ud
     classes={}
+    marks=[]
     definitions=[]
     substitutions={}
     bases=[]
     for c,g in project["glyphs"].items():
         name=cmap[ord(c)]
         kind=ud.combining(c)
-        if kind in (202,220,230):
-            side="above" if kind==230 else "below"
+        if kind in (200,202,218,220,222,228,230,232,233,234):
+            side="above" if kind in (228,230,232,234) else "below"
+            marks.append((name,g,side))
             classes[side]=True
             anchor=g["baseline"]+(0 if side=="above" else g["height"])
             definitions.append(f"markClass {name} <anchor {widths[name][0]//2} {anchor}> @MC_{side};")
@@ -142,6 +144,11 @@ def automatic_layout(project,cmap,widths):
                 row+=f" <anchor {widths[name][0]//2} {y}> mark @MC_{side}"
             definitions.append(row+";")
         definitions.append("} mark;")
+        definitions.append("feature mkmk {")
+        for name,g,side in marks:
+            y=g["baseline"]+(g["height"]+30 if side=="above" else -30)
+            definitions.append(f"pos mark {name} <anchor {widths[name][0]//2} {y}> mark @MC_{side};")
+        definitions.append("} mkmk;")
     for tag,rows in substitutions.items():
         definitions.append(f"feature {tag} {{ {' '.join(rows)} }} {tag};")
     return " ".join(definitions)
@@ -211,7 +218,7 @@ def compile_face(family, art, cff, project=None):
             prep.program.fromAssembly(["PUSHW[ ]","511","SCANCTRL[ ]","PUSHB[ ]","4","SCANTYPE[ ]"])
             fb.font["prep"]=prep
             fb.font["maxp"].maxStackElements=1
-        from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+        from fontTools.feaLib.builder import addOpenTypeFeatures
         for key, number in [("author", 9), ("license", 13)]:
             if project[key]:
                 fb.font["name"].setName(project[key], number, 3, 1, 1033)
@@ -247,10 +254,22 @@ def compile_face(family, art, cff, project=None):
             liga.append(f"sub {names} by {cmap[ord(dest)]};")
         features = "".join("feature "+tag+" { "+" ".join(rows)+" } "+tag+";"
                            for tag, rows in [("kern", rules), ("liga", liga), ("salt",alternates)] if rows)
+        extra=project.get("features","").strip()
+        if len(extra)>65536 or re.search(r"\binclude\s*\(",extra,re.I):
+            raise ValueError("External files and oversized rules are not supported")
         if project.get("auto_layout"):
-            features="languagesystem DFLT dflt; languagesystem latn dflt; languagesystem arab dflt; "+features+automatic_layout(project,cmap,widths)
-        if features:
-            addOpenTypeFeaturesFromString(fb.font, features)
+            from fontTools.unicodedata import script,ot_tags_from_script
+            scripts={tag for c in project["glyphs"] for tag in ot_tags_from_script(script(c))}
+            if not re.search(r"\blanguagesystem\s",extra):
+                languages="languagesystem DFLT dflt; "+"".join(
+                    f"languagesystem {tag} dflt; " for tag in sorted(scripts-{"DFLT"}))
+                extra=languages+extra
+            features+=automatic_layout(project,cmap,widths)
+        if features or extra:
+            from fontTools.feaLib.parser import Parser
+            from io import StringIO
+            tree=Parser(StringIO(extra+"\n"+features),glyphNames=order,followIncludes=False).parse()
+            addOpenTypeFeatures(fb.font,tree)
         if project.get("hints","").strip():
             if cff:
                 raise ValueError("Manual grid fitting requires TrueType")
@@ -992,7 +1011,7 @@ def studio(job):
             raise ValueError("Invalid character or height")
         art[ord(char)] = (*g["bounds"], [g["path"]])
     if fmt=="points":
-        p={**p,"hints":"","kern":"","liga":"","alternates":"","classes":"","tables":""}
+        p={**p,"features":"","auto_layout":False,"hints":"","kern":"","liga":"","alternates":"","classes":"","tables":""}
     if not art or len(art)>8192:
         raise ValueError("1..8192 glyphs required")
     font = compile_face(family, art, fmt == "otf", p)

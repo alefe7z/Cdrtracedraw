@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `9f56bae79 Expose master editing, per-glyph history and binary editing in Font Studio`
-- Commits on the branch: 3675
+- Last commit before this one: `c8228eee5 Update the agents' status file`
+- Commits on the branch: 3676
 
 ## Last 20 commits
 
@@ -26,25 +26,22 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `apps/tracedraw/src/ui/typography/studio.rs` (4)
-- `apps/tracedraw/lang/pt-BR.toml` (4)
-- `apps/tracedraw/lang/en.toml` (4)
 - `scripts/typography/build_family.py` (3)
 - `docs/agents/handoffs/README.md` (3)
 - `docs/agents/CONTEXT.md` (3)
+- `apps/tracedraw/src/ui/typography/studio.rs` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
 - `scripts/typography/test_production.py` (2)
-- `scripts/typography/README.md` (2)
-- `apps/tracedraw/src/ui/typography/files.rs` (2)
 - `scripts/typography/worker_guard.py` (1)
 - `scripts/typography/test_masters.py` (1)
-- `scripts/typography/studio.lock` (1)
-- `scripts/typography/runtime.py` (1)
+- `scripts/typography/README.md` (1)
 - `docs/agents/handoffs/2026-12-27-font-masters.md` (1)
 - `docs/agents/handoffs/2026-12-27-font-axes.md` (1)
 - `docs/agents/handoffs/2026-12-26-matriz.json` (1)
 - `docs/agents/handoffs/2026-12-26-font-production.png` (1)
 - `docs/agents/handoffs/2026-12-26-font-production.md` (1)
-- `apps/tracedraw/src/ui/typography/studio/board.rs` (1)
+- `apps/tracedraw/src/ui/typography/files.rs` (1)
 - `.github/workflows/typography-windows.yml` (1)
 
 ## Open claims (from CONTEXT.md)
@@ -55,5 +52,13 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+     M apps/tracedraw/lang/en.toml
+     M apps/tracedraw/lang/pt-BR.toml
+     M apps/tracedraw/src/ui/typography/studio.rs
+     M docs/agents/CONTEXT.md
+    M  scripts/typography/README.md
+    M  scripts/typography/build_family.py
+    A  scripts/typography/test_workspace.py
+    M  scripts/typography/worker_guard.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/
