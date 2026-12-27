@@ -2544,6 +2544,9 @@ pub fn show(app: &mut App, ctx: &Context) {
     crate::ui::pdf_import_dialog::page_pictures_window(app, ctx);
     crate::saving::window(app, ctx);
     crate::exporting::window(app, ctx);
+    // The Footwear sector's windows (Studio and Modules > Footwear).
+    crate::grading::window(app, ctx);
+    crate::production_check::window(app, ctx);
     crate::exporting::opening_notice(app, ctx);
     // A shape of My shapes asks for its name (#2360).
     crate::ui::toolbar::my_shape_name_dialog(app, ctx);
