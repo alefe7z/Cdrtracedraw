@@ -31,6 +31,19 @@ fn decode(bytes: Arc<Vec<u8>>, index: u32) -> Option<Source> {
 }
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
+    let bytes = run_worker(data, opts, false)?;
+    if opts.get("confirmed_install").and_then(Value::as_bool) == Some(true) {
+        let face = Face::parse(&bytes, 0).map_err(|_| "Invalid installation output".to_owned())?;
+        if face.number_of_glyphs() == 0 || !bytes.starts_with(&[0, 1, 0, 0]) {
+            return Err("Invalid Studio font".into());
+        }
+        return run_worker(&bytes, &json!({}), true);
+    }
+    Ok(bytes)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn run_worker(data: &[u8], opts: &Value, installer: bool) -> Result<Vec<u8>, String> {
     use std::{
         io::Write,
         process::{Command, Stdio},
@@ -46,8 +59,19 @@ pub(super) fn convert(data: &[u8], opts: &Value) -> Result<Vec<u8>, String> {
             }
         });
     let mut cmd = Command::new(python);
-    let guard = include_str!("../../../../../scripts/typography/worker_guard.py");
-    let script = if opts.get("studio").is_some() {
+    let temporary = opts.get("temporary").and_then(Value::as_bool) == Some(true)
+        || matches!(opts.get("source").and_then(Value::as_str), Some("ufoz" | "photo"));
+    let guard = if installer {
+        cmd.arg("-S");
+        ""
+    } else if temporary {
+        concat!("ALLOW_TEMP=True\n",include_str!("../../../../../scripts/typography/worker_guard.py"))
+    } else {
+        include_str!("../../../../../scripts/typography/worker_guard.py")
+    };
+    let script = if installer {
+        include_str!("../../../../../scripts/typography/install_font.py")
+    } else if opts.get("studio").is_some() {
         include_str!("../../../../../scripts/typography/build_family.py")
     } else {
         include_str!("../../../../../scripts/typography/font_io.py")

@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `7b742477d Update the agents' status file`
-- Commits on the branch: 3679
+- Last commit before this one: `d8cae18c3 Separate font installation, restrict conversion writes and check TrueType programs`
+- Commits on the branch: 3680
 
 ## Last 20 commits
 
+- `d8cae18c3` 2026-12-28 07:45 Alefe Miranda Silveira: Separate font installation, restrict conversion writes and check TrueType programs
 - `3b8048c5a` 2026-12-27 12:47 Alefe Miranda Silveira: Persist glyph revisions and optional masters and expose OpenType rules
 - `0d8818faa` 2026-12-27 12:43 Alefe Miranda Silveira: Support local OpenType rules, stacked marks and native worker limits
 - `9f56bae79` 2026-12-27 08:56 Alefe Miranda Silveira: Expose master editing, per-glyph history and binary editing in Font Studio
@@ -27,20 +28,26 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 ## Files changed in the last 10 commits
 
 - `scripts/typography/build_family.py` (4)
-- `apps/tracedraw/src/ui/typography/studio.rs` (4)
-- `apps/tracedraw/lang/pt-BR.toml` (4)
-- `apps/tracedraw/lang/en.toml` (4)
+- `scripts/typography/worker_guard.py` (3)
 - `docs/agents/handoffs/README.md` (3)
 - `docs/agents/CONTEXT.md` (3)
-- `scripts/typography/worker_guard.py` (2)
-- `scripts/typography/test_production.py` (2)
+- `apps/tracedraw/src/ui/typography/studio.rs` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
 - `scripts/typography/README.md` (2)
+- `scripts/typography/windows_smoke.py` (1)
 - `scripts/typography/test_workspace.py` (1)
+- `scripts/typography/test_workshop.py` (1)
+- `scripts/typography/test_production.py` (1)
 - `scripts/typography/test_masters.py` (1)
+- `scripts/typography/test_lab.py` (1)
+- `scripts/typography/test_isolation.py` (1)
+- `scripts/typography/install_font.py` (1)
 - `docs/agents/handoffs/2026-12-27-font-workspace.md` (1)
 - `docs/agents/handoffs/2026-12-27-font-masters.md` (1)
 - `docs/agents/handoffs/2026-12-27-font-axes.md` (1)
 - `apps/tracedraw/src/ui/typography/files.rs` (1)
+- `.github/workflows/typography-windows.yml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -50,16 +57,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  .github/workflows/typography-windows.yml
-     M apps/tracedraw/src/ui/typography/files.rs
-     M apps/tracedraw/src/ui/typography/studio.rs
+    M  apps/tracedraw/src/ui/typography/files.rs
+    M  apps/tracedraw/src/ui/typography/studio.rs
      M docs/agents/CONTEXT.md
-    M  scripts/typography/build_family.py
-    A  scripts/typography/install_font.py
-    A  scripts/typography/test_isolation.py
-    M  scripts/typography/test_lab.py
-    M  scripts/typography/test_workshop.py
-    M  scripts/typography/windows_smoke.py
-    M  scripts/typography/worker_guard.py
+     M docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
+    ?? docs/agents/handoffs/2026-12-28-font-isolation.md
     ?? scripts/typography/__pycache__/

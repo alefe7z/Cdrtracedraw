@@ -1233,7 +1233,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                         w,
                         &ctx,
                         Arc::new(bytes),
-                        serde_json::json!({"studio":true}),
+                        serde_json::json!({"studio":true,"temporary":matches!(fmt,"sfd"|"hint"|"audit")}),
                         preview,
                     );
                 }
@@ -1251,13 +1251,13 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         {
             s.confirm = false;
             if let Ok(data) =
-                serde_json::to_vec(&serde_json::json!({"project":p,"format":"install"}))
+                serde_json::to_vec(&serde_json::json!({"project":p,"format":"ttf"}))
             {
                 files::start(
                     w,
                     &ctx,
                     Arc::new(data),
-                    serde_json::json!({"studio":true}),
+                    serde_json::json!({"studio":true,"confirmed_install":true}),
                     false,
                 );
             }
