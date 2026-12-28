@@ -2543,6 +2543,11 @@ pub struct App {
     /// An export running off the interface's thread, with its progress
     /// window; nothing typed or clicked reaches the drawing meanwhile.
     pub exporting: Option<crate::exporting::Exporting>,
+    /// The Footwear grading dialog's state, while it is open (boxed:
+    /// App sits at the test thread's stack limit).
+    pub grading: Option<Box<crate::grading::GradingState>>,
+    /// The Footwear production check window's state, while open.
+    pub production_check: Option<Box<crate::production_check::CheckWindow>>,
     /// A large file of another format about to be opened (its path, the
     /// password given and the frames its notice has been shown): the
     /// window says so before the reading stops it.
@@ -4725,6 +4730,8 @@ impl App {
             saving: None,
             save_on_worker: !crate::files::WEB && !cfg!(test),
             exporting: None,
+            grading: None,
+            production_check: None,
             open_notice: None,
             open_notice_next: Vec::new(),
             open_noticed: None,

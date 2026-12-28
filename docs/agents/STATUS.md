@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `2dbd7876 Request installers [exe]`
-- Commits on the branch: 235
+- Last commit before this one: `541a2d6c Search everything from a field in the title bar and the menu bar`
+- Commits on the branch: 236
 
 ## Last 20 commits
 
+- `541a2d6c` 2026-12-26 20:48 Claude: Search everything from a field in the title bar and the menu bar
 - `2dbd7876` 2026-12-25 12:10 Claude: Request installers [exe]
 - `8a69e8e7` 2026-12-25 11:50 Claude: Handoffs: test results of the ten items and the Typography Hub
 - `672c1a02` 2026-12-25 11:29 Claude: Merge codex/typography-hub: Typography Hub and Font Studio
@@ -24,40 +25,39 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `52866f8c` 2026-12-24 09:37 Claude: Request installers [exe]
 - `610d1833` 2026-12-24 00:18 Claude: Merge TraceDraw main (404b631eb): fixes for 0.64.0
 - `a4d16637` 2026-12-23 23:35 Claude: Request installers [exe]
-- `6db07525` 2026-12-23 23:35 Claude: Merge codex/vectorcraft-extension: Studio halftone, repeats, path inspector and constructions
 
 ## Files changed in the last 10 commits
 
-- `scripts/typography/build_family.py` (3)
 - `docs/agents/handoffs/README.md` (3)
 - `docs/agents/CONTEXT.md` (3)
 - `apps/tracedraw/lang/pt-BR.toml` (3)
 - `apps/tracedraw/lang/en.toml` (3)
-- `scripts/typography/requirements-studio.txt` (2)
-- `scripts/typography/README.md` (2)
+- `scripts/typography/build_family.py` (2)
+- `docs/features.md` (2)
 - `docs/agents/handoffs/2026-12-25-dez-itens.md` (2)
-- `apps/tracedraw/src/ui/typography/studio.rs` (2)
-- `apps/tracedraw/src/ui/typography/files.rs` (2)
-- `apps/tracedraw/src/ui/typography.rs` (2)
-- `scripts/typography/test_workshop.py` (1)
-- `scripts/typography/test_lab.py` (1)
-- `scripts/typography/studio.lock` (1)
-- `scripts/typography/runtime.py` (1)
-- `scripts/typography/Matriz-900.cdfont` (1)
-- `docs/help/pt-BR/text/fonts.md` (1)
-- `docs/help/pt-BR/printing/print.md` (1)
-- `docs/help/pt-BR/file-formats/export.md` (1)
-- `docs/help/en/text/fonts.md` (1)
-- `docs/help/en/printing/print.md` (1)
-- `docs/help/en/file-formats/export.md` (1)
-- `docs/help/de/file-formats/export.md` (1)
-- `docs/features.md` (1)
-- `docs/cdr-format.md` (1)
-- `docs/behavior/version-history.md` (1)
-- `docs/behavior/trapping.md` (1)
-- `docs/behavior/identify-font.md` (1)
-- `docs/behavior/compare-versions.md` (1)
-- `docs/behavior/cloth-separation.md` (1)
+- `apps/tracedraw/src/ui/mod.rs` (2)
+- `apps/tracedraw/src/ui/menus.rs` (2)
+- `apps/tracedraw/src/settings.rs` (2)
+- `apps/tracedraw/src/more_cmds.rs` (2)
+- `apps/tracedraw/lang/zh-TW.toml` (2)
+- `apps/tracedraw/lang/zh-CN.toml` (2)
+- `apps/tracedraw/lang/vi.toml` (2)
+- `apps/tracedraw/lang/uk.toml` (2)
+- `apps/tracedraw/lang/tr.toml` (2)
+- `apps/tracedraw/lang/ru.toml` (2)
+- `apps/tracedraw/lang/pl.toml` (2)
+- `apps/tracedraw/lang/nl.toml` (2)
+- `apps/tracedraw/lang/lo.toml` (2)
+- `apps/tracedraw/lang/ko.toml` (2)
+- `apps/tracedraw/lang/ja.toml` (2)
+- `apps/tracedraw/lang/it.toml` (2)
+- `apps/tracedraw/lang/id.toml` (2)
+- `apps/tracedraw/lang/hu.toml` (2)
+- `apps/tracedraw/lang/hi.toml` (2)
+- `apps/tracedraw/lang/fr.toml` (2)
+- `apps/tracedraw/lang/es.toml` (2)
+- `apps/tracedraw/lang/eo.toml` (2)
+- `apps/tracedraw/lang/de.toml` (2)
 
 ## Open claims (from CONTEXT.md)
 
@@ -89,21 +89,22 @@ None.
     M  apps/tracedraw/lang/vi.toml
     M  apps/tracedraw/lang/zh-CN.toml
     M  apps/tracedraw/lang/zh-TW.toml
-    M  apps/tracedraw/src/more_cmds.rs
+    M  apps/tracedraw/src/app.rs
+    A  apps/tracedraw/src/grading.rs
+    M  apps/tracedraw/src/lib.rs
+    A  apps/tracedraw/src/production_check.rs
     M  apps/tracedraw/src/settings.rs
-    M  apps/tracedraw/src/splash.rs
-    M  apps/tracedraw/src/ui/command_search.rs
-    M  apps/tracedraw/src/ui/menu_glyphs.rs
+    A  apps/tracedraw/src/silk_screen.rs
+    A  apps/tracedraw/src/tech_sheet.rs
+    M  apps/tracedraw/src/ui/dialogs.rs
     M  apps/tracedraw/src/ui/menus.rs
-    M  apps/tracedraw/src/ui/mod.rs
-    M  apps/tracedraw/src/ui/options.rs
-    A  apps/tracedraw/src/ui/search_content.rs
-    A  apps/tracedraw/src/ui/title_strip.rs
-    M  apps/tracedraw/src/window_buttons.rs
     M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-26-busca-na-barra-de-titulo.md
-    A  docs/agents/handoffs/2026-12-26-busca-na-barra-de-titulo.png
+    A  docs/agents/handoffs/2026-12-25-setor-silk-screen.md
+    A  docs/agents/handoffs/2026-12-26-setor-calcados.md
     M  docs/agents/handoffs/README.md
-    M  docs/behavior/command-search.md
+    A  docs/behavior/grading.md
+    A  docs/behavior/production-check.md
+    A  docs/behavior/silk-screen.md
+    A  docs/behavior/tech-sheet.md
     M  docs/features.md
     ?? docs/agents/STATUS.md.tmp

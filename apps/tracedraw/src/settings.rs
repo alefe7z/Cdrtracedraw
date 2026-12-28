@@ -336,6 +336,11 @@ pub struct Settings {
     /// The Palette Generator's gallery of saved palettes (#4564).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub saved_palettes: Vec<crate::palette_gen::SavedPalette>,
+    /// The Footwear grading dialog's named presets: a point system,
+    /// a segment and its increments, kept under the user's own name
+    /// (Studio and Modules > Footwear > Grading).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub grading_presets: Vec<crate::grading::GradingPreset>,
     pub recent_files: Vec<PathBuf>,
     #[serde(default)]
     pub asset_files: Vec<PathBuf>,
@@ -3751,6 +3756,7 @@ impl Default for Settings {
             language: String::new(),
             interface_terms: Vec::new(),
             saved_palettes: Vec::new(),
+            grading_presets: Vec::new(),
             recent_files: Vec::new(),
             asset_files: Vec::new(),
             saved_views: Vec::new(),

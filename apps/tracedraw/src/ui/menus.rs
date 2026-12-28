@@ -430,6 +430,20 @@ pub const NEW_IN_THIS_VERSION: &[&str] = &[
     // Bitmaps: Edit Bitmap With another program.
     "menu.bitmaps",
     "menu.bitmaps.edit_bitmap_with",
+    // Studio and Modules: the Silk Screen sector.
+    "menu.studio_modules",
+    "menu.studio.silk_screen",
+    "menu.studio.silk_screen.marking",
+    "menu.studio.silk_screen.engraving_height",
+    "menu.studio.silk_screen.screens",
+    "menu.studio.silk_screen.registration_template",
+    "menu.studio.silk_screen.corner_marks",
+    "menu.studio.silk_screen.halftone",
+    // Studio and Modules: the Footwear sector.
+    "menu.studio.footwear",
+    "menu.studio.footwear.grading",
+    "menu.studio.footwear.production_check",
+    "menu.studio.footwear.tech_sheet",
 ];
 
 thread_local! {
@@ -1621,10 +1635,59 @@ pub(crate) mod invoke {
 }
 
 
-/// Additional vector artwork tools for silk screen printing.
+/// Studio and Modules: the Silk Screen submenu, with the sector the
+/// owner named on 2026-12-25 (see `crate::silk_screen`), and the
+/// Footwear submenu: grading, the production check and the tech
+/// sheet (see `crate::grading`, `crate::production_check`,
+/// `crate::tech_sheet`).
 fn studio_menu(app: &mut App, ui: &mut Ui) {
     sub(ui, "menu.studio.silk_screen", |ui| {
         super::vector_screen::menu(app, ui);
+        sep(ui);
+        if item(ui, "menu.studio.silk_screen.marking", "", true) {
+            crate::silk_screen::apply_marking(app);
+        }
+        if item(ui, "menu.studio.silk_screen.engraving_height", "", true) {
+            crate::silk_screen::apply_engraving_height(app);
+        }
+        sub(ui, "menu.studio.silk_screen.screens", |ui| {
+            for size in crate::silk_screen::SCREEN_SIZES_CM {
+                let label = crate::silk_screen::screen_size_label(size);
+                if item_label(ui, &label, "", true) {
+                    crate::silk_screen::apply_screen_size(app, size);
+                }
+            }
+        });
+        if item(ui, "menu.studio.silk_screen.registration_template", "", true) {
+            crate::silk_screen::apply_registration_template(app);
+        }
+        if item(ui, "menu.studio.silk_screen.corner_marks", "", true) {
+            crate::silk_screen::apply_corner_marks(app);
+        }
+        if item(
+            ui,
+            "menu.studio.silk_screen.halftone",
+            "",
+            !app.selection.is_empty(),
+        ) {
+            crate::silk_screen::apply_halftone(app);
+        }
+    });
+    sub(ui, "menu.studio.footwear", |ui| {
+        if item(
+            ui,
+            "menu.studio.footwear.grading",
+            "",
+            !app.selection.is_empty(),
+        ) {
+            crate::grading::open(app);
+        }
+        if item(ui, "menu.studio.footwear.production_check", "", true) {
+            crate::production_check::open(app);
+        }
+        if item(ui, "menu.studio.footwear.tech_sheet", "", true) {
+            crate::tech_sheet::apply_tech_sheet(app);
+        }
     });
     sub(ui, "menu.studio.patterns", |ui| super::vector_repeat::menu(app, ui));
     super::vector_inspect::menu(app, ui);
@@ -2130,7 +2193,7 @@ mod tests {
         super::ROWS.with(|r| r.borrow_mut().clear());
         run_frame(&ctx, |ui| super::studio_menu(&mut app, ui));
         let keys: Vec<String> = super::ROWS.with(|r| r.borrow().iter().map(|(k, _)| k.clone()).collect());
-        assert_eq!(keys, ["menu.studio.silk_screen", "menu.studio.patterns", "menu.studio.inspect", "menu.studio.mechanical"]);
+        assert_eq!(keys, ["menu.studio.silk_screen", "menu.studio.footwear", "menu.studio.patterns", "menu.studio.inspect", "menu.studio.mechanical"]);
     }
 
     /// Every Studio item takes a shortcut, each repeat and construction too.
@@ -2145,6 +2208,56 @@ mod tests {
         assert_eq!((count("menu.repeat."), count("menu.mech.")), (15, 7));
         for k in ["menu.studio.vector_screen", "menu.studio.inspect"] {
             assert!(keys.iter().any(|x| x == k), "{k}");
+        }
+    }
+
+    /// The Silk Screen and Footwear sectors: each item a command.
+    #[test]
+    fn the_silk_screen_and_footwear_items_are_commands() {
+        let ctx = crate::theme::ui_context();
+        let mut app = App::headless();
+        // The sector the owner named on 2026-12-25: six commands under
+        // the Silk Screen submenu, the screen sizes among them.
+        let mut entries = Vec::new();
+        run_frame(&ctx, |ui| entries = commands(&mut app, ui.ctx()));
+        let find = |key: &str| entries.iter().find(|e| e.key == key);
+        for key in [
+            "menu.studio.silk_screen.marking",
+            "menu.studio.silk_screen.engraving_height",
+            "menu.studio.silk_screen.registration_template",
+            "menu.studio.silk_screen.corner_marks",
+            "menu.studio.silk_screen.halftone",
+        ] {
+            let e = find(key).unwrap_or_else(|| panic!("{key} is no command"));
+            assert_eq!(
+                e.path,
+                ["menu.studio_modules", "menu.studio.silk_screen"],
+                "{key} sits under Silk Screen"
+            );
+        }
+        let size = find("30 x 40 cm").expect("the 30 x 40 screen size");
+        assert_eq!(
+            size.path,
+            [
+                "menu.studio_modules",
+                "menu.studio.silk_screen",
+                "menu.studio.silk_screen.screens"
+            ],
+            "screen sizes sit in their own submenu"
+        );
+        // The Footwear sector: three commands under their own
+        // submenu, beside Silk Screen.
+        for key in [
+            "menu.studio.footwear.grading",
+            "menu.studio.footwear.production_check",
+            "menu.studio.footwear.tech_sheet",
+        ] {
+            let e = find(key).unwrap_or_else(|| panic!("{key} is no command"));
+            assert_eq!(
+                e.path,
+                ["menu.studio_modules", "menu.studio.footwear"],
+                "{key} sits under Footwear"
+            );
         }
     }
 
