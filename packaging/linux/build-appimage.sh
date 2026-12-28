@@ -38,12 +38,15 @@ OUT="tracedraw-$VERSION-linux-$NAME.AppImage"
 # (the nightly is a pre-release, so it is never taken) and download only
 # the parts that changed. The .zsync is written beside the AppImage.
 UPDATE_INFO="gh-releases-zsync|tracedraw|tracedraw|latest|tracedraw-*-linux-$NAME.AppImage.zsync"
-VERSION="$VERSION" ARCH="$TOOL_ARCH" OUTPUT="$OUT" LDAI_UPDATE_INFORMATION="$UPDATE_INFO" \
+# NO_UPDATE_INFO=1 leaves it out, and the .zsync too: CD Draw's packages
+# must not be updated to TraceDraw's releases.
+[ "${NO_UPDATE_INFO:-}" = 1 ] || export LDAI_UPDATE_INFORMATION="$UPDATE_INFO"
+VERSION="$VERSION" ARCH="$TOOL_ARCH" OUTPUT="$OUT" \
   "$TOOL" --appimage-extract-and-run \
   --appdir "$DIR" --library "$XKB_X11" --desktop-file "$DIR/usr/share/applications/tracedraw.desktop" \
   --icon-file "$DIR/usr/share/icons/hicolor/256x256/apps/tracedraw.png" --output appimage
 # Older appimage plugins leave the .zsync out: make it with zsyncmake.
-if [ ! -f "$OUT.zsync" ]; then
+if [ "${NO_UPDATE_INFO:-}" != 1 ] && [ ! -f "$OUT.zsync" ]; then
   command -v zsyncmake >/dev/null || { echo "zsyncmake not found" >&2; exit 1; }
   zsyncmake -u "$OUT" -o "$OUT.zsync" "$OUT"
 fi

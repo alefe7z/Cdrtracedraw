@@ -19,6 +19,7 @@
 | `ui/typography/studio.rs`, `studio/workbench.rs`, `studio/board.rs`, `files.rs`, `scripts/typography/*` | INTEGRADO | Grade de glifos, editor, mestres e instalação em processo separado (Codex); botões com `ibutton`. |
 | `lang/*.toml` | MODIFICADO | Textos novos do Hub nas outras 22 línguas, em inglês com `# mt`. |
 | `settings.rs` (`title_search_at_first`) | MODIFICADO | Busca na barra de título ligada de início também no Linux. |
+| `.github/workflows/packages.yml`, `packaging/linux/build-appimage.sh` | CORRIGIDO | O script nomeia o AppImage `amd64` desde a fusão da 0.63; o workflow procurava `x86_64` e a primeira montagem (`2bc73602`) falhou. `NO_UPDATE_INFO=1` deixa fora o endereço de atualização, que apontava para o TraceDraw. |
 
 ## 3. Decisões Técnicas e Invariantes (Não Quebrar)
 

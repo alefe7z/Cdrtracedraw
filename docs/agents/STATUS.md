@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `claude/dazzling-gauss-f5ilgt`
-- Last commit before this one: `e8fa741c Integrate Codex's font desk; screen sizes as commands; title bar search on Linux`
-- Commits on the branch: 285
+- Last commit before this one: `2bc73602 Request installers [deb][appimage]`
+- Commits on the branch: 286
 
 ## Last 20 commits
 
+- `2bc73602` 2026-12-28 17:58 Claude: Request installers [deb][appimage]
 - `e8fa741c` 2026-12-28 17:58 Claude: Integrate Codex's font desk; screen sizes as commands; title bar search on Linux
 - `54cef45f` 2026-12-28 17:12 Claude: Merge main and claude/footwear-sector: Silk Screen items and the Footwear sector
 - `fbffadf2` 2026-12-28 11:41 Alefe Miranda Silveira: Build the font creation workspace with a glyph grid, floating outline editor and live proof
@@ -23,7 +24,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `9ac33bd2` 2026-12-27 08:29 Alefe Miranda Silveira: Render pixel size proofs and record Font Studio verification
 - `730cc3f6` 2026-12-27 08:25 Alefe Miranda Silveira: Retain offset components and check transitive point dependencies
 - `9ac06dca` 2026-12-27 08:23 Alefe Miranda Silveira: Restore selected glyphs and preserve variable font axes on outline replacement
-- `c73c0db8` 2026-12-26 22:01 Alux7: Footwear sector: translation keys for the three tools (8 of 8)
 
 ## Files changed in the last 10 commits
 
@@ -56,4 +56,7 @@ None.
 
 ## Uncommitted when generated
 
+    M  .github/workflows/packages.yml
+    M  docs/agents/handoffs/2026-12-28-integracao-calcados-silk-fontes.md
+    M  packaging/linux/build-appimage.sh
     ?? docs/agents/STATUS.md.tmp

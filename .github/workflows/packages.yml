@@ -168,10 +168,11 @@ jobs:
         if: needs.plan.outputs.appimage == 'true'
         run: |
           v="${{ needs.plan.outputs.version }}"
-          packaging/linux/build-appimage.sh "$v" target/release
+          NO_UPDATE_INFO=1 packaging/linux/build-appimage.sh "$v" target/release
           rm -f dist/linuxdeploy.AppImage
           mkdir -p out-appimage
-          mv "dist/tracedraw-$v-linux-x86_64.AppImage" "out-appimage/CD-Draw-$v-linux-x86_64.AppImage"
+          # The script names the x86_64 file amd64.
+          mv "dist/tracedraw-$v-linux-amd64.AppImage" "out-appimage/CD-Draw-$v-linux-x86_64.AppImage"
 
       - uses: actions/upload-artifact@v4
         if: needs.plan.outputs.appimage == 'true'
