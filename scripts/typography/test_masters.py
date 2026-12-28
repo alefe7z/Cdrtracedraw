@@ -119,6 +119,70 @@ class Masters(unittest.TestCase):
         self.assertEqual(mark.x_advance,0)
         self.assertEqual(mark.y_offset,730)
 
+    @unittest.skipUnless(importlib.util.find_spec("uharfbuzz"), "HarfBuzz required")
+    def test_arabic_context(self):
+        import uharfbuzz as hb
+        self.base.update(auto_layout=True, kern="", liga="")
+        glyphs = self.base["glyphs"]
+        variants = [("آ", "ﻵ", "ﻶ"), ("أ", "ﻷ", "ﻸ"), ("إ", "ﻹ", "ﻺ"), ("ا", "ﻻ", "ﻼ")]
+        for c in "بﺏﺐﺑﺒلﻝﻞﻟﻠآأإاﺂﺄﺈﺎﻵﻶﻷﻸﻹﻺﻻﻼ":
+            glyphs[c] = glyphs["A"].copy()
+        for c in "َِّ":
+            glyphs[c] = dict(glyphs["A"], height=80, baseline=0, left=10, right=20)
+
+        for fmt in ("ttf", "otf", "woff", "woff2"):
+            with self.subTest(fmt=fmt):
+                face = TTFont(BytesIO(self.export(fmt)))
+                face.flavor = None
+                sfnt = BytesIO()
+                face.save(sfnt)
+                font = hb.Font(hb.Face(sfnt.getvalue()))
+                cmap = face.getBestCmap()
+                chars = {face.getGlyphID(n):chr(cp) for cp,n in cmap.items()}
+
+                def shape(text):
+                    buf = hb.Buffer()
+                    buf.add_str(text)
+                    buf.guess_segment_properties()
+                    hb.shape(font, buf)
+                    return "".join(chars[i.codepoint] for i in buf.glyph_infos), buf.glyph_positions
+
+                self.assertEqual(shape("ب")[0], "ﺏ")
+                self.assertEqual(shape("ببب")[0], "ﺐﺒﺑ")
+                for alef, isolated, final in variants:
+                    self.assertEqual(shape("ل"+alef)[0], isolated)
+                    self.assertEqual(shape("بل"+alef)[0], final+"ﺑ")
+                self.assertEqual(shape("لَا")[0], "َﻻ")
+                self.assertNotIn("ﻻ",shape("ل\u200cا")[0])
+                above = shape("بَ")[1][0]
+                below = shape("بِ")[1][0]
+                self.assertEqual((above.x_advance, below.x_advance), (0, 0))
+                self.assertEqual((above.y_offset, below.y_offset), (730, -110))
+                stacked = shape("بَّ")[1]
+                self.assertGreater(stacked[0].y_offset, stacked[1].y_offset)
+                self.assertEqual(face["hmtx"][cmap[0x64e]][0], 0)
+
+    def test_arabic_layout_opt_in(self):
+        self.base.update(auto_layout=False, kern="", liga="")
+        glyphs = self.base["glyphs"]
+        for c in "لاﻟﻠﺎﻻَ":
+            glyphs[c] = glyphs["A"].copy()
+        face = TTFont(BytesIO(self.export("ttf")))
+        self.assertNotIn("GSUB",face)
+        self.assertGreater(face["hmtx"][face.getBestCmap()[0x64e]][0],0)
+        self.base["auto_layout"] = True
+        del glyphs["ﻻ"]
+        face = TTFont(BytesIO(self.export("ttf")))
+        self.assertNotIn("rlig", [r.FeatureTag for r in face["GSUB"].table.FeatureList.FeatureRecord])
+
+    def test_arabic_mark_width_limit(self):
+        self.base["auto_layout"] = True
+        mark = self.base["glyphs"]["A"].copy()
+        mark["bounds"] = [0, 0, 1000, 1]
+        self.base["glyphs"]["َ"] = mark
+        with self.assertRaisesRegex(ValueError, "ViewBox too wide"):
+            self.export("ttf")
+
     def test_guard(self):
         guard=Path(__file__).with_name("worker_guard.py").read_text()
         result=subprocess.run([sys.executable,"-I","-c",guard+"\nsys.audit('socket.connect',None,None)"],

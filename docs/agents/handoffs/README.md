@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-28 · [Ligaturas árabes e posicionamento de marcas](2026-12-28-arabic-layout.md) · codex/typography-hub
 - 2026-12-28 · [Repertórios Unicode e edição multilíngue](2026-12-28-repertoire.md) · codex/typography-hub
 - 2026-12-28 · [Grade, editor de glifos e instalação](2026-12-28-font-desk.md) · codex/typography-hub
 - 2026-12-28 · [Instalação separada e validação TrueType](2026-12-28-font-isolation.md) · codex/typography-hub

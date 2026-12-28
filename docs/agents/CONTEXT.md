@@ -445,3 +445,4 @@ Codex · Font workspace persistence, native worker limits and OpenType rules. Se
 Codex · Detached installer and TrueType program checks. See handoffs/2026-12-28-font-isolation.md.
 Codex · Font Studio grid, editor and macOS verification. See handoffs/2026-12-28-font-desk.md.
 Codex · Multilingual character repertoire. See handoffs/2026-12-28-repertoire.md.
+Codex · Arabic ligatures and combining marks. See handoffs/2026-12-28-arabic-layout.md.

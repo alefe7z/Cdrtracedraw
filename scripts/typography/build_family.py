@@ -184,22 +184,57 @@ def edit_binary(raw,settings):
     return output.getvalue()
 
 
+def arabic_ligatures(cmap, forms):
+    # HarfBuzz applies rlig after init/medi/fina. Never guess a joining
+    # state when a missing lam form would make both inputs identical.
+    lam = 0x644
+    if lam not in cmap:
+        return []
+    initial = forms.get((lam, "init"), cmap[lam])
+    medial = forms.get((lam, "medi"), cmap[lam])
+    rules = []
+    for alef, isolated in [(0x622, 0xfef5), (0x623, 0xfef7),
+                           (0x625, 0xfef9), (0x627, 0xfefb)]:
+        if alef not in cmap:
+            continue
+        last = forms.get((alef, "fina"), cmap[alef])
+        for first, target in [(initial, isolated), (medial, isolated + 1)]:
+            if target in cmap and (initial != medial or target == isolated):
+                rules.append(f"sub {first} {last} by {cmap[target]};")
+    return rules
+
+
+def mark_side(c):
+    kind = unicodedata.combining(c)
+    if kind in (27,28,30,31,33,34,35,228,230,232,234):
+        return "above"
+    if kind in (29,32,200,202,218,220,222,233):
+        return "below"
+    return None
+
+
 def automatic_layout(project,cmap,widths):
     import unicodedata as ud
     classes={}
     marks=[]
     definitions=[]
     substitutions={}
+    forms={}
     bases=[]
+    ligatures=[]
     for c,g in project["glyphs"].items():
         name=cmap[ord(c)]
-        kind=ud.combining(c)
-        if kind in (200,202,218,220,222,228,230,232,233,234):
-            side="above" if kind in (228,230,232,234) else "below"
-            marks.append((name,g,side))
+        side=mark_side(c)
+        if side:
+            # A nonspacing mark's origin may be outside its ink bounds.
+            _,_,w,h=g["bounds"]
+            center=g["left"]+round(w*g["height"]/h/2)
+            marks.append((name,g,side,center))
             classes[side]=True
             anchor=g["baseline"]+(0 if side=="above" else g["height"])
-            definitions.append(f"markClass {name} <anchor {widths[name][0]//2} {anchor}> @MC_{side};")
+            definitions.append(f"markClass {name} <anchor {center} {anchor}> @MC_{side};")
+        elif 0xfef5 <= ord(c) <= 0xfefc:
+            ligatures.append((name,g))
         elif ud.category(c).startswith("L"):
             bases.append((name,g))
         parts=ud.decomposition(c).split()
@@ -207,8 +242,10 @@ def automatic_layout(project,cmap,widths):
             cp=int(parts[1],16)
             if cp in cmap:
                 tag={"<initial>":"init","<medial>":"medi","<final>":"fina","<isolated>":"isol"}[parts[0]]
+                forms[cp,tag]=name
                 substitutions.setdefault(tag,[]).append(f"sub {cmap[cp]} by {name};")
-    if classes and bases:
+    required=arabic_ligatures(cmap,forms)
+    if classes and (bases or ligatures):
         definitions.append("feature mark {")
         for name,g in bases:
             row="pos base "+name
@@ -216,14 +253,27 @@ def automatic_layout(project,cmap,widths):
                 y=g["baseline"]+(g["height"]+30 if side=="above" else -30)
                 row+=f" <anchor {widths[name][0]//2} {y}> mark @MC_{side}"
             definitions.append(row+";")
+        for name,g in ligatures:
+            # In RTL the first component (lam) is on the right.
+            components=[]
+            for fraction in (3,1):
+                x=widths[name][0]*fraction//4
+                component=[]
+                for side in classes:
+                    y=g["baseline"]+(g["height"]+30 if side=="above" else -30)
+                    component.append(f"<anchor {x} {y}> mark @MC_{side}")
+                components.append(" ".join(component))
+            definitions.append(f"pos ligature {name} "+" ligComponent ".join(components)+";")
         definitions.append("} mark;")
         definitions.append("feature mkmk {")
-        for name,g,side in marks:
+        for name,g,side,center in marks:
             y=g["baseline"]+(g["height"]+30 if side=="above" else -30)
-            definitions.append(f"pos mark {name} <anchor {widths[name][0]//2} {y}> mark @MC_{side};")
+            definitions.append(f"pos mark {name} <anchor {center} {y}> mark @MC_{side};")
         definitions.append("} mkmk;")
     for tag,rows in substitutions.items():
         definitions.append(f"feature {tag} {{ {' '.join(rows)} }} {tag};")
+    if required:
+        definitions.append("feature rlig { lookupflag IgnoreMarks; "+" ".join(required)+" } rlig;")
     return " ".join(definitions)
 
 
@@ -253,7 +303,11 @@ def compile_face(family, art, cff, project=None):
             right = metrics.get("right", 50)
             baseline = metrics.get("baseline", 0)
             width = round(w * scale) + left + right
-            if not 0 < width <= 16000:
+            if project.get("auto_layout") and mark_side(chr(cp)) and unicodedata.category(chr(cp)) == "Mn":
+                if w * scale > 16000 or abs(width) > 16000:
+                    raise ValueError("ViewBox too wide")
+                width = 0
+            elif not 0 < width <= 16000:
                 raise ValueError("ViewBox too wide")
             transform = (scale, 0, 0, -scale, left - scale*x, baseline + scale*(y+h))
         widths[name] = (width, 0 if cp in (32,160,8205) else (50 if cp is None else left))

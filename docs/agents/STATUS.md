@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `d53fbad54 Add multilingual glyph repertoires, local outline references and Unicode round-trip checks`
-- Commits on the branch: 3687
+- Last commit before this one: `b911645a2 Update the agents' status file`
+- Commits on the branch: 3688
 
 ## Last 20 commits
 
@@ -22,15 +22,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `9ac33bd22` 2026-12-27 08:29 Alefe Miranda Silveira: Render pixel size proofs and record Font Studio verification
 - `730cc3f63` 2026-12-27 08:25 Alefe Miranda Silveira: Retain offset components and check transitive point dependencies
 - `9ac06dcac` 2026-12-27 08:23 Alefe Miranda Silveira: Restore selected glyphs and preserve variable font axes on outline replacement
-- `54c262642` 2026-12-26 17:42 Alefe Miranda Silveira: Document font production changes, test evidence and limitations
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (4)
-- `docs/agents/CONTEXT.md` (4)
-- `apps/tracedraw/src/ui/typography/studio.rs` (4)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
+- `docs/agents/handoffs/README.md` (3)
+- `docs/agents/CONTEXT.md` (3)
+- `apps/tracedraw/src/ui/typography/studio.rs` (3)
 - `scripts/typography/windows_smoke.py` (2)
 - `scripts/typography/test_lab.py` (2)
 - `scripts/typography/test_isolation.py` (2)
@@ -38,6 +35,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `scripts/typography/build_family.py` (2)
 - `apps/tracedraw/src/ui/typography/studio/workbench.rs` (2)
 - `apps/tracedraw/src/help_shots.rs` (2)
+- `apps/tracedraw/lang/pt-BR.toml` (2)
+- `apps/tracedraw/lang/en.toml` (2)
 - `.github/workflows/typography-windows.yml` (2)
 - `scripts/typography/worker_guard.py` (1)
 - `scripts/typography/test_workspace.py` (1)
@@ -51,7 +50,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-28-font-desk.md` (1)
 - `docs/agents/handoffs/2026-12-28-egypt.png` (1)
 - `docs/agents/handoffs/2026-12-28-arabic.png` (1)
-- `docs/agents/handoffs/2026-12-27-font-workspace.md` (1)
 - `apps/tracedraw/src/ui/typography/studio/workbench/repertoire.rs` (1)
 - `apps/tracedraw/src/ui/typography/studio/board.rs` (1)
 - `apps/tracedraw/src/ui/typography/files.rs` (1)
@@ -65,5 +63,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-28-arabic-layout.md
+    M  docs/agents/handoffs/README.md
+    M  scripts/typography/build_family.py
+    M  scripts/typography/test_masters.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/
