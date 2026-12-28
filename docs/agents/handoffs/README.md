@@ -3,6 +3,7 @@
 Leia o relatório da área antes de começar. Confira a branch, o commit base e se as mudanças estão disponíveis no GitHub. Um relatório publicado pode descrever código ainda local.
 
 ## Índice
+- 2026-12-28 · [Integração: Silk Screen, Calçados e mesa de fontes](2026-12-28-integracao-calcados-silk-fontes.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-26 · [Busca em tudo, na barra de título e na barra de menus](2026-12-26-busca-na-barra-de-titulo.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-25 · [Integração do Codex: Hub de tipografia](2026-12-25-integracao-tipografia.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-25 · [Dez itens: .cdr, conversão em lote, versões, trapping, tecido, orçamento, aprovação, fonte e tradução](2026-12-25-dez-itens.md) · `claude/dazzling-gauss-f5ilgt`
@@ -10,6 +11,12 @@ Leia o relatório da área antes de começar. Confira a branch, o commit base e 
 - 2026-12-23 · [Fusão das correções do TraceDraw para a 0.64.0](2026-12-23-fusao-upstream-0640.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Integração: Salvar como (Muse) e Studio (Codex)](2026-12-23-integracao-salvar-como-e-studio.md) · `claude/dazzling-gauss-f5ilgt`
 - 2026-12-23 · [Integração do Codex: animação e ícones SVG](2026-12-23-integracao-codex-animacao.md) · `claude/dazzling-gauss-f5ilgt`
+- 2026-12-28 · [Grade, editor de glifos e instalação](2026-12-28-font-desk.md) · codex/typography-hub
+- 2026-12-28 · [Instalação separada e validação TrueType](2026-12-28-font-isolation.md) · codex/typography-hub
+- 2026-12-27 · [Persistência, composição e isolamento](2026-12-27-font-workspace.md) · codex/typography-hub
+- 2026-12-27 · [Mestres, histórico e editor técnico](2026-12-27-font-masters.md) · codex/typography-hub
+- 2026-12-27 · [Eixos, restauração e provas](2026-12-27-font-axes.md) · codex/typography-hub
+- 2026-12-26 · [Produção tipográfica](2026-12-26-font-production.md) · codex/typography-hub
 - 2026-12-25 · [Prancheta, eixos e validação tipográfica](2026-12-25-font-lab.md) · codex/typography-hub
 - 2026-12-25 · [Oficina de glifos e mestres](2026-12-25-font-workshop.md) · codex/typography-hub
 - 2026-12-25 · [Criar fonte e integração com FontForge](2026-12-25-font-studio.md) · codex/typography-hub

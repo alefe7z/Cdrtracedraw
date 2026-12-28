@@ -20,6 +20,7 @@
 //! not touched. Everything goes through commands, so a grading run
 //! is undoable. All lengths in millimetres.
 
+use crate::ui::btn_icons::IconUi as _;
 use crate::app::App;
 use serde::{Deserialize, Serialize};
 use tracedraw_core::geometry::Shape as _;
@@ -838,6 +839,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         .collapsible(false)
         .resizable(true)
         .default_width(380.0)
+        .default_pos(egui::pos2(240.0, 150.0))
         .show(ctx, |ui| {
             if st.targets.is_empty() {
                 ui.label(tr("grading.need_selection"));
@@ -982,7 +984,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 ui.text_edit_singleline(&mut st.preset_name);
             });
             ui.horizontal(|ui| {
-                if ui.button(tr("grading.preset_save")).clicked() {
+                if ui.ibutton("grading.preset_save").clicked() {
                     let name = if st.preset_name.trim().is_empty() {
                         tr("grading.preset")
                     } else {
@@ -1000,7 +1002,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                         app.settings.grading_presets.push(preset);
                     }
                 }
-                if ui.button(tr("grading.preset_delete")).clicked() {
+                if ui.ibutton("grading.preset_delete").clicked() {
                     if let Some(i) = st.preset_picked.take() {
                         if i < app.settings.grading_presets.len() {
                             app.settings.grading_presets.remove(i);
@@ -1013,14 +1015,14 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 if ui
                     .add_enabled(
                         !st.targets.is_empty(),
-                        egui::Button::new(tr("grading.apply")),
+                        crate::ui::btn_icons::Ib::new("grading.apply"),
                     )
                     .clicked()
                 {
                     apply = true;
                     keep = false;
                 }
-                if ui.button(tr("grading.close")).clicked() {
+                if ui.ibutton("grading.close").clicked() {
                     keep = false;
                 }
             });

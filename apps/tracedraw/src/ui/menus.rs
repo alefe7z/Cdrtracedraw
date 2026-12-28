@@ -1652,8 +1652,9 @@ fn studio_menu(app: &mut App, ui: &mut Ui) {
         }
         sub(ui, "menu.studio.silk_screen.screens", |ui| {
             for size in crate::silk_screen::SCREEN_SIZES_CM {
-                let label = crate::silk_screen::screen_size_label(size);
-                if item_label(ui, &label, "", true) {
+                // A key of its own for each, so that each takes a shortcut.
+                let key = format!("menu.studio.silk_screen.size_{}x{}", size.0, size.1);
+                if item(ui, &key, "", true) {
                     crate::silk_screen::apply_screen_size(app, size);
                 }
             }
@@ -2235,7 +2236,7 @@ mod tests {
                 "{key} sits under Silk Screen"
             );
         }
-        let size = find("30 x 40 cm").expect("the 30 x 40 screen size");
+        let size = find("menu.studio.silk_screen.size_30x40").expect("the 30 x 40 screen size");
         assert_eq!(
             size.path,
             [

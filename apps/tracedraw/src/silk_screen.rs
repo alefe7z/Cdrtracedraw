@@ -49,7 +49,7 @@ pub const SCREEN_SIZES_CM: [(f64, f64); 6] = [
     (80.0, 100.0),
 ];
 
-/// A screen size's menu label, as the trade writes it ("30 x 40 cm").
+/// A screen size's name, as the trade writes it ("30 x 40 cm").
 pub fn screen_size_label(size_cm: (f64, f64)) -> String {
     let whole = |v: f64| {
         if v == v.trunc() {
@@ -424,6 +424,11 @@ mod tests {
         assert_eq!(screen_size_label((30.0, 40.0)), "30 x 40 cm");
         assert_eq!(screen_size_label((80.0, 100.0)), "80 x 100 cm");
         assert_eq!(SCREEN_SIZES_CM.len(), 6);
+        // The menu's rows are named the same way.
+        for (w, h) in SCREEN_SIZES_CM {
+            let key = format!("menu.studio.silk_screen.size_{w}x{h}");
+            assert_eq!(crate::i18n::tr(&key), screen_size_label((w, h)));
+        }
     }
 
     #[test]

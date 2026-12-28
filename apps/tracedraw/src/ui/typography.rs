@@ -339,16 +339,19 @@ pub(crate) fn show(app: &mut App, ctx: &Context) {
     egui::Window::new(tr(TITLE))
         .id(id.with(("dialog", w.tab == 4)))
         .open(&mut open)
-        .default_height(if w.tab == 4 { 760. } else { 570. })
+        // Under the title bar, which has the window's buttons and search.
+        .default_pos(egui::pos2(36., 66.))
+        .default_height(if w.tab == 4 { (ctx.content_rect().height()-86.).clamp(520.,965.) } else { 570. })
         .resizable(w.tab == 4)
         .vscroll(true)
         .show(ctx, |ui| {
-            ui.set_width(if w.tab == 4 && ctx.content_rect().width() >= 990. {
-                936.
+            ui.set_width(if w.tab == 4 {
+                (ctx.content_rect().width()-74.).clamp(656.,1340.)
             } else {
                 656.
             });
             let old = w.sample.clone();
+            if w.tab != 4 {
             ui.horizontal(|ui| {
                 ui.label(tr("type.family"));
                 egui::ComboBox::from_id_salt("type-family")
@@ -400,6 +403,7 @@ pub(crate) fn show(app: &mut App, ctx: &Context) {
                     .desired_width(650.)
                     .char_limit(256),
             );
+            }
             ui.horizontal(|ui| {
                 for (i, k) in TABS.iter().enumerate() {
                     ui.selectable_value(&mut w.tab, i, tr(k));

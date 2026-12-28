@@ -74,8 +74,8 @@ of its name and run it, without looking through the menus.
   menu titles leave room for it (`settings.search_field`, on at first).
 - The title bar's field (owner, 2026-12-26): a rounded box with a
   magnifier left of Minimize, Maximize and Close
-  (`ui::title_strip`, `settings.title_search`; on at first on Windows,
-  off on Linux, where a desktop may draw no title bar on purpose). The
+  (`ui::title_strip`, `settings.title_search`; on at first on Windows
+  and Linux). The
   system's title bar has no room for a field, so while this one is on
   the program draws the whole bar: icon, drawing's name, field and
   buttons. The system's is turned off (`ViewportCommand::Decorations`)

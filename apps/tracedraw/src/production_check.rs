@@ -13,6 +13,7 @@
 //! The geometry is read from the same page-space outlines TraceCut
 //! cuts by, and the measures are TraceCut's own.
 
+use crate::ui::btn_icons::IconUi as _;
 use crate::app::App;
 use tracedraw_core::{
     geometry::{BezPath, CubicBez, Line, ParamCurve, ParamCurveArclen, PathEl, Point},
@@ -560,6 +561,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         .collapsible(false)
         .resizable(true)
         .default_width(420.0)
+        .default_pos(egui::pos2(240.0, 150.0))
         .show(ctx, |ui| {
             egui::Grid::new("production_check_fields")
                 .num_columns(2)
@@ -588,10 +590,10 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                     ui.end_row();
                 });
             ui.horizontal(|ui| {
-                if ui.button(tr("production_check.run")).clicked() {
+                if ui.ibutton("production_check.run").clicked() {
                     rerun = true;
                 }
-                if ui.button(tr("production_check.close")).clicked() {
+                if ui.ibutton("production_check.close").clicked() {
                     keep = false;
                 }
             });
@@ -621,7 +623,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                     for kind in IssueKind::ALL {
                         for issue in st.issues.iter().filter(|i| i.kind == kind) {
                             ui.horizontal(|ui| {
-                                if ui.button(tr("production_check.select")).clicked() {
+                                if ui.ibutton("production_check.select").clicked() {
                                     let mut ids = vec![issue.shape];
                                     if let Some(other) = issue.other {
                                         ids.push(other);

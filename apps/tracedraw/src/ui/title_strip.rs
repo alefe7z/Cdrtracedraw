@@ -3,7 +3,7 @@
 //! a rounded search field and Minimize, Maximize and Close at the right.
 //! The system's own title bar has no room for a field, so it is turned
 //! off while this one shows. Moving, snapping and resizing go to the
-//! system, as with its own bar. On at first on Windows; Window > Toolbars
+//! system, as with its own bar. On at first on Windows and Linux; Window > Toolbars
 //! > Search in the Title Bar turns it on or off. See
 //! `docs/behavior/command-search.md`.
 

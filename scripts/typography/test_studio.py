@@ -44,5 +44,5 @@ class StudioTest(unittest.TestCase):
         from pathlib import Path
         project = json.loads(Path(__file__).with_name("Matriz.cdfont").read_text())
         with TTFont(BytesIO(studio(dict(project=project, format="ttf")))) as font:
-            self.assertEqual(len(font.getBestCmap()), 37)
+            self.assertEqual(len(font.getBestCmap()), 98)
             self.assertTrue(all(ord(c) in font.getBestCmap() for c in "CD DRAW 2026"))

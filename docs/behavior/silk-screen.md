@@ -28,7 +28,9 @@ line can be selected and moved like any other.
 A submenu of the sizes the trade names, in centimetres: 30 x 40,
 40 x 50, 50 x 60, 60 x 70, 70 x 90 and 80 x 100. Picking one makes the
 current page that size, through the same resize as Layout > Switch
-Page Orientation (the design stays centred on the page).
+Page Orientation (the design stays centred on the page). Each size is a
+command (`menu.studio.silk_screen.size_30x40` and so on), so it takes a
+shortcut and shows in the search.
 
 ## Registration / Template
 

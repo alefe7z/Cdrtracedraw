@@ -2118,10 +2118,11 @@ fn default_preview_background() -> [u8; 3] {
     [255, 255, 255]
 }
 
-/// The search in the title bar is on at first on Windows. A Linux
-/// desktop may draw no title bar at all, or its own on purpose.
+/// The search in the title bar is on at first on Windows and Linux
+/// (owner, 2026-12-28: for Ubuntu too). The tests lay the window out
+/// without it, and turn it on where they are about it.
 fn title_search_at_first() -> bool {
-    cfg!(windows)
+    cfg!(all(any(windows, target_os = "linux"), not(test)))
 }
 
 fn default_true() -> bool {
