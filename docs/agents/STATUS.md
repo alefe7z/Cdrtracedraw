@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `fbffadf22 Build the font creation workspace with a glyph grid, floating outline editor and live proof`
-- Commits on the branch: 3685
+- Last commit before this one: `7dbf141b5 Update the agents' status file`
+- Commits on the branch: 3686
 
 ## Last 20 commits
 
@@ -23,7 +23,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `9ac06dcac` 2026-12-27 08:23 Alefe Miranda Silveira: Restore selected glyphs and preserve variable font axes on outline replacement
 - `54c262642` 2026-12-26 17:42 Alefe Miranda Silveira: Document font production changes, test evidence and limitations
 - `d275fd1c7` 2026-12-26 17:41 Alefe Miranda Silveira: Exercise FontForge integration with pinned Windows installer
-- `e1f66f3ab` 2026-12-26 17:39 Alefe Miranda Silveira: Add compiled-point hint editor, width masters, table inspector and pinned wheels
 
 ## Files changed in the last 10 commits
 
@@ -61,5 +60,20 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/typography/studio.rs
+    M  apps/tracedraw/src/ui/typography/studio/workbench.rs
+    A  apps/tracedraw/src/ui/typography/studio/workbench/repertoire.rs
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-28-arabic.png
+    A  docs/agents/handoffs/2026-12-28-egypt.png
+    A  docs/agents/handoffs/2026-12-28-kanji.png
+    A  docs/agents/handoffs/2026-12-28-repertoire.md
+    A  docs/agents/handoffs/2026-12-28-repertoire.png
+    M  docs/agents/handoffs/README.md
+    M  scripts/typography/build_family.py
+    M  scripts/typography/test_workspace.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/

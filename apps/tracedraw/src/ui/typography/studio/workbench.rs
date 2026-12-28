@@ -1,6 +1,7 @@
 //! A virtualized glyph overview. Only visible outlines are rasterized.
 use super::*;
-use egui::{pos2, vec2, Align2, Color32 as C, FontId, Rect, Sense, Stroke, StrokeKind};
+mod repertoire;
+use egui::{Align2, Color32 as C, FontId, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 const BLUE: C = C::from_rgb(19, 93, 172);
 const TINT: C = C::from_rgb(211, 231, 255);
 const INK: C = C::from_rgb(34, 48, 65);
@@ -19,6 +20,7 @@ const LABELS: [&str; 8] = [
 
 #[derive(Clone)]
 pub(super) struct Desk {
+    rep: repertoire::View,
     group: usize,
     query: String,
     size: f32,
@@ -32,6 +34,7 @@ pub(super) struct Desk {
 impl Default for Desk {
     fn default() -> Self {
         Self {
+            rep: Default::default(),
             group: 0,
             query: String::new(),
             size: 88.,
@@ -309,6 +312,7 @@ fn inspector(
     }
 }
 pub(super) fn show(
+    src: &Arc<Source>,
     ui: &mut egui::Ui,
     p: &mut Project,
     letters: &mut String,
@@ -321,6 +325,15 @@ pub(super) fn show(
     width: &mut i32,
     dual: bool,
 ) {
+    let reference = repertoire::reference(&mut desk.rep, src);
+    let src = &reference;
+    ui.horizontal_wrapped(|ui| {
+        ui.selectable_value(&mut desk.rep.active, false, tr("desk.grid"));
+        ui.selectable_value(&mut desk.rep.active, true, tr("rep.set"));
+        if desk.rep.active {
+            repertoire::toolbar(ui, desk, src);
+        }
+    });
     let changed: std::collections::BTreeSet<_> = history.iter().map(|(c, _)| *c).collect();
     let mut counts = [0; 8];
     let mut keys = vec![];
@@ -344,6 +357,9 @@ pub(super) fn show(
         }
     }
     ui.horizontal_wrapped(|ui| {
+        if desk.rep.active {
+            return;
+        }
         ui.strong(&p.family);
         ui.separator();
         ui.label(format!(
@@ -403,6 +419,10 @@ pub(super) fn show(
                             ui.spacing_mut().item_spacing = vec2(0., 0.);
                             ui.style_mut().visuals = egui::Visuals::light();
                             match i {
+                                0 if desk.rep.active => repertoire::list(ui, desk, h),
+                                1 if desk.rep.active => {
+                                    repertoire::sheet(ui, p, letters, desk, cache, h, src)
+                                }
                                 0 => {
                                     egui::ScrollArea::vertical()
                                         .id_salt("tree")
@@ -414,6 +434,9 @@ pub(super) fn show(
                                         .id_salt("props")
                                         .show(ui, |ui| {
                                             ui.set_width(right - 14.);
+                                            if desk.rep.active {
+                                                repertoire::missing(ui, p, letters, desk, src);
+                                            }
                                             inspector(
                                                 ui,
                                                 p,

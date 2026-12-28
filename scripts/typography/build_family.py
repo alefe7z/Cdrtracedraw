@@ -1,5 +1,6 @@
 """Build an original single-style alphabet from one outline SVG per code point."""
 import argparse
+import unicodedata
 from io import BytesIO
 from pathlib import Path
 import re
@@ -592,7 +593,7 @@ def source_art(raw, settings):
         if not (32 < cp <= 0x10ffff) or 0xd800 <= cp <= 0xdfff:
             return
         c = chr(cp)
-        if c.isspace() or not c.isprintable() or (wanted and c not in wanted):
+        if c.isspace() or (not c.isprintable() and unicodedata.category(c) != "Co") or (wanted and c not in wanted):
             return
         if len(art) >= 8192:
             raise ValueError("Select fewer characters (8192 max)")

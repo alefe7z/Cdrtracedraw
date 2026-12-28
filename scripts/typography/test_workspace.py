@@ -9,7 +9,7 @@ import sys
 import unittest
 
 from fontTools.ttLib import TTFont
-from build_family import studio
+from build_family import source_art, studio
 
 ROOT=Path(__file__).parent
 
@@ -18,6 +18,21 @@ class Workspace(unittest.TestCase):
     def setUp(self):
         self.base=json.loads((ROOT/"Matriz.cdfont").read_text())
         self.heavy=json.loads((ROOT/"Matriz-900.cdfont").read_text())
+
+    def test_repertoire_unicode_export(self):
+        # Reuse a known outline to check cmap encoding independently of host fonts.
+        sample = "Ç½ﬁ✿عپあ漢𠀀한क𓀀\ue001"
+        for char in sample:
+            self.base["glyphs"][char] = copy.deepcopy(self.base["glyphs"]["A"])
+        for fmt in ("ttf", "otf", "woff", "woff2"):
+            with self.subTest(fmt=fmt):
+                data = studio(dict(project=self.base, format=fmt))
+                font = TTFont(BytesIO(data))
+                reopened = json.loads(source_art(data, dict(source="sfnt", chars=sample))[4:])
+                self.assertEqual(set(reopened["glyphs"]), set(sample))
+                names = [font.getBestCmap()[ord(c)] for c in sample]
+                self.assertEqual(len(set(names)), len(sample))
+                self.assertNotIn(".notdef", names)
 
     def test_custom_features(self):
         self.base["features"]="feature calt { sub u00041 by u00042; } calt;"

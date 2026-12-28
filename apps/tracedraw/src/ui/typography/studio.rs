@@ -157,6 +157,7 @@ fn assign(p: &mut Project, letters: &str, mut paths: Vec<BezPath>) -> Option<()>
             return None;
         }
     }
+    if p.glyphs.len() + batch.keys().filter(|c| !p.glyphs.contains_key(*c)).count() > 8192 { return None; }
     if batch
         .values()
         .chain(p.glyphs.values())
@@ -633,7 +634,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         ui.colored_label(ui.visuals().error_fg_color, tr("fs.error"));
     }
     let was_editing=s.desk.edit;
-    workbench::show(ui,p,&mut s.letters,&mut s.desk,&mut s.thumbs,&s.revisions,s.master.as_deref(),&s.narrow,&mut s.weight,&mut s.width,s.dual);
+    workbench::show(&w.src,ui,p,&mut s.letters,&mut s.desk,&mut s.thumbs,&s.revisions,s.master.as_deref(),&s.narrow,&mut s.weight,&mut s.width,s.dual);
     ui.separator();
     ui.collapsing(tr("fs.tools"), |ui|{
         ui.label(tr("fs.scope"));
@@ -1250,7 +1251,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     ctx.data_mut(|d| d.insert_temp(id, s));
 }
 #[cfg(test)]
-pub(crate) fn sample_draft(ctx: &Context, editor: bool) {
+pub(crate) fn sample_draft(ctx: &Context, editor: bool, specimen: Option<usize>) {
     let src = Source::load(FALLBACK).unwrap();
     let face = Face::parse(&src.bytes,src.index).unwrap();
     let ratio = 1000./f64::from(face.units_per_em());
@@ -1270,10 +1271,11 @@ pub(crate) fn sample_draft(ctx: &Context, editor: bool) {
     }
     let mut desk=workbench::Desk::sample();
     desk.edit=editor;
+    if let Some(set)=specimen { desk.specimen(set); }
     ctx.data_mut(|d| {
         d.insert_temp(Id::new("font-studio-draft"), State {
             project: Arc::new(p),
-            letters: "R".into(),
+            letters: match specimen { Some(9)=>"ع", Some(13)=>"漢",Some(25)=>"𓀀",_=>"R" }.into(),
             nodes: true,
             desk,
             ..Default::default()
