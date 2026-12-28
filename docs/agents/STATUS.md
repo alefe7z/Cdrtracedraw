@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `b911645a2 Update the agents' status file`
-- Commits on the branch: 3688
+- Last commit before this one: `5c743b372 Generate Arabic lam-alef substitutions and position combining marks in automatic layout`
+- Commits on the branch: 3689
 
 ## Last 20 commits
 
+- `5c743b372` 2026-12-28 15:09 Alefe Miranda Silveira: Generate Arabic lam-alef substitutions and position combining marks in automatic layout
 - `d53fbad54` 2026-12-28 15:05 Alefe Miranda Silveira: Add multilingual glyph repertoires, local outline references and Unicode round-trip checks
 - `fbffadf22` 2026-12-28 11:41 Alefe Miranda Silveira: Build the font creation workspace with a glyph grid, floating outline editor and live proof
 - `ba12b33cc` 2026-12-28 11:24 Alefe Miranda Silveira: Preserve existing fonts across rebuilds and test isolated writes on macOS 15
@@ -25,22 +26,23 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (3)
-- `docs/agents/CONTEXT.md` (3)
+- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/CONTEXT.md` (4)
+- `scripts/typography/build_family.py` (3)
 - `apps/tracedraw/src/ui/typography/studio.rs` (3)
+- `apps/tracedraw/lang/pt-BR.toml` (3)
+- `apps/tracedraw/lang/en.toml` (3)
 - `scripts/typography/windows_smoke.py` (2)
 - `scripts/typography/test_lab.py` (2)
 - `scripts/typography/test_isolation.py` (2)
 - `scripts/typography/install_font.py` (2)
-- `scripts/typography/build_family.py` (2)
 - `apps/tracedraw/src/ui/typography/studio/workbench.rs` (2)
 - `apps/tracedraw/src/help_shots.rs` (2)
-- `apps/tracedraw/lang/pt-BR.toml` (2)
-- `apps/tracedraw/lang/en.toml` (2)
 - `.github/workflows/typography-windows.yml` (2)
 - `scripts/typography/worker_guard.py` (1)
 - `scripts/typography/test_workspace.py` (1)
 - `scripts/typography/test_workshop.py` (1)
+- `scripts/typography/test_masters.py` (1)
 - `docs/agents/handoffs/2026-12-28-repertoire.png` (1)
 - `docs/agents/handoffs/2026-12-28-repertoire.md` (1)
 - `docs/agents/handoffs/2026-12-28-kanji.png` (1)
@@ -50,10 +52,10 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-28-font-desk.md` (1)
 - `docs/agents/handoffs/2026-12-28-egypt.png` (1)
 - `docs/agents/handoffs/2026-12-28-arabic.png` (1)
+- `docs/agents/handoffs/2026-12-28-arabic-layout.md` (1)
 - `apps/tracedraw/src/ui/typography/studio/workbench/repertoire.rs` (1)
 - `apps/tracedraw/src/ui/typography/studio/board.rs` (1)
 - `apps/tracedraw/src/ui/typography/files.rs` (1)
-- `apps/tracedraw/src/ui/typography.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -63,12 +65,5 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-28-arabic-layout.md
-    M  docs/agents/handoffs/README.md
-    M  scripts/typography/build_family.py
-    M  scripts/typography/test_masters.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/
