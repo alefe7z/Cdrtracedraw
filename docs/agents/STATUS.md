@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `ba12b33cc Preserve existing fonts across rebuilds and test isolated writes on macOS 15`
-- Commits on the branch: 3684
+- Last commit before this one: `fbffadf22 Build the font creation workspace with a glyph grid, floating outline editor and live proof`
+- Commits on the branch: 3685
 
 ## Last 20 commits
 
+- `fbffadf22` 2026-12-28 11:41 Alefe Miranda Silveira: Build the font creation workspace with a glyph grid, floating outline editor and live proof
 - `ba12b33cc` 2026-12-28 11:24 Alefe Miranda Silveira: Preserve existing fonts across rebuilds and test isolated writes on macOS 15
 - `49547c385` 2026-12-28 07:49 Alefe Miranda Silveira: Record installation boundary, validation coverage and remaining platform checks
 - `3232648ec` 2026-12-28 07:47 Alefe Miranda Silveira: Route confirmed Studio installation through a separate standard library process
@@ -23,7 +24,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `54c262642` 2026-12-26 17:42 Alefe Miranda Silveira: Document font production changes, test evidence and limitations
 - `d275fd1c7` 2026-12-26 17:41 Alefe Miranda Silveira: Exercise FontForge integration with pinned Windows installer
 - `e1f66f3ab` 2026-12-26 17:39 Alefe Miranda Silveira: Add compiled-point hint editor, width masters, table inspector and pinned wheels
-- `190402465` 2026-12-26 17:37 Alefe Miranda Silveira: Improve Matriz coverage, OpenType editing, master selection and Windows verification
 
 ## Files changed in the last 10 commits
 
@@ -36,7 +36,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `scripts/typography/test_isolation.py` (2)
 - `scripts/typography/install_font.py` (2)
 - `scripts/typography/build_family.py` (2)
-- `apps/tracedraw/src/ui/typography/files.rs` (2)
 - `apps/tracedraw/lang/pt-BR.toml` (2)
 - `apps/tracedraw/lang/en.toml` (2)
 - `.github/workflows/typography-windows.yml` (2)
@@ -44,8 +43,15 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `scripts/typography/test_workshop.py` (1)
 - `scripts/typography/README.md` (1)
 - `docs/agents/handoffs/2026-12-28-font-isolation.md` (1)
+- `docs/agents/handoffs/2026-12-28-font-grid.png` (1)
+- `docs/agents/handoffs/2026-12-28-font-editor.png` (1)
+- `docs/agents/handoffs/2026-12-28-font-desk.md` (1)
 - `docs/agents/handoffs/2026-12-27-font-workspace.md` (1)
-- `docs/agents/handoffs/2026-12-27-font-masters.md` (1)
+- `apps/tracedraw/src/ui/typography/studio/workbench.rs` (1)
+- `apps/tracedraw/src/ui/typography/studio/board.rs` (1)
+- `apps/tracedraw/src/ui/typography/files.rs` (1)
+- `apps/tracedraw/src/ui/typography.rs` (1)
+- `apps/tracedraw/src/help_shots.rs` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -55,17 +61,5 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/help_shots.rs
-    M  apps/tracedraw/src/ui/typography.rs
-    M  apps/tracedraw/src/ui/typography/studio.rs
-    M  apps/tracedraw/src/ui/typography/studio/board.rs
-    A  apps/tracedraw/src/ui/typography/studio/workbench.rs
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-28-font-desk.md
-    A  docs/agents/handoffs/2026-12-28-font-editor.png
-    A  docs/agents/handoffs/2026-12-28-font-grid.png
-    M  docs/agents/handoffs/README.md
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/
