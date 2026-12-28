@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `49547c385 Record installation boundary, validation coverage and remaining platform checks`
-- Commits on the branch: 3682
+- Last commit before this one: `063ba8a4f Update the agents' status file`
+- Commits on the branch: 3683
 
 ## Last 20 commits
 
@@ -23,7 +23,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `d275fd1c7` 2026-12-26 17:41 Alefe Miranda Silveira: Exercise FontForge integration with pinned Windows installer
 - `e1f66f3ab` 2026-12-26 17:39 Alefe Miranda Silveira: Add compiled-point hint editor, width masters, table inspector and pinned wheels
 - `190402465` 2026-12-26 17:37 Alefe Miranda Silveira: Improve Matriz coverage, OpenType editing, master selection and Windows verification
-- `2256a45a8` 2026-12-25 07:56 Alefe Miranda Silveira: Record Font Studio checks, capture, Windows results and remaining limits
 
 ## Files changed in the last 10 commits
 
@@ -56,5 +55,12 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  .github/workflows/typography-windows.yml
+     M apps/tracedraw/src/ui/typography/studio.rs
+     M docs/agents/CONTEXT.md
+    M  scripts/typography/install_font.py
+    M  scripts/typography/test_isolation.py
+    M  scripts/typography/test_lab.py
+    M  scripts/typography/windows_smoke.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/

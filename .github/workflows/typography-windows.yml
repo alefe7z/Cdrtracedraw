@@ -39,7 +39,7 @@ jobs:
       - name: Verify HKCU registration and private GDI load on disposable runner
         run: .\runtime\Scripts\python.exe scripts/typography/windows_smoke.py
   mac-font-worker:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4

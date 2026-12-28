@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import uuid
 
 from test_isolation import worker
@@ -15,7 +16,8 @@ if __name__=="__main__":
     import winreg
     p=json.loads(Path(__file__).with_name("Matriz.cdfont").read_text())
     p["family"]="CD Test "+uuid.uuid4().hex
-    result=worker(worker(json.dumps(dict(project=p,format="ttf")).encode()),install=True)
+    raw=worker(json.dumps(dict(project=p,format="ttf")).encode())
+    result=worker(raw,install=True)
     path=Path(result[4:].decode())
     assert path.parent==Path(os.environ["LOCALAPPDATA"])/"Microsoft/Windows/Fonts"
     gdi=ctypes.WinDLL("gdi32",use_last_error=True)
@@ -28,6 +30,15 @@ if __name__=="__main__":
         name=path.name+" (TrueType)"
         try:
             assert winreg.QueryValueEx(key,name)==(str(path),winreg.REG_SZ)
+            try:
+                worker(raw,install=True)
+            except subprocess.CalledProcessError as exc:
+                assert b"FileExistsError" in exc.stderr
+            else:
+                raise AssertionError("Duplicate installation succeeded")
+            assert path.read_bytes()==raw
+            assert winreg.QueryValueEx(key,name)==(str(path),winreg.REG_SZ)
+            print("Duplicate rejected, original bytes and registry value preserved")
             loaded=gdi.AddFontResourceExW(str(path),0x10,None)>0
             if not loaded:
                 raise RuntimeError("GDI could not load test font")

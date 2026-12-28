@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from fontTools.ttLib import TTFont
 from build_family import studio,check_program,edit_binary
-from install_font import validate_generated, install_user
+from install_font import validate_generated, install_user, installation_key
 
 ROOT=Path(__file__).parent
 LAUNCH="import sys; b=sys.stdin.buffer; n=int(b.readline()); exec(compile(b.read(n),'<CD Draw>', 'exec'))"
@@ -47,6 +47,46 @@ class Isolation(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 worker(raw,install=True)
             self.assertEqual(path.read_bytes(),raw)
+
+    def test_repeat_after_rebuild(self):
+        import hashlib
+        font=TTFont(io.BytesIO(self.data),recalcTimestamp=False)
+        font["head"].created+=3600
+        font["head"].modified+=3600
+        buf=io.BytesIO()
+        font.save(buf)
+        rebuilt=buf.getvalue()
+        self.assertNotEqual(self.data,rebuilt)
+        self.assertEqual(installation_key(self.data),installation_key(rebuilt))
+        with tempfile.TemporaryDirectory() as tmp,patch.object(Path,"home",return_value=Path(tmp)),patch("sys.platform","linux"):
+            first=Path(install_user(self.data)[4:].decode())
+            with self.assertRaises(FileExistsError):
+                install_user(rebuilt)
+            legacy=first.with_name("CDStudio-"+hashlib.sha256(self.data).hexdigest()[:20]+".ttf")
+            first.rename(legacy)
+            with self.assertRaises(FileExistsError):
+                install_user(rebuilt)
+            self.assertEqual(legacy.read_bytes(),self.data)
+            self.assertEqual(list(first.parent.glob("*.ttf")),[legacy])
+            self.project["glyphs"]["A"]["height"]+=20
+            changed=studio(dict(project=self.project,format="ttf"))
+            self.assertNotEqual(installation_key(changed),installation_key(self.data))
+            self.assertNotEqual(Path(install_user(changed)[4:].decode()),legacy)
+
+    def test_private_temporary_directory(self):
+        guard=(ROOT/"worker_guard.py").read_text()
+        code="ALLOW_TEMP=True\n"+guard+"""
+import tempfile
+from pathlib import Path
+folder=Path(tempfile.gettempdir())
+path=folder/'probe'
+path.write_bytes(b'test')
+assert path.read_bytes()==b'test'
+path.unlink()
+print(folder)
+"""
+        proc=subprocess.run([sys.executable,"-I","-c",code],capture_output=True,check=True,timeout=15)
+        self.assertFalse(Path(proc.stdout.decode().strip()).exists())
 
     def test_no_implicit_install(self):
         with self.assertRaisesRegex(ValueError,"separate confirmed"):

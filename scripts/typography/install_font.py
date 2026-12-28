@@ -55,13 +55,37 @@ def validate_generated(data):
                 raise ValueError("Invalid Studio point hint")
 
 
+def installation_key(data):
+    """Ignore only head timestamps and the two checksums they affect."""
+    import hashlib
+    if len(data)<12:
+        raise ValueError("Invalid font header")
+    count=struct.unpack_from(">H",data,4)[0]
+    if count>32 or 12+count*16>len(data):
+        raise ValueError("Invalid directory")
+    for pos in range(12,12+count*16,16):
+        tag,_,offset,size=struct.unpack_from(">4sIII",data,pos)
+        if tag!=b"head":
+            continue
+        if size<54 or offset<12+count*16 or offset+size>len(data):
+            raise ValueError("Invalid head table")
+        view=memoryview(data)
+        digest=hashlib.sha256()
+        digest.update(view[:pos+4])
+        digest.update(view[pos+8:offset+8])
+        digest.update(view[offset+12:offset+20])
+        digest.update(view[offset+36:])
+        return digest.digest()
+    raise ValueError("Missing head table")
+
+
 def install_user(data):
     """Install a newly generated TTF for this user only. Never overwrite."""
-    import hashlib
     import os
     import sys
     validate_generated(data)
-    name = "CDStudio-" + hashlib.sha256(data).hexdigest()[:20] + ".ttf"
+    key_id=installation_key(data)
+    name = "CDStudio-" + key_id.hex()[:20] + ".ttf"
     if sys.platform.startswith("linux"):
         directory = Path.home()/".local/share/fonts"
     elif sys.platform=="darwin":
@@ -72,6 +96,19 @@ def install_user(data):
         raise ValueError("Unsupported operating system")
     directory.mkdir(parents=True, exist_ok=True)
     path = directory/name
+    # Earlier builds named fonts using the entire file, including the timestamp.
+    for candidate in directory.glob("CDStudio-*.ttf"):
+        if candidate==path or candidate.is_symlink() or not candidate.is_file():
+            continue
+        try:
+            if candidate.stat().st_size!=len(data):
+                continue
+            with candidate.open("rb") as src:
+                existing=installation_key(src.read(len(data)+1))
+        except (FileNotFoundError,ValueError):
+            continue
+        if existing==key_id:
+            raise FileExistsError("Already installed: "+str(candidate))
     out=path.open("xb")
     try:
         with out:
@@ -83,7 +120,13 @@ def install_user(data):
         import winreg
         try:
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER,r"Software\Microsoft\Windows NT\CurrentVersion\Fonts") as key:
-                winreg.SetValueEx(key, name+" (TrueType)",0,winreg.REG_SZ,str(path))
+                value=name+" (TrueType)"
+                try:
+                    winreg.QueryValueEx(key,value)
+                except FileNotFoundError:
+                    winreg.SetValueEx(key,value,0,winreg.REG_SZ,str(path))
+                else:
+                    raise FileExistsError("Registry entry already exists: "+value)
         except OSError:
             path.unlink()
             raise

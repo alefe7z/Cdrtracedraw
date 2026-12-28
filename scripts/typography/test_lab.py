@@ -76,10 +76,19 @@ class Lab(unittest.TestCase):
         import tempfile
         from unittest.mock import MagicMock,patch
         registry=MagicMock()
+        registry.QueryValueEx.side_effect=FileNotFoundError()
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,LOCALAPPDATA=folder), patch.object(sys,"platform","win32"), patch.dict(sys.modules,winreg=registry):
             file=Path(install_user(self.export("ttf"))[4:].decode())
             self.assertTrue(file.is_file())
             self.assertEqual(registry.SetValueEx.call_args.args[-1],str(file))
+            self.p["family"]="Existing"
+            registry.QueryValueEx.side_effect=None
+            registry.QueryValueEx.return_value=("previous.ttf",registry.REG_SZ)
+            with self.assertRaises(FileExistsError):
+                install_user(self.export("ttf"))
+            self.assertEqual(registry.SetValueEx.call_count,1)
+            self.assertEqual(list(file.parent.glob("*.ttf")),[file])
+            registry.QueryValueEx.side_effect=FileNotFoundError()
             self.p["family"]="Rollback"
             registry.SetValueEx.side_effect=OSError("registry")
             with self.assertRaises(OSError):
