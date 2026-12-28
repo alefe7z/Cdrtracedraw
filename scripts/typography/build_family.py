@@ -40,6 +40,73 @@ def read_art(path):
     return x, y, w, h, paths
 
 
+def check_program(code,points=None):
+    """Check push boundaries, structured blocks and provable straight-line stack errors."""
+    from fontTools.ttLib.tables.ttProgram import instructions
+    ops={op+i:(name,pop,push) for op,name,bits,_,pop,push in instructions for i in range(1<<bits)}
+    stack=[]
+    blocks=[]
+    peak=0
+    index=0
+    while index<len(code):
+        op=code[index]
+        index+=1
+        if op in (64,65) or 176<=op<=191:
+            if op in (64,65):
+                if index==len(code):
+                    raise ValueError("Missing TrueType push count")
+                count=code[index]
+                index+=1
+            else:
+                count=(op&7)+1
+            size=2 if op==65 or op>=184 else 1
+            if index+count*size>len(code):
+                raise ValueError("Truncated TrueType push")
+            if stack is not None:
+                for i in range(index,index+count*size,size):
+                    stack.append(int.from_bytes(code[i:i+size],"big",signed=size==2))
+                peak=max(peak,len(stack))
+            index+=count*size
+            continue
+        if op not in ops:
+            raise ValueError("Unrecognized TrueType opcode")
+        name,pop,push=ops[op]
+        if name in ("FDEF","IDEF","IF"):
+            blocks.append(name)
+        elif name=="ELSE":
+            if not blocks or blocks[-1]!="IF":
+                raise ValueError("Unexpected ELSE")
+            blocks[-1]="ELSE"
+        elif name in ("EIF","ENDF"):
+            expected=("IF","ELSE") if name=="EIF" else ("FDEF","IDEF")
+            if not blocks or blocks.pop() not in expected:
+                raise ValueError("Mismatched TrueType block")
+        if name=="CLEAR":
+            stack=[]
+            continue
+        if stack is None:
+            continue
+        if pop<0 or push<0:
+            stack=None
+            continue
+        if len(stack)<pop:
+            raise ValueError("Stack underflow at "+name)
+        if name=="DIV" and stack[-1]==0:
+            raise ValueError("TrueType division by zero")
+        if name=="MDAP" and points is not None and stack[-1] is not None and not 0<=stack[-1]<points+4:
+            raise ValueError("Point outside glyph")
+        if name in ("IF","FDEF","IDEF","JROT","JROF","JMPR","CALL","LOOPCALL","ELSE","EIF","ENDF"):
+            stack=None
+            continue
+        if pop:
+            del stack[-pop:]
+        stack.extend([None]*push)
+        peak=max(peak,len(stack))
+    if blocks:
+        raise ValueError("Unclosed TrueType block")
+    return peak
+
+
 def edit_binary(raw,settings):
     """Edit a single table or instruction stream. Only return a copy, never install."""
     from fontTools.ttLib import newTable
@@ -83,12 +150,17 @@ def edit_binary(raw,settings):
         code=obj.program.getBytecode()
         if len(code)>65535:
             raise ValueError("Program too long")
+        count=len(obj.coordinates) if tag=="glyph" and not obj.isComposite() else None
+        peak=check_program(code,count)
+        face["maxp"].maxStackElements=max(face["maxp"].maxStackElements,peak)
         if tag=="glyph":
             face["maxp"].maxSizeOfInstructions=max(face["maxp"].maxSizeOfInstructions,len(code))
     else:
         data=bytes.fromhex(text)
         if not data or len(data)>262144:
             raise ValueError("Invalid table size")
+        if tag in ("fpgm","prep"):
+            check_program(data)
         table=DefaultTable(tag)
         table.data=data
         face[tag]=table
@@ -842,35 +914,6 @@ def color_font(font, colors):
     font["CPAL"]=buildCPAL([palette])
 
 
-def install_user(data):
-    """Install a newly generated TTF for this user only. Never overwrite."""
-    import hashlib
-    import os
-    import sys
-    name = "CDStudio-" + hashlib.sha256(data).hexdigest()[:20] + ".ttf"
-    if sys.platform.startswith("linux"):
-        directory = Path.home()/".local/share/fonts"
-    elif sys.platform=="darwin":
-        directory = Path.home()/"Library/Fonts"
-    elif sys.platform=="win32":
-        directory = Path(os.environ["LOCALAPPDATA"])/"Microsoft/Windows/Fonts"
-    else:
-        raise ValueError("Unsupported operating system")
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory/name
-    with path.open("xb") as out:
-        out.write(data)
-    if sys.platform=="win32":
-        import winreg
-        try:
-            with winreg.CreateKey(winreg.HKEY_CURRENT_USER,r"Software\Microsoft\Windows NT\CurrentVersion\Fonts") as key:
-                winreg.SetValueEx(key, name+" (TrueType)",0,winreg.REG_SZ,str(path))
-        except OSError:
-            path.unlink()
-            raise
-    return b"CDOK"+str(path).encode()
-
-
 def fixed_glyph(source, name, replacement):
     """Remove outline deltas while retaining advance deltas on phantom points."""
     glyf=source["glyf"]
@@ -1122,7 +1165,7 @@ def studio(job):
     if fmt=="audit":
         return bakery(buf.getvalue())
     if fmt=="install":
-        return install_user(buf.getvalue())
+        raise ValueError("Installation requires a separate confirmed desktop action")
     if fmt not in ("sfd","hint"):
         return buf.getvalue()
     # FontForge sees only our own generated TrueType file, never a supplied script.

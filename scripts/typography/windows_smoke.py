@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import uuid
 
-from build_family import studio
+from test_isolation import worker
 
 if __name__=="__main__":
     if (sys.platform != "win32" or os.getenv("GITHUB_ACTIONS")!="true"
@@ -15,7 +15,7 @@ if __name__=="__main__":
     import winreg
     p=json.loads(Path(__file__).with_name("Matriz.cdfont").read_text())
     p["family"]="CD Test "+uuid.uuid4().hex
-    result=studio(dict(project=p,format="install"))
+    result=worker(worker(json.dumps(dict(project=p,format="ttf")).encode()),install=True)
     path=Path(result[4:].decode())
     assert path.parent==Path(os.environ["LOCALAPPDATA"])/"Microsoft/Windows/Fonts"
     gdi=ctypes.WinDLL("gdi32",use_last_error=True)

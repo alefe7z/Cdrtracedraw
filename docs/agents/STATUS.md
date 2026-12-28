@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `3b8048c5a Persist glyph revisions and optional masters and expose OpenType rules`
-- Commits on the branch: 3678
+- Last commit before this one: `7b742477d Update the agents' status file`
+- Commits on the branch: 3679
 
 ## Last 20 commits
 
@@ -23,7 +23,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `2256a45a8` 2026-12-25 07:56 Alefe Miranda Silveira: Record Font Studio checks, capture, Windows results and remaining limits
 - `9edaf3329` 2026-12-25 07:55 Alefe Miranda Silveira: Force UTF-8 for FontBakery progress output on Windows
 - `05da32c29` 2026-12-25 07:54 Alefe Miranda Silveira: Add glyph workspace, advanced OpenType exports, offline runtime and Windows tests
-- `12747cf60` 2026-12-25 07:37 Alefe Miranda Silveira: Expand Font Studio with glyph editing, font exchange, variable masters and OpenType controls
 
 ## Files changed in the last 10 commits
 
@@ -51,5 +50,16 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  .github/workflows/typography-windows.yml
+     M apps/tracedraw/src/ui/typography/files.rs
+     M apps/tracedraw/src/ui/typography/studio.rs
+     M docs/agents/CONTEXT.md
+    M  scripts/typography/build_family.py
+    A  scripts/typography/install_font.py
+    A  scripts/typography/test_isolation.py
+    M  scripts/typography/test_lab.py
+    M  scripts/typography/test_workshop.py
+    M  scripts/typography/windows_smoke.py
+    M  scripts/typography/worker_guard.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/

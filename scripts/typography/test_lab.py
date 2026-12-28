@@ -5,6 +5,7 @@ from io import BytesIO
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
+from install_font import install_user
 from build_family import studio,source_art,update_project
 
 
@@ -76,13 +77,13 @@ class Lab(unittest.TestCase):
         from unittest.mock import MagicMock,patch
         registry=MagicMock()
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,LOCALAPPDATA=folder), patch.object(sys,"platform","win32"), patch.dict(sys.modules,winreg=registry):
-            file=Path(self.export("install")[4:].decode())
+            file=Path(install_user(self.export("ttf"))[4:].decode())
             self.assertTrue(file.is_file())
             self.assertEqual(registry.SetValueEx.call_args.args[-1],str(file))
             self.p["family"]="Rollback"
             registry.SetValueEx.side_effect=OSError("registry")
             with self.assertRaises(OSError):
-                self.export("install")
+                install_user(self.export("ttf"))
             self.assertEqual(list(file.parent.glob("*.ttf")),[file])
 
     def test_runtime_rejects_changed_wheel(self):

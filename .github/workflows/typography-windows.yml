@@ -38,3 +38,19 @@ jobs:
         run: .\runtime\Scripts\python.exe -m unittest discover -s scripts/typography -v
       - name: Verify HKCU registration and private GDI load on disposable runner
         run: .\runtime\Scripts\python.exe scripts/typography/windows_smoke.py
+  mac-font-worker:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Use pinned fontTools and test sandboxed worker with temporary home
+        working-directory: scripts/typography
+        run: |
+          awk '/^[[:alnum:]]/{take=($0 ~ /^fonttools==/)} take' studio.lock > "$RUNNER_TEMP/fonttools.lock"
+          python -m pip install --only-binary=:all: --no-deps --require-hashes -r "$RUNNER_TEMP/fonttools.lock"
+          python -m unittest test_isolation -v

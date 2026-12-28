@@ -9,6 +9,7 @@ from unittest.mock import patch
 from importlib.util import find_spec
 
 from fontTools.ttLib import TTFont
+from install_font import install_user
 from build_family import source_art, studio, update_project
 
 
@@ -131,7 +132,7 @@ class Workshop(unittest.TestCase):
 
     def test_install_isolated(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(Path,"home",return_value=Path(tmp)),patch("sys.platform","linux"):
-            r=self.export("install")
+            r=install_user(self.export("ttf"))
             self.assertTrue(r.startswith(b"CDOK"))
             dest=Path(r[4:].decode())
             self.assertTrue(dest.is_relative_to(tmp))
