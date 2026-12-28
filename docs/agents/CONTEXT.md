@@ -443,3 +443,4 @@ Codex · Font Studio axes, selective restoration and pixel proofs. See handoffs/
 Codex · Master editing, glyph history and font programs. See handoffs/2026-12-27-font-masters.md.
 Codex · Font workspace persistence, native worker limits and OpenType rules. See handoffs/2026-12-27-font-workspace.md.
 Codex · Detached installer and TrueType program checks. See handoffs/2026-12-28-font-isolation.md.
+Codex · Font Studio grid, editor and macOS verification. See handoffs/2026-12-28-font-desk.md.

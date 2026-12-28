@@ -1,5 +1,6 @@
 //! Independent font drafts. Geometry is copied, never linked to mutable document IDs.
 mod board;
+mod workbench;
 use super::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -221,6 +222,7 @@ struct State {
     master_back: Vec<(usize, Arc<Project>)>,
     dpi: u32,
     sizes: Vec<(String, TextureHandle)>,
+    desk: workbench::Desk,
     thumbs: BTreeMap<char, (Arc<str>, TextureHandle)>,
     error: bool,
     width: i32,
@@ -358,6 +360,7 @@ fn load_studio(data: &[u8]) -> Option<SavedStudio> {
 }
 
 fn open_studio(s: &mut State, saved: SavedStudio) {
+    s.desk=workbench::Desk::default();
     s.project = Arc::new(saved.base);
     s.revisions = saved.revisions;
     s.drag_origin = None;
@@ -484,60 +487,31 @@ fn miniature(ctx: &Context, g: &Glyph) -> Option<TextureHandle> {
         Default::default(),
     ))
 }
-fn grid(
+fn tool(ui: &mut egui::Ui, action: crate::ui::icons::Action, key: &str, enabled: bool) -> bool {
+    let title = tr(key);
+    let label = format!("     {title}");
+    let response = ui.add_enabled(enabled, egui::Button::new(label).min_size(egui::vec2(0.,24.)));
+    let rect = egui::Rect::from_center_size(response.rect.left_center()+egui::vec2(10.,0.),egui::vec2(15.,15.));
+    crate::ui::icons::draw_action(ui.painter(),rect,action,if enabled{ui.visuals().text_color()}else{ui.visuals().weak_text_color()});
+    response.clicked()
+}
+
+fn install_controls(
     ui: &mut egui::Ui,
-    p: &Project,
-    letters: &mut String,
-    cache: &mut BTreeMap<char, (Arc<str>, TextureHandle)>,
-) {
-    let keys: Vec<_> = p.glyphs.keys().copied().collect();
-    let side = ui.available_width() < 320.;
-    let cols = if side { 4 } else { 10 };
-    egui::ScrollArea::vertical()
-        .id_salt("studio-grid")
-        .max_height(if side { 460. } else { 132. })
-        .show_rows(ui, 66., keys.len().div_ceil(cols), |ui, range| {
-            let mut visible = Vec::new();
-            for row in keys.chunks(cols).skip(range.start).take(range.len()) {
-                ui.horizontal(|ui| {
-                    for &c in row {
-                        let Some(g) = p.glyphs.get(&c) else { continue };
-                        visible.push(c);
-                        if cache.get(&c).is_none_or(|(path, _)| path != &g.path) {
-                            cache.remove(&c);
-                            if let Some(tex) = miniature(ui.ctx(), g) {
-                                cache.insert(c, (g.path.clone(), tex));
-                            }
-                        }
-                        ui.vertical(|ui| {
-                            ui.set_width(53.);
-                            if let Some((_, tex)) = cache.get(&c) {
-                                if ui
-                                    .add(
-                                        egui::Button::image(egui::Image::new((
-                                            tex.id(),
-                                            egui::vec2(40., 36.),
-                                        )))
-                                        .selected(*letters == c.to_string()),
-                                    )
-                                    .on_hover_text(format!("U+{:04X}", c as u32))
-                                    .clicked()
-                                {
-                                    *letters = c.to_string();
-                                }
-                            }
-                            if ui
-                                .selectable_label(*letters == c.to_string(), c.to_string())
-                                .clicked()
-                            {
-                                *letters = c.to_string();
-                            }
-                        });
-                    }
-                });
-            }
-            cache.retain(|k, _| visible.contains(k));
-        });
+    confirmed: &mut bool,
+    ready: bool,
+) -> (egui::Response, egui::Response) {
+    ui.horizontal_wrapped(|ui| {
+        let check = ui.checkbox(confirmed, tr("fs.confirm"));
+        let install = ui.add_enabled(
+            *confirmed && ready,
+            egui::Button::new(tr("fs.install")),
+        );
+        if install.clicked() {
+            *confirmed = false;
+        }
+        (check, install)
+    }).inner
 }
 
 pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
@@ -572,12 +546,13 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         }
     }
     ui.horizontal_wrapped(|ui| {
-        if ui.button(tr("fs.new")).clicked() {
+        use crate::ui::icons::Action;
+        if tool(ui,Action::New,"fs.new",true) {
             open_studio(&mut s, SavedStudio::default());
             before = s.project.clone();
             s.letters.clear()
         }
-        if ui.button(tr("fs.load")).clicked() {
+        if tool(ui,Action::Open,"fs.load",true) {
             let context = ctx.clone();
             crate::files::Dialog::new()
                 .add_filter("CD Font", &["cdfont"])
@@ -594,7 +569,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         if s.master.is_some() || s.narrow.iter().any(Option::is_some) {
             ui.checkbox(&mut s.bundle,tr("adv.bundle"));
         }
-        if ui.button(tr("fs.save")).clicked() {
+        if tool(ui,Action::Save,"fs.save",true) {
             if let Some(data) = save_studio(&s) {
                 crate::files::Dialog::new()
                     .add_filter("CD Font", &["cdfont"])
@@ -604,20 +579,14 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 s.error = true
             }
         }
-        if ui
-            .add_enabled(!s.undo.is_empty(), egui::Button::new(tr("dialog.lab_undo")))
-            .clicked()
-        {
+        if tool(ui,Action::Undo,"dialog.lab_undo",!s.undo.is_empty()) {
             if let Some(p) = s.undo.pop() {
                 s.redo.push(s.project.clone());
                 s.project = p;
                 before = s.project.clone()
             }
         }
-        if ui
-            .add_enabled(!s.redo.is_empty(), egui::Button::new(tr("dialog.lab_redo")))
-            .clicked()
-        {
+        if tool(ui,Action::Redo,"dialog.lab_redo",!s.redo.is_empty()) {
             if let Some(p) = s.redo.pop() {
                 s.undo.push(s.project.clone());
                 s.project = p;
@@ -630,18 +599,16 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     ui.horizontal_wrapped(|ui| {
         field(ui, "type.family", &mut p.family);
         field(ui, "fs.author", &mut p.author);
-    });
-    ui.horizontal(|ui| {
         field(ui, "fs.license", &mut p.license);
+        ui.checkbox(&mut s.nodes, tr("lab.nodes"));
     });
-    ui.label(tr("fs.hint"));
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         field(ui, "fs.chars", &mut s.letters);
         if ui
             .add_enabled(
                 app.has_document() && !app.selection.is_empty(),
                 egui::Button::new(tr("fs.assign")),
-            )
+            ).on_hover_text(tr("fs.hint"))
             .clicked()
         {
             let paths = app
@@ -656,11 +623,18 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 .collect::<Option<Vec<_>>>();
             s.error = paths.and_then(|v| assign(p, &s.letters, v)).is_none();
         }
+        if tool(ui,crate::ui::icons::Action::Import,"fs.extract",w.files.job.is_none()){
+            let axes:BTreeMap<_,_>=w.sample.axes.iter().map(|(tag,_,_,_,v)|(tag.to_string(),*v)).collect();
+            files::start(w,&ctx,w.src.bytes.clone(),serde_json::json!({"studio":true,"source":"sfnt","index":w.src.index,"axes":axes,"chars":s.letters}),false);
+        }
         ui.label(format!("{}  /  1000 UPM", p.glyphs.len()));
     });
     if s.error {
         ui.colored_label(ui.visuals().error_fg_color, tr("fs.error"));
     }
+    let was_editing=s.desk.edit;
+    workbench::show(ui,p,&mut s.letters,&mut s.desk,&mut s.thumbs,&s.revisions,s.master.as_deref(),&s.narrow,&mut s.weight,&mut s.width,s.dual);
+    ui.separator();
     ui.collapsing(tr("fs.tools"), |ui|{
         ui.label(tr("fs.scope"));
         ui.horizontal_wrapped(|ui|{
@@ -789,25 +763,24 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             });
         }
     }
-    let wide = ui.available_width() >= 920.;
-    ui.horizontal_top(|ui| {
-        if wide {
-            ui.vertical(|ui| {
-                ui.set_width(254.);
-                ui.strong(tr("lab.glyphs"));
-                grid(ui, p, &mut s.letters, &mut s.thumbs);
-            });
-            ui.separator();
-        }
-        ui.vertical(|ui| {
-            ui.set_width(650.);
-            if !wide {
-                grid(ui, p, &mut s.letters, &mut s.thumbs);
-            }
-            ui.horizontal(|ui| {
-                ui.strong(tr("lab.board"));
-                ui.checkbox(&mut s.nodes, tr("lab.nodes"));
-            });
+    if s.desk.edit && !was_editing { s.nodes=true; }
+    if s.desk.edit {
+        let mut open = true;
+        egui::Window::new(format!("{}  ·  {}    {}",p.family,s.letters,tr("lab.board")))
+            .id(id.with("glyph-editor"))
+            .default_size(egui::vec2(660., 500.))
+            .min_size(egui::vec2(650., 480.).min((ctx.content_rect().size() - egui::vec2(36., 64.)).max(egui::Vec2::ZERO)))
+            .open(&mut open)
+            .default_pos(ctx.content_rect().center()-egui::vec2(327.,246.))
+            .resizable(false)
+            .hscroll(true)
+            .vscroll(true)
+            .show(&ctx,|ui|{
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut s.nodes,tr("lab.nodes"));
+                    ui.add(egui::Slider::new(&mut s.desk.zoom,0.5..=3.0).text("Zoom"));
+                    if ui.button("1:1").clicked(){s.desk.zoom=1.;s.desk.pan=egui::Vec2::ZERO;}
+                });
             if let Some(c) = s
                 .letters
                 .parse::<char>()
@@ -839,7 +812,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                             metrics: String::new(),
                             tables: String::new(),
                         };
-                        board::edit(ui, c, g, s.nodes);
+                        board::detail(ui, c, g, s.nodes, s.desk.zoom, &mut s.desk.pan);
                         ui.horizontal(|ui| {
                             if ui.button(tr("fs.edit")).clicked() {
                                 proof.insert(app, &c.to_string());
@@ -867,6 +840,9 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                     }
                 }
             }
+            });
+        s.desk.edit=open;
+    }
             ui.horizontal(|ui| {
                 field(ui, "fs.kern", &mut p.kern);
                 field(ui, "fs.liga", &mut p.liga);
@@ -878,8 +854,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 ui.label(tr("lab.layers"));
                 ui.text_edit_multiline(&mut p.layers);
             });
-        });
-    });
+
     s.binary.ui(ui, w, &s.letters);
     ui.collapsing(tr("pro.tables"), |ui| {
         ui.label(tr("pro.fields"));
@@ -1240,29 +1215,21 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
             }
         }
     });
-    ui.horizontal_wrapped(|ui| {
-        ui.checkbox(&mut s.confirm, tr("fs.confirm"));
-        if ui
-            .add_enabled(
-                s.confirm && !p.glyphs.is_empty() && w.files.job.is_none(),
-                egui::Button::new(tr("fs.install")),
-            )
-            .clicked()
-        {
-            s.confirm = false;
-            if let Ok(data) =
-                serde_json::to_vec(&serde_json::json!({"project":p,"format":"ttf"}))
-            {
-                files::start(
-                    w,
-                    &ctx,
-                    Arc::new(data),
-                    serde_json::json!({"studio":true,"confirmed_install":true}),
-                    false,
-                );
-            }
+    if before.as_ref() != p {
+        s.confirm = false;
+    }
+    let ready = !p.glyphs.is_empty() && w.files.job.is_none();
+    if install_controls(ui, &mut s.confirm, ready).1.clicked() {
+        if let Ok(data) = serde_json::to_vec(&serde_json::json!({"project":p,"format":"ttf"})) {
+            files::start(
+                w,
+                &ctx,
+                Arc::new(data),
+                serde_json::json!({"studio":true,"confirmed_install":true}),
+                false,
+            );
         }
-    });
+    }
     ui.weak(tr("fs.deps"));
     if before != s.project && before.family == s.project.family {
         s.drag_origin.get_or_insert_with(|| before.clone());
@@ -1283,20 +1250,34 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     ctx.data_mut(|d| d.insert_temp(id, s));
 }
 #[cfg(test)]
-pub(crate) fn sample_draft(ctx: &Context) {
-    let p = read(include_bytes!(
-        "../../../../../scripts/typography/Matriz.cdfont"
-    ))
-    .unwrap();
+pub(crate) fn sample_draft(ctx: &Context, editor: bool) {
+    let src = Source::load(FALLBACK).unwrap();
+    let face = Face::parse(&src.bytes,src.index).unwrap();
+    let ratio = 1000./f64::from(face.units_per_em());
+    let mut p = Project { family: src.name.clone(), ..Default::default() };
+    for c in ('!'..='~').chain("ÁÇÉÃÓáéçóã".chars()) {
+        let Some(id)=face.glyph_index(c) else {continue};
+        let mut pen = Pen {path:BezPath::new(),x:0.,y:0.};
+        if face.outline_glyph(id,&mut pen).is_none(){continue}
+        if let Some(mut g)=glyph(Affine::scale_non_uniform(ratio,-ratio)*pen.path){
+            let [x,y,w,h]=g.bounds;
+            g.height=h.round() as i32;
+            g.baseline=(-y-h).round() as i32;
+            g.left=x.round() as i32;
+            g.right=(f64::from(face.glyph_hor_advance(id).unwrap_or(0))*ratio-x-w).round() as i32;
+            p.glyphs.insert(c,g);
+        }
+    }
+    let mut desk=workbench::Desk::sample();
+    desk.edit=editor;
     ctx.data_mut(|d| {
-        d.insert_temp(
-            Id::new("font-studio-draft"),
-            State {
-                project: Arc::new(p),
-                letters: "A".into(),
-                ..Default::default()
-            },
-        )
+        d.insert_temp(Id::new("font-studio-draft"), State {
+            project: Arc::new(p),
+            letters: "R".into(),
+            nodes: true,
+            desk,
+            ..Default::default()
+        });
     });
 }
 #[cfg(test)]
@@ -1329,6 +1310,48 @@ mod tests {
         let out = files::convert(&bytes, &serde_json::json!({"studio":true})).unwrap();
         assert!(read(&out[4..]).unwrap().glyphs.contains_key(&'Á'));
     }
+    #[test]
+    fn typography_install_requires_one_confirmation_per_click() {
+        let ctx = crate::theme::ui_context();
+        let mut confirmed = false;
+        let mut frame = |ready, click: Option<egui::Pos2>| {
+            let mut events = Vec::new();
+            if let Some(pos) = click {
+                events.push(egui::Event::PointerMoved(pos));
+                for pressed in [true, false] {
+                    events.push(egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    });
+                }
+            }
+            let mut result = None;
+            let mut output = ctx.run_ui(egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900., 200.))),
+                events,
+                ..Default::default()
+            }, |ui| {
+                let (check, button) = install_controls(ui, &mut confirmed, ready);
+                result = Some((check.rect.center(), button.rect.center(), button.enabled(), button.clicked()));
+            });
+            output.textures_delta.clear();
+            result.unwrap()
+        };
+        let (check,button,enabled,_) = frame(true,None);
+        assert!(!enabled);
+        assert!(!frame(true,Some(button)).3);
+        frame(true,Some(check));
+        assert!(frame(true,None).2);
+        assert!(!frame(false,None).2);
+        assert!(!frame(false,Some(button)).3);
+        assert!(frame(true,None).2);
+        assert!(frame(true,Some(button)).3);
+        assert!(!frame(true,None).2);
+        assert!(!frame(true,Some(button)).3);
+    }
+
     #[test]
     fn typography_workspace_round_trip() {
         let mut p = Project::default();
