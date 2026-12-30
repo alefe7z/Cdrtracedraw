@@ -183,6 +183,63 @@ class Masters(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ViewBox too wide"):
             self.export("ttf")
 
+    def test_custom_anchors(self):
+        self.base.update(auto_layout=True, kern="", liga="")
+        glyphs = self.base["glyphs"]
+        for c in "ﻻَ":
+            glyphs[c] = glyphs["A"].copy()
+        glyphs["ﻻ"]["anchors"] = {"above":[489, 811], "above2":[152, 705]}
+        glyphs["َ"]["anchors"] = {"attach":[-19, 41], "above":[85, 176]}
+        for fmt in ("ttf", "otf", "woff", "woff2"):
+            with self.subTest(fmt=fmt):
+                font = TTFont(BytesIO(self.export(fmt)))
+                lookups = font["GPOS"].table.LookupList.Lookup
+                def sub(kind):
+                    return next(x.SubTable[0] for x in lookups if x.LookupType == kind)
+                def point(a):
+                    return a.XCoordinate, a.YCoordinate
+                lig = sub(5).LigatureArray.LigatureAttach[0]
+                self.assertEqual([point(row.LigatureAnchor[0]) for row in lig.ComponentRecord],
+                                 [(489, 811), (152, 705)])
+                self.assertEqual(point(sub(4).MarkArray.MarkRecord[0].MarkAnchor), (-19,41))
+                self.assertEqual(point(sub(6).Mark2Array.Mark2Record[0].Mark2Anchor[0]), (85,176))
+
+    @unittest.skipUnless(importlib.util.find_spec("uharfbuzz"), "HarfBuzz required")
+    def test_ligature_component_offsets(self):
+        import uharfbuzz as hb
+        self.base.update(auto_layout=True, kern="", liga="")
+        glyphs = self.base["glyphs"]
+        for c in "لﻟﻠاﺎﻻﻼَ":
+            glyphs[c] = glyphs["A"].copy()
+
+        def offsets(first, second):
+            glyphs["ﻻ"]["anchors"] = {"above":first, "above2":second}
+            font = hb.Font(hb.Face(self.export("ttf")))
+            values = []
+            for text in ("لَا", "لاَ"):
+                buf = hb.Buffer()
+                buf.add_str(text)
+                buf.guess_segment_properties()
+                hb.shape(font, buf)
+                self.assertEqual(len(buf.glyph_positions), 2)
+                mark = buf.glyph_positions[0]
+                values.append((mark.x_offset, mark.y_offset))
+            return values
+
+        before = offsets([400,700], [200,700])
+        after = offsets([450,800], [180,670])
+        self.assertEqual([(x-a,y-b) for (x,y),(a,b) in zip(after,before)],
+                         [(50,100), (-20,-30)])
+
+    def test_invalid_anchor(self):
+        self.base.update(auto_layout=True, kern="", liga="")
+        glyphs = self.base["glyphs"]
+        glyphs["َ"] = glyphs["A"].copy()
+        for xy in ([0,32768], [1.5,0], [False,1], [1], "x", None):
+            glyphs["A"]["anchors"] = {"above":xy}
+            with self.assertRaisesRegex(ValueError, "anchor"):
+                self.export("ttf")
+
     def test_guard(self):
         guard=Path(__file__).with_name("worker_guard.py").read_text()
         result=subprocess.run([sys.executable,"-I","-c",guard+"\nsys.audit('socket.connect',None,None)"],

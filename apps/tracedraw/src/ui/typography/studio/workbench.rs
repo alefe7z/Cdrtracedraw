@@ -21,6 +21,8 @@ const LABELS: [&str; 8] = [
 #[derive(Clone)]
 pub(super) struct Desk {
     rep: repertoire::View,
+    pub(super) anchor: usize,
+    live: live::Preview,
     group: usize,
     query: String,
     size: f32,
@@ -35,6 +37,8 @@ impl Default for Desk {
     fn default() -> Self {
         Self {
             rep: Default::default(),
+            live: Default::default(),
+            anchor: 0,
             group: 0,
             query: String::new(),
             size: 88.,
@@ -461,6 +465,7 @@ pub(super) fn show(
         });
     ui.horizontal_wrapped(|ui| {
         ui.strong(tr("desk.preview"));
+        ui.checkbox(&mut desk.live.enabled, "OpenType");
         ui.add(
             egui::DragValue::new(&mut desk.scale)
                 .range(18.0..=100.)
@@ -468,11 +473,13 @@ pub(super) fn show(
         );
         ui.add(
             egui::TextEdit::singleline(&mut desk.text)
-                .desired_width((w - 250.).max(120.))
+                .desired_width((w - 315.).max(120.))
                 .char_limit(128),
         );
     });
-    board::strip(ui, p, &desk.text, desk.scale, &mut desk.proof);
+    if !desk.live.show(ui, p, &desk.text, desk.scale) {
+        board::strip(ui, p, &desk.text, desk.scale, &mut desk.proof);
+    }
 }
 
 #[cfg(test)]
@@ -492,6 +499,11 @@ mod tests {
 
 #[cfg(test)]
 impl Desk {
+    pub(super) fn anchor_example(&mut self, p: &Project) {
+        self.anchor = 1;
+        self.text = "R Ŕ   RÉGUA   ŔŔ".into();
+        self.live.example(p);
+    }
     pub(super) fn sample() -> Self {
         Self {
             group: 1,

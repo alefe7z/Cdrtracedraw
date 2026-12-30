@@ -213,6 +213,19 @@ def mark_side(c):
     return None
 
 
+def anchor_at(glyph, key, x, y):
+    anchors = glyph.get("anchors", {})
+    if not isinstance(anchors, dict):
+        raise ValueError("Invalid anchor map")
+    if key not in anchors:
+        return x, y
+    point = anchors[key]
+    if (not isinstance(point, list) or len(point) != 2 or
+            any(type(v) is not int or not -32768 <= v <= 32767 for v in point)):
+        raise ValueError("Invalid anchor coordinates")
+    return point
+
+
 def automatic_layout(project,cmap,widths):
     import unicodedata as ud
     classes={}
@@ -232,7 +245,8 @@ def automatic_layout(project,cmap,widths):
             marks.append((name,g,side,center))
             classes[side]=True
             anchor=g["baseline"]+(0 if side=="above" else g["height"])
-            definitions.append(f"markClass {name} <anchor {center} {anchor}> @MC_{side};")
+            attach,anchor=anchor_at(g,"attach",center,anchor)
+            definitions.append(f"markClass {name} <anchor {attach} {anchor}> @MC_{side};")
         elif 0xfef5 <= ord(c) <= 0xfefc:
             ligatures.append((name,g))
         elif ud.category(c).startswith("L"):
@@ -251,7 +265,8 @@ def automatic_layout(project,cmap,widths):
             row="pos base "+name
             for side in classes:
                 y=g["baseline"]+(g["height"]+30 if side=="above" else -30)
-                row+=f" <anchor {widths[name][0]//2} {y}> mark @MC_{side}"
+                x,y=anchor_at(g,side,widths[name][0]//2,y)
+                row+=f" <anchor {x} {y}> mark @MC_{side}"
             definitions.append(row+";")
         for name,g in ligatures:
             # In RTL the first component (lam) is on the right.
@@ -261,14 +276,17 @@ def automatic_layout(project,cmap,widths):
                 component=[]
                 for side in classes:
                     y=g["baseline"]+(g["height"]+30 if side=="above" else -30)
-                    component.append(f"<anchor {x} {y}> mark @MC_{side}")
+                    key=side if fraction == 3 else side+"2"
+                    ax,y=anchor_at(g,key,x,y)
+                    component.append(f"<anchor {ax} {y}> mark @MC_{side}")
                 components.append(" ".join(component))
             definitions.append(f"pos ligature {name} "+" ligComponent ".join(components)+";")
         definitions.append("} mark;")
         definitions.append("feature mkmk {")
         for name,g,side,center in marks:
             y=g["baseline"]+(g["height"]+30 if side=="above" else -30)
-            definitions.append(f"pos mark {name} <anchor {center} {y}> mark @MC_{side};")
+            x,y=anchor_at(g,side,center,y)
+            definitions.append(f"pos mark {name} <anchor {x} {y}> mark @MC_{side};")
         definitions.append("} mkmk;")
     for tag,rows in substitutions.items():
         definitions.append(f"feature {tag} {{ {' '.join(rows)} }} {tag};")

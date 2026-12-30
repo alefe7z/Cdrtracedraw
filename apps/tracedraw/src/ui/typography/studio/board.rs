@@ -57,7 +57,7 @@ pub(super) fn advance(g: &Glyph) -> f64 {
 }
 pub(super) fn edit(ui: &mut egui::Ui, c: char, g: &mut Glyph, show: bool) {
     let mut pan = egui::Vec2::ZERO;
-    canvas(ui, c, g, show, 1., false, &mut pan)
+    canvas(ui, c, g, show, 1., false, &mut pan, None)
 }
 pub(super) fn detail(
     ui: &mut egui::Ui,
@@ -66,8 +66,9 @@ pub(super) fn detail(
     show: bool,
     zoom: f32,
     pan: &mut egui::Vec2,
+    anchor: Option<&'static str>,
 ) {
-    canvas(ui, c, g, show, zoom, true, pan)
+    canvas(ui, c, g, show, zoom, true, pan, anchor)
 }
 fn canvas(
     ui: &mut egui::Ui,
@@ -77,6 +78,7 @@ fn canvas(
     zoom: f32,
     detail: bool,
     pan: &mut egui::Vec2,
+    anchor: Option<&'static str>,
 ) {
     let Ok(mut path) = BezPath::from_svg(&g.path) else {
         return;
@@ -178,6 +180,10 @@ fn canvas(
             [egui::pos2(left, r.top()), egui::pos2(left, r.bottom())],
             egui::Stroke::new(1., egui::Color32::LIGHT_GRAY),
         );
+    }
+    if let Some(key) = anchor {
+        live::handle(ui, r, c, g, key, x, y, scale);
+        return;
     }
     if !show {
         return;

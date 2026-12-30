@@ -1,5 +1,6 @@
 //! Independent font drafts. Geometry is copied, never linked to mutable document IDs.
 mod board;
+mod live;
 mod workbench;
 use super::*;
 use serde::{Deserialize, Serialize};
@@ -7,6 +8,8 @@ use std::collections::BTreeMap;
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Glyph {
+    #[serde(default, skip_serializing_if="BTreeMap::is_empty")]
+    anchors: BTreeMap<String,[i16;2]>,
     #[serde(serialize_with = "emit_path", deserialize_with = "parse_path")]
     path: Arc<str>,
     bounds: [f64; 4],
@@ -110,6 +113,7 @@ fn glyph(p: BezPath) -> Option<Glyph> {
         return None;
     }
     Some(Glyph {
+        anchors: BTreeMap::new(),
         path: p.to_svg().into(),
         bounds: [b.x0, b.y0, b.width(), b.height()],
         height: 700,
@@ -179,7 +183,7 @@ fn read(bytes: &[u8]) -> Option<Project> {
         return None;
     }
     for (c, g) in &mut p.glyphs {
-        if c.is_control()
+        if g.anchors.keys().any(|key| !live::valid_key(*c,key)) || c.is_control()
             || c.is_whitespace()
             || !(1..=4000).contains(&g.height)
             || g.baseline.unsigned_abs() > 2000
@@ -769,10 +773,10 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         let mut open = true;
         egui::Window::new(format!("{}  ·  {}    {}",p.family,s.letters,tr("lab.board")))
             .id(id.with("glyph-editor"))
-            .default_size(egui::vec2(660., 500.))
-            .min_size(egui::vec2(650., 480.).min((ctx.content_rect().size() - egui::vec2(36., 64.)).max(egui::Vec2::ZERO)))
+            .default_size(egui::vec2(660., 540.))
+            .min_size(egui::vec2(650., 525.).min((ctx.content_rect().size() - egui::vec2(36., 64.)).max(egui::Vec2::ZERO)))
             .open(&mut open)
-            .default_pos(ctx.content_rect().center()-egui::vec2(327.,246.))
+            .default_pos(ctx.content_rect().center()-egui::vec2(327.,294.))
             .resizable(false)
             .hscroll(true)
             .vscroll(true)
@@ -813,7 +817,8 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                             metrics: String::new(),
                             tables: String::new(),
                         };
-                        board::detail(ui, c, g, s.nodes, s.desk.zoom, &mut s.desk.pan);
+                        let selected=live::controls(ui,c,g,&mut s.desk.anchor,&mut p.auto_layout);
+                        board::detail(ui, c, g, s.nodes, s.desk.zoom, &mut s.desk.pan,selected);
                         ui.horizontal(|ui| {
                             if ui.button(tr("fs.edit")).clicked() {
                                 proof.insert(app, &c.to_string());
@@ -1217,6 +1222,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
         }
     });
     if before.as_ref() != p {
+        ctx.request_repaint();
         s.confirm = false;
     }
     let ready = !p.glyphs.is_empty() && w.files.job.is_none();
@@ -1251,12 +1257,13 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     ctx.data_mut(|d| d.insert_temp(id, s));
 }
 #[cfg(test)]
-pub(crate) fn sample_draft(ctx: &Context, editor: bool, specimen: Option<usize>) {
+pub(crate) fn sample_draft(ctx: &Context, editor: bool, specimen: Option<usize>, anchors:bool) {
     let src = Source::load(FALLBACK).unwrap();
     let face = Face::parse(&src.bytes,src.index).unwrap();
     let ratio = 1000./f64::from(face.units_per_em());
     let mut p = Project { family: src.name.clone(), ..Default::default() };
-    for c in ('!'..='~').chain("ÁÇÉÃÓáéçóã".chars()) {
+    let extra=if anchors {"ÁÇÉÃÓáéçóã\u{301}"}else{"ÁÇÉÃÓáéçóã"};
+    for c in ('!'..='~').chain(extra.chars()) {
         let Some(id)=face.glyph_index(c) else {continue};
         let mut pen = Pen {path:BezPath::new(),x:0.,y:0.};
         if face.outline_glyph(id,&mut pen).is_none(){continue}
@@ -1270,7 +1277,12 @@ pub(crate) fn sample_draft(ctx: &Context, editor: bool, specimen: Option<usize>)
         }
     }
     let mut desk=workbench::Desk::sample();
-    desk.edit=editor;
+    desk.edit=editor || anchors;
+    if anchors {
+        p.auto_layout=true;
+        p.glyphs.get_mut(&'R').unwrap().anchors.insert("above".into(),[300,760]);
+        desk.anchor_example(&p);
+    }
     if let Some(set)=specimen { desk.specimen(set); }
     ctx.data_mut(|d| {
         d.insert_temp(Id::new("font-studio-draft"), State {
