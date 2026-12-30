@@ -4,11 +4,12 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `cce469474 Update the agents' status file`
-- Commits on the branch: 3690
+- Last commit before this one: `7533f066c Preview compiled OpenType shaping and edit persistent glyph and lam-alef anchors`
+- Commits on the branch: 3691
 
 ## Last 20 commits
 
+- `7533f066c` 2026-12-30 14:54 Alefe Miranda Silveira: Preview compiled OpenType shaping and edit persistent glyph and lam-alef anchors
 - `5c743b372` 2026-12-28 15:09 Alefe Miranda Silveira: Generate Arabic lam-alef substitutions and position combining marks in automatic layout
 - `d53fbad54` 2026-12-28 15:05 Alefe Miranda Silveira: Add multilingual glyph repertoires, local outline references and Unicode round-trip checks
 - `fbffadf22` 2026-12-28 11:41 Alefe Miranda Silveira: Build the font creation workspace with a glyph grid, floating outline editor and live proof
@@ -21,24 +22,26 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `9f56bae79` 2026-12-27 08:56 Alefe Miranda Silveira: Expose master editing, per-glyph history and binary editing in Font Studio
 - `fd55f896f` 2026-12-27 08:54 Alefe Miranda Silveira: Interpolate variable replacements, add table and instruction editing and generate layout features
 - `9ac33bd22` 2026-12-27 08:29 Alefe Miranda Silveira: Render pixel size proofs and record Font Studio verification
-- `730cc3f63` 2026-12-27 08:25 Alefe Miranda Silveira: Retain offset components and check transitive point dependencies
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (4)
-- `docs/agents/CONTEXT.md` (4)
+- `docs/agents/handoffs/README.md` (5)
+- `docs/agents/CONTEXT.md` (5)
+- `apps/tracedraw/lang/pt-BR.toml` (4)
+- `apps/tracedraw/lang/en.toml` (4)
+- `scripts/typography/build_family.py` (3)
+- `apps/tracedraw/src/ui/typography/studio/workbench.rs` (3)
 - `apps/tracedraw/src/ui/typography/studio.rs` (3)
-- `apps/tracedraw/lang/pt-BR.toml` (3)
-- `apps/tracedraw/lang/en.toml` (3)
-- `scripts/typography/build_family.py` (2)
-- `apps/tracedraw/src/ui/typography/studio/workbench.rs` (2)
-- `apps/tracedraw/src/help_shots.rs` (2)
+- `apps/tracedraw/src/help_shots.rs` (3)
+- `scripts/typography/test_masters.py` (2)
+- `apps/tracedraw/src/ui/typography/studio/board.rs` (2)
 - `scripts/typography/windows_smoke.py` (1)
 - `scripts/typography/test_workspace.py` (1)
-- `scripts/typography/test_masters.py` (1)
 - `scripts/typography/test_lab.py` (1)
 - `scripts/typography/test_isolation.py` (1)
 - `scripts/typography/install_font.py` (1)
+- `docs/agents/handoffs/2026-12-30-anchors.png` (1)
+- `docs/agents/handoffs/2026-12-30-anchors.md` (1)
 - `docs/agents/handoffs/2026-12-28-repertoire.png` (1)
 - `docs/agents/handoffs/2026-12-28-repertoire.md` (1)
 - `docs/agents/handoffs/2026-12-28-kanji.png` (1)
@@ -50,10 +53,8 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-28-arabic.png` (1)
 - `docs/agents/handoffs/2026-12-28-arabic-layout.md` (1)
 - `apps/tracedraw/src/ui/typography/studio/workbench/repertoire.rs` (1)
-- `apps/tracedraw/src/ui/typography/studio/board.rs` (1)
-- `apps/tracedraw/src/ui/typography/files.rs` (1)
+- `apps/tracedraw/src/ui/typography/studio/live.rs` (1)
 - `apps/tracedraw/src/ui/typography.rs` (1)
-- `.github/workflows/typography-windows.yml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -63,18 +64,5 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
-    M  apps/tracedraw/lang/en.toml
-    M  apps/tracedraw/lang/pt-BR.toml
-    M  apps/tracedraw/src/help_shots.rs
-    M  apps/tracedraw/src/ui/typography/studio.rs
-    M  apps/tracedraw/src/ui/typography/studio/board.rs
-    A  apps/tracedraw/src/ui/typography/studio/live.rs
-    M  apps/tracedraw/src/ui/typography/studio/workbench.rs
-    M  docs/agents/CONTEXT.md
-    A  docs/agents/handoffs/2026-12-30-anchors.md
-    A  docs/agents/handoffs/2026-12-30-anchors.png
-    M  docs/agents/handoffs/README.md
-    M  scripts/typography/build_family.py
-    M  scripts/typography/test_masters.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/
