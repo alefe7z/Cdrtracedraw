@@ -3,7 +3,7 @@ use super::*;
 use std::{sync::Mutex, time::Duration};
 
 // Unicode 15 combining classes used by build_family.mark_side.
-fn side(c: char) -> Option<&'static str> {
+pub(super) fn side(c: char) -> Option<&'static str> {
     match c as u32 {
         0x300..=0x315
         | 0x31a
@@ -241,29 +241,38 @@ fn side(c: char) -> Option<&'static str> {
         _ => None,
     }
 }
-fn keys(c: char) -> &'static [&'static str] {
+pub(super) type Anchor = (&'static str, (usize, bool));
+const COMPONENTS: [&str; 24] = [
+    "above", "below", "above2", "below2", "above3", "below3", "above4", "below4", "above5",
+    "below5", "above6", "below6", "above7", "below7", "above8", "below8", "above9", "below9",
+    "above10", "below10", "above11", "below11", "above12", "below12",
+];
+fn keys(c: char, layout: (usize, bool)) -> &'static [&'static str] {
+    if layout.0 > 1 {
+        return &COMPONENTS[..layout.0.min(12) * 2];
+    }
     match side(c) {
         Some("above") => &["attach", "above"],
         Some(_) => &["attach", "below"],
-        None if (0xfef5..=0xfefc).contains(&(c as u32)) => &["above", "below", "above2", "below2"],
         None if c.is_alphabetic() => &["above", "below"],
         _ => &[],
     }
 }
 pub(super) fn valid_key(c: char, k: &str) -> bool {
-    keys(c).contains(&k)
+    keys(c, (1, false)).contains(&k) || (side(c).is_none() && COMPONENTS.contains(&k))
 }
-fn position(c: char, g: &Glyph, key: &str) -> [i16; 2] {
+fn position(c: char, g: &Glyph, key: &str, layout: (usize, bool)) -> [i16; 2] {
     if let Some(&xy) = g.anchors.get(key) {
         return xy;
     }
     let w = board::advance(g).round_ties_even() as i32;
     let x = if side(c).is_some() {
         g.left + (g.bounds[2] * g.height as f64 / g.bounds[3] / 2.).round_ties_even() as i32
-    } else if key.ends_with('2') {
-        w / 4
-    } else if keys(c).len() == 4 {
-        w.saturating_mul(3) / 4
+    } else if layout.0 > 1 {
+        let n = layout.0 as i64;
+        let i = COMPONENTS.iter().position(|&k| k == key).unwrap_or(0) as i64 / 2;
+        let slot = if layout.1 { n - 1 - i } else { i };
+        (i64::from(w) * (2 * slot + 1) / (2 * n)) as i32
     } else {
         w / 2
     };
@@ -271,7 +280,7 @@ fn position(c: char, g: &Glyph, key: &str) -> [i16; 2] {
         + match key {
             "attach" if side(c) == Some("above") => 0,
             "attach" => g.height,
-            "above" | "above2" => g.height + 30,
+            k if k.starts_with("above") => g.height + 30,
             _ => -30,
         };
     [x.clamp(-32768, 32767) as i16, y.clamp(-32768, 32767) as i16]
@@ -282,8 +291,9 @@ pub(super) fn controls(
     g: &mut Glyph,
     choice: &mut usize,
     enabled: &mut bool,
-) -> Option<&'static str> {
-    let options = keys(c);
+    layout: (usize, bool),
+) -> Option<Anchor> {
+    let options = keys(c, layout);
     if options.is_empty() {
         return None;
     }
@@ -302,15 +312,27 @@ pub(super) fn controls(
             ui.checkbox(enabled, tr("otproof.enable"));
             return;
         }
-        for (i, &key) in options.iter().enumerate() {
-            let mut title = tr(&format!("otproof.{}", key.trim_end_matches('2')));
-            if options.len() == 4 {
-                title.push_str(if i < 2 { " 1" } else { " 2" });
+        if layout.0 > 1 {
+            let mut number = (*choice - 1) / 2 + 1;
+            ui.label(tr("rules.part"));
+            if ui
+                .add(egui::DragValue::new(&mut number).range(1..=layout.0))
+                .changed()
+            {
+                *choice = (number - 1) * 2 + (*choice - 1) % 2 + 1;
             }
+            ui.label(format!("/ {}", layout.0));
+        }
+        let start = (*choice - 1) / 2 * 2;
+        for (i, &key) in options.iter().enumerate().skip(start).take(2) {
+            let title = tr(&format!(
+                "otproof.{}",
+                key.trim_end_matches(|c: char| c.is_ascii_digit())
+            ));
             ui.selectable_value(choice, i + 1, title);
         }
         if let Some(&key) = options.get(choice.saturating_sub(1)) {
-            let mut xy = position(c, g, key);
+            let mut xy = position(c, g, key, layout);
             let mut changed = false;
             for (axis, v) in ["X", "Y"].into_iter().zip(&mut xy) {
                 ui.label(axis);
@@ -325,7 +347,10 @@ pub(super) fn controls(
         }
     });
     if editing && *enabled {
-        options.get(choice.saturating_sub(1)).copied()
+        options
+            .get(choice.saturating_sub(1))
+            .copied()
+            .map(|key| (key, layout))
     } else {
         None
     }
@@ -339,10 +364,11 @@ pub(super) fn handle(
     x: f64,
     y: f64,
     k: f64,
+    layout: (usize, bool),
 ) {
     let screen =
         |[a, b]: [i16; 2]| r.min + egui::vec2((x + a as f64 * k) as f32, (y - b as f64 * k) as f32);
-    let at = screen(position(c, g, key));
+    let at = screen(position(c, g, key, layout));
     let hit = ui
         .interact(
             egui::Rect::from_center_size(at, egui::Vec2::splat(22.)).intersect(r),
@@ -363,8 +389,8 @@ pub(super) fn handle(
         }
     }
     let painter = ui.painter_at(r);
-    for &name in keys(c) {
-        let p = screen(position(c, g, name));
+    for &name in keys(c, layout) {
+        let p = screen(position(c, g, name, layout));
         let color = if key == name {
             egui::Color32::from_rgb(196, 53, 20)
         } else {
@@ -386,6 +412,7 @@ type Pending = Arc<Mutex<Option<Result<Arc<Source>, String>>>>;
 #[derive(Default, Clone)]
 pub(super) struct Preview {
     pub(super) enabled: bool,
+    style: u8,
     snapshot: Option<Arc<Project>>,
     deadline: f64,
     pending: Option<Pending>,
@@ -393,7 +420,7 @@ pub(super) struct Preview {
     result: Option<Result<Arc<Source>, String>>,
     rendered: Option<(String, f32, f32, TextureHandle, String)>,
 }
-fn build(p: &Project) -> Result<Arc<Source>, String> {
+pub(super) fn build(p: &Project) -> Result<Arc<Source>, String> {
     let data = serde_json::to_vec(&serde_json::json!({"project":p,"format":"ttf"}))
         .map_err(|e| e.to_string())?;
     if data.len() > LIMIT + 64 {
@@ -413,14 +440,16 @@ fn render(
     text: &str,
     size: f32,
     w: f32,
+    style: u8,
 ) -> Option<(TextureHandle, String)> {
-    let proof = compose(
+    let proof = compose_with_style(
         src,
         &Sample {
             text: text.to_owned(),
             pt: size as f64 * 72. / 25.4,
             ..Default::default()
         },
+        style,
     )?;
     let h = (size * 1.75 + 16.).ceil();
     let mut pix = tiny_skia::Pixmap::new(w as u32, h as u32)?;
@@ -450,6 +479,37 @@ fn render(
     ))
 }
 impl Preview {
+    pub(super) fn set_style(&mut self, n: u8) {
+        if self.style != n {
+            self.style = n;
+            self.rendered = None;
+        }
+    }
+    pub(super) fn styles(&mut self, ui: &mut egui::Ui, p: &Project) {
+        let choices: std::collections::BTreeSet<_> =
+            p.substitutions.iter().filter_map(|r| r.style()).collect();
+        if !choices.contains(&self.style) {
+            self.set_style(0);
+        }
+        if choices.is_empty() {
+            return;
+        }
+        let mut n = self.style;
+        egui::ComboBox::from_id_salt("preview-ss")
+            .selected_text(if n == 0 {
+                tr("rules.normal")
+            } else {
+                format!("ss{n:02}")
+            })
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut n, 0, tr("rules.normal"));
+                for i in choices {
+                    ui.selectable_value(&mut n, i, format!("ss{i:02}"));
+                }
+            });
+        self.set_style(n);
+    }
+
     #[cfg(test)]
     pub(super) fn example(&mut self, p: &Project) {
         self.enabled = true;
@@ -498,7 +558,7 @@ impl Preview {
                     if self.rendered.as_ref().is_none_or(|(old, s, width, _, _)| {
                         old != text || *s != size || *width != w
                     }) {
-                        self.rendered = render(ui.ctx(), src, text, size, w)
+                        self.rendered = render(ui.ctx(), src, text, size, w, self.style)
                             .map(|(t, m)| (text.into(), size, w, t, m));
                     }
                     if let Some((_, _, _, tex, missing)) = &self.rendered {
@@ -594,7 +654,7 @@ mod tests {
                     if drag.dragged() {
                         pan += drag.drag_delta();
                     }
-                    handle(ui, rect, 'A', &mut g, "above", 100., 500., 0.5);
+                    handle(ui, rect, 'A', &mut g, "above", 100., 500., 0.5, (1, false));
                 },
             );
             out.textures_delta.clear();
@@ -613,16 +673,31 @@ mod tests {
         assert_eq!(g.anchors["above"], [250, 750]);
     }
     #[test]
+    fn typography_component_positions() {
+        let mut g = glyph(BezPath::from_svg("M0 0H2V3Z").unwrap()).unwrap();
+        let layout = (12, false);
+        let reverse = (12, true);
+        let c = '\u{e001}';
+        assert_eq!(keys(c, layout).len(), 24);
+        assert!(position(c, &g, "above", layout)[0] < position(c, &g, "above12", layout)[0]);
+        assert_eq!(
+            position(c, &g, "above", reverse),
+            position(c, &g, "above12", layout)
+        );
+        g.anchors.insert("below12".into(), [495, -50]);
+        assert_eq!(position(c, &g, "below12", layout), [495, -50]);
+    }
+    #[test]
     fn typography_anchor_project() {
         let mut s = State::default();
         let p = Arc::make_mut(&mut s.project);
         assign(p, "ﻻ", vec![BezPath::from_svg("M0 0H2V3Z").unwrap()]).unwrap();
         let g = p.glyphs.get_mut(&'ﻻ').unwrap();
-        assert!(position('ﻻ', g, "above")[0] > position('ﻻ', g, "above2")[0]);
+        assert!(position('ﻻ', g, "above", (2, true))[0] > position('ﻻ', g, "above2", (2, true))[0]);
         g.anchors.insert("above2".into(), [121, 707]);
         let saved = load_studio(&save_studio(&s).unwrap()).unwrap();
         assert_eq!(saved.base.glyphs[&'ﻻ'].anchors["above2"], [121, 707]);
-        assert!(!valid_key('A', "above2"));
+        assert!(!valid_key('A', "above13"));
     }
     #[test]
     #[ignore = "Desktop Python and FontTools"]

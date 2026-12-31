@@ -110,6 +110,9 @@ struct Proof {
     tables: String,
 }
 fn compose(src: &Source, s: &Sample) -> Option<Proof> {
+    compose_with_style(src,s,0)
+}
+fn compose_with_style(src:&Source,s:&Sample,style:u8)->Option<Proof>{
     let mut f = Face::parse(&src.bytes, src.index).ok()?;
     let units = f.units_per_em() as f64;
     let mm = s.pt * 25.4 / 72. / units;
@@ -120,11 +123,15 @@ fn compose(src: &Source, s: &Sample) -> Option<Proof> {
     let mut buf = rustybuzz::UnicodeBuffer::new();
     buf.push_str(&s.text);
     buf.guess_segment_properties();
-    let feat: Vec<_> = FEATURES
+    let mut feat: Vec<_> = FEATURES
         .iter()
         .zip(s.flags)
         .map(|(k, v)| rustybuzz::Feature::new(Tag::from_bytes_lossy(k.as_bytes()), v as u32, ..))
         .collect();
+    if (1..=20).contains(&style){
+        let tag=Tag::from_bytes_lossy(format!("ss{style:02}").as_bytes());
+        feat.push(rustybuzz::Feature::new(tag,1,..));
+    }
     let run = rustybuzz::shape(&hb, &feat, buf);
     let mut pen = Pen {
         path: BezPath::new(),

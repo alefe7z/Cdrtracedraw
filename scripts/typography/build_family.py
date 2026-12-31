@@ -226,7 +226,55 @@ def anchor_at(glyph, key, x, y):
     return point
 
 
-def automatic_layout(project,cmap,widths):
+def visual_features(project, cmap):
+    """Emit only trusted tags and cmap names, never user-entered feature code."""
+    entries = project.get("substitutions", [])
+    if not isinstance(entries, list) or len(entries) > 512:
+        raise ValueError("Too many OpenType rules")
+    groups, components, seen = {}, {}, set()
+    legacy = {item.partition("=")[0] for item in project["liga"].split()}
+
+    def names(text):
+        return " ".join(cmap[ord(c)] for c in text)
+
+    for rule in entries:
+        tag, left, src, right, dest = (rule[k] for k in ("tag","left","src","right","dest"))
+        if not all(isinstance(v, str) and len(v) <= 12 for v in (tag,left,src,right,dest)):
+            raise ValueError("Invalid OpenType fields")
+        if (len(dest) != 1 or not src or src == dest or
+                any(c not in project["glyphs"] for c in left+src+right+dest)):
+            raise ValueError("Invalid substitution or missing glyph")
+        key = (tag,left,src,right)
+        if key in seen or (tag == "liga" and src in legacy):
+            raise ValueError("Duplicate OpenType rule")
+        seen.add(key)
+        if tag == "calt" and len(src) == 1 and (left or right):
+            row = f"sub {names(left)} {names(src)}' {names(right)} by {names(dest)};"
+        elif left or right:
+            raise ValueError("Unexpected context")
+        elif tag == "liga" and 2 <= len(src) <= 12:
+            rtl = rule.get("rtl", False)
+            layout = (len(src),rtl)
+            if type(rtl) is not bool or mark_side(dest) or 0xfef5 <= ord(dest) <= 0xfefc:
+                raise ValueError("Invalid ligature target")
+            if components.setdefault(dest,layout) != layout:
+                raise ValueError("Inconsistent ligature components")
+            row = f"sub {names(src)} by {names(dest)};"
+        elif re.fullmatch(r"ss(?:0[1-9]|1[0-9]|20)",tag) and len(src)==1:
+            row = f"sub {names(src)} by {names(dest)};"
+        else:
+            raise ValueError("Invalid OpenType feature")
+        groups.setdefault(tag,[]).append((len(left+src+right),row))
+    features = []
+    for tag, rows in groups.items():
+        body = " ".join(row for _,row in sorted(rows,key=lambda pair:-pair[0]))
+        if tag == "liga" and project.get("auto_layout"):
+            body = "lookupflag IgnoreMarks; " + body
+        features.append(f"feature {tag} {{ {body} }} {tag};")
+    return " ".join(features), components
+
+
+def automatic_layout(project,cmap,widths,components):
     import unicodedata as ud
     classes={}
     marks=[]
@@ -248,7 +296,9 @@ def automatic_layout(project,cmap,widths):
             attach,anchor=anchor_at(g,"attach",center,anchor)
             definitions.append(f"markClass {name} <anchor {attach} {anchor}> @MC_{side};")
         elif 0xfef5 <= ord(c) <= 0xfefc:
-            ligatures.append((name,g))
+            ligatures.append((name,g,2,True))
+        elif c in components:
+            ligatures.append((name,g,*components[c]))
         elif ud.category(c).startswith("L"):
             bases.append((name,g))
         parts=ud.decomposition(c).split()
@@ -268,19 +318,20 @@ def automatic_layout(project,cmap,widths):
                 x,y=anchor_at(g,side,widths[name][0]//2,y)
                 row+=f" <anchor {x} {y}> mark @MC_{side}"
             definitions.append(row+";")
-        for name,g in ligatures:
-            # In RTL the first component (lam) is on the right.
-            components=[]
-            for fraction in (3,1):
-                x=widths[name][0]*fraction//4
+        for name,g,count,rtl in ligatures:
+            # Component order follows the input sequence.
+            records=[]
+            for i in range(count):
+                slot = count-1-i if rtl else i
+                x=widths[name][0]*(2*slot+1)//(2*count)
                 component=[]
                 for side in classes:
                     y=g["baseline"]+(g["height"]+30 if side=="above" else -30)
-                    key=side if fraction == 3 else side+"2"
+                    key=side if i == 0 else side+str(i+1)
                     ax,y=anchor_at(g,key,x,y)
                     component.append(f"<anchor {ax} {y}> mark @MC_{side}")
-                components.append(" ".join(component))
-            definitions.append(f"pos ligature {name} "+" ligComponent ".join(components)+";")
+                records.append(" ".join(component))
+            definitions.append(f"pos ligature {name} "+" ligComponent ".join(records)+";")
         definitions.append("} mark;")
         definitions.append("feature mkmk {")
         for name,g,side,center in marks:
@@ -399,6 +450,8 @@ def compile_face(family, art, cff, project=None):
             liga.append(f"sub {names} by {cmap[ord(dest)]};")
         features = "".join("feature "+tag+" { "+" ".join(rows)+" } "+tag+";"
                            for tag, rows in [("kern", rules), ("liga", liga), ("salt",alternates)] if rows)
+        visual,components=visual_features(project,cmap)
+        features=visual+features
         extra=project.get("features","").strip()
         if len(extra)>65536 or re.search(r"\binclude\s*\(",extra,re.I):
             raise ValueError("External files and oversized rules are not supported")
@@ -409,7 +462,7 @@ def compile_face(family, art, cff, project=None):
                 languages="languagesystem DFLT dflt; "+"".join(
                     f"languagesystem {tag} dflt; " for tag in sorted(scripts-{"DFLT"}))
                 extra=languages+extra
-            features+=automatic_layout(project,cmap,widths)
+            features+=automatic_layout(project,cmap,widths,components)
         if features or extra:
             from fontTools.feaLib.parser import Parser
             from io import StringIO
@@ -1127,7 +1180,7 @@ def studio(job):
             raise ValueError("Invalid character or height")
         art[ord(char)] = (*g["bounds"], [g["path"]])
     if fmt=="points":
-        p={**p,"features":"","auto_layout":False,"hints":"","kern":"","liga":"","alternates":"","classes":"","tables":""}
+        p={**p,"features":"","substitutions":[],"auto_layout":False,"hints":"","kern":"","liga":"","alternates":"","classes":"","tables":""}
     if not art or len(art)>8192:
         raise ValueError("1..8192 glyphs required")
     font = compile_face(family, art, fmt == "otf", p)

@@ -1,6 +1,7 @@
 //! Independent font drafts. Geometry is copied, never linked to mutable document IDs.
 mod board;
 mod live;
+mod rules;
 mod workbench;
 use super::*;
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,8 @@ struct Version(
 );
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Project {
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    substitutions:Vec<rules::Rule>,
     #[serde(default)]
     auto_layout: bool,
     #[serde(default)]
@@ -63,6 +66,7 @@ struct Project {
 impl Default for Project {
     fn default() -> Self {
         Self {
+            substitutions:Vec::new(),
             auto_layout: false,
             features: String::new(),
             layers: String::new(),
@@ -179,7 +183,7 @@ fn read(bytes: &[u8]) -> Option<Project> {
         return None;
     }
     let mut p: Project = serde_json::from_slice(bytes).ok()?;
-    if p.versions.len() > 12 || p.glyphs.len() > 8192 {
+    if !rules::readable(&p) || p.versions.len() > 12 || p.glyphs.len() > 8192 {
         return None;
     }
     for (c, g) in &mut p.glyphs {
@@ -792,6 +796,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                 .ok()
                 .filter(|c| p.glyphs.contains_key(c))
             {
+                let layout=rules::layout(p,c);
                 if let Some(g) = p.glyphs.get_mut(&c) {
                     ui.horizontal_wrapped(|ui| {
                         for (k, v, min) in [
@@ -817,7 +822,7 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
                             metrics: String::new(),
                             tables: String::new(),
                         };
-                        let selected=live::controls(ui,c,g,&mut s.desk.anchor,&mut p.auto_layout);
+                        let selected=live::controls(ui,c,g,&mut s.desk.anchor,&mut p.auto_layout,layout);
                         board::detail(ui, c, g, s.nodes, s.desk.zoom, &mut s.desk.pan,selected);
                         ui.horizontal(|ui| {
                             if ui.button(tr("fs.edit")).clicked() {
@@ -1257,12 +1262,12 @@ pub(super) fn panel(app: &mut App, ui: &mut egui::Ui, w: &mut Hub) {
     ctx.data_mut(|d| d.insert_temp(id, s));
 }
 #[cfg(test)]
-pub(crate) fn sample_draft(ctx: &Context, editor: bool, specimen: Option<usize>, anchors:bool) {
+pub(crate) fn sample_draft(ctx: &Context, editor: bool, specimen: Option<usize>, anchors:bool, rules:bool) {
     let src = Source::load(FALLBACK).unwrap();
     let face = Face::parse(&src.bytes,src.index).unwrap();
     let ratio = 1000./f64::from(face.units_per_em());
     let mut p = Project { family: src.name.clone(), ..Default::default() };
-    let extra=if anchors {"ÁÇÉÃÓáéçóã\u{301}"}else{"ÁÇÉÃÓáéçóã"};
+    let extra=if rules {"ÆæÁÇÉÃÓáéçóã"}else if anchors {"ÁÇÉÃÓáéçóã\u{301}"}else{"ÁÇÉÃÓáéçóã"};
     for c in ('!'..='~').chain(extra.chars()) {
         let Some(id)=face.glyph_index(c) else {continue};
         let mut pen = Pen {path:BezPath::new(),x:0.,y:0.};
@@ -1278,6 +1283,7 @@ pub(crate) fn sample_draft(ctx: &Context, editor: bool, specimen: Option<usize>,
     }
     let mut desk=workbench::Desk::sample();
     desk.edit=editor || anchors;
+    if rules {desk.rules_example(&mut p); }
     if anchors {
         p.auto_layout=true;
         p.glyphs.get_mut(&'R').unwrap().anchors.insert("above".into(),[300,760]);
@@ -1287,7 +1293,7 @@ pub(crate) fn sample_draft(ctx: &Context, editor: bool, specimen: Option<usize>,
     ctx.data_mut(|d| {
         d.insert_temp(Id::new("font-studio-draft"), State {
             project: Arc::new(p),
-            letters: match specimen { Some(9)=>"ع", Some(13)=>"漢",Some(25)=>"𓀀",_=>"R" }.into(),
+            letters: if rules {"Æ".into()}else{ match specimen { Some(9)=>"ع", Some(13)=>"漢",Some(25)=>"𓀀",_=>"R" }.into()},
             nodes: true,
             desk,
             ..Default::default()

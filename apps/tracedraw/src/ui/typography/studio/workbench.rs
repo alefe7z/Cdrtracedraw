@@ -23,6 +23,7 @@ pub(super) struct Desk {
     rep: repertoire::View,
     pub(super) anchor: usize,
     live: live::Preview,
+    rules: rules::Editor,
     group: usize,
     query: String,
     size: f32,
@@ -38,6 +39,7 @@ impl Default for Desk {
         Self {
             rep: Default::default(),
             live: Default::default(),
+            rules: Default::default(),
             anchor: 0,
             group: 0,
             query: String::new(),
@@ -334,10 +336,15 @@ pub(super) fn show(
     ui.horizontal_wrapped(|ui| {
         ui.selectable_value(&mut desk.rep.active, false, tr("desk.grid"));
         ui.selectable_value(&mut desk.rep.active, true, tr("rep.set"));
+        ui.toggle_value(&mut desk.rules.open, tr("rules.title"));
         if desk.rep.active {
             repertoire::toolbar(ui, desk, src);
         }
     });
+    if desk.rules.open {
+        desk.rules
+            .show(ui, p, letters, &mut desk.text, &mut desk.live);
+    }
     let changed: std::collections::BTreeSet<_> = history.iter().map(|(c, _)| *c).collect();
     let mut counts = [0; 8];
     let mut keys = vec![];
@@ -400,7 +407,8 @@ pub(super) fn show(
             desk.edit = true;
         }
     });
-    let h = (ui.ctx().content_rect().height() - 425.).clamp(300., 512.);
+    let reserve = if desk.rules.open { 580. } else { 425. };
+    let h = (ui.ctx().content_rect().height() - reserve).clamp(250., 512.);
     let w = ui.available_width();
     let left = if w >= 900. { 178. } else { 151. };
     let right = if w >= 900. { 211. } else { 185. };
@@ -466,6 +474,9 @@ pub(super) fn show(
     ui.horizontal_wrapped(|ui| {
         ui.strong(tr("desk.preview"));
         ui.checkbox(&mut desk.live.enabled, "OpenType");
+        if desk.live.enabled {
+            desk.live.styles(ui, p);
+        }
         ui.add(
             egui::DragValue::new(&mut desk.scale)
                 .range(18.0..=100.)
@@ -473,7 +484,7 @@ pub(super) fn show(
         );
         ui.add(
             egui::TextEdit::singleline(&mut desk.text)
-                .desired_width((w - 315.).max(120.))
+                .desired_width((w - 440.).max(120.))
                 .char_limit(128),
         );
     });
@@ -499,6 +510,11 @@ mod tests {
 
 #[cfg(test)]
 impl Desk {
+    pub(super) fn rules_example(&mut self, p: &mut Project) {
+        self.rules.example(p);
+        self.live.example(p);
+        self.text = "AE   AETHER   ae   aeon".into();
+    }
     pub(super) fn anchor_example(&mut self, p: &Project) {
         self.anchor = 1;
         self.text = "R Ŕ   RÉGUA   ŔŔ".into();

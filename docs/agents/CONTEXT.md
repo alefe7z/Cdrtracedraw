@@ -447,3 +447,4 @@ Codex · Font Studio grid, editor and macOS verification. See handoffs/2026-12-2
 Codex · Multilingual character repertoire. See handoffs/2026-12-28-repertoire.md.
 Codex · Arabic ligatures and combining marks. See handoffs/2026-12-28-arabic-layout.md.
 Codex · Compiled preview and editable anchors. See handoffs/2026-12-30-anchors.md.
+Codex · Visual OpenType rules. See handoffs/2026-12-31-visual-rules.md.

@@ -4,8 +4,8 @@ Written by `scripts/update-context.sh` on every commit; do not
 edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 - Branch: `codex/typography-hub`
-- Last commit before this one: `7533f066c Preview compiled OpenType shaping and edit persistent glyph and lam-alef anchors`
-- Commits on the branch: 3691
+- Last commit before this one: `d12e126d5 Update the agents' status file`
+- Commits on the branch: 3692
 
 ## Last 20 commits
 
@@ -21,12 +21,11 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `0d8818faa` 2026-12-27 12:43 Alefe Miranda Silveira: Support local OpenType rules, stacked marks and native worker limits
 - `9f56bae79` 2026-12-27 08:56 Alefe Miranda Silveira: Expose master editing, per-glyph history and binary editing in Font Studio
 - `fd55f896f` 2026-12-27 08:54 Alefe Miranda Silveira: Interpolate variable replacements, add table and instruction editing and generate layout features
-- `9ac33bd22` 2026-12-27 08:29 Alefe Miranda Silveira: Render pixel size proofs and record Font Studio verification
 
 ## Files changed in the last 10 commits
 
-- `docs/agents/handoffs/README.md` (5)
-- `docs/agents/CONTEXT.md` (5)
+- `docs/agents/handoffs/README.md` (4)
+- `docs/agents/CONTEXT.md` (4)
 - `apps/tracedraw/lang/pt-BR.toml` (4)
 - `apps/tracedraw/lang/en.toml` (4)
 - `scripts/typography/build_family.py` (3)
@@ -45,7 +44,6 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `docs/agents/handoffs/2026-12-28-repertoire.png` (1)
 - `docs/agents/handoffs/2026-12-28-repertoire.md` (1)
 - `docs/agents/handoffs/2026-12-28-kanji.png` (1)
-- `docs/agents/handoffs/2026-12-28-font-isolation.md` (1)
 - `docs/agents/handoffs/2026-12-28-font-grid.png` (1)
 - `docs/agents/handoffs/2026-12-28-font-editor.png` (1)
 - `docs/agents/handoffs/2026-12-28-font-desk.md` (1)
@@ -55,6 +53,7 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 - `apps/tracedraw/src/ui/typography/studio/workbench/repertoire.rs` (1)
 - `apps/tracedraw/src/ui/typography/studio/live.rs` (1)
 - `apps/tracedraw/src/ui/typography.rs` (1)
+- `.github/workflows/typography-windows.yml` (1)
 
 ## Open claims (from CONTEXT.md)
 
@@ -64,5 +63,21 @@ edit by hand. The hand-written context is `docs/agents/CONTEXT.md`.
 
 ## Uncommitted when generated
 
+    M  apps/tracedraw/lang/en.toml
+    M  apps/tracedraw/lang/pt-BR.toml
+    M  apps/tracedraw/src/help_shots.rs
+    M  apps/tracedraw/src/ui/typography.rs
+    M  apps/tracedraw/src/ui/typography/studio.rs
+    M  apps/tracedraw/src/ui/typography/studio/board.rs
+    M  apps/tracedraw/src/ui/typography/studio/live.rs
+    A  apps/tracedraw/src/ui/typography/studio/rules.rs
+    M  apps/tracedraw/src/ui/typography/studio/workbench.rs
+    M  docs/agents/CONTEXT.md
+    A  docs/agents/handoffs/2026-12-31-visual-rules.md
+    A  docs/agents/handoffs/2026-12-31-visual-rules.png
+    M  docs/agents/handoffs/README.md
+    A  scripts/typography/Matriz-Rules.cdfont
+    M  scripts/typography/build_family.py
+    A  scripts/typography/test_visual_rules.py
     ?? docs/agents/STATUS.md.tmp
     ?? scripts/typography/__pycache__/

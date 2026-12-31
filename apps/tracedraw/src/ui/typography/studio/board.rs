@@ -66,7 +66,7 @@ pub(super) fn detail(
     show: bool,
     zoom: f32,
     pan: &mut egui::Vec2,
-    anchor: Option<&'static str>,
+    anchor: Option<live::Anchor>,
 ) {
     canvas(ui, c, g, show, zoom, true, pan, anchor)
 }
@@ -78,7 +78,7 @@ fn canvas(
     zoom: f32,
     detail: bool,
     pan: &mut egui::Vec2,
-    anchor: Option<&'static str>,
+    anchor: Option<live::Anchor>,
 ) {
     let Ok(mut path) = BezPath::from_svg(&g.path) else {
         return;
@@ -181,8 +181,8 @@ fn canvas(
             egui::Stroke::new(1., egui::Color32::LIGHT_GRAY),
         );
     }
-    if let Some(key) = anchor {
-        live::handle(ui, r, c, g, key, x, y, scale);
+    if let Some((key, layout)) = anchor {
+        live::handle(ui, r, c, g, key, x, y, scale, layout);
         return;
     }
     if !show {
